@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dewdrop • Seeds and Spores</title>
+<style>*{box-sizing:border-box}body{background:#0c201c;color:#fcf4d5;font:16px system-ui;margin:0 auto;padding:3vw;max-width:1540px}h1{font:600 clamp(28px,3vw,46px) Georgia;margin:12px 0}small{letter-spacing:.16em;color:#bde18a}main{display:grid;grid-template-columns:2fr 1fr;gap:20px;margin:22px 0}video,iframe{border:1px solid #506c56;border-radius:16px;width:100%;aspect-ratio:16/9;background:#041610}iframe{min-height:205px}button{background:#ffd37b;color:#142b21;border:0;border-radius:24px;padding:12px 19px;font-weight:bold;cursor:pointer}button:disabled{opacity:.5}button+button{margin-left:8px}a{color:#c8e9ae}input{width:100%;accent-color:#bde18a}p{line-height:1.6;color:#bed3c5}@media(max-width:890px){main{grid-template-columns:1fr}}</style>
+<small>SEEDS &amp; SPORES &nbsp; • &nbsp; 123 BPM</small><h1>Dewdrop</h1>
+<main><section><video id="garden" src="Dewdrop.mp4" autoplay muted playsinline loop></video>
+<p>32 beats &nbsp; · &nbsp; 8 bars &nbsp; · &nbsp; 15.61 seconds</p></section>
+<section><div id="player"></div><p>Starsailor &nbsp; · &nbsp; Four to the Floor<br>Thin White Duke Mix</p>
+<button id="play" disabled>Play with music</button><button id="alt">Other upload</button>
+<p id="status">Loading YouTube…</p>
+<label>First kick &nbsp; <output id="time">40.000</output> s<input id="shift" type="range" min="39" max="41" step=".005" value="40"></label>
+<p>Move the slider until the plants land with the kick. Use the arrow keys to adjust by 5 ms.</p>
+<a href="https://www.youtube.com/watch?v=MViqzsMLpM0&amp;t=40s" target="_blank">Open the track on YouTube</a></section></main>
+<script>
+const $=id=>document.getElementById(id),v=$('garden'),btn=$('play'),msg=$('status'),bar=$('shift'),ids=['MViqzsMLpM0','ZLYP7eju_DE'],lengthSec=32*60/123;
+let player,armed=false,n=0,start=40,again=0;
+function onYouTubeIframeAPIReady(){
+player=new YT.Player('player',{videoId:ids[0],width:'100%',height:'100%',playerVars:{playsinline:1,start:40,origin:location.origin},events:{
+onReady(){btn.disabled=false;msg.textContent='Ready to play from 0:40.'},
+onError(){armed=false;msg.textContent='YouTube could not play this upload. Try the other upload.';btn.textContent='Play with music'},
+onStateChange(e){if(e.data===1){v.play();armed=true;btn.textContent='Pause';msg.textContent='Following the YouTube player.'}else if(armed)v.pause()}}})}
+btn.onclick=()=>{if(armed){armed=false;player.pauseVideo();v.pause();btn.textContent='Replay with music'}else{player.seekTo(start,true);player.playVideo();v.currentTime=0;v.play()}};
+$('alt').onclick=()=>{if(!player)return;n=1-n;armed=false;player.loadVideoById(ids[n],start)};
+bar.oninput=()=>{start=Number(bar.value);$('time').value=start.toFixed(3)};
+function sync(t){requestAnimationFrame(sync);if(!armed||player.getPlayerState()!==1)return;
+let a=player.getCurrentTime()-start;if(a>=lengthSec && t>again){again=t+700;player.seekTo(start,true);v.currentTime=0;return}
+if(a<0||a>=lengthSec)return;
+let err=a-v.currentTime;if(Math.abs(err)>.085&&!v.seeking){v.currentTime=a;v.playbackRate=1}else v.playbackRate=Math.max(.92,Math.min(1.08,1+err*1.6))}
+requestAnimationFrame(sync)
+</script><script src="https://www.youtube.com/iframe_api"></script></html>

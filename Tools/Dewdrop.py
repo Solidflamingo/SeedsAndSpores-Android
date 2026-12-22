@@ -1,0 +1,118 @@
+import bpy,math,random,os,sys
+from math import pi,cos,sin,tau
+from mathutils import Vector
+from pathlib import Path
+rng=random.Random(78)
+out=Path(bpy.data.filepath).parents[1]/'Previews'/'Dewdrop'
+out.mkdir(exist_ok=True)
+s=bpy.context.scene
+cast=['h005','h000','h001','h002','h01B','h01A','h029','h004','h03T','e000']
+actors={k:bpy.data.objects['SM_Crown'+k] for k in cast}
+for o in list(bpy.data.objects):
+ if o not in actors.values():bpy.data.objects.remove(o,do_unlink=True)
+s.render.engine='BLENDER_WORKBENCH'
+sh=s.display.shading
+sh.light='STUDIO';sh.studio_light='paint.sl';sh.color_type='MATERIAL'
+sh.show_cavity=True;sh.cavity_type='BOTH';sh.cavity_ridge_factor=.65;sh.cavity_valley_factor=1.15
+sh.curvature_ridge_factor=.7;sh.curvature_valley_factor=1.1
+sh.show_shadows=True;sh.shadow_intensity=.42;sh.show_specular_highlight=True
+s.display.render_aa='5';s.display.light_direction=(.37,-.48,.78)
+s.view_settings.view_transform='Standard'
+s.render.resolution_x=1280;s.render.resolution_y=720;s.render.resolution_percentage=100
+s.render.fps=33;s.render.fps_base=33/32.8;s.frame_start=1;s.frame_end=512
+s.render.image_settings.file_format='PNG';s.render.image_settings.compression=12
+s.render.filepath=str(out/'kick_')
+mats={}
+def mat(c):
+ if c not in mats:
+  m=bpy.data.materials.new(c);m.diffuse_color=tuple((int(c[i:i+2],16)/255)**2.2 for i in (0,2,4))+(1,);mats[c]=m
+ return mats[c]
+def ball(c,p,r,tilt=0):
+ bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,radius=1,location=p)
+ o=bpy.context.object;o.scale=r;o.rotation_euler.x=tilt;o.data.materials.append(mat(c))
+ for f in o.data.polygons:f.use_smooth=True
+ return o
+bpy.ops.object.camera_add(location=(10,0,5))
+cam=s.camera=bpy.context.object;cam.data.type='ORTHO';cam.data.ortho_scale=9
+def aim():
+ cam.rotation_euler=(Vector((0,0,1.22))-cam.location).to_track_quat('-Z','Y').to_euler()
+aim()
+ball('43834d',(0,0,-.87),(10,12,.85))
+ball('80bc56',(-.45,1.65,-1.85),(3.65,3.2,2.02))
+for i in range(40):
+ y=-8+i*.41
+ ball(rng.choice(['1c5544','164244','184c42','1c6655']),(-5,y,.35),(1.7,1.5,rng.uniform(1.65,4.4)))
+for i in range(32):
+ y=-6+i*.38
+ ball(rng.choice(['30714b','30684f','245643']),(-3.7,y,.15),(.9,.75,rng.uniform(.44,1.1)))
+for i in range(65):
+ x=rng.uniform(-3,4);y=rng.uniform(-5,5)
+ if -2<x<2 and -1<y<4:continue
+ ball(rng.choice(['71a741','8ac750','579544']),(x,y,.01),(.07,.19,.035),rng.uniform(-.35,.35))
+for i in range(48):
+ y=rng.uniform(-5.5,5.5);x=rng.uniform(3.3,4.5)
+ if abs(y)<3.4:x+=1.55
+ ball(rng.choice(['195544','257044','339349','4a9b4c']),(x,y,-.1),(.65,.69,rng.uniform(.46,1.18)))
+for i in range(36):
+ y=rng.choice([-1,1])*rng.uniform(3.7,5.3)
+ x=rng.uniform(-3,3)
+ ball(rng.choice(['439449','9dce4d','256941','3a9458']),(x,y,.19),(.27,.29,.92),rng.uniform(-1,1))
+for i in range(24):
+ y=rng.uniform(-5,5);x=rng.choice([rng.uniform(-3,-2.8),rng.uniform(2.9,3.5)])
+ z=.22 if x>0 else .77
+ c=rng.choice(['ffb742','fff3c1','ff8285']);r=rng.uniform(.045,.113)
+ for j in range(5):
+  a=tau*j/5
+  ball(c,(x,y+cos(a)*r,z+sin(a)*r),(.4*r,.74*r,.74*r))
+ ball('e89527',(x+.06,y,z),(.6*r,.6*r,.6*r))
+placements=[(1.15,1.34,1.22),(.69,.04,1.04),(.94,2.68,1.05),(.05,3.54,1.23),(-.89,1.59,2.86),(-.86,-.19,1.88),(-1.2,3.18,2.19),(.03,-3.82,1.36),(2,-2.87,.77),(1.97,3.5,.89)]
+roots=[]
+shadows=[]
+for k,(x,y,h) in zip(cast,placements):
+ o=actors[k];sc=h/o.dimensions.z
+ base=min(v.co.z for v in o.data.vertices)
+ for v in o.data.vertices:v.co.z-=base
+ ground=max(-.02,-1.85+2.02*math.sqrt(max(0,1-((x+.45)/3.65)**2-((y-1.65)/3.2)**2)))
+ o.scale=(sc,)*3;o.location=(x,y,ground+.04)
+ shade=ball('31562e',(x,y,ground+.006),(.32,.38,.05))
+ shadows.append((shade,min(.78,h*.35)))
+ roots.append((o,o.location.copy(),sc))
+motes=[]
+for i in range(42):
+ x=rng.uniform(-2.6,2.3);y=rng.uniform(-4.7,4.7);z=rng.uniform(.42,3.85)
+ o=ball('ffe892',(x,y,z),(.03,)*3)
+ motes.append((o,x,y,z,rng.uniform(0,tau),rng.uniform(.014,.039)))
+def pose(scene):
+ b=(scene.frame_current-1)/16
+ t=b*tau/32
+ cam.location=(10+.32*sin(t),.64*sin(t*2),5+.19*cos(t));aim()
+ cam.data.ortho_scale=9-.07*cos(tau*b)-.15*sin(t)
+ for i,(o,p,sc) in enumerate(roots):
+  # Ballistic hops with an eight percent contact hold; every footfall is on a kick.
+  u=b%1;v=min(1,max(0,(u-.08)/.92));jump=4*v*(1-v)
+  accent=1 if (int(b)+i)%4==0 else .38
+  height=(.38 if i<4 else .072)*accent
+  shade,w=shadows[i];w*=1-height*jump*.68;shade.scale=(w*.87,w,.046)
+  squash=.107*max(0,cos(tau*u))**5-.041*sin(pi*v)
+  o.location=p+Vector((0,0,height*jump))
+  o.scale=(sc*(1+squash*.55),sc*(1+squash*.55),sc*(1-squash))
+  o.rotation_euler=(.09*sin(pi*b+i*pi)*(.35+jump),.025*sin(tau*b),-.063*p.y+.17*cos(pi*b*.5+i))
+ for o,x,y,z,a,r in motes:
+  o.location=(x+.22*sin(2*t+a),y+.32*cos(t+a),z+.26*sin(3*t+a))
+  d=r*(.8+.38*sin(4*t+a)+.22*cos(tau*b));o.scale=(d,)*3
+bpy.app.handlers.frame_change_pre.append(pose)
+s.frame_set(1)
+if 'preview' in sys.argv:
+ s.render.filepath=str(out/'poster.png');bpy.ops.render.render(write_still=True)
+else:
+ for f in range(1,514):
+  from types import SimpleNamespace
+  pose(SimpleNamespace(frame_current=f))
+  for obj in [cam]+[o[0] for o in roots+shadows+motes]:
+   for attr in ['location','scale','rotation_euler']:obj.keyframe_insert(data_path=attr,frame=f)
+  cam.data.keyframe_insert(data_path='ortho_scale',frame=f)
+ bpy.app.handlers.frame_change_pre.remove(pose)
+ s.frame_set(1)
+ bpy.ops.wm.save_as_mainfile(filepath=str(out/'Dewdrop.blend'))
+ bpy.ops.render.render(animation=True)
+
