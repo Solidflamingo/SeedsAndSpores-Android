@@ -1,4 +1,4 @@
-    if(Mobile && PC->ShopOpen && Planting && !GuideOpen && !M->IsGameOver())
+    if(PC->ShopOpen && Planting && !GuideOpen && !M->IsGameOver())
     {
         const float X=W*.5f-410,T=H*.5f-231;
         Rect(0,0,W,H,Ink.CopyWithNewOpacity(.66f));
@@ -40,7 +40,7 @@
         Art(TEXT("Cap"),X+35,T+311,49,49);
         Txt(TEXT("Seed mine"),X+94,T+317,174,Gold,1.25f);
         KeyButton(27,X+224,T+308,70,TEXT("Prev"),true);
-        Portrait(M->ChanceTarget(),X+300,T+311,48);
+        SeedTile(M->ChanceTarget(),X+300,T+311,48);
         Txt(M->GetTowerDisplayName(M->ChanceTarget()),X+350,T+323,178,Cream,1.f,true);
         KeyButton(28,X+533,T+308,70,TEXT("Next"),true);
         KeyButton(29,X+615,T+308,167,FString::Printf(TEXT("Arm   %dg"),M->ChancePrice()),Allowed && M->GetGold()>=M->ChancePrice());

@@ -4,6 +4,7 @@
 
 Android version code 8
 
+* Windows players can download the Win64 ZIP and launch SeedsAndSpores.exe after extracting it. Desktop keeps mouse and keyboard controls and adds the Plant queue, Shop, quarter-second seed reveals and combination effects.
 * Garden fits nine kept plants per page. A shared Next button pages the inventory and recipe suggestions together.
 * Tap a recipe to see its result, effect and ingredients. Missing seeds stay grey inside their rarity borders.
 * Seed icons show tier colours across the tray, Garden, selected card and recipe ingredients.

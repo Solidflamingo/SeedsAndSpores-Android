@@ -1,4 +1,4 @@
-        if(Mobile && !Choices.IsEmpty())
+        if(!Choices.IsEmpty())
         {
             PC->RecipePage%=Choices.Num();
             const int Page=PC->RecipePage;
@@ -7,7 +7,7 @@
             const auto Product=Row->GetStringField(TEXT("id"));
             const bool Basic=Row->GetStringField(TEXT("category"))==TEXT("Basic slate");
             const bool Complete=Page<Available;
-            const float X=Left+480,T=Y-8;
+            const float X=Mobile?Left+480:Left+710,T=Mobile?Y-8:Y-168;
             Hit(-1,X,T,448,120);
             Frame(X,T,448,120,C(TEXT("102e2b")),Complete?Gold:Brass);
             ASeedSporeDefenseGameMode::FWeapon Weapon{};
@@ -39,7 +39,7 @@
                 const bool Rolled=Rolls.RemoveSingle(Needs[I])>0;
                 const FString Status=Have?TEXT("Kept"):Rolled?TEXT("Not kept"):TEXT("Missing");
                 FString Info=Status+TEXT("    ")+M->GetTowerDisplayName(Needs[I]);
-                Hit(1000+PC->IngredientLabels.Add(Info),Ix-5,T+60,Step,59);
+                if(Hit(1000+PC->IngredientLabels.Add(Info),Ix-5,T+60,Step,59) && !Mobile) Hint=Info;
                 const float Size=FMath::Min(47.f,Step-14);
                 SeedTile(Needs[I],Ix,T+63,Size,!Have);
                 if(I) Txt(I>Required?TEXT("or"):TEXT("+"),Ix-16,T+76,15,Cream,.8f,true);

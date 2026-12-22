@@ -80,14 +80,19 @@
     Art(TEXT("Medal"),Dock,Y-2,108,108);
     if(Enemy) Art(TEXT("Bug"),Dock+20,Y+16,70,70);
     else if(Stone) Art(TEXT("Mallet"),Dock+20,Y+16,70,70);
+    else if(Selected) SeedTile(Selected->GetTowerId(),Dock+14,Y+12,80);
     else Icon(Selected,Dock+10,Y+8,88);
     HoverPortrait=Hit(Mobile?(Selected?68:-1):5,Dock,Y-2,108,108);
     const float Card=Dock+115;
     if(Selected)
     {
-        Txt(Selected->GetBotanicalDisplayName(),Card,Y+14,264,Gold,1.23f,true);
+        const FString BadgeArt=Stats.Type==TEXT("Siege")?TEXT("Mallet"):Stats.Type==TEXT("Chaos")?TEXT("Sun"):
+            Stats.Type==TEXT("Hero")?TEXT("Medal"):Stats.Type==TEXT("Pierce")?TEXT("Arrow"):
+            Stats.Type==TEXT("Magic")?TEXT("Sparkle"):Stats.Type==TEXT("Spells")?TEXT("Book"):TEXT("Pick");
+        Art(BadgeArt,Card,Y+9,27,27);
+        Txt(Selected->GetBotanicalDisplayName(),Card+32,Y+14,232,Gold,1.23f,true);
         StatsLine(Card,Y+38,264,Stats,Selected->GetRange());
-        Txt(Stats.Type+TEXT("    ")+Stats.Target,Card,Y+76,185,Sky,.94f);
+        Txt(Selected->TraitText(),Card,Y+76,185,Mint,1.f);
         Txt(FString::Printf(TEXT("%d kills"),Selected->GetKills()),Card+186,Y+76,78,Mint,.94f,true);
         Rect(Card,Y+72,264,2,Ink);
         Rect(Card,Y+72,264*(1-Selected->Recharge()),2,Gold);

@@ -1,4 +1,4 @@
-    if(Mobile && Planting && !GuideOpen && !M->IsGameOver())
+    if(Planting && !GuideOpen && !M->IsGameOver())
     {
         const float Step=FMath::Min(90.f,(Y-81)/5.f);
         const float Size=Step-12;

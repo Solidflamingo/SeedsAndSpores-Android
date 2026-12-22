@@ -9,7 +9,7 @@
             Art(TEXT("Sprig"),BX+10,BY+14,28,28);
             Txt(PC->InventoryOpen?TEXT("Close"):TEXT("Garden"),BX+41,BY+18,74,Cream,1.08f,true);
         }
-        else Button(64,PC->InventoryOpen?TEXT("Close    K"):TEXT("Inventory    K"),IX,IY,133,PC->InventoryOpen);
+        else Button(64,PC->InventoryOpen?TEXT("Close    K"):TEXT("Garden    K"),IX,IY,133,PC->InventoryOpen);
         if(PC->InventoryOpen)
         {
             auto& Stock=PC->InventorySlots;
@@ -22,7 +22,6 @@
                 if(A->IsHybrid()!=B->IsHybrid()) return !A->IsHybrid();
                 return A->GetBotanicalDisplayName()<B->GetBotanicalDisplayName();
             });
-            if(Mobile)
             {
                 const float X=IX,T=Y-365;
                 const int Sheets=FMath::Max(1,FMath::Max((Stock.Num()+8)/9,(Goals.Num()+2)/3));
@@ -95,45 +94,6 @@
                         Txt(Absent?TEXT("Need"):TEXT("Kept"),U+252,RowT+9,74,Absent?Gold:Mint,.91f,true);
                     }
                 }
-            }
-            else
-            {
-            const int PerPage=12;
-            const int Pages=FMath::Max(1,(Stock.Num()+PerPage-1)/PerPage);
-            int& Page=PC->InventoryPage;
-            Page=FMath::Clamp(Page,0,Pages-1);
-            const float Height=Mobile?(Stock.IsEmpty()?285.f:Pages>1?336.f:90.f+46.f*((Stock.Num()+1)/2)):Stock.IsEmpty()?287.f:Pages>1?401.f:88.f+46.f*((Stock.Num()+1)/2);
-            const float Top=IY-Height-(Mobile?35:4);
-            Art(TEXT("Inset"),IX,Top,372,Height);
-            Hit(-1,IX,Top,372,Height);
-            Txt(Mobile?TEXT("Seeds & spores"):TEXT("Kept inventory"),IX+19,Top+16,214,Gold,1.24f);
-            Txt(FString::Printf(TEXT("%d planted"),Stock.Num()),IX+239,Top+19,111,Mint,.97f,true);
-            Txt(TEXT("Select a plant to inspect its recipes"),IX+19,Top+43,334,Dim,.96f);
-            if(!Stock.Num())
-            {
-                Art(TEXT("Sprig"),IX+152,Top+124,68,68);
-                Txt(TEXT("No plants kept yet"),IX+20,Top+212,332,Cream,1.13f,true);
-                Txt(TEXT("Your five rolls stay separate."),IX+20,Top+240,332,Dim,1,true);
-            }
-            for(int I=0;I<PerPage && Stock.IsValidIndex(PerPage*Page+I);++I)
-            {
-                const int Index=PerPage*Page+I;
-                auto* Plant=Stock[Index].Get();
-                const float X=IX+13+174*(I%2),T=Top+74+46*(I/2);
-                const bool Over=Hit(200+Index,X,T,171,43);
-                Rect(X,T,171,43,Plant==Selected?C(TEXT("565335")):Over?C(TEXT("305649")):Ink);
-                Portrait(Plant->GetTowerId(),X+1,T+1,41);
-                FString Name=Plant->GetBotanicalDisplayName();
-                Name.RemoveFromEnd(TEXT(" Seed"));
-                Txt(Name,X+44,T+4,122,Plant==Selected?Gold:Cream,.94f);
-                Txt(Ready.Contains(Plant)?TEXT("Recipe ready"):Plant->IsSpore()?TEXT("Spore"):Plant->IsHybrid()?TEXT("Plant"):TEXT("Seed"),
-                    X+44,T+23,122,Ready.Contains(Plant)?Mint:Dim,.8f);
-                if(Over) Ring(Plant->GetActorLocation(),67,Gold,2);
-            }
-            const float Footer=Top+(Mobile?285:354);
-            if(Page) Button(65,TEXT("Previous"),IX+12,Footer,106);
-            if(Page+1<Pages) Button(66,TEXT("Next"),IX+254,Footer,106);
-            if(Pages>1) Txt(FString::Printf(TEXT("%d of %d"),Page+1,Pages),IX+124,Footer+8,123,Cream,.95f,true);
             }
         }
     }

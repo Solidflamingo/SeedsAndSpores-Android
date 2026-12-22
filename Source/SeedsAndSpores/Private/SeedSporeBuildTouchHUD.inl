@@ -67,7 +67,7 @@
         }
         if(PC->SiteErrorUntil>Now) Tile(PC->BadSite,Red,TEXT("!"));
     }
-    if(Mobile && !GuideOpen && Now-PC->SproutAt<.8 && M->Draft.Num())
+    if(!GuideOpen && Now-PC->SproutAt<.8 && M->Draft.Num())
     {
         const float Age=(Now-PC->SproutAt)/.8f;
         const auto P=Screen(PC->SproutSite);

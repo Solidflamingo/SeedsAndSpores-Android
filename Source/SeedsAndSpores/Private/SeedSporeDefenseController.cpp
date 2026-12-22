@@ -134,19 +134,18 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         const auto Gap=Site-KeeperPawn->GetActorLocation();
         if (bTouchMode?FVector::Dist2D(PlantStand,KeeperPawn->GetActorLocation())<8:Gap.Size2D()<=158)
         {
-            if(bTouchMode)
             {
                 if(PlantTime==0) KeeperPawn->FacePlant(Site);
                 const float Before=PlantTime;
                 PlantTime+=DeltaSeconds;
                 if(Before==0) KeeperPawn->PlantSeed();
             }
-            if(!bTouchMode || PlantTime>=PlantDuration)
+            if(PlantTime>=PlantDuration)
             {
                 if(Mode->TryPlaceTower(FString(),Site))
                 {
                     KeeperPawn->PlantSeed();
-                    if(bTouchMode){SproutAt=GetWorld()->GetTimeSeconds();SproutSite=Site;}
+                    {SproutAt=GetWorld()->GetTimeSeconds();SproutSite=Site;}
                 }
                 else if(bTouchMode)
                 {
@@ -160,7 +159,6 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
                 {
                     CancelOrders();
                     int Choice=4;
-                    if(bTouchMode)
                     {
                         FString Result;
                         for(int Count:{4,2})
@@ -196,7 +194,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         if(!bTouchMode && HasCursor && FApp::HasFocus() && !FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")))
             Pan+=EdgeDirection(Mouse,Width,Height);
         // Scrolling only moves the view. Walking, selection and pending orders are independent.
-        if(!Panel || !Panel->GuideOpen) KeeperPawn->PanCamera(Pan,DeltaSeconds);
+        if(!ShopOpen && (!Panel || !Panel->GuideOpen)) KeeperPawn->PanCamera(Pan,DeltaSeconds);
         KeeperPawn->MoveKeeper(DeltaSeconds);
     }
 
@@ -577,6 +575,7 @@ void ASeedSporeDefenseController::SelectTowerUnderCursor()
     bSteer=false;
     if(auto* HUDPanel=Cast<ASeedSporeDefenseHUD>(GetHUD()); HUDPanel && HUDPanel->GuideOpen)
     { ClickCommand(31,FVector2D::ZeroVector);return; }
+    if(ShopOpen){ShopOpen=false;return;}
     if(InventoryOpen){InventoryOpen=false;return;}
     if(bTargeting || bRelocating){bTargeting=bRelocating=false;return;}
     FVector2D Mouse;
@@ -623,10 +622,12 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     if(!Keeper) return;
     if(Key==5||Key==4||Key==19) {MineOpen=false;SwapOpen=false;}
     if(Key>0) if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
-        Audio->GardenSound(bTouchMode && (Key==72 || (Key>=80 && Key<=95) || Key==64 || Key==66 || Key==65)?TEXT("Choose"):TEXT("Tap"));
+        Audio->GardenSound((Key==72 || (Key>=80 && Key<=95) || Key==64 || Key==66 || Key==65)?TEXT("Choose"):TEXT("Tap"));
     auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if(!Rules)return;
-    if(bTouchMode)
+    if(!bTouchMode && ((Key>=10 && Key<=14) || (Key>=200 && Key<1000))) RecipePage=0;
+    if(!bTouchMode && Key>0){FlashCommand=Key;FlashUntil=FPlatformTime::Seconds()+.16;}
+    if(bTouchMode || Key==75 || ShopOpen || (Key>=80 && Key<=95) || Key==66 || Key==72 || Key>=1000)
     {
         if(Key==77){bRelocating=bTargeting=SwapOpen=false;FeedbackUntil=0;return;}
         if(Key==75 && Rules->InBuildPhase())
@@ -702,11 +703,8 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         {
             SelectedRock.Reset();SelectedEnemy.Reset();
             SelectedWorldTower=InventorySlots[Index];
-            if(bTouchMode)
-            {
-                InventoryOpen=false;
-                ResetPlan();
-            }
+            InventoryOpen=false;
+            if(bTouchMode) ResetPlan();
             ViewedRecipe=INDEX_NONE; UpgradeBranch=0;
             bSteer=bTargeting=bRelocating=SwapOpen=MineOpen=bBuilding=bRemove=false;
         }
@@ -751,7 +749,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         if(!bTouchMode && SelectedWorldTower.IsValid()) Keeper->LookAtPoint(SelectedWorldTower->GetActorLocation());
         return;
     }
-    const bool Reward=bTouchMode && SelectedWorldTower.IsValid() && (Key==6 || Key==7 || Key==8 || Key==9 || Key==17);
+    const bool Reward=SelectedWorldTower.IsValid() && (Key==6 || Key==7 || Key==8 || Key==9 || Key==17);
     auto BeforeTower=SelectedWorldTower;
     const FString OldId=Reward?BeforeTower->GetTowerId():FString();
     const bool WasChoosing=Reward && Rules->InBuildPhase();
@@ -860,10 +858,12 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
         {
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Tap"));
             Orders.AddUnique(Site);
+            TapAt=GetWorld()->GetTimeSeconds();TapWorld=Site;
         }
         return;
     }
     SelectedEnemy.Reset();
+    RecipePage=0;
     PickDefense(Mouse);
     if(!SelectedWorldTower.IsValid() && !SelectedRock.IsValid())
     {
