@@ -1,0 +1,221 @@
+#include "SeedSporeAudioSubsystem.h"
+
+#include "Components/AudioComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
+#include "Sound/SoundWave.h"
+#include "Engine/World.h"
+
+namespace
+{
+    struct FAudioCueAsset
+    {
+        FName Name;
+        const TCHAR* ObjectPath;
+    };
+
+    const FAudioCueAsset AudioCueAssets[] =
+    {
+        {TEXT("Music"), TEXT("/Game/Audio/Music/BrambleWaltz.BrambleWaltz")},
+        {TEXT("Ambience"), TEXT("/Game/Audio/Ambience/AMB_Forest_Spores.AMB_Forest_Spores")},
+        {TEXT("BuildSeed"), TEXT("/Game/Audio/SFX/SFX_Build_Seed.SFX_Build_Seed")},
+        {TEXT("BuildSpore"), TEXT("/Game/Audio/SFX/SFX_Build_Spore.SFX_Build_Spore")},
+        {TEXT("SeedMerge"), TEXT("/Game/Audio/SFX/SFX_Merge_Seeds.SFX_Merge_Seeds")},
+        {TEXT("SeedAttack"), TEXT("/Game/Audio/SFX/SFX_Attack_Seed_Projectile.SFX_Attack_Seed_Projectile")},
+        {TEXT("SporeAttack"), TEXT("/Game/Audio/SFX/SFX_Attack_Spore_Pulse.SFX_Attack_Spore_Pulse")},
+        {TEXT("HitLight"), TEXT("/Game/Audio/SFX/SFX_Hit_Organic.SFX_Hit_Organic")},
+        {TEXT("HitHeavy"), TEXT("/Game/Audio/SFX/SFX_Hit_Heavy.SFX_Hit_Heavy")},
+        {TEXT("WaveStart"), TEXT("/Game/Audio/SFX/SFX_Wave_Start.SFX_Wave_Start")},
+        {TEXT("CreepLeak"), TEXT("/Game/Audio/SFX/SFX_Creep_Leak.SFX_Creep_Leak")}
+    };
+}
+
+void USeedSporeAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+    Super::OnWorldBeginPlay(InWorld);
+
+    if (InWorld.WorldType != EWorldType::Game && InWorld.WorldType != EWorldType::PIE)
+    {
+        return;
+    }
+
+    LoadSounds();
+    const TCHAR* Styles[]={
+#define BOTANICAL_STYLE(Name) TEXT(#Name),
+#define BOTANICAL_CAST(Key,Name,Head,Part,Index)
+#include "SeedSporeAttackCast.inl"
+#undef BOTANICAL_STYLE
+#undef BOTANICAL_CAST
+        TEXT("FadeBug"),TEXT("FadeGrub"),TEXT("FadeWing")
+    };
+    for(auto* Style:Styles)
+    {
+        const bool Defeat=FString(Style).StartsWith(TEXT("Fade"));
+        for(int32 I=0;I<(Defeat?2:4);++I)
+        {
+            const FString Key=FString::Printf(TEXT("%s%s%d"),Style,I>1?TEXT("Hit"):TEXT("Cast"),I%2);
+            const FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/BotanicalFX/SFX_%s.SFX_%s"),*Key,*Key);
+            if(auto* Sound=LoadObject<USoundWave>(nullptr,*Path)) Sounds.Add(FName(*Key),Sound);
+            else UE_LOG(LogTemp,Error,TEXT("Missing botanical cue %s"),*Key);
+        }
+    }
+    for(auto Key:{TEXT("Choose"),TEXT("Clear"),TEXT("Tap"),TEXT("Step"),TEXT("Ready")})
+    {
+        auto Path=FString::Printf(TEXT("/Game/Art/Gameplay/Edging/SFX_Garden%s.SFX_Garden%s"),Key,Key);
+        if(auto* Wave=LoadObject<USoundBase>(nullptr,*Path)) Sounds.Add(FName(Key),Wave);
+    }
+
+    if(auto* Theme=Cast<USoundWave>(Sounds.FindRef(TEXT("Music")).Get()))
+    {
+        Theme->bLooping=true;
+        UGameplayStatics::SpawnSound2D(&InWorld,Theme,.49f,1.f,0.f,nullptr,false,true);
+    }
+    if (const TObjectPtr<USoundBase>* Ambience = Sounds.Find(TEXT("Ambience")))
+    {
+        if(auto* Loop=Cast<USoundWave>(Ambience->Get())) Loop->bLooping=true;
+        AmbienceComponent = UGameplayStatics::SpawnSound2D(
+            &InWorld,
+            Ambience->Get(),
+            3.6f,
+            1.0f,
+            0.0f,
+            nullptr,
+            false,
+            false);
+    }
+}
+
+void USeedSporeAudioSubsystem::LoadSounds()
+{
+    for (const FAudioCueAsset& Cue : AudioCueAssets)
+    {
+        USoundBase* Sound = LoadObject<USoundBase>(nullptr, Cue.ObjectPath);
+        if (Sound == nullptr)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("Audio cue asset is missing: %s"), Cue.ObjectPath);
+            continue;
+        }
+
+        Sounds.Add(Cue.Name, Sound);
+    }
+}
+
+void USeedSporeAudioSubsystem::Play2D(FName CueName)
+{
+    const TObjectPtr<USoundBase>* Sound = Sounds.Find(CueName);
+    if (Sound == nullptr)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Cannot play missing 2D audio cue: %s"), *CueName.ToString());
+        return;
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        UGameplayStatics::PlaySound2D(World, Sound->Get(),.95f,FMath::FRandRange(.97f,1.03f));
+    }
+}
+
+void USeedSporeAudioSubsystem::PlayAtLocation(FName CueName, const FVector& Location)
+{
+    const TObjectPtr<USoundBase>* Sound = Sounds.Find(CueName);
+    if (Sound == nullptr)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Cannot play missing spatial audio cue: %s"), *CueName.ToString());
+        return;
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        const double Now=World->GetTimeSeconds();
+        const bool Leak=CueName==TEXT("CreepLeak");
+        if(!Leak && NextCue.FindRef(CueName)>Now) return;
+        NextCue.Add(CueName,Now+.13);
+        UGameplayStatics::PlaySoundAtLocation(World, Sound->Get(), Location,Leak?1.15f:.28f,FMath::FRandRange(.91f,1.1f));
+    }
+}
+
+bool USeedSporeAudioSubsystem::HasBotanicalSounds(FName Style) const
+{
+    for(const TCHAR* Part:{TEXT("Cast0"),TEXT("Cast1"),TEXT("Hit0"),TEXT("Hit1")})
+        if(!Sounds.Contains(FName(*(Style.ToString()+Part))))return false;
+    return true;
+}
+
+void USeedSporeAudioSubsystem::BotanicalSound(FName Style, FVector Location, bool Impact, float Pitch, bool Defeat)
+{
+    UWorld* World=GetWorld();
+    if(!World)return;
+    const double Now=World->GetTimeSeconds();
+    double& Budget=Defeat?NextDefeat:Impact?NextImpact:NextCast;
+    if(Now<Budget)return;
+    const FString Part=Style.ToString()+(Impact?TEXT("Hit"):TEXT("Cast"));
+    const FName Bank(*Part);
+    if(NextCue.FindRef(Bank)>Now)return;
+    const int32 Take=Alternates.FindOrAdd(Bank)++%2;
+    auto* Clip=Sounds.Find(FName(*(Part+FString::FromInt(Take))));
+    if(!Clip || !Clip->Get())return;
+    // A whole pack disappearing gets a single soft punctuation.
+    const bool Bed=Style==TEXT("Puff") || Style==TEXT("Ring");
+    const float Weight=Bed?.49f:Style==TEXT("Dew")?.63f:Style==TEXT("Silver")?.71f:1.f;
+    Budget=Now+(Defeat?.42:Impact?.115:.075);
+    NextCue.Add(Bank,Now+(Defeat?.52:Bed?.46:.26));
+    const float Gain=Defeat?.115f:Weight*(Impact?.215f:.36f);
+    UGameplayStatics::PlaySoundAtLocation(World,Clip->Get(),Location,Gain,Pitch*FMath::FRandRange(.955f,1.045f));
+}
+
+void USeedSporeAudioSubsystem::PlayBuildSeed()
+{
+    Play2D(TEXT("BuildSeed"));
+}
+
+void USeedSporeAudioSubsystem::PlayBuildSpore()
+{
+    Play2D(TEXT("BuildSpore"));
+}
+
+void USeedSporeAudioSubsystem::PlaySeedMerge()
+{
+    Play2D(TEXT("SeedMerge"));
+}
+
+void USeedSporeAudioSubsystem::PlaySeedAttack(FVector Location)
+{
+    PlayAtLocation(TEXT("SeedAttack"), Location);
+}
+
+void USeedSporeAudioSubsystem::PlaySporeAttack(FVector Location)
+{
+    PlayAtLocation(TEXT("SporeAttack"), Location);
+}
+
+void USeedSporeAudioSubsystem::PlayHit(FVector Location, bool bHeavy)
+{
+    PlayAtLocation(bHeavy ? TEXT("HitHeavy") : TEXT("HitLight"), Location);
+}
+
+void USeedSporeAudioSubsystem::PlayWaveStart()
+{
+    Play2D(TEXT("WaveStart"));
+}
+
+void USeedSporeAudioSubsystem::PlayCreepLeak(FVector Location)
+{
+    PlayAtLocation(TEXT("CreepLeak"), Location);
+}
+
+void USeedSporeAudioSubsystem::GardenSound(FName Name)
+{
+    const bool Epic=Name==TEXT("EpicReveal"),Rare=Name==TEXT("RareReveal");
+    const bool Green=Name==TEXT("GreenReveal");
+    const bool Reveal=Name==TEXT("Reveal") || Green || Epic || Rare;
+    if(Epic || Rare)
+        if(auto* Accent=Sounds.Find(Epic?TEXT("Ready"):TEXT("Choose")))
+            UGameplayStatics::PlaySound2D(GetWorld(),Accent->Get(),Epic?.75f:.58f,Epic?1.18f:1.31f);
+    if(auto* Entry=Sounds.Find(Reveal?FName(TEXT("Tap")):Name))
+    {
+        auto* World=GetWorld();
+        if(!World || NextCue.FindRef(Name)>World->GetTimeSeconds()) return;
+        NextCue.Add(Name,World->GetTimeSeconds()+.1);
+        UGameplayStatics::PlaySound2D(World,Entry->Get(),Reveal?.43f:Name==TEXT("Step")?.39f:.62f,Reveal?(Epic?1.95f:Rare?1.67f:Green?1.5f:1.24f):FMath::FRandRange(.95f,1.04f));
+    }
+}

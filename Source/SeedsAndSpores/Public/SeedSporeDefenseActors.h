@@ -1,0 +1,237 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "SeedSporeDefenseActors.generated.h"
+
+class UStaticMeshComponent;
+class USeedSporeDataSubsystem;
+class FJsonObject;
+class ASeedSporeTower;
+
+UCLASS()
+class SEEDSANDSPORES_API ASeedSporeCreep : public AActor
+{
+    GENERATED_BODY()
+
+public:
+    ASeedSporeCreep();
+
+    void InitializeCreep(const FJsonObject& UnitData, const TArray<FVector>& InRoute);
+    void ReceiveHit(float Damage,ASeedSporeTower* Source=nullptr);
+    bool Stunned() const {return Slows.Contains(0.f);}
+    bool Poisoned() const {return !Poisons.IsEmpty() || VenomLeft>0;}
+    bool Chilled() const {return SpeedFactor<.999f;}
+    bool Scorched() const {return FlameLeft>0;}
+    bool Exposed() const {return GetArmor()<Armor;}
+    bool CanHold() const {return !Stunned() && Acquisition>=251.f;}
+    void Slow(float Factor, float Duration);
+    float GetHealthFraction() const { return FMath::Clamp(Health / MaxHealth, 0.f, 1.f); }
+    bool IsFlying() const { return bFlying; }
+
+    bool IsAlive() const { return bAlive; }
+    float GetCurrentHealth() const { return Health; }
+    int32 GetGoldReward() const { return GoldReward; }
+    int32 GetLeakPoints() const { return LeakPoints; }
+    float GetArmor() const { return Armor - AuraPenalty - HitPenalty - HoldPenalty; }
+    void ApplyPoison(ASeedSporeTower* Source, float Rate, float Seconds, bool Stack);
+    void ReduceArmor(float Amount, float Seconds, bool Hold);
+    const FString& GetArmorType() const { return ArmorType; }
+    const FString& GetTargetedAs() const { return TargetedAs; }
+
+protected:
+    virtual void Tick(float DeltaSeconds) override;
+
+private:
+    void Die(bool bLeaked);
+
+    UPROPERTY(VisibleAnywhere)
+    TObjectPtr<UStaticMeshComponent> MeshComponent;
+
+    TArray<FVector> Route;
+    int32 NextWaypoint = 1;
+    int32 NextCheckpoint = 1;
+    void AdvanceCombat(float DeltaSeconds);
+    float Health = 1.0f;
+    float MaxHealth = 1.0f;
+    float SpeedFactor = 1.f;
+    friend class ASeedSporeDefenseGameMode;
+    struct FPoison { TWeakObjectPtr<ASeedSporeTower> Source; float Rate, Left; };
+    TArray<FPoison> Poisons;
+    TMap<float,float> Slows;
+    float AuraPenalty=0, HitPenalty=0, HitLeft=0, HoldPenalty=0, HoldLeft=0;
+    void UpdateEffects(float DeltaSeconds);
+    friend class ASeedSporeTower;
+    FString UnitCode;
+    float Acquisition=500;
+    TWeakObjectPtr<ASeedSporeTower> VenomOwner, FlameOwner;
+    float VenomLeft=0, VenomTick=0, VenomPower=0, VenomInterval=2;
+    float FlameLeft=0, FlamePower=0, FlameRadius=0;
+    int FlameCount=0;
+    bool bFlying = false;
+    int32 PestKind=0;
+    float MoveSpeed = 200.0f;
+    float Armor = 0.0f;
+    int32 GoldReward = 0;
+    int32 LeakPoints = 1;
+    FString ArmorType = TEXT("normal");
+    FString TargetedAs = TEXT("ground");
+    bool bAlive = true;
+};
+
+UCLASS()
+class SEEDSANDSPORES_API ASeedSporeTower : public AActor
+{
+    GENERATED_BODY()
+
+public:
+    ASeedSporeTower();
+
+    void InitializeTower(
+        const FString& InTowerId,
+        const FString& InDisplayName,
+        const FString& InScientificName,
+        const FString& InMeshAssetName,
+        float InDamage,
+        int32 InDamageDice,
+        int32 InDamageSides,
+        bool bInAttackEnabled,
+        float InCooldown,
+        float InRange,
+        const FString& InAttackType,
+        const FString& InTargets);
+    void ConfigureAbilities(const USeedSporeDataSubsystem& Data, const FJsonObject& Record);
+    const FString& GetScientificName() const { return BotanicalScientificName; }
+    bool FocusEnemy(ASeedSporeCreep* Enemy);
+    ASeedSporeCreep* FocusedEnemy() const {return FocusTarget.Get();}
+    float GetRange() const { return Range; }
+    float GetBeamTime() const { return BeamTime; }
+    const FVector& GetLastImpact() const { return LastImpact; }
+    void InheritKills(int32 Count){ Kills+=Count; }
+    int32 GetKills() const { return Kills; }
+    int32 BloomLevel() const {return BloomStage;}
+    bool IsSpore() const {return bSpore;}
+    bool IsHybrid() const {return bHybrid;}
+    float CrownWidth() const {return VisualWidth;}
+    float CrownHeight() const {return VisualHeight;}
+    int32 GrowthTier() const {return Tier;}
+    FLinearColor PollenColor() const {return Pollen;}
+    float ShootHeight() const {return MuzzleHeight;}
+    float BloomRemaining() const {return BloomTime;}
+    UStaticMeshComponent* GetKernel() const {return Kernel.Get();}
+    const FString& GetTowerId() const { return TowerId; }
+    const FString& GetBotanicalDisplayName() const { return BotanicalDisplayName; }
+
+protected:
+    virtual void Tick(float DeltaSeconds) override;
+
+private:
+    UPROPERTY(VisibleAnywhere)
+    TObjectPtr<UStaticMeshComponent> MeshComponent;
+
+    UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Botanical Identity", meta = (AllowPrivateAccess = "true"))
+    FString BotanicalDisplayName;
+
+    UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Botanical Identity", meta = (AllowPrivateAccess = "true"))
+    FString BotanicalScientificName;
+
+    FString TowerId;
+    TWeakObjectPtr<ASeedSporeCreep> FocusTarget;
+    float Damage = 1.0f;
+    int32 DamageDice = 0;
+    int32 DamageSides = 0;
+    bool bAttackEnabled = true;
+    float Cooldown = 1.0f;
+    float Range = 500.0f;
+    float TimeUntilAttack = 0.0f;
+    FString AttackType;
+    FString Targets;
+    struct FSeedImpact
+    {
+        TWeakObjectPtr<ASeedSporeCreep> Enemy;
+        float Delay;
+        float Power;
+        float Factor;
+        float Duration;
+        bool Primary;
+    };
+    TArray<FSeedImpact> Pending;
+    UPROPERTY(VisibleAnywhere)
+    TObjectPtr<UStaticMesh> AttackMesh;
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMesh> FragmentMesh;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UStaticMeshComponent>> AttackParts;
+    FName AttackStyle;
+    float AttackAge=1.f, VoicePitch=1.f;
+    int32 Pattern=0;
+    void SetBotanicalAttack(const FString& Family);
+    void AnimateBotanicalAttack(float Delta);
+public:
+    void BeginBotanicalAttack(FVector Contact);
+    FName BotanicalStyle() const {return AttackStyle;}
+    bool HasAttackArt() const {return AttackMesh!=nullptr && FragmentMesh!=nullptr;}
+private:
+    UPROPERTY(VisibleAnywhere)
+    TObjectPtr<UStaticMeshComponent> Kernel;
+    FVector KernelScale=FVector::OneVector;
+    float MuzzleHeight=108;
+    int32 Tier=0, BloomStage=0;
+    float VisualWidth=115, VisualHeight=140;
+    float SwayRate=1, SwayDegrees=1, Bounce=0;
+    FLinearColor Pollen=FLinearColor::White;
+    bool bHybrid=false, bSpore=false;
+    FVector AimDirection=FVector::ForwardVector;
+    FVector RestScale=FVector::OneVector;
+    float BloomTime=0;
+    float BeamTime = 0.f;
+    FVector LastImpact = FVector::ZeroVector;
+    int32 Kills = 0;
+    float SlowFactor = 1.f;
+    float SlowSeconds = 0.f;
+    struct FCritical { float Chance, Scale; };
+    TArray<FCritical> Criticals;
+    float Splash = 0.f;
+    float BurnPerSecond = 0.f;
+    float BurnRange = 0.f;
+    float PulseTimer = 0.f;
+    void AdvanceCombat(float DeltaSeconds);
+    friend class ASeedSporeCreep;
+    friend class ASeedSporeDefenseGameMode;
+    struct FGardenAura { float Radius, Damage, Speed, Armor, Slow; FString Filter; };
+    TArray<FGardenAura> Auras;
+    float PoisonRate=0, ArmorPenalty=0, ArmorSeconds=0;
+    bool bStackPoison=false;
+    float HalfSplash=0, QuarterSplash=0;
+    FString SplashTargets;
+    int32 MaxTargets = 1;
+    float ExtraPower=0, ExtraRadius=0;
+    float SplashScale(float Distance, const FString& Target) const;
+    float Mana=0,MaxMana=0,ManaRegen=0,Haste=0;
+    void Trigger(ASeedSporeCreep* Target, int Roll);
+    void Cast(const FString& Id, ASeedSporeCreep* Target, int Level);
+    void SpellDamage(ASeedSporeCreep* Victim,float Power);
+    void Mark(const FString& Effect, FVector Point, FLinearColor Tint, float Radius=0);
+    void UpdateRank();
+    int LastRank=-1;
+    FString BurnId;
+public:
+    struct FStats
+    {
+        float Speed=0,Boost=0,Interval=0,Low=0,High=0;
+        FString Target,Type;
+    };
+    FStats CombatStats() const;
+    FString TraitText() const;
+    static FString Signature(const FString& Id);
+    double DamageDealt=0;
+    float ManaFraction() const {return MaxMana>0?Mana/MaxMana:-1.f;}
+    float Recharge() const {return FMath::Clamp(TimeUntilAttack/FMath::Max(.01f,LastInterval),0.f,1.f);}
+    float LastInterval=1;
+    FVector EffectCenter=FVector::ZeroVector;
+    FLinearColor EffectColor=FLinearColor::White;
+    TArray<FVector> Arcs;
+    FString EffectText;
+    float EffectAge=1, EffectRadius=0;
+    bool IsFiring() const {return bAttackEnabled;}
+};

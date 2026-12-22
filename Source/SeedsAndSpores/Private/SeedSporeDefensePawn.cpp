@@ -1,0 +1,178 @@
+#include "SeedSporeDefensePawn.h"
+
+#include "Camera/CameraComponent.h"
+#include "Camera/CameraActor.h"
+#include "GameFramework/PlayerController.h"
+#include "Components/SceneComponent.h"
+#include "SeedSporeBoard.h"
+#include "SeedSporeDefenseGameMode.h"
+#include "Engine/World.h"
+#include "SeedSporeAudioSubsystem.h"
+#include "UObject/ConstructorHelpers.h"
+
+ASeedSporeDefensePawn::ASeedSporeDefensePawn()
+{
+    SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
+    SetRootComponent(SceneRoot);
+
+    // Separate the gardener and the view so walking does not drag the cursor.
+    Keeper = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GardenKeeper"));
+    Keeper->SetupAttachment(SceneRoot);
+    Keeper->SetMobility(EComponentMobility::Movable);
+    Keeper->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Bud(TEXT("/Game/Art/Gameplay/Trails/SM_RangerCoat.SM_RangerCoat"));
+    if (Bud.Succeeded())
+    {
+        Keeper->SetStaticMesh(Bud.Object);
+        SeedSporeBoard::Fit(Keeper, SeedSporeBoard::BuilderWidth);
+    }
+
+    auto Limb=[this](const TCHAR* Name,const TCHAR* Model,FVector Pivot)
+    {
+        auto* Piece=CreateDefaultSubobject<UStaticMeshComponent>(Name);
+        Piece->SetupAttachment(Keeper);
+        Piece->SetRelativeLocation(Pivot);
+        Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        const FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/Trails/SM_Ranger%s.SM_Ranger%s"),Model,Model);
+        Piece->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+        Limbs.Add(Piece);
+    };
+    Limb(TEXT("BootL"),TEXT("Boot"),FVector(0,-16,39));
+    Limb(TEXT("BootR"),TEXT("Boot"),FVector(0,16,39));
+    Limb(TEXT("Sleeve"),TEXT("Sleeve"),FVector(0,-32,74));
+    Limb(TEXT("Spade"),TEXT("Spade"),FVector(0,32,74));
+
+    CameraComponent = CreateDefaultSubobject<UCameraComponent>(TEXT("TopDownCamera"));
+    CameraComponent->SetupAttachment(SceneRoot);
+    const FRotator View(-51.0, -90.0, 0.0);
+    CameraComponent->SetRelativeLocationAndRotation(-View.Vector() * 10000.0, View);
+    CameraComponent->SetProjectionMode(ECameraProjectionMode::Orthographic);
+    CameraComponent->SetOrthoWidth(1450.0f);
+    CameraComponent->SetAbsolute(true,true,false);
+    CameraComponent->bConstrainAspectRatio = false;
+
+    // SeedSporeArena's Board Sun is a 30,000 lux directional light.
+    FPostProcessSettings& Exposure = CameraComponent->PostProcessSettings;
+    Exposure.bOverride_AutoExposureMethod = true;
+    Exposure.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+    Exposure.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+    Exposure.AutoExposureApplyPhysicalCameraExposure = false;
+    Exposure.bOverride_AutoExposureBias = true;
+    Exposure.AutoExposureBias = -12.64f;
+    Exposure.bOverride_VignetteIntensity=true;
+    Exposure.VignetteIntensity=.38f;
+    Exposure.bOverride_MotionBlurAmount=true;
+    Exposure.MotionBlurAmount=0;
+    CameraComponent->PostProcessBlendWeight = 1.0f;
+}
+
+void ASeedSporeDefensePawn::UseMapCamera(APlayerController* PC)
+{
+    if(!MapCamera.IsValid()) MapCamera=GetWorld()->SpawnActor<ACameraActor>();
+    if(!MapCamera.IsValid()) return;
+    auto* Lens=MapCamera->GetCameraComponent();
+    Lens->SetProjectionMode(ECameraProjectionMode::Orthographic);
+    Lens->bConstrainAspectRatio=false;
+    Lens->PostProcessSettings=CameraComponent->PostProcessSettings;
+    Lens->PostProcessBlendWeight=1;
+    LookAtPoint(Focus);
+    PC->SetViewTarget(MapCamera.Get());
+}
+
+void ASeedSporeDefensePawn::FocusRoute(const TArray<FVector>& Route)
+{
+    if (Route.IsEmpty())
+    {
+        return;
+    }
+    FVector Center = Route.Num()>2 ? FMath::Lerp(Route[1],Route[2],.17) : Route[0];
+    Center.Z = SeedSporeBoard::SoilZ;
+    Center.X += 172;
+    Keeper->SetRelativeRotation(FRotator(0,68,0));
+    bWalking = false;
+    SetActorLocationAndRotation(Center, FRotator::ZeroRotator);
+    CameraComponent->SetOrthoWidth(1450.0f);
+    LookAtPoint(Center-FVector(125,0,0));
+}
+
+void ASeedSporeDefensePawn::MoveTo(const FVector& Destination)
+{
+    Goal = Destination.GetClampedToMaxSize2D(SeedSporeBoard::PlayRadius);
+    if(auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())
+        Goal=Mode->GardenBounds.ExpandBy(-82).GetClosestPointTo(Goal);
+    Goal.Z = GetActorLocation().Z;
+    bWalking = true;
+}
+
+void ASeedSporeDefensePawn::FacePlant(const FVector& Site)
+{
+    Keeper->SetRelativeRotation(FRotator(0,(Site-GetActorLocation()).Rotation().Yaw,0));
+}
+
+void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
+{
+    const FVector Here = GetActorLocation();
+    const double Step = 522.0 * DeltaSeconds;
+    FVector Next=Here;
+    if(bWalking)
+    {
+        const FVector Offset=Goal-Here;
+        Next+=Offset.GetClampedToMaxSize2D(Step);
+        bWalking=Offset.SizeSquared2D()>Step*Step;
+        if(Offset.Size2D()>3)
+            Keeper->SetRelativeRotation(FRotator(0,Offset.Rotation().Yaw,0));
+    }
+    const float Travel=FVector::Dist2D(Here,Next);
+    WalkBlend=FMath::FInterpTo(WalkBlend,Travel>0.01f?1.f:0.f,DeltaSeconds,19.f);
+    const float OldGait=Gait;
+    Gait=FMath::Fmod(Gait+Travel*PI/88.f,2*PI);
+    if(FMath::Sin(OldGait)*FMath::Sin(Gait)<0)
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Step"));
+    Dig=FMath::Max(0.f,Dig-DeltaSeconds);
+    const float Stride=WalkBlend*FMath::Cos(Gait), Lift=WalkBlend*FMath::Sin(Gait);
+    const float Scoop=FMath::Sin(Dig/.38f*PI);
+    for(int I=0;I<2;++I)
+    {
+        const float Side=I?1.f:-1.f;
+        Limbs[I]->SetRelativeLocation(FVector(0,16*Side,39+FMath::Max(0.f,-Side*Lift)*13-4*FMath::Abs(Stride)));
+        Limbs[I]->SetRelativeRotation(FRotator(Side*Stride*40,0,0));
+        Limbs[I+2]->SetRelativeRotation(FRotator(-Side*Stride*(I?18:34)+(I?Scoop*39:0),0,Side*4));
+    }
+    Keeper->SetRelativeLocation(FVector(0,3*Stride,4*FMath::Abs(Lift)));
+    auto Facing=Keeper->GetRelativeRotation();
+    Facing.Roll=Stride*4;
+    Facing.Pitch=-Scoop*19-WalkBlend*5;
+    Keeper->SetRelativeRotation(Facing);
+    SetActorLocation(Next);
+}
+
+void ASeedSporeDefensePawn::PanCamera(FVector Direction, float DeltaSeconds)
+{
+    if(!Direction.IsNearlyZero())
+        LookAtPoint(Focus+Direction.GetClampedToMaxSize2D(1.)*GetViewWidth()*.95*FMath::Min(DeltaSeconds,.06f));
+}
+
+void ASeedSporeDefensePawn::LookAtPoint(FVector P)
+{
+    Focus=P.GetClampedToMaxSize2D(SeedSporeBoard::PlayRadius);
+    if(auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())
+        Focus=Mode->GardenBounds.GetClosestPointTo(Focus);
+    Focus.Z=SeedSporeBoard::SoilZ;
+    CameraComponent->SetWorldLocation(Focus+FVector(0,GetViewWidth()*.042,0)-CameraComponent->GetForwardVector()*10000);
+    if(MapCamera.IsValid())
+    {
+        MapCamera->SetActorLocationAndRotation(CameraComponent->GetComponentLocation(),CameraComponent->GetComponentRotation());
+        MapCamera->GetCameraComponent()->SetOrthoWidth(GetViewWidth());
+    }
+}
+
+float ASeedSporeDefensePawn::GetViewWidth() const
+{
+    return CameraComponent->OrthoWidth;
+}
+
+void ASeedSporeDefensePawn::Zoom(float Factor)
+{
+    CameraComponent->SetOrthoWidth(FMath::Clamp(CameraComponent->OrthoWidth * Factor, 1050.0f, 2075.0f));
+    LookAtPoint(Focus);
+}

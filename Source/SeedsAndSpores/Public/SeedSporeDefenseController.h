@@ -1,0 +1,147 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/PlayerController.h"
+#include "SeedSporeDefenseController.generated.h"
+
+class AStaticMeshActor;
+class ASeedSporeTower;
+class ASeedSporeDefensePawn;
+
+UCLASS()
+class SEEDSANDSPORES_API ASeedSporeDefenseController : public APlayerController
+{
+    GENERATED_BODY()
+
+public:
+    ASeedSporeDefenseController();
+
+    virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    virtual void SetupInputComponent() override;
+    using APlayerController::InputTouch;
+    virtual bool InputTouch(FTouchId Id,ETouchType::Type Type,const FVector2D& At,float Force,uint64 Stamp) override;
+    bool MineOpen=false;
+    bool SwapOpen=false;
+    ASeedSporeTower* GetSelectedWorldTower() const { return SelectedWorldTower.Get(); }
+
+    bool IsRemoving() const {return bRemove;}
+    bool IsBuilding() const {return bBuilding;}
+    const TArray<FVector>& GetOrders() const {return Orders;}
+    bool HasPreview() const { return bHasPreview; }
+    const FVector& GetPreviewLocation() const { return PreviewLocation; }
+    const FString& GetPreviewProblem() const { return PreviewProblem; }
+    int32 GetUpgradeBranch() const { return UpgradeBranch; }
+
+private:
+    bool bTouchMode=false;
+    FVector PlantStand=FVector::ZeroVector;
+    float PlantTime=0;
+    double SproutAt=-10;
+    double TapAt=-10;
+    FVector TapWorld=FVector::ZeroVector;
+    double FlourishAt=-10;
+    FVector FlourishWorld=FVector::ZeroVector;
+    FVector SproutSite=FVector::ZeroVector;
+    bool ShopOpen=false;
+    bool ShopSuccess=false;
+    FString ShopNote;
+    double ShopNoteUntil=0;
+    FVector BadSite=FVector::ZeroVector;
+    FString SiteError;
+    double SiteErrorUntil=0;
+    int32 FlashCommand=0;
+    double FlashUntil=0;
+    TWeakObjectPtr<AStaticMeshActor> RockOrder;
+    void OrderRock(FVector Site);
+    TArray<FVector> MergeOrigins;
+    int32 RecipePage=0;
+    void MarkSite(FVector Site);
+    void ResetPlan();
+    TWeakObjectPtr<ASeedSporeTower> TouchDetails;
+    TArray<FString> IngredientLabels;
+    TWeakObjectPtr<ASeedSporeTower> HintTower;
+    FString TouchHint;
+    double TouchHintUntil=0;
+    bool bContact[2]={false,false};
+    FVector2D Fingers[2]={FVector2D::ZeroVector,FVector2D::ZeroVector};
+    FVector2D TouchStart=FVector2D::ZeroVector;
+    bool bGesture=false;
+    int32 TouchCommand=0;
+    void TouchStartAt(ETouchIndex::Type Finger,FVector Position);
+    void TouchSlide(ETouchIndex::Type Finger,FVector Position);
+    void TouchEndAt(ETouchIndex::Type Finger,FVector Position);
+    void TouchCancel();
+    bool PointerAt(FVector2D& Position) const;
+    bool ScreenGround(FVector2D Screen,FVector& Point) const;
+    bool GetCursorGround(FVector& Point) const;
+    void ZoomIn();
+    void ZoomOut();
+    void CenterLane();
+    void CenterOnKeeper();
+    void RestartRun();
+    void BuildHere();
+    void CycleUpgradeBranch();
+    void ApplyUpgrade(int32 Choice);
+
+    void SelectFirstTowerSlot();
+    void SelectSecondTowerSlot();
+    void CycleTowerSelection();
+    void SelectTowerSlot(int32 Slot);
+    void PlaceSelectedTower();
+    void SelectTowerUnderCursor();
+    void RollTower();
+    void ThirdPlant(){SelectTowerSlot(2);}
+    void FourthPlant(){SelectTowerSlot(3);}
+    void FifthPlant(){SelectTowerSlot(4);}
+    void UpgradeQuality();
+    void UpgradeExtraChance();
+    void MergePair();
+    void MergeFour();
+    void UpgradeSelectedTower();
+    void UpgradeSelectedTowerSecondPath();
+    void CraftSelectedRecipe();
+    void CycleRecipeForward();
+    void CycleRecipeBackward();
+    void CycleMode();
+    void CycleDifficulty();
+    void CycleRoute();
+    void StartNextWave();
+
+    UPROPERTY(Transient)
+    TObjectPtr<AStaticMeshActor> PlacementMarker;
+
+    TWeakObjectPtr<ASeedSporeTower> SelectedWorldTower;
+    TWeakObjectPtr<AStaticMeshActor> SelectedRock;
+    bool bTargeting=false, bRelocating=false;
+    TWeakObjectPtr<class ASeedSporeCreep> SelectedEnemy;
+    ASeedSporeCreep* EnemyAt(FVector2D Mouse) const;
+    bool InventoryOpen=false;
+    int32 InventoryPage=0, GoalPage=0;
+    static constexpr float PlantDuration=.25f;
+    TArray<TWeakObjectPtr<ASeedSporeTower>> InventorySlots;
+    void ToggleInventory();
+    int32 ViewedRecipe=INDEX_NONE;
+    bool OrderAttack();
+    void PickDefense(FVector2D Mouse);
+    FString Feedback;
+    double FeedbackUntil=0;
+    TWeakObjectPtr<ASeedSporeDefensePawn> FocusedPawn;
+    int32 FocusedRoute = INDEX_NONE;
+    int32 UpgradeBranch = 0;
+    void ClickCommand(int32 Key,FVector2D Mouse);
+    void CancelOrders();
+    TArray<FVector> Orders;
+    FVector2D CheckAnchor=FVector2D::ZeroVector;
+    int32 CaptureStage=0;
+    float CaptureTime=0;
+    friend class ASeedSporeDefenseHUD;
+    void CheckGarden(float DeltaSeconds);
+    bool bBuilding=false;
+    bool bSteer=false;
+    bool bRemove=false;
+    bool bHasPreview = false;
+    FVector PreviewLocation = FVector::ZeroVector;
+    FString PreviewProblem;
+
+};

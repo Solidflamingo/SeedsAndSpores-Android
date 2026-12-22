@@ -1,0 +1,773 @@
+#include "SeedSporeDefenseActors.h"
+#include "SeedSporeGrades.h"
+
+#include "Components/StaticMeshComponent.h"
+#include "Dom/JsonObject.h"
+#include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
+#include "SeedSporeBoard.h"
+#include "SeedSporeDataSubsystem.h"
+#include "Dom/JsonValue.h"
+#include "SeedSporeAudioSubsystem.h"
+#include "SeedSporeDefenseGameMode.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+    bool TargetListsOverlap(const FString& TargetList, const FString& OtherList)
+    {
+        // "enemies" describes allegiance, not movement. In "ground,enemies"
+        // it must not accidentally turn a ground-only attack into anti-air.
+        const bool bAir = TargetList.Contains(TEXT("air"));
+        const bool bGround = TargetList.Contains(TEXT("ground"));
+        return (bAir && OtherList.Contains(TEXT("air"))) ||
+            (bGround && OtherList.Contains(TEXT("ground"))) ||
+            (!bAir && !bGround && (TargetList.IsEmpty() || TargetList.Contains(TEXT("enemies"))));
+    }
+
+    float Field(const FJsonObject& Record, const TCHAR* Key, float Fallback)
+    {
+        double Number = 0.0;
+        return Record.TryGetNumberField(Key, Number) ? static_cast<float>(Number) : Fallback;
+    }
+}
+
+ASeedSporeCreep::ASeedSporeCreep()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    MeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlaceholderMesh"));
+    SetRootComponent(MeshComponent);
+
+    MeshComponent->SetMobility(EComponentMobility::Movable);
+    MeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> CreepMesh(TEXT("/Game/Art/Gameplay/SM_Enemy_Creep.SM_Enemy_Creep"));
+    if (CreepMesh.Succeeded())
+    {
+        MeshComponent->SetStaticMesh(CreepMesh.Object);
+    }
+    else
+    {
+        static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+        MeshComponent->SetStaticMesh(SphereMesh.Object);
+    }
+}
+
+void ASeedSporeCreep::InitializeCreep(const FJsonObject& UnitData, const TArray<FVector>& InRoute)
+{
+    Route = InRoute;
+    NextWaypoint = NextCheckpoint = 1;
+
+    UnitData.TryGetBoolField(TEXT("flies"), bFlying);
+    const FString Code=UnitData.GetStringField(TEXT("id"));
+    UnitCode=Code;
+    if(const auto* M=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())
+        if(const auto* D=M->GetReferenceData())
+            if(const auto* R=D->FindTowerRawOverride(Code)) Acquisition=Field(*R,TEXT("uacq"),500);
+    const int32 Kind=bFlying?1:(Code==TEXT("h00D")?0:((GetTypeHash(Code)%2)?0:2));
+    PestKind=Kind;
+    FString Model=FString::Printf(TEXT("/Game/Art/Gameplay/Sprouts/SM_Pest%d.SM_Pest%d"),Kind,Kind);
+    if(auto* Pest=LoadObject<UStaticMesh>(nullptr,*Model)) MeshComponent->SetStaticMesh(Pest);
+    SeedSporeBoard::Fit(MeshComponent,SeedSporeBoard::CreepWidth);
+    if (bFlying)
+    {
+        for (FVector& Point : Route)
+        {
+            Point.Z += 185.0;
+        }
+    }
+    if (Route.Num() >= 2)
+    {
+        SetActorLocationAndRotation(Route[0], (Route[1] - Route[0]).Rotation());
+    }
+
+    double Number = 0.0;
+    if (UnitData.TryGetNumberField(TEXT("base_hp"), Number))
+    {
+        Health = static_cast<float>(FMath::Max(1.0, Number));
+    }
+    if (UnitData.TryGetNumberField(TEXT("flat_hp_abilities_sum"), Number))
+    {
+        Health += static_cast<float>(FMath::Max(0.0, Number));
+    }
+    // The v7.9 damage tests score starting life minus remaining life. These
+    // totals already include bonuses absent from the raw unit HP fields.
+    // See war3map.j 11928 and 13019 through 13028. IDs are case sensitive.
+    if (Code.Equals(TEXT("h02S"), ESearchCase::CaseSensitive)) Health = 7500.f;
+    else if (Code.Equals(TEXT("h02T"), ESearchCase::CaseSensitive)) Health = 150000.f;
+    else if (Code.Equals(TEXT("H036"), ESearchCase::CaseSensitive)) Health = 1000000.f;
+    else if (Code.Equals(TEXT("H04B"), ESearchCase::CaseSensitive)) Health = 2000000.f;
+    MaxHealth = Health;
+    if (UnitData.TryGetNumberField(TEXT("speed"), Number))
+    {
+        MoveSpeed = static_cast<float>(FMath::Max(1.0, Number));
+    }
+    double MinimumSpeed = 0.0;
+    if (UnitData.TryGetNumberField(TEXT("min_speed"), MinimumSpeed))
+    {
+        MoveSpeed = FMath::Max(MoveSpeed, static_cast<float>(MinimumSpeed));
+    }
+    MoveSpeed = FMath::Min(MoveSpeed, Field(UnitData, TEXT("max_speed"), 522.f));
+    // Each missing override inherits independently. Heavy uses the map's
+    // "large" multiplier column. Difficulty bonuses are applied at damage time.
+    FString BaseId;
+    const bool Footman = UnitData.TryGetStringField(TEXT("base_id"), BaseId) &&
+        BaseId.Equals(TEXT("hfoo"), ESearchCase::CaseSensitive);
+    Armor = UnitData.HasTypedField<EJson::Number>(TEXT("armor"))
+        ? float(UnitData.GetNumberField(TEXT("armor"))) : (Footman ? 2.f : 0.f);
+    if (!UnitData.TryGetStringField(TEXT("armor_type"), ArmorType) || ArmorType.IsEmpty())
+        ArmorType = Footman ? TEXT("large") : TEXT("normal");
+    if (!UnitData.TryGetStringField(TEXT("targeted_as"), TargetedAs) || TargetedAs.IsEmpty())
+    {
+        TargetedAs = bFlying ? TEXT("air") : TEXT("ground");
+    }
+    if (UnitData.TryGetNumberField(TEXT("leak_points"), Number))
+    {
+        LeakPoints = FMath::Max(0, FMath::FloorToInt(Number));
+    }
+
+    double GoldBase = 0.0;
+    double GoldDice = 0.0;
+    double GoldSides = 0.0;
+    UnitData.TryGetNumberField(TEXT("gold_base"), GoldBase);
+    UnitData.TryGetNumberField(TEXT("gold_dice"), GoldDice);
+    UnitData.TryGetNumberField(TEXT("gold_sides"), GoldSides);
+    GoldReward = FMath::Max(0, FMath::FloorToInt(GoldBase));
+    const int32 DiceCount = FMath::Max(0, FMath::FloorToInt(GoldDice));
+    const int32 DiceSides = FMath::Max(0, FMath::FloorToInt(GoldSides));
+    for (int32 DiceIndex = 0; DiceIndex < DiceCount && DiceSides > 0; ++DiceIndex)
+    {
+        GoldReward += FMath::RandRange(1, DiceSides);
+    }
+}
+
+void ASeedSporeCreep::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    // Combat movement is stepped in lockstep with tower attacks by the game mode.
+}
+
+void ASeedSporeCreep::AdvanceCombat(float DeltaSeconds)
+{
+    if (!bAlive || !Route.IsValidIndex(NextWaypoint))
+    {
+        return;
+    }
+
+    const auto* Mode = GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+    if (!Mode || Mode->IsGameOver())
+    {
+        return;
+    }
+    UpdateEffects(DeltaSeconds);
+    if (!bAlive) return;
+    double DistanceToTravel = MoveSpeed * SpeedFactor * DeltaSeconds;
+    FVector CurrentLocation = GetActorLocation();
+    while (DistanceToTravel > 0.0f && Route.IsValidIndex(NextWaypoint))
+    {
+        const FVector Target = Route[NextWaypoint];
+        const FVector Offset = Target - CurrentLocation;
+        const double DistanceToTarget = Offset.Size2D();
+        if (DistanceToTarget <= DistanceToTravel)
+        {
+            CurrentLocation = Target;
+            DistanceToTravel -= DistanceToTarget;
+            const auto& Checks=Mode->GetActiveRoute();
+            if(Checks.IsValidIndex(NextCheckpoint) && SeedSporeBoard::Snap(Target)==SeedSporeBoard::Snap(Checks[NextCheckpoint]))
+                ++NextCheckpoint;
+            ++NextWaypoint;
+        }
+        else
+        {
+            CurrentLocation += Offset.GetSafeNormal2D() * DistanceToTravel;
+            DistanceToTravel = 0.0f;
+        }
+    }
+
+    const FVector Step = CurrentLocation - GetActorLocation();
+    if (!Step.IsNearlyZero())
+    {
+        auto Facing=Step.Rotation();
+        const float Clock=GetWorld()->GetTimeSeconds();
+        Facing.Roll=FMath::Sin(Clock*(bFlying?15.f:18.f))*6;
+        CurrentLocation.Z=Route[0].Z+(bFlying?FMath::Sin(Clock*6)*11:4*FMath::Abs(FMath::Sin(Clock*18)));
+        SetActorLocationAndRotation(CurrentLocation,Facing);
+    }
+    if (!Route.IsValidIndex(NextWaypoint))
+    {
+        Die(true);
+    }
+}
+
+void ASeedSporeCreep::Slow(float Factor, float Duration)
+{
+    if (Duration <= 0.f || Factor >= 1.f) return;
+    float& Left = Slows.FindOrAdd(FMath::Max(0.f, Factor));
+    Left = FMath::Max(Left,Duration);
+}
+
+void ASeedSporeCreep::ApplyPoison(ASeedSporeTower* Source,float Rate,float Seconds,bool Stack)
+{
+    if (Rate<=0 || Seconds<=0) return;
+    if (!Stack)
+    {
+        for(auto& P: Poisons)
+            if(P.Source.Get()==Source)
+            {
+                P.Rate=Rate;
+                P.Left=Seconds;
+                return;
+            }
+    }
+    Poisons.Add(FPoison{Source,Rate,Seconds});
+}
+
+void ASeedSporeCreep::ReduceArmor(float Amount,float Seconds,bool Hold)
+{
+    float& Remaining=Hold?HoldLeft:HitLeft;
+    float& Penalty=Hold?HoldPenalty:HitPenalty;
+    if(Amount>=Penalty){ Penalty=Amount; Remaining=Seconds; }
+}
+
+void ASeedSporeCreep::UpdateEffects(float DeltaSeconds)
+{
+    if(FlameLeft>0 && (FlameLeft-=DeltaSeconds)<=0) FlameCount=0;
+    if(VenomLeft>0)
+    {
+        VenomTick-=FMath::Min(DeltaSeconds,VenomLeft);
+        VenomLeft-=DeltaSeconds;
+        while(VenomTick<=0)
+        {
+            VenomTick+=VenomInterval;
+            if(auto* OwnerTower=VenomOwner.Get()) OwnerTower->SpellDamage(this,VenomPower);
+            if(!bAlive) return;
+        }
+    }
+    if ((HitLeft-=DeltaSeconds)<=0) HitPenalty=0;
+    if ((HoldLeft-=DeltaSeconds)<=0) HoldPenalty=0;
+    SpeedFactor=1.f;
+    for(auto It=Slows.CreateIterator();It;++It)
+    {
+        if((It.Value()-=DeltaSeconds)<=0) It.RemoveCurrent();
+        else SpeedFactor=FMath::Min(SpeedFactor,It.Key());
+    }
+    AuraPenalty=0;
+    for(TActorIterator<ASeedSporeTower> Tower(GetWorld());Tower;++Tower)
+    {
+        for(const auto& Aura:Tower->Auras)
+        {
+            if((Aura.Armor<=0 && Aura.Slow<=0) || !TargetListsOverlap(Aura.Filter,TargetedAs)) continue;
+            if(FVector::DistSquared2D(GetActorLocation(),Tower->GetActorLocation())>FMath::Square(Aura.Radius)) continue;
+            AuraPenalty=FMath::Max(AuraPenalty,Aura.Armor);
+            SpeedFactor=FMath::Min(SpeedFactor,1.f-Aura.Slow);
+        }
+    }
+    for(int i=Poisons.Num()-1;i>=0;--i)
+    {
+        auto& P=Poisons[i];
+        ReceiveHit(P.Rate*FMath::Min(P.Left,DeltaSeconds),P.Source.Get());
+        if(!bAlive) return;
+        if((P.Left-=DeltaSeconds)<=0) Poisons.RemoveAtSwap(i);
+    }
+}
+
+void ASeedSporeCreep::ReceiveHit(float Damage,ASeedSporeTower* Source)
+{
+    if (!bAlive || Damage <= 0.0f)
+    {
+        return;
+    }
+
+    const float Applied=FMath::Min(Damage,Health);
+    if(Source) Source->DamageDealt+=Applied;
+    if(auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>()) Mode->RoundDamage+=Applied;
+    Health -= Damage;
+    if (Health <= 0.0f)
+    {
+        if(Source) ++Source->Kills;
+        Die(false);
+    }
+}
+
+void ASeedSporeCreep::Die(bool bLeaked)
+{
+    if (!bAlive)
+    {
+        return;
+    }
+
+    bAlive = false;
+    if(!bLeaked && FlameLeft>0 && FlameOwner.IsValid())
+    {
+        auto* Caster=FlameOwner.Get();
+        const auto Here=GetActorLocation();
+        Caster->Mark(TEXT("Wildfire"),Here,FLinearColor(1,.27f,.07f),FlameRadius);
+        for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It)
+            if(It->IsAlive() && FVector::DistSquared2D(Here,It->GetActorLocation())<=FMath::Square(FlameRadius))
+                Caster->SpellDamage(*It,FlamePower);
+    }
+    if (ASeedSporeDefenseGameMode* GameMode = Cast<ASeedSporeDefenseGameMode>(UGameplayStatics::GetGameMode(this)))
+    {
+        if (bLeaked)
+        {
+            GameMode->NotifyCreepLeaked(this);
+        }
+        else
+        {
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
+            {
+                const FName Voice=PestKind==1?TEXT("FadeWing"):PestKind==2?TEXT("FadeGrub"):TEXT("FadeBug");
+                Audio->BotanicalSound(Voice,GetActorLocation(),false,.98f,true);
+            }
+            GameMode->NotifyCreepDefeated(this);
+        }
+    }
+    Destroy();
+}
+
+ASeedSporeTower::ASeedSporeTower()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    MeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlaceholderMesh"));
+    SetRootComponent(MeshComponent);
+
+    Kernel=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Kernel"));
+    Kernel->SetupAttachment(MeshComponent);
+    Kernel->SetAbsolute(false,true,true);
+    Kernel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Kernel->SetVisibility(false);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> TowerMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    if (TowerMesh.Succeeded())
+    {
+        MeshComponent->SetStaticMesh(TowerMesh.Object);
+    }
+
+    MeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    MeshComponent->SetMobility(EComponentMobility::Movable);
+}
+
+void ASeedSporeTower::InitializeTower(
+    const FString& InTowerId,
+    const FString& InDisplayName,
+    const FString& InScientificName,
+    const FString& InMeshAssetName,
+    float InDamage,
+    int32 InDamageDice,
+    int32 InDamageSides,
+    bool bInAttackEnabled,
+    float InCooldown,
+    float InRange,
+    const FString& InAttackType,
+    const FString& InTargets)
+{
+    TowerId = InTowerId;
+    BotanicalDisplayName = InDisplayName;
+    BotanicalScientificName = InScientificName;
+    TimeUntilAttack = 0.f;
+    BeamTime = 0.f;
+    Pending.Reset();
+#if WITH_EDITOR
+    SetActorLabel(InDisplayName);
+#endif
+    Damage = FMath::Max(0.0f, InDamage);
+    DamageDice = FMath::Max(0, InDamageDice);
+    DamageSides = FMath::Max(0, InDamageSides);
+    bAttackEnabled = bInAttackEnabled;
+    Cooldown = FMath::Max(0.05f, InCooldown);
+    Range = FMath::Max(0.0f, InRange);
+    AttackType = InAttackType;
+    Targets = InTargets;
+
+    // IDs stay intact even when several species share the same display name.
+    const FString Asset=FString::Printf(TEXT("/Game/Art/Gameplay/Nursery/SM_Crown%s.SM_Crown%s"),*TowerId,*TowerId);
+    auto* Botanical=LoadObject<UStaticMesh>(nullptr,*Asset);
+    if(!Botanical)
+    {
+        FString Fallback=FString::Printf(TEXT("/Game/Art/Gameplay/BotanicalTowers/%s.%s"),*InMeshAssetName,*InMeshAssetName);
+        Botanical=LoadObject<UStaticMesh>(nullptr,*Fallback);
+    }
+    if(Botanical) MeshComponent->SetStaticMesh(Botanical);
+    MeshComponent->SetWorldRotation(FRotator(0,77,0));
+    Kernel->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Art/Gameplay/Nursery/SM_Kernel%s.SM_Kernel%s"),*TowerId,*TowerId)));
+    Kernel->SetWorldRotation(FRotator(0,77,0));
+    SeedSporeBoard::Fit(Kernel,83);
+    KernelScale=Kernel->GetRelativeScale3D();
+    Kernel->SetVisibility(Kernel->GetStaticMesh()!=nullptr);
+    MeshComponent->SetVisibility(!Kernel->IsVisible());
+    BloomTime=Kernel->IsVisible()?.96f:.46f;
+}
+
+void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, const FJsonObject& Record)
+{
+    const FString Family=Record.GetStringField(TEXT("family"));
+    const FString Grade=Record.GetStringField(TEXT("grade"));
+    bSpore=Data.IsSporeRecord(Record);
+    bHybrid=Family.IsEmpty() && !bSpore;
+    MeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    MeshComponent->SetCastShadow(!bSpore);
+    Tier=FMath::Max(0,SeedSporeGrades::Keys.IndexOfByKey(Grade));
+    // The root remains in the 128 cm build cell. Only the canopy overhangs.
+    static constexpr float Widths[]={103,117,132,154,182,212};
+    static constexpr float Heights[]={117,142,169,211,265,325};
+    VisualWidth=Widths[Tier];
+    VisualHeight=Heights[Tier];
+    static const TMap<FString,int32> Stages={
+#include "SeedSporeBloomTiers.inl"
+    };
+    BloomStage=Stages.FindRef(TowerId);
+    if(bSpore)
+    {
+        VisualWidth=BloomStage>=4?124.f:111.f;
+        VisualHeight=BloomStage>=4?23.f:19.f;
+    }
+    else if(bHybrid)
+    {
+        // The stage belongs to the map record. A botanical name can have multiple forms.
+        static constexpr float Spans[]={145,157,170,184,200,217,232,247,263,280,298,318};
+        static constexpr float Statures[]={178,195,214,235,258,282,305,329,354,381,410,440};
+        VisualWidth=Spans[BloomStage];
+        VisualHeight=Statures[BloomStage];
+    }
+    SeedSporeBoard::Fit(MeshComponent,VisualWidth);
+    RestScale=MeshComponent->GetRelativeScale3D();
+    if(UStaticMesh* Body=MeshComponent->GetStaticMesh())
+    {
+        const double Height=Body->GetBounds().BoxExtent.Z*2;
+        if(Height>0)
+        {
+            const float Natural=Height*RestScale.Z;
+            const float Tolerance=Family.IsEmpty()?.025f:.06f;
+            VisualHeight=FMath::Clamp(Natural,VisualHeight*(1-Tolerance),VisualHeight*(1+Tolerance));
+            RestScale.Z=VisualHeight/Height;
+            MuzzleHeight=VisualHeight*(Family==TEXT("Emerald")?.57f:.69f);
+        }
+    }
+    MeshComponent->SetRelativeScale3D(RestScale);
+    const bool Heavy=Family==TEXT("Emerald") || Family==TEXT("Opal") || TowerId==TEXT("h04V") || TowerId==TEXT("h04W") || TowerId==TEXT("n00H");
+    const bool Quick=Family==TEXT("Aquamarine") || Family==TEXT("Ruby") || TowerId==TEXT("h015") || TowerId==TEXT("n001");
+    SwayRate=Heavy?.98f:Quick?3.35f:Family==TEXT("Sapphire")?2.42f:1.67f;
+    SwayDegrees=Heavy?.58f:Quick?2.33f:1.54f;
+    Bounce=Heavy?.004f:Quick?.033f:.012f;
+    static const TMap<FString,FColor> Colors={
+        {TEXT("Emerald"),FColor(76,255,133)}, {TEXT("Ruby"),FColor(255,91,37)},
+        {TEXT("Sapphire"),FColor(89,174,255)}, {TEXT("Opal"),FColor(255,222,164)},
+        {TEXT("Aquamarine"),FColor(67,251,255)}, {TEXT("Diamond"),FColor(208,244,255)},
+        {TEXT("Amethyst"),FColor(213,132,255)}, {TEXT("Topaz"),FColor(255,196,48)},
+        {TEXT("h015"),FColor(231,122,255)}, {TEXT("h018"),FColor(54,254,213)},
+        {TEXT("n005"),FColor(126,254,255)}, {TEXT("h029"),FColor(255,69,28)},
+        {TEXT("n001"),FColor(255,96,126)}, {TEXT("n002"),FColor(186,107,255)},
+        {TEXT("n008"),FColor(163,255,66)}, {TEXT("n009"),FColor(132,211,255)},
+        {TEXT("n00F"),FColor(93,164,255)}, {TEXT("n00C"),FColor(255,87,38)},
+        {TEXT("h01O"),FColor(255,161,63)}, {TEXT("h02U"),FColor(255,67,38)},
+        {TEXT("h05E"),FColor(255,128,27)}, {TEXT("h04Y"),FColor(204,102,255)},
+        {TEXT("h05B"),FColor(255,170,225)}, {TEXT("h05F"),FColor(255,89,137)},
+        {TEXT("h05C"),FColor(114,244,255)}, {TEXT("h057"),FColor(143,222,255)},
+        {TEXT("h02L"),FColor(54,254,213)}, {TEXT("h016"),FColor(255,99,44)}, {TEXT("n004"),FColor(171,137,255)}
+    };
+    if(bSpore)
+    {
+        SwayDegrees=0;
+        Bounce=0;
+        MuzzleHeight=12;
+    }
+    const FColor* Tint=Colors.Find(Family.IsEmpty()?TowerId:Family);
+    Pollen=FLinearColor::FromSRGBColor(Tint?*Tint:FColor(255,211,112));
+    SetBotanicalAttack(Family);
+    // Clear the previous species' passives when upgrading a tower in place.
+    Criticals.Reset();
+    Splash = BurnPerSecond = BurnRange = PulseTimer = 0.f;
+    Auras.Reset();
+    Haste=Mana=MaxMana=ManaRegen=0;
+    LastRank=-1;
+    BurnId.Reset();
+    EffectAge=1;
+    Arcs.Reset();
+    SlowSeconds = PoisonRate = ArmorPenalty = ArmorSeconds = 0.f;
+    bStackPoison=false;
+    HalfSplash = QuarterSplash = ExtraPower = ExtraRadius = 0.f;
+    SplashTargets.Reset();
+    SlowFactor = 1.f;
+    MaxTargets = 1;
+    if (const FJsonObject* Raw = Data.FindTowerRawOverride(TowerId))
+    {
+        MaxMana=Field(*Raw,TEXT("umpm"),0);
+        Mana=Field(*Raw,TEXT("umpi"),0);
+        ManaRegen=Field(*Raw,TEXT("umpr"),0);
+        Splash = Field(*Raw, TEXT("ua1f"), 0.f);
+        HalfSplash = Field(*Raw,TEXT("ua1h"),0.f);
+        QuarterSplash = Field(*Raw,TEXT("ua1q"),0.f);
+        Raw->TryGetStringField(TEXT("ua1p"),SplashTargets);
+    }
+    const TArray<TSharedPtr<FJsonValue>>* Abilities = nullptr;
+    if (!Record.TryGetArrayField(TEXT("abilities"), Abilities) || !Abilities)
+    {
+        return;
+    }
+    for (const auto& Value : *Abilities)
+    {
+        const FString Id = Value->AsString();
+        const FJsonObject* Ability = Data.FindAbilityOverride(Id);
+        FString Base;
+        if (!Ability || !Ability->TryGetStringField(TEXT("base"), Base))
+        {
+            continue;
+        }
+        if (Base == TEXT("ACct"))
+        {
+            Criticals.Add(FCritical{Field(*Ability,TEXT("Ocr1"),Id==TEXT("A017")?20.f:0.f),
+                Field(*Ability,TEXT("Ocr2"),2.f)});
+        }
+        else if (Base == TEXT("Afra") || Base == TEXT("Aspo"))
+        {
+            const bool Poison = Base==TEXT("Aspo");
+            // Emerald and Jade tooltips supply defaults omitted by the map.
+            SlowFactor = 1.f - Field(*Ability, TEXT("Spo2"), Poison?.5f:.2f);
+            SlowSeconds = Field(*Ability, TEXT("adur"), Poison?5.f:2.f);
+            if(Poison)
+            {
+                PoisonRate=Field(*Ability,TEXT("Spo1"),0.f);
+                bStackPoison=Id==TEXT("A00J");
+            }
+        }
+        else if(Base==TEXT("AIcb"))
+        {
+            ArmorPenalty=Field(*Ability,TEXT("Iarp"),5.f);
+            ArmorSeconds=Field(*Ability,TEXT("adur"),5.f);
+        }
+        else if (Base == TEXT("ANpi"))
+        {
+            BurnId=Id;
+            BurnRange = Field(*Ability, TEXT("aare"), 265.f);
+            BurnPerSecond = Field(*Ability, TEXT("Eim1"), 10.f) / FMath::Max(.05f, Field(*Ability, TEXT("adur"), .25f));
+        }
+        else if (Base == TEXT("Aroc"))
+        {
+            // Barrage missiles are additional to the normal weapon.
+            const int32 Extra=int32(Field(*Ability,TEXT("Efk3"),0.f));
+            MaxTargets=Extra>0?1+Extra:MAX_int32;
+            ExtraPower=Field(*Ability,TEXT("Efk1"),0.f);
+            ExtraRadius=Field(*Ability,TEXT("aare"),Range);
+            Splash=HalfSplash=QuarterSplash=0.f;
+        }
+        else if (Base==TEXT("ACac") || Base==TEXT("SCae") || Base==TEXT("AHad") || Base==TEXT("AUau"))
+        {
+            FString Filter;
+            Ability->TryGetStringField(TEXT("atar"),Filter);
+            Auras.Add(FGardenAura{
+                Field(*Ability,TEXT("aare"),Id==TEXT("S009")?900.f:600.f),
+                Field(*Ability,TEXT("Cac1"),Id==TEXT("A076")?.1f:0.f),
+                Field(*Ability,TEXT("Oae2"),0.f),
+                FMath::Max(0.f,-Field(*Ability,TEXT("Had1"),0.f)),
+                FMath::Clamp(-Field(*Ability,TEXT("Uau1"),0.f),0.f,1.f),Filter});
+        }
+    }
+    if (TowerId == TEXT("n001"))
+    {
+        SlowFactor = .85f;
+        SlowSeconds = 3600.f;
+    }
+}
+
+float ASeedSporeTower::SplashScale(float Distance,const FString& Target) const
+{
+    if(Splash<=0 || !TargetListsOverlap(SplashTargets,Target)) return 0.f;
+    if(Distance<=Splash) return 1.f;
+    if(Distance<=HalfSplash) return .5f;
+    if(Distance<=QuarterSplash) return .25f;
+    return 0.f;
+}
+
+bool ASeedSporeTower::FocusEnemy(ASeedSporeCreep* Enemy)
+{
+    if(!Enemy) { FocusTarget.Reset();return true; }
+    if(!bAttackEnabled || !Enemy->IsAlive() || !TargetListsOverlap(Targets,Enemy->GetTargetedAs())) return false;
+    FocusTarget=Enemy;
+    return true;
+}
+
+void ASeedSporeTower::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    const auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+    if(Rules && Rules->InBuildPhase()) AdvanceCombat(DeltaSeconds);
+}
+
+void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
+{
+    BeamTime = FMath::Max(0.f, BeamTime - DeltaSeconds);
+    EffectAge+=DeltaSeconds;
+    Mana=FMath::Min(MaxMana,Mana+ManaRegen*DeltaSeconds);
+    Haste=FMath::Max(0.f,Haste-DeltaSeconds);
+    UpdateRank();
+    for(int32 I=Pending.Num()-1;I>=0;--I)
+    {
+        auto& Impact=Pending[I];
+        Impact.Delay-=DeltaSeconds;
+        auto* Enemy=Impact.Enemy.Get();
+        if(!Enemy || !Enemy->IsAlive()) {Pending.RemoveAtSwap(I);continue;}
+        if(Impact.Primary) LastImpact=Enemy->GetActorLocation()+FVector(0,0,40);
+        if(Impact.Delay>0) continue;
+        if(Impact.Duration>0) Enemy->Slow(Impact.Factor,Impact.Duration);
+        if(Impact.Primary)
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->BotanicalSound(AttackStyle,LastImpact,true,VoicePitch);
+        if(PoisonRate>0) Enemy->ApplyPoison(this,PoisonRate,SlowSeconds,bStackPoison);
+        if(ArmorPenalty>0) Enemy->ReduceArmor(ArmorPenalty,ArmorSeconds,false);
+        if(Impact.Primary && TowerId==TEXT("n003")) Enemy->ReduceArmor(12.f,2.5f,true);
+        Enemy->ReceiveHit(Impact.Power,this);
+        Pending.RemoveAtSwap(I);
+    }
+    AnimateBotanicalAttack(DeltaSeconds);
+    const double Phase=GetWorld()->GetTimeSeconds()*SwayRate+GetActorLocation().X*.014+GetActorLocation().Y*.023;
+    const float Swing=FMath::Sin(PI*FMath::Clamp((.31f-BeamTime)/.31f,0.f,1.f));
+    const float Kick=Swing*(6.f+BloomStage*.42f);
+    if(!bSpore)
+        MeshComponent->SetWorldRotation(FRotator(Kick*AimDirection.Y,77+SwayDegrees*FMath::Cos(.71*Phase),
+            SwayDegrees*FMath::Sin(Phase)+Kick*AimDirection.X));
+    if(Bounce>0 || BloomTime>0 || BeamTime>0)
+    {
+        BloomTime=FMath::Max(0.f,BloomTime-DeltaSeconds);
+        const bool Germinating=BloomTime>.43f && Kernel->GetStaticMesh()!=nullptr;
+        Kernel->SetVisibility(Germinating);
+        MeshComponent->SetVisibility(BloomTime<=.51f);
+        if(Germinating)
+        {
+            const float Age=.96f-BloomTime;
+            float Pop=FMath::Clamp(Age*8.f+.25f,.1f,1.f)*FMath::Clamp((BloomTime-.43f)*9.f,.05f,1.f);
+            Kernel->SetRelativeScale3D(KernelScale*Pop*(1.f+.12f*FMath::Sin(Age*16)));
+            Kernel->SetWorldRotation(FRotator(0,77+13*FMath::Sin(Age*18),0));
+        }
+        float T=FMath::Min(1.f,BloomTime/.51f);
+        float Recoil=bSpore?.046f*Swing:.105f*Swing+Bounce*FMath::Cos(Phase*1.35);
+        float Grow=1.f-.88f*T*T+.26f*FMath::Sin(PI*T);
+        MeshComponent->SetRelativeScale3D(RestScale*FVector(Grow+Recoil*.5,Grow+Recoil*.5,FMath::Max(.04f,Grow-Recoil)));
+    }
+    auto* Mode = GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+    if (!Mode || Mode->IsGameOver() || Mode->InBuildPhase() || !Mode->GetActiveCreepCount())
+    {
+        return;
+    }
+
+    const FVector Here = GetActorLocation();
+    PulseTimer -= DeltaSeconds;
+    if (BurnPerSecond > 0.f && PulseTimer <= 0.f)
+    {
+        PulseTimer = .25f;
+        for (TActorIterator<ASeedSporeCreep> It(GetWorld()); It; ++It)
+        {
+            if (It->IsAlive() && FVector::DistSquared2D(Here, It->GetActorLocation()) <= FMath::Square(BurnRange))
+            {
+                SpellDamage(*It,BurnPerSecond*PulseTimer);
+            }
+        }
+    }
+
+    TimeUntilAttack -= DeltaSeconds;
+    if (!bAttackEnabled || TimeUntilAttack > 0.f)
+    {
+        return;
+    }
+    TArray<ASeedSporeCreep*, TInlineAllocator<16>> Candidates;
+    TArray<ASeedSporeCreep*, TInlineAllocator<16>> Nearby;
+    const bool Grabs=TowerId==TEXT("n002") || TowerId==TEXT("n003");
+    const float Fringe=FMath::Max3(Splash,HalfSplash,QuarterSplash);
+    for (TActorIterator<ASeedSporeCreep> It(GetWorld()); It; ++It)
+    {
+        if (!It->IsAlive()) continue;
+        const float D2=FVector::DistSquared2D(Here,It->GetActorLocation());
+        if(Fringe>0 && D2<=FMath::Square(Range+Fringe) && TargetListsOverlap(SplashTargets,It->GetTargetedAs()))
+            Nearby.Add(*It);
+        if (!TargetListsOverlap(Targets, It->GetTargetedAs()) || (Grabs && !It->CanHold())) continue;
+        const float Reach = TowerId == TEXT("n000") && !It->GetTargetedAs().Contains(TEXT("air")) ? 130.f : Range;
+        if (D2 <= FMath::Square(Reach))
+        {
+            Candidates.Add(*It);
+        }
+    }
+    if (Candidates.IsEmpty())
+    {
+        TimeUntilAttack = .08f;
+        return;
+    }
+    Candidates.Sort([Here](const ASeedSporeCreep& A, const ASeedSporeCreep& B)
+    {
+        return FVector::DistSquared2D(Here, A.GetActorLocation()) < FVector::DistSquared2D(Here, B.GetActorLocation());
+    });
+
+    // Prioritise a direct order only while it is a legal target. Preserve secondary shots.
+    if(auto* Mark=FocusTarget.Get())
+    {
+        const int Index=Candidates.IndexOfByKey(Mark);
+        if(Index>0) {Candidates.RemoveAt(Index);Candidates.Insert(Mark,0);}
+    }
+    const auto Weapon=CombatStats();
+    const bool bHold = TowerId == TEXT("n002");
+    const bool bAncient = TowerId == TEXT("n003");
+    LastInterval=Weapon.Interval;
+    // Keep fractional time between consecutive shots so the rate stays stable across frame rates.
+    TimeUntilAttack=LastInterval+FMath::Max(TimeUntilAttack,-FMath::Min(DeltaSeconds,LastInterval*.5f));
+    BeginBotanicalAttack(Candidates[0]->GetActorLocation()+FVector(0,0,40));
+#if !UE_BUILD_SHIPPING
+    if(Mode->GetCurrentWave()>=3 && FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")))
+        UE_LOG(LogTemp,Log,TEXT("GardenAttack %s %s"),*TowerId,*AttackStyle.ToString());
+#endif
+    float Shot = Damage;
+    for (int32 Index = 0; Index < DamageDice && DamageSides > 0; ++Index)
+    {
+        Shot += FMath::RandRange(1, DamageSides);
+    }
+    if (TowerId == TEXT("n00C"))
+    {
+        Shot = 10.f * Kills + 20.f * Mode->GetCurrentWave();
+    }
+    else if (bHold || bAncient)
+    {
+        Shot = bHold ? 160.f + 20.f * Kills : 50.f * Mode->GetCurrentWave() + Kills * FMath::RandRange(5, 120);
+    }
+    else
+    {
+        float Multiplier=1.f;
+        for(const auto& Critical:Criticals)
+            if(FMath::FRand()*100.f<Critical.Chance) Multiplier=FMath::Max(Multiplier,Critical.Scale);
+        Shot*=Multiplier;
+    }
+    if(!Grabs && TowerId!=TEXT("n00C")) Shot *= 1.f + Weapon.Boost;
+    auto QueueHit=[&](ASeedSporeCreep* Enemy, float Hit, bool Primary)
+    {
+        const bool Lock=(bHold||bAncient) && Primary;
+        const float Duration=Lock?0.f:(TowerId==TEXT("n001") && (Enemy->UnitCode==TEXT("h02S") || Enemy->UnitCode==TEXT("h04Q") ||
+            Enemy->UnitCode==TEXT("h02T") || Enemy->UnitCode==TEXT("H036") || Enemy->UnitCode==TEXT("H04B"))?0.f:SlowSeconds);
+        const FString HitType = TowerId == TEXT("n000") && Enemy->GetTargetedAs().Contains(TEXT("air"))
+            ? FString(TEXT("pierce")) : AttackType;
+        const float Power=Mode->CalculateTowerDamage(Hit,HitType,Enemy->GetArmorType(),Enemy->GetArmor());
+        Pending.Add(FSeedImpact{Enemy,.15f,Power,Lock?0.f:SlowFactor,Duration,Primary});
+    };
+    auto* Main=Candidates[0];
+    QueueHit(Main,Shot,true);
+    if(bHold || bAncient) Main->Slow(0,bHold?1.5f:2.5f);
+    for(int32 Index=1; Index<FMath::Min(MaxTargets,Candidates.Num()); ++Index)
+    {
+        auto* Other=Candidates[Index];
+        if(FVector::DistSquared2D(Here,Other->GetActorLocation())>FMath::Square(ExtraRadius)) break;
+        QueueHit(Other,ExtraPower>0?ExtraPower:Shot,false);
+    }
+    // Splash is measured from the hit, including enemies slightly beyond weapon range.
+    for(auto* Other:Nearby)
+    {
+        if(Other==Main) continue;
+        const float Weight=SplashScale(FVector::Dist2D(Main->GetActorLocation(),Other->GetActorLocation()),Other->GetTargetedAs());
+        if(Weight>0) QueueHit(Other,Shot*Weight,false);
+    }
+    const bool Root=TowerId==TEXT("h01N") || TowerId==TEXT("h02V");
+    Trigger(Main,FMath::RandRange(1,Root?8:100));
+}
+
+void ASeedSporeTower::BeginBotanicalAttack(FVector Contact)
+{
+    LastImpact=Contact;
+    AimDirection=(Contact-GetActorLocation()).GetSafeNormal2D();
+    BeamTime=.31f;
+    AttackAge=0.f;
+    AnimateBotanicalAttack(0.f);
+    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
+        Audio->BotanicalSound(AttackStyle,GetActorLocation(),false,VoicePitch);
+}

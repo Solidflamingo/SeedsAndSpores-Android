@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root xmlns:android="http://schemas.android.com/apk/res/android">
+    <gameActivityClassAdditions>
+        <insert><![CDATA[
+    private static native void nativeGardenSurface(int x, int y, int width, int height);
+        ]]></insert>
+    </gameActivityClassAdditions>
+    <gameActivityOnCreateAdditions>
+        <insert><![CDATA[
+        if (MySurfaceView != null) {
+            MySurfaceView.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+                private final int[] origin = new int[2];
+                @Override public void onGlobalLayout() {
+                    if (MySurfaceView == null || !MySurfaceView.isAttachedToWindow()) return;
+                    MySurfaceView.getLocationInWindow(origin);
+                    nativeGardenSurface(origin[0], origin[1], MySurfaceView.getWidth(), MySurfaceView.getHeight());
+                }
+            });
+        }
+        ]]></insert>
+    </gameActivityOnCreateAdditions>
+</root>

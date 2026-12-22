@@ -1,0 +1,1583 @@
+#include "SeedSporeDefenseGameMode.h"
+
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+#include "Engine/GameInstance.h"
+#include "Engine/StaticMeshActor.h"
+#include "SeedSporeBoard.h"
+#include "Materials/MaterialInterface.h"
+#include "Engine/DirectionalLight.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "SeedSporeAudioSubsystem.h"
+#include "SeedSporeDataSubsystem.h"
+#include "SeedSporeDefenseActors.h"
+#include "SeedSporeDefenseController.h"
+#include "SeedSporeDefenseHUD.h"
+#include "SeedSporeDefensePawn.h"
+
+namespace
+{
+#include "SeedSporeLaneLimits.inl"
+    bool ReadNumber(const FJsonObject& Object, const TCHAR* Key, float& OutValue)
+    {
+        double Value = 0.0;
+        if (!Object.TryGetNumberField(Key, Value))
+        {
+            return false;
+        }
+        OutValue = static_cast<float>(Value);
+        return true;
+    }
+
+    bool ReadStringArray(const FJsonObject& Object, const TCHAR* Key, TArray<FString>& OutValues);
+
+    bool ReadOptionalStringArray(const FJsonObject& Object, const TCHAR* Key, TArray<FString>& OutValues)
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+        if (!Object.TryGetArrayField(Key, Values))
+        {
+            OutValues.Reset();
+            return true;
+        }
+        return Values != nullptr && ReadStringArray(Object, Key, OutValues);
+    }
+
+    bool ReadNumberOrDefault(
+        const FJsonObject& Primary,
+        const FJsonObject* Fallback,
+        const TCHAR* PrimaryKey,
+        const TCHAR* FallbackKey,
+        float DefaultValue,
+        float& OutValue)
+    {
+        if (ReadNumber(Primary, PrimaryKey, OutValue))
+        {
+            return true;
+        }
+        if (Fallback != nullptr && ReadNumber(*Fallback, FallbackKey, OutValue))
+        {
+            return true;
+        }
+        OutValue = DefaultValue;
+        return true;
+    }
+
+    bool ReadStringArray(const FJsonObject& Object, const TCHAR* Key, TArray<FString>& OutValues)
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+        if (!Object.TryGetArrayField(Key, Values) || Values == nullptr)
+        {
+            return false;
+        }
+
+        OutValues.Reset();
+        for (const TSharedPtr<FJsonValue>& Value : *Values)
+        {
+            FString StringValue;
+            if (!Value.IsValid() || !Value->TryGetString(StringValue))
+            {
+                return false;
+            }
+            OutValues.Add(StringValue);
+        }
+        return true;
+    }
+
+    double DistanceSquaredToSegment2D(const FVector& Point, const FVector& Start, const FVector& End)
+    {
+        const FVector Segment = End - Start;
+        const double LengthSquared = Segment.SizeSquared2D();
+        if (LengthSquared <= SMALL_NUMBER)
+        {
+            return FVector::DistSquared2D(Point, Start);
+        }
+
+        const double Fraction = FMath::Clamp(((Point.X - Start.X) * Segment.X + (Point.Y - Start.Y) * Segment.Y) / LengthSquared, 0.0, 1.0);
+        return FVector::DistSquared2D(Point, Start + Segment * Fraction);
+    }
+}
+
+ASeedSporeDefenseGameMode::ASeedSporeDefenseGameMode()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    DefaultPawnClass = ASeedSporeDefensePawn::StaticClass();
+    PlayerControllerClass = ASeedSporeDefenseController::StaticClass();
+    HUDClass = ASeedSporeDefenseHUD::StaticClass();
+}
+
+void ASeedSporeDefenseGameMode::BeginPlay()
+{
+    Super::BeginPlay();
+
+    UGameInstance* GameInstance = GetGameInstance();
+    USeedSporeDataSubsystem* Data = GameInstance != nullptr
+        ? GameInstance->GetSubsystem<USeedSporeDataSubsystem>()
+        : nullptr;
+    if (Data == nullptr || Data->GetWaveCount() == 0 || !LoadRoutes(Data))
+    {
+        UE_LOG(LogTemp, Error, TEXT("Cannot start gameplay: seed/spore waves or routes are unavailable."));
+        bGameOver = true;
+        return;
+    }
+
+    DataSubsystem = Data;
+    FinalWave = Data->GetFinalWaveForMode(ModeName);
+    if (FinalWave <= 0)
+    {
+        UE_LOG(LogTemp, Error, TEXT("Cannot start gameplay: final-wave data is unavailable for %s."), *ModeName);
+        bGameOver = true;
+        return;
+    }
+
+    FitArenaBoard();
+    ResetRun();
+#if !UE_BUILD_SHIPPING
+    if(GetWorld()->WorldType==EWorldType::Game && FParse::Param(FCommandLine::Get(),TEXT("GardenAudit"))) AuditGarden();
+#endif
+}
+
+void ASeedSporeDefenseGameMode::FitArenaBoard()
+{
+    for (TActorIterator<ADirectionalLight> Sun(GetWorld()); Sun; ++Sun)
+    {
+        Sun->SetActorRotation(FRotator(-63, -48, 0));
+    }
+    for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+    {
+        UStaticMeshComponent* Board = It->GetStaticMeshComponent();
+        if (!Board || !Board->GetStaticMesh() ||
+            Board->GetStaticMesh()->GetName() != TEXT("SM_SeedSporeBoard"))
+        {
+            continue;
+        }
+        Board->SetMobility(EComponentMobility::Movable);
+        Board->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        auto* Meadow=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Gameplay/Garden/M_Earth.M_Earth"));
+        Board->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane")));
+        Board->SetMaterial(0,Meadow);
+        Board->SetWorldLocationAndRotation(FVector(0,0,SeedSporeBoard::SoilZ),FRotator::ZeroRotator);
+        SeedSporeBoard::Fit(Board, 30000.0);
+        return;
+    }
+    UE_LOG(LogTemp, Error, TEXT("Seeds and Spores Board missing. Open /Game/Maps/SeedSporeArena."));
+}
+
+bool ASeedSporeDefenseGameMode::LoadRoutes(USeedSporeDataSubsystem* Data)
+{
+    ActiveRoute.Reset();
+    MineLocations.Reset();
+    RoutesByPlayer.Reset();
+    for (int32 RouteIndex = 0; RouteIndex < Data->GetRouteCount(); ++RouteIndex)
+    {
+        const FJsonObject* RouteRecord = Data->GetRouteRecord(RouteIndex);
+        if (RouteRecord == nullptr)
+        {
+            continue;
+        }
+
+        const TArray<TSharedPtr<FJsonValue>>* Waypoints = nullptr;
+        if (!RouteRecord->TryGetArrayField(TEXT("waypoints"), Waypoints) || Waypoints == nullptr || Waypoints->Num() < 2)
+        {
+            continue;
+        }
+
+        TArray<FVector> ParsedRoute;
+        for (const TSharedPtr<FJsonValue>& WaypointValue : *Waypoints)
+        {
+            const TSharedPtr<FJsonObject>* Waypoint = nullptr;
+            const TArray<TSharedPtr<FJsonValue>>* Center = nullptr;
+            if (!WaypointValue.IsValid() || !WaypointValue->TryGetObject(Waypoint) ||
+                Waypoint == nullptr || !Waypoint->IsValid() ||
+                !(*Waypoint)->TryGetArrayField(TEXT("center"), Center) || Center == nullptr || Center->Num() < 2)
+            {
+                ParsedRoute.Reset();
+                break;
+            }
+
+            double X = 0.0;
+            double Y = 0.0;
+            if (!(*Center)[0].IsValid() || !(*Center)[0]->TryGetNumber(X) ||
+                !(*Center)[1].IsValid() || !(*Center)[1]->TryGetNumber(Y))
+            {
+                ParsedRoute.Reset();
+                break;
+            }
+            // FBX scene conversion reflects Blender Y into Unreal's left-handed plane.
+            ParsedRoute.Add(FVector(X, -Y, 12.0));
+        }
+
+        if (ParsedRoute.Num() < 2)
+        {
+            continue;
+        }
+        double PlayerNumber = 0.0;
+        if (!RouteRecord->TryGetNumberField(TEXT("player"), PlayerNumber))
+        {
+            continue;
+        }
+        const int32 PlayerId = FMath::FloorToInt(PlayerNumber);
+        RoutesByPlayer.Add(PlayerId, ParsedRoute);
+        const TArray<TSharedPtr<FJsonValue>>* Mine = nullptr;
+        if (RouteRecord->TryGetArrayField(TEXT("mine"), Mine) && Mine && Mine->Num() == 2)
+        {
+            MineLocations.Add(FVector((*Mine)[0]->AsNumber(), -(*Mine)[1]->AsNumber(), 0.0));
+        }
+    }
+
+    DataSubsystem=Data;
+    SelectRoute(1);
+    if (ActiveRoute.Num() < 2 || RoutesByPlayer.IsEmpty())
+    {
+        UE_LOG(LogTemp, Error, TEXT("Seed/spore route data did not contain usable waypoint paths."));
+        return false;
+    }
+    return true;
+}
+
+void ASeedSporeDefenseGameMode::SelectRoute(int32 PlayerNumber)
+{
+    const TArray<FVector>* Route = RoutesByPlayer.Find(PlayerNumber);
+    if (Route != nullptr && Route->Num() >= 2)
+    {
+        ActiveRoutePlayer = PlayerNumber;
+        ActiveRoute = *Route;
+        for (auto Flag : Flags) if (Flag.IsValid()) Flag->Destroy();
+        Flags.Reset();
+        for (int32 I=0; I<ActiveRoute.Num(); ++I)
+        {
+            const FString Shape=I==0?TEXT("Gate"):I==ActiveRoute.Num()-1?TEXT("End"):TEXT("Post");
+            const FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/Garden/SM_%s.SM_%s"),*Shape,*Shape);
+            auto* Flag=GetWorld()->SpawnActor<AStaticMeshActor>(SeedSporeBoard::Snap(ActiveRoute[I]),FRotator::ZeroRotator);
+            if (!Flag) continue;
+            Flags.Add(Flag);
+            auto* Piece=Flag->GetStaticMeshComponent();
+            Piece->SetMobility(EComponentMobility::Movable);
+            Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Piece->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+            SeedSporeBoard::Fit(Piece,I==0||I==ActiveRoute.Num()-1?115:84);
+        }
+        DressLane();
+    }
+}
+
+void ASeedSporeDefenseGameMode::DressLane()
+{
+    const auto& Lane=LaneMasks[ActiveRoutePlayer-1];
+    constexpr double Unit=SeedSporeBoard::Cell;
+    GardenBounds=FBox(FVector(Lane.X*Unit,Lane.Y*Unit,0),
+        FVector((Lane.X+Lane.Width-1)*Unit,(Lane.Y+Lane.Height-1)*Unit,0)).ExpandBy(100.);
+    Rim.Reset();
+    // The open approaches stay buildable. Only the solid ridge blocks terrain.
+    for(int Y=0;Y<Lane.Height;++Y) for(int X=0;X<Lane.Width;++X)
+    {
+        const char Tile=Lane.Cells[Y*Lane.Width+X];
+        if(Tile=='#') Rim.Add(FIntPoint(X+Lane.X,Y+Lane.Y));
+    }
+    for(auto Component:Scenery) Component->DestroyComponent();
+    Scenery.Reset();
+    for(auto Name:{TEXT("Sett0"),TEXT("Sett1"),TEXT("Sett2"),TEXT("Hedge"),TEXT("Grass0"),TEXT("Grass1"),TEXT("Grass2"),
+                   TEXT("GroveTree0"),TEXT("GroveTree1"),TEXT("GroveTree2"),TEXT("GroveTree3"),TEXT("Wild0"),TEXT("Wild1"),TEXT("Wild2"),TEXT("Wild3"),TEXT("Rimrock")})
+    {
+        const int32 Index=Scenery.Num();
+        FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/SM_%s.SM_%s"),Index<3||Index>=15?TEXT("Trails"):Index>=7?TEXT("Edging"):TEXT("Garden"),Name,Name);
+        auto* Part=NewObject<UInstancedStaticMeshComponent>(this);
+        Part->SetMobility(EComponentMobility::Movable);
+        Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetCastShadow(Index==3 || Index==15 || (Index>=7 && Index<11));
+        Part->RegisterComponent();
+        Part->SetVisibility(true);
+        Part->SetHiddenInGame(false);
+        Scenery.Add(Part);
+    }
+    SetActorHiddenInGame(false);
+    FRandomStream Random(300+ActiveRoutePlayer);
+    auto Wall=[&](FVector A,FVector B)
+    {
+        auto D=B-A;
+        const int32 Count=FMath::CeilToInt32(D.Size()/1024.);
+        const double Stretch=D.Size()/Count/1024.;
+        for(int32 I=0;I<Count;++I)
+            Scenery[3]->AddInstance(FTransform(D.Rotation(),A+D*((I+.5)/Count),FVector(Stretch,1,1)),true);
+    };
+    auto A=GardenBounds.Min,B=GardenBounds.Max;
+    A.Z=B.Z=SeedSporeBoard::SoilZ;
+    FVector C(A.X,B.Y,A.Z),D(B.X,A.Y,A.Z);
+    Wall(A,C);Wall(A,D);Wall(B,C);Wall(B,D);
+    for(int Edge=0;Edge<4;++Edge)
+    {
+        const FVector Start=Edge<2?A:B;
+        const FVector Along=(Edge%2?D:C)-Start;
+        const FVector Outward=(Start+Along*.5-GardenBounds.GetCenter()).GetSafeNormal2D();
+        for(int I=0;I<45;++I)
+        {
+            const auto Base=Start+Along*Random.FRand();
+            auto Tree=Base+Outward*Random.FRandRange(208,550);
+            Scenery[Random.RandRange(7,10)]->AddInstance(FTransform(FRotator(0,Random.FRandRange(0,360),0),Tree,FVector(Random.FRandRange(.7,1.33))),true);
+            const auto Flowers=Base-Outward*Random.FRandRange(38,110);
+            Scenery[Random.RandRange(11,14)]->AddInstance(FTransform(FRotator(0,Random.FRandRange(0,360),0),Flowers,FVector(Random.FRandRange(.72,1.35))),true);
+        }
+    }
+    RefreshPath();
+    TSet<FVector> RoadTiles;
+    for(auto Point:Ground) RoadTiles.Add(SeedSporeBoard::Snap(Point));
+    for(int32 I=0;I<530;++I)
+    {
+        FVector P(Random.FRandRange(A.X,B.X),Random.FRandRange(A.Y,B.Y),A.Z);
+        if(RoadTiles.Contains(SeedSporeBoard::Snap(P))) continue;
+        const double Scale=Random.FRandRange(.55,1.4);
+        Scenery[Random.RandRange(4,6)]->AddInstance(FTransform(FRotator(0,Random.FRandRange(0,360),0),P,FVector(Scale)),true);
+    }
+
+    // Lay the cobbles once along the empty lane. Only the creep route changes during play.
+    TSet<FVector> Used;
+    for(int32 I=0;I<Ground.Num();++I)
+    {
+        auto P=SeedSporeBoard::Snap(Ground[I]);
+        if(Used.Contains(P)) continue;
+        Used.Add(P);
+        Scenery[GetTypeHash(P)%3]->AddInstance(FTransform(P),true);
+    }
+    for(const FIntPoint& Tile:Rim)
+    {
+        FVector At(Tile.X*Unit,Tile.Y*Unit,A.Z);
+        bool Edge=false;
+        for(const auto Offset:{FIntPoint(1,0),FIntPoint(0,1),FIntPoint(-1,0),FIntPoint(0,-1)})
+            if(!Rim.Contains(Tile+Offset) && GardenBounds.IsInsideXY(At+FVector(Offset.X*Unit,Offset.Y*Unit,0))) Edge=true;
+        if(!Edge)
+        {
+            if(Random.FRand()<.44f) Scenery[Random.RandRange(7,10)]->AddInstance(FTransform(FRotator(0,Random.FRandRange(0,360),0),At,FVector(Random.FRandRange(.52,.87))),true);
+            continue;
+        }
+        Scenery[15]->AddInstance(FTransform(FRotator(0,90*Random.RandRange(0,3),0),At,FVector(1.02,1.02,Random.FRandRange(.83,1.4))),true);
+    }
+}
+
+void ASeedSporeDefenseGameMode::RefreshPath()
+{
+    TArray<FVector> NewGround;
+    if(!FindPath(NewGround)) return;
+    Ground=MoveTemp(NewGround);
+    if(bIntermission || bGameOver) return;
+    // Removing a rock or growing a spore can open a shortcut mid wave.
+    // Finish the current step and preserve all remaining checkpoints.
+    for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It)
+    {
+        if(It->IsFlying() || !It->IsAlive() || !It->Route.IsValidIndex(It->NextWaypoint)) continue;
+        TArray<FVector> Remaining;
+        if(FindPath(Remaining,nullptr,*It))
+        {
+            It->Route=MoveTemp(Remaining);
+            It->NextWaypoint=0;
+        }
+    }
+}
+
+bool ASeedSporeDefenseGameMode::FindPath(TArray<FVector>& Out, const FVector* Extra, const ASeedSporeCreep* Walker,const ASeedSporeTower* Moving,TConstArrayView<FVector> Planned) const
+{
+    Out.Reset();
+    if(ActiveRoute.Num()<2) return false;
+    auto Cell=[](FVector P){return FIntPoint(FMath::RoundToInt32(P.X/SeedSporeBoard::Cell),FMath::RoundToInt32(P.Y/SeedSporeBoard::Cell));};
+    auto Point=[](FIntPoint P){return FVector(P.X*SeedSporeBoard::Cell,P.Y*SeedSporeBoard::Cell,12.0);};
+    TSet<FIntPoint> Walls=Rim;
+    for(auto Rock:Rocks) if(Rock.IsValid()) Walls.Add(Cell(Rock->GetActorLocation()));
+    for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+    {
+        if(*It!=Moving && !It->IsSpore())
+            Walls.Add(Cell(It->GetActorLocation()));
+    }
+    if(Extra) Walls.Add(Cell(*Extra));
+    for(const auto& Site:Planned) Walls.Add(Cell(Site));
+    Out.Add(Walker?Walker->Route[Walker->NextWaypoint]:ActiveRoute[0]);
+    for(int32 I=Walker?Walker->NextCheckpoint:1;I<ActiveRoute.Num();++I)
+    {
+        FIntPoint Start=Cell(Out.Last()), End=Cell(ActiveRoute[I]);
+        if(Walls.Contains(Start)||Walls.Contains(End)) return false;
+        TArray<FIntPoint> Queue{Start};
+        TMap<FIntPoint,FIntPoint> Prev;
+        Prev.Add(Start,Start);
+        for(int32 Head=0; Head<Queue.Num() && !Prev.Contains(End); ++Head)
+        {
+            const FIntPoint P=Queue[Head];
+            for(auto D:{FIntPoint(1,0),FIntPoint(-1,0),FIntPoint(0,1),FIntPoint(0,-1)})
+            {
+                const auto N=P+D;
+                if(Prev.Contains(N)||Walls.Contains(N)||!GardenBounds.ExpandBy(-85).IsInsideXY(Point(N))) continue;
+                Prev.Add(N,P);
+                Queue.Add(N);
+            }
+        }
+        if(!Prev.Contains(End)) return false;
+        TArray<FVector> Back;
+        for(auto N=End;N!=Start;N=Prev.FindChecked(N)) Back.Add(Point(N));
+        for(int32 J=Back.Num()-1;J>=0;--J) Out.Add(Back[J]);
+    }
+    return true;
+}
+
+void ASeedSporeDefenseGameMode::MakeRock(ASeedSporeTower* Plant)
+{
+    auto* Rock=GetWorld()->SpawnActor<AStaticMeshActor>(Plant->GetActorLocation(),FRotator(0,FMath::RandRange(0,359),0));
+    if(!Rock) return;
+    auto* Mesh=Rock->GetStaticMeshComponent();
+    Mesh->SetMobility(EComponentMobility::Movable);
+    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Garden/SM_Briar.SM_Briar")));
+    SeedSporeBoard::Fit(Mesh,SeedSporeBoard::Cell*.97);
+    Rocks.Add(Rock);
+    Plant->Destroy();
+}
+
+void ASeedSporeDefenseGameMode::RemoveRock(FVector Location)
+{
+    if(bGameOver) return;
+    for(int32 I=0;I<Rocks.Num();++I)
+        if(Rocks[I].IsValid() && FVector::Dist2D(Location,Rocks[I]->GetActorLocation())<110)
+        {
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Clear"));
+            Rocks[I]->Destroy();
+            Rocks.RemoveAtSwap(I);
+            RefreshPath();
+            return;
+        }
+}
+
+void ASeedSporeDefenseGameMode::Keep(ASeedSporeTower* Choice)
+{
+    if(!InBuildPhase()||RollsLeft||!Choice||!Draft.Contains(Choice))
+    {
+        LastActionMessage=TEXT("Build five, then select one of the five to keep.");
+        return;
+    }
+    for(auto Other:Draft) if(Other.IsValid() && Other.Get()!=Choice) MakeRock(Other.Get());
+    Draft.Reset();
+    RefreshPath();
+    StartNextWave();
+}
+
+bool ASeedSporeDefenseGameMode::CanMerge(ASeedSporeTower* Plant,int32 Count,FString& Output) const
+{
+    if(!InBuildPhase() || RollsLeft || !Plant || !Draft.Contains(Plant) || !DataSubsystem.IsValid()) return false;
+    int32 N=0;
+    for(auto Item:Draft) if(Item.IsValid() && Item->GetTowerId()==Plant->GetTowerId()) ++N;
+    return N>=Count && DataSubsystem->TryResolveEqualMerge(Plant->GetTowerId(),Count,Output);
+}
+
+bool ASeedSporeDefenseGameMode::MatchRecipe(ASeedSporeTower* Plant,int32 Index,TArray<ASeedSporeTower*>& Used,FString& Output) const
+{
+    Used.Reset();
+    if(bGameOver || !IsValid(Plant) || !DataSubsystem.IsValid()) return false;
+    bool bNew=Draft.Contains(Plant);
+    if(bNew && RollsLeft) return false;
+    const auto* Record=DataSubsystem->GetRecipeRecord(Index);
+    TArray<FString> Need, Alt;
+    if(!Record || !Record->TryGetStringField(TEXT("id"),Output) ||
+        !ReadStringArray(*Record,TEXT("required"),Need) ||
+        !ReadOptionalStringArray(*Record,TEXT("plus_one_of"),Alt)) return false;
+    // The basic slate trigger checks only the five current rolls and grants
+    // the command to the required seed. Advanced spores use the kept board.
+    const bool BasicSpore=Record->GetStringField(TEXT("category"))==TEXT("Basic slate");
+    if(BasicSpore && (!bNew || !InBuildPhase() || !Need.Contains(Plant->GetTowerId()))) return false;
+    if(!Need.RemoveSingle(Plant->GetTowerId()))
+    {
+        if(!Alt.Contains(Plant->GetTowerId())) return false;
+        Alt.Reset();
+    }
+    Used.Add(Plant);
+    // One pool per combination. Newly rolled seeds enter the kept pool only after Keep.
+    for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+    {
+        if(*It==Plant || Draft.Contains(*It)!=bNew) continue;
+        if(Need.RemoveSingle(It->GetTowerId())) Used.Add(*It);
+        else if(Alt.Contains(It->GetTowerId())) {Alt.Reset();Used.Add(*It);}
+        if(Need.IsEmpty() && Alt.IsEmpty()) return true;
+    }
+    return Need.IsEmpty() && Alt.IsEmpty();
+}
+
+TArray<int32> ASeedSporeDefenseGameMode::MatchingRecipes(ASeedSporeTower* Plant) const
+{
+    TArray<int32> Matches;
+    TArray<ASeedSporeTower*> Used;
+    FString Output;
+    if(IsValid(Plant) && DataSubsystem.IsValid() && !bGameOver)
+        for(int32 I=0;I<DataSubsystem->GetRecipeCount();++I)
+            if(MatchRecipe(Plant,I,Used,Output)) Matches.Add(I);
+    return Matches;
+}
+
+bool ASeedSporeDefenseGameMode::Combine(ASeedSporeTower* Choice)
+{
+    if(!IsValid(Choice) || bGameOver) return false;
+    const auto Matches=MatchingRecipes(Choice);
+    if(!Matches.IsEmpty() && !Matches.Contains(CurrentRecipeIndex)) CurrentRecipeIndex=Matches[0];
+    TArray<ASeedSporeTower*> Used;
+    FString Product;
+    if(MatchRecipe(Choice,CurrentRecipeIndex,Used,Product))
+    {
+        if(!InitializeTowerFromRecord(Choice,Product)) return false;
+        for(auto* Plant:Used) if(Plant!=Choice)
+        {
+            Choice->InheritKills(Plant->GetKills());
+            if(Draft.Contains(Plant)) continue;
+            if(Product==TEXT("n003")||Product==TEXT("n00A")||Product==TEXT("n00F")||Product==TEXT("n005")) Plant->Destroy();
+            else MakeRock(Plant);
+        }
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
+        {
+            if(Choice->IsSpore()) Audio->PlayBuildSpore();
+            else Audio->PlaySeedMerge();
+        }
+        if(Draft.Contains(Choice)) Keep(Choice);
+        else RefreshPath();
+        return true;
+    }
+    LastActionMessage=TEXT("No matching towers for that recipe.");
+    return false;
+}
+
+bool ASeedSporeDefenseGameMode::CanSwap(ASeedSporeTower* Tower) const
+{
+    if(!Tower || Draft.Contains(Tower) || !InBuildPhase() || !DataSubsystem.IsValid()) return false;
+    auto* Record=DataSubsystem->FindTowerRecord(Tower->GetTowerId());
+    TArray<FString> Skills;
+    return Record && ReadStringArray(*Record,TEXT("abilities"),Skills) && Skills.Contains(TEXT("A05L"));
+}
+
+void ASeedSporeDefenseGameMode::Swap(ASeedSporeTower* Tower,FVector Where)
+{
+    if(!CanSwap(Tower)) return;
+    if(Gold<200){ LastActionMessage=TEXT("Swapping costs 200 gold.");return; }
+    auto From=Tower->GetActorLocation();
+    AActor* Partner=nullptr;
+    for(auto Rock:Rocks)
+        if(Rock.IsValid() && FVector::Dist2D(Where,Rock->GetActorLocation())<80) Partner=Rock.Get();
+    for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+        if(*It!=Tower && !Draft.Contains(*It) && FVector::Dist2D(Where,It->GetActorLocation())<80) Partner=*It;
+    if(!Partner || FVector::Dist2D(From,Partner->GetActorLocation())>1500)
+    { LastActionMessage=TEXT("Choose a rock or kept tower within 1500 range.");return; }
+    FVector To=Partner->GetActorLocation();
+    Partner->SetActorLocation(From);
+    Tower->SetActorLocation(To);
+    TArray<FVector> Path;
+    if(!FindPath(Path))
+    {
+        Tower->SetActorLocation(From);
+        Partner->SetActorLocation(To);
+        LastActionMessage=TEXT("That swap would seal the maze.");
+        return;
+    }
+    Gold-=200;
+    RefreshPath();
+    LastActionMessage=TEXT("Positions exchanged.");
+}
+
+bool ASeedSporeDefenseGameMode::MovePlant(ASeedSporeTower* Tower,FVector To,FString& Problem,bool Commit)
+{
+    To=SeedSporeBoard::Snap(To);
+    Problem.Reset();
+    auto Fail=[&](const TCHAR* Why){Problem=Why;return false;};
+    if(bGameOver || !IsValid(Tower) || Draft.Contains(Tower)) return Fail(TEXT("Choose a kept tower or spore."));
+    if(Gold<15) return Fail(TEXT("Moving costs 15 gold."));
+    const FIntPoint Tile(int(To.X/128),int(To.Y/128));
+    if(!GardenBounds.ExpandBy(-85).IsInsideXY(To) || Rim.Contains(Tile))
+        return Fail(TEXT("Choose open ground within the ridge."));
+    for(auto P:MineLocations) if(FVector::Dist2D(P,To)<315) return Fail(TEXT("Keep the mine clear."));
+    for(auto P:ActiveRoute) if(SeedSporeBoard::Snap(P)==To) return Fail(TEXT("Keep checkpoints clear."));
+    const int RockIndex=Rocks.IndexOfByPredicate([&](const auto& R){
+        return R.IsValid() && SeedSporeBoard::Snap(R->GetActorLocation())==To;
+    });
+    for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+        if(FVector::Dist2D(It->GetActorLocation(),To)<100) return Fail(TEXT("This tile is occupied."));
+    if(!Tower->IsSpore())
+    {
+        TArray<FVector> Path;
+        if(!FindPath(Path,&To,nullptr,Tower)) return Fail(TEXT("This move would seal the maze."));
+        for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It)
+        {
+            if(It->IsFlying() || !It->IsAlive() || !It->Route.IsValidIndex(It->NextWaypoint)) continue;
+            if(FVector::Dist2D(It->GetActorLocation(),To)<105 || !FindPath(Path,&To,*It,Tower))
+                return Fail(TEXT("Wait for the enemies to pass."));
+        }
+    }
+    if(Commit)
+    {
+        if(!Tower->SetActorLocation(To)) return Fail(TEXT("Unable to move here."));
+        if(RockIndex!=INDEX_NONE)
+        {
+            Rocks[RockIndex]->Destroy();
+            Rocks.RemoveAtSwap(RockIndex);
+        }
+        Gold-=15;
+        RefreshPath();
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Choose"));
+    }
+    return true;
+}
+
+void ASeedSporeDefenseGameMode::BuyLife()
+{
+    if(bGameOver) return;
+    if(Gold<10 || Lives>=50){LastActionMessage=TEXT("A life costs 10 gold. Maximum 50.");return;}
+    Gold-=10;
+    ++Lives;
+    LastActionMessage=TEXT("One life restored.");
+}
+
+FString ASeedSporeDefenseGameMode::ChanceTarget() const
+{
+    static const TCHAR* Picks[]={TEXT("h00V"),TEXT("h03V"),TEXT("h00Y"),TEXT("h00U"),
+        TEXT("h00X"),TEXT("h00T"),TEXT("h00W"),TEXT("e004"),TEXT("n000"),TEXT("n00C"),
+        TEXT("n002"),TEXT("n004"),TEXT("n008"),TEXT("n00E"),TEXT("n001"),TEXT("n009")};
+    return Picks[ChanceIndex];
+}
+
+void ASeedSporeDefenseGameMode::CycleChance(int32 Direction)
+{
+    ChanceIndex=(ChanceIndex+Direction+16)%16;
+}
+
+void ASeedSporeDefenseGameMode::ArmChance()
+{
+    if(!InBuildPhase() || bUsedExtraChance || RollsLeft!=5 || QualityLevel!=8 || Gold<ChancePrice())
+    {
+        LastActionMessage=TEXT("Buy before planting at rarity 8. One choice per wave.");
+        return;
+    }
+    Gold-=ChancePrice();
+    bUsedExtraChance=true;
+    Armed=ChanceTarget();
+    LastActionMessage=FString(TEXT("Extra chance active for "))+GetTowerDisplayName(Armed);
+}
+
+bool ASeedSporeDefenseGameMode::CanPlaceTower(const FString& TowerId, const FVector& Location, FString& Reason,TConstArrayView<FVector> Planned) const
+{
+    if (!InBuildPhase())
+    {
+        Reason = TEXT("Wait for the build phase.");
+        return false;
+    }
+    if(RollsLeft<=0){Reason=TEXT("Select a seed to keep.");return false;}
+    if (!GardenBounds.ExpandBy(-85).IsInsideXY(Location))
+    {
+        Reason = TEXT("Outside the garden.");
+        return false;
+    }
+    const auto Snapped=SeedSporeBoard::Snap(Location);
+    const FIntPoint Tile(FMath::RoundToInt32(Snapped.X/SeedSporeBoard::Cell),FMath::RoundToInt32(Snapped.Y/SeedSporeBoard::Cell));
+    if(Rim.Contains(Tile)) {Reason=TEXT("Permanent rock. Build inside the ridge.");return false;}
+    for(auto P:ActiveRoute) if(SeedSporeBoard::Snap(P)==Snapped)
+    {Reason=TEXT("Keep checkpoints clear.");return false;}
+    for (const FVector& Mine : MineLocations)
+    {
+        if (FVector::DistSquared2D(Location, Mine) < FMath::Square(315.0))
+        {
+            Reason = TEXT("Keep the mine clear.");
+            return false;
+        }
+    }
+    for(auto R:Rocks) if(R.IsValid() && FVector::Dist2D(Location,R->GetActorLocation())<100)
+    {Reason=TEXT("Rock occupied. X removes it.");return false;}
+    for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+        if(FVector::Dist2D(Location,It->GetActorLocation())<100){Reason=TEXT("Occupied");return false;}
+    TArray<FVector> Path;
+    if(Planned.Contains(Snapped)){Reason=TEXT("Already marked.");return false;}
+    if(!FindPath(Path,&Location,nullptr,nullptr,Planned)){Reason=TEXT("Keep a path through every checkpoint.");return false;}
+    Reason.Reset();
+    return true;
+}
+
+float ASeedSporeDefenseGameMode::GetTowerRange(const FString& TowerId) const
+{
+    const USeedSporeDataSubsystem* Data = DataSubsystem.Get();
+    const FJsonObject* Record = Data ? Data->FindTowerRecord(TowerId) : nullptr;
+    const FJsonObject* Raw = Data ? Data->FindTowerRawOverride(TowerId) : nullptr;
+    float Range = 0.0f;
+    if ((Record && ReadNumber(*Record, TEXT("range"), Range)) ||
+        (Raw && ReadNumber(*Raw, TEXT("ua1r"), Range)) ||
+        (Raw && ReadNumber(*Raw, TEXT("uacq"), Range)))
+    {
+        return Range;
+    }
+    // The map omits inherited Warcraft tower defaults.
+    return 800.0f;
+}
+
+bool ASeedSporeDefenseGameMode::TryPlaceTower(const FString&, const FVector& Position)
+{
+    FString TowerId;
+    const FVector Location = SeedSporeBoard::Snap(Position);
+    if (!CanPlaceTower(TowerId, Location, LastActionMessage))
+    {
+        return false;
+    }
+
+    bool bBonusHit = false;
+    if(!RollTowerId(TowerId,bBonusHit)) return false;
+    ASeedSporeTower* Tower = GetWorld()->SpawnActor<ASeedSporeTower>(Location, FRotator::ZeroRotator);
+    if (Tower == nullptr)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Could not place tower %s."), *TowerId);
+        LastActionMessage = TEXT("Tower placement failed.");
+        return false;
+    }
+    if (!InitializeTowerFromRecord(Tower, TowerId))
+    {
+        Tower->Destroy();
+        return false;
+    }
+
+    Draft.Add(Tower);
+    --RollsLeft;
+    if(RollsLeft==0 || bBonusHit) Armed.Reset();
+    RefreshPath();
+    if (USeedSporeAudioSubsystem* Audio = GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
+    {
+        if (Tower->IsSpore())
+        {
+            Audio->PlayBuildSpore();
+        }
+        else
+        {
+            Audio->PlayBuildSeed();
+        }
+    }
+    LastActionMessage = FString::Printf(TEXT("Built %s."), *GetTowerDisplayName(TowerId));
+    return true;
+}
+
+bool ASeedSporeDefenseGameMode::ReadWeapon(const FString& TowerId,FWeapon& Out) const
+{
+    const auto* Data=DataSubsystem.Get();
+    if(!Data) return false;
+    const auto* TowerData=Data->FindTowerRecord(TowerId);
+    const auto* RawTowerData=Data->FindTowerRawOverride(TowerId);
+    if(!TowerData) return false;
+    float Damage = 0.0f;
+    float DamageDice = 0.0f;
+    float DamageSides = 0.0f;
+    float Cooldown = 1.0f;
+    const float Range = GetTowerRange(TowerId);
+    if (!ReadNumberOrDefault(*TowerData, RawTowerData, TEXT("base_damage"), TEXT("ua1b"), 0.0f, Damage) ||
+        !ReadNumberOrDefault(*TowerData, RawTowerData, TEXT("dice"), TEXT("ua1d"), 0.0f, DamageDice) ||
+        !ReadNumberOrDefault(*TowerData, RawTowerData, TEXT("sides"), TEXT("ua1s"), 0.0f, DamageSides) ||
+        !ReadNumberOrDefault(*TowerData, RawTowerData, TEXT("cooldown"), TEXT("ua1c"), 1.0f, Cooldown))
+    {
+        return false;
+    }
+
+    // Deliberate balance override. The v7.9 Chipped Ruby record says 0.1s.
+    // Keep the imported object data unchanged for map comparisons.
+    if (TowerId == TEXT("h005")) Cooldown = 1.0f;
+
+    double AttackEnabled = 1.0;
+    const bool bAttackEnabledWasSet = TowerData->TryGetNumberField(TEXT("attack_enabled"), AttackEnabled) ||
+        (RawTowerData != nullptr && RawTowerData->TryGetNumberField(TEXT("uaen"), AttackEnabled));
+    const bool bAttackEnabled = !bAttackEnabledWasSet || AttackEnabled != 0.0;
+    double SourceDice = 0.0;
+    const bool bHasDamageDice = TowerData->TryGetNumberField(TEXT("dice"), SourceDice) ||
+        (RawTowerData != nullptr && RawTowerData->TryGetNumberField(TEXT("ua1d"), SourceDice));
+    if (!bHasDamageDice && DamageSides > 0.0f)
+    {
+        DamageDice = 1.0f;
+    }
+
+    FString AttackType;
+    if (!TowerData->TryGetStringField(TEXT("attack_type"), AttackType) || AttackType.IsEmpty())
+    {
+        if (RawTowerData == nullptr || !RawTowerData->TryGetStringField(TEXT("ua1t"), AttackType) || AttackType.IsEmpty())
+        {
+            FString Family;
+            TowerData->TryGetStringField(TEXT("family"), Family);
+            AttackType = Family == TEXT("Amethyst") ? TEXT("pierce") : TEXT("normal");
+        }
+    }
+    FString TargetFilter;
+    if (!TowerData->TryGetStringField(TEXT("targets"), TargetFilter) || TargetFilter.IsEmpty())
+    {
+        if (RawTowerData != nullptr)
+        {
+            RawTowerData->TryGetStringField(TEXT("ua1g"), TargetFilter);
+        }
+    }
+
+    Out={Damage,DamageDice,DamageSides,FMath::Max(.05f,Cooldown),Range,AttackType,TargetFilter,bAttackEnabled};
+    if(RawTowerData && (AttackEnabled==2 || AttackEnabled==3))
+    {
+        double Value=0;
+        if(RawTowerData->TryGetNumberField(TEXT("ua2r"),Value)) Out.Range=Value;
+        if(AttackEnabled==3) Out.Targets=TEXT("ground,air");
+        else
+        {
+            if(RawTowerData->TryGetNumberField(TEXT("ua2c"),Value)) Out.Interval=Value;
+            if(RawTowerData->TryGetNumberField(TEXT("ua2b"),Value)) Out.Base=Value;
+            if(RawTowerData->TryGetNumberField(TEXT("ua2d"),Value)) Out.Dice=Value;
+            if(RawTowerData->TryGetNumberField(TEXT("ua2s"),Value)) Out.Sides=Value;
+            RawTowerData->TryGetStringField(TEXT("ua2t"),Out.Type);
+            RawTowerData->TryGetStringField(TEXT("ua2g"),Out.Targets);
+        }
+    }
+    return true;
+}
+
+bool ASeedSporeDefenseGameMode::InitializeTowerFromRecord(ASeedSporeTower* Tower, const FString& TowerId)
+{
+    USeedSporeDataSubsystem* Data = DataSubsystem.Get();
+    const FJsonObject* TowerData = Data != nullptr ? Data->FindTowerRecord(TowerId) : nullptr;
+    if (Tower == nullptr || TowerData == nullptr || Data == nullptr)
+    {
+        LastActionMessage = FString::Printf(TEXT("Tower source data is missing for %s."), *TowerId);
+        return false;
+    }
+
+    FWeapon Weapon;
+    if(!ReadWeapon(TowerId,Weapon)) return false;
+    FString DisplayName;
+    if (!Data->TryGetTowerDisplayName(TowerId, DisplayName))
+    {
+        LastActionMessage = FString::Printf(TEXT("Botanical display data is missing for tower %s."), *TowerId);
+        return false;
+    }
+    FString ScientificName;
+    Data->TryGetTowerScientificName(TowerId, ScientificName);
+    FString MeshAssetName;
+    if (!Data->TryGetTowerMeshAssetName(TowerId, MeshAssetName))
+    {
+        LastActionMessage = FString::Printf(TEXT("Botanical mesh data is missing for tower %s."), *TowerId);
+        return false;
+    }
+
+    Tower->InitializeTower(
+        TowerId,
+        DisplayName,
+        ScientificName,
+        MeshAssetName,
+        Weapon.Base,
+        FMath::Max(0, FMath::FloorToInt(Weapon.Dice)),
+        FMath::Max(0, FMath::FloorToInt(Weapon.Sides)),
+        Weapon.Enabled,
+        Weapon.Interval,
+        Weapon.Range,
+        Weapon.Type,
+        Weapon.Targets);
+    Tower->ConfigureAbilities(*Data, *TowerData);
+    return true;
+}
+
+FString ASeedSporeDefenseGameMode::GetTowerDisplayName(const FString& TowerId) const
+{
+    FString DisplayName;
+    if (const USeedSporeDataSubsystem* Data = DataSubsystem.Get())
+    {
+        Data->TryGetTowerDisplayName(TowerId, DisplayName);
+    }
+    return DisplayName.IsEmpty() ? TowerId : DisplayName;
+}
+
+FString ASeedSporeDefenseGameMode::GetCurrentRecipeLabel() const
+{
+    const USeedSporeDataSubsystem* Data = DataSubsystem.Get();
+    const FJsonObject* Recipe = Data != nullptr ? Data->GetRecipeRecord(CurrentRecipeIndex) : nullptr;
+    FString OutputId;
+    if (Recipe == nullptr || !Recipe->TryGetStringField(TEXT("id"), OutputId))
+    {
+        return TEXT("No recipe selected");
+    }
+    return GetTowerDisplayName(OutputId);
+}
+
+FString ASeedSporeDefenseGameMode::GetCurrentRecipeIngredients() const
+{
+    const USeedSporeDataSubsystem* Data = DataSubsystem.Get();
+    const FJsonObject* Recipe = Data != nullptr ? Data->GetRecipeRecord(CurrentRecipeIndex) : nullptr;
+    TArray<FString> Required;
+    TArray<FString> Alternatives;
+    if (Recipe == nullptr ||
+        !ReadStringArray(*Recipe, TEXT("required"), Required) ||
+        !ReadOptionalStringArray(*Recipe, TEXT("plus_one_of"), Alternatives))
+    {
+        return TEXT("");
+    }
+
+    for (FString& TowerId : Required)
+    {
+        TowerId = GetTowerDisplayName(TowerId);
+    }
+
+    FString Summary = FString::Join(Required, TEXT(" + "));
+    if (!Alternatives.IsEmpty())
+    {
+        for (FString& TowerId : Alternatives)
+        {
+            TowerId = GetTowerDisplayName(TowerId);
+        }
+        Summary += FString::Printf(TEXT(" + one of (%s)"), *FString::Join(Alternatives, TEXT(" or ")));
+    }
+    return Summary;
+}
+
+int32 ASeedSporeDefenseGameMode::GetQualityUpgradeCost() const
+{
+    const USeedSporeDataSubsystem* Data = DataSubsystem.Get();
+    const FJsonObject* NextLevel = Data ? Data->GetQualityLevelRecord(QualityLevel + 1) : nullptr;
+    double Price = 0.0;
+    return NextLevel && NextLevel->TryGetNumberField(TEXT("gold_to_reach"), Price)
+        ? FMath::Max(0, FMath::FloorToInt(Price)) : 0;
+}
+
+int32 ASeedSporeDefenseGameMode::GetExtraChanceUpgradeCost() const
+{
+    int32 GoldCost = 0;
+    const USeedSporeDataSubsystem* Data = DataSubsystem.Get();
+    return Data && ExtraChanceLevel + 1 < Data->GetExtraChanceLevelCount() &&
+        Data->TryGetExtraChanceUpgradeCost(GoldCost) ? GoldCost : 0;
+}
+
+TArray<FString> ASeedSporeDefenseGameMode::GetUpgradeTargets(const FString& TowerId) const
+{
+    TArray<FString> Targets;
+    const USeedSporeDataSubsystem* Data = DataSubsystem.Get();
+    if (Data == nullptr)
+    {
+        return Targets;
+    }
+
+    for (int32 Index = 0; Index < Data->GetUpgradeLinkCount(); ++Index)
+    {
+        const FJsonObject* Link = Data->GetUpgradeLinkRecord(Index);
+        FString SourceId;
+        FString TargetId;
+        if (Link != nullptr &&
+            Link->TryGetStringField(TEXT("source"), SourceId) &&
+            Link->TryGetStringField(TEXT("target"), TargetId) &&
+            SourceId == TowerId)
+        {
+            Targets.Add(TargetId);
+        }
+    }
+    return Targets;
+}
+
+int32 ASeedSporeDefenseGameMode::GetUpgradeCost(const FString& TowerId, const FString& TargetId) const
+{
+    const USeedSporeDataSubsystem* Data = DataSubsystem.Get();
+    if (Data == nullptr)
+    {
+        return 0;
+    }
+
+    for (int32 Index = 0; Index < Data->GetUpgradeLinkCount(); ++Index)
+    {
+        const FJsonObject* Link = Data->GetUpgradeLinkRecord(Index);
+        FString SourceId;
+        FString LinkTargetId;
+        double Cost = 0.0;
+        if (Link != nullptr &&
+            Link->TryGetStringField(TEXT("source"), SourceId) &&
+            Link->TryGetStringField(TEXT("target"), LinkTargetId) &&
+            Link->TryGetNumberField(TEXT("gold"), Cost) &&
+            SourceId == TowerId && LinkTargetId == TargetId)
+        {
+            return FMath::Max(0, FMath::FloorToInt(Cost));
+        }
+    }
+    return 0;
+}
+
+bool ASeedSporeDefenseGameMode::RollTowerId(FString& OutTowerId, bool& bBonusHit, int32 ForcedRoll)
+{
+    bBonusHit = false;
+    const USeedSporeDataSubsystem* Data = DataSubsystem.Get();
+    const FJsonObject* QualityRecord = Data != nullptr ? Data->GetQualityLevelRecord(QualityLevel) : nullptr;
+    TArray<FString> Outcomes;
+    if (QualityRecord == nullptr ||
+        !ReadStringArray(*QualityRecord, TEXT("ordinary_outcomes_1_to_80"), Outcomes) ||
+        Outcomes.Num() != 80)
+    {
+        return false;
+    }
+
+#if !UE_BUILD_SHIPPING
+    // Reproducible scenes for the standalone garden check.
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")) && RollsLeft>=1 && RollsLeft<=5)
+    {
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenRun")) && CurrentWaveNumber<8)
+        {
+            static const TCHAR* Draws[8][5]={
+                {TEXT("h000"),TEXT("e000"),TEXT("h001"),TEXT("h002"),TEXT("h005")},
+                {TEXT("h003"),TEXT("h002"),TEXT("h03T"),TEXT("h001"),TEXT("e000")},
+                {TEXT("h005"),TEXT("h004"),TEXT("h002"),TEXT("h03T"),TEXT("e000")},
+                {TEXT("e000"),TEXT("h004"),TEXT("e000"),TEXT("h002"),TEXT("h003")},
+                {TEXT("h03T"),TEXT("h001"),TEXT("h03T"),TEXT("h000"),TEXT("h005")},
+                {TEXT("h001"),TEXT("h005"),TEXT("h001"),TEXT("h000"),TEXT("h003")},
+                {TEXT("h005"),TEXT("h003"),TEXT("h004"),TEXT("h002"),TEXT("h03T")},
+                {TEXT("h004"),TEXT("h005"),TEXT("h004"),TEXT("e000"),TEXT("h002")}};
+            OutTowerId=Draws[CurrentWaveNumber][5-RollsLeft];
+            return true;
+        }
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenMovie")))
+        {
+            const TCHAR* Draws[]={TEXT("h005"),TEXT("h000"),TEXT("h001"),TEXT("e000"),TEXT("h002"),
+                TEXT("h005"),TEXT("h001"),TEXT("h005"),TEXT("e000"),TEXT("h002"),
+                TEXT("h002"),TEXT("h004"),TEXT("h002"),TEXT("h03T"),TEXT("h003")};
+            OutTowerId=Draws[FMath::Clamp(CurrentWaveNumber,0,2)*5+5-RollsLeft];
+            return true;
+        }
+        static const TCHAR* Pair[]={TEXT("h005"),TEXT("h001"),TEXT("h005"),TEXT("e000"),TEXT("h002")};
+        static const TCHAR* Special[]={TEXT("h005"),TEXT("h000"),TEXT("h001"),TEXT("e000"),TEXT("h002")};
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenPair"))){OutTowerId=Pair[5-RollsLeft];return true;}
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenRecipe"))){OutTowerId=Special[5-RollsLeft];return true;}
+    }
+#endif
+    const bool Opening = CurrentWaveNumber == 0 && ModeName == TEXT("Classic");
+    int32 Last = Outcomes.Num();
+    if (!Opening && !Armed.IsEmpty())
+    {
+        const auto* Odds = Data->GetExtraChanceRecord(ExtraChanceLevel);
+        if (!Odds) return false;
+        Last = int32(Odds->GetNumberField(TEXT("roll_count")));
+        if (Last != Outcomes.Num() + int32(Odds->GetNumberField(TEXT("eligible_outcomes")))) return false;
+    }
+    const int32 First = Opening ? 11 : 1;
+    const int32 Roll = ForcedRoll ? ForcedRoll : FMath::RandRange(First, Last);
+    if (Roll < First || Roll > Last) return false;
+    // Only a bonus slot consumes the paid chance. A natural copy can still roll.
+    bBonusHit = Roll > Outcomes.Num();
+    OutTowerId = bBonusHit ? Armed : Outcomes[Roll - 1];
+    return true;
+}
+
+bool ASeedSporeDefenseGameMode::UpgradeGemQuality()
+{
+    if (!InBuildPhase())
+    {
+        LastActionMessage = TEXT("Wait for the build phase.");
+        return false;
+    }
+    const int32 Cost = GetQualityUpgradeCost();
+    if (Cost <= 0)
+    {
+        LastActionMessage = TEXT("Seed rarity is already at its maximum.");
+        return false;
+    }
+    if (Gold < Cost)
+    {
+        LastActionMessage = FString::Printf(TEXT("Improve rarity costs %d gold."), Cost);
+        return false;
+    }
+
+    Gold -= Cost;
+    ++QualityLevel;
+    LastActionMessage = FString::Printf(TEXT("Seed rarity improved to level %d."), QualityLevel);
+    return true;
+}
+
+bool ASeedSporeDefenseGameMode::UpgradeExtraChance()
+{
+    if (!InBuildPhase())
+    {
+        LastActionMessage = TEXT("Wait for the build phase.");
+        return false;
+    }
+    const USeedSporeDataSubsystem* Data = DataSubsystem.Get();
+    const int32 Cost = GetExtraChanceUpgradeCost();
+    if (Data == nullptr || ExtraChanceLevel + 1 >= Data->GetExtraChanceLevelCount() || Cost <= 0)
+    {
+        LastActionMessage = TEXT("Extra chance is already at its maximum.");
+        return false;
+    }
+    if (Gold < Cost)
+    {
+        LastActionMessage = FString::Printf(TEXT("Increase Extra Chance costs %d gold."), Cost);
+        return false;
+    }
+
+    Gold -= Cost;
+    ++ExtraChanceLevel;
+    LastActionMessage = FString::Printf(TEXT("Extra chance improved to level %d."), ExtraChanceLevel);
+    return true;
+}
+
+bool ASeedSporeDefenseGameMode::TryMergePlacedTowers(ASeedSporeTower* SelectedTower, int32 TowerCount)
+{
+    if (!InBuildPhase())
+    {
+        LastActionMessage = TEXT("Wait for the build phase.");
+        return false;
+    }
+    USeedSporeDataSubsystem* Data = DataSubsystem.Get();
+    FString TargetId;
+    if (bGameOver || SelectedTower == nullptr ||
+        (TowerCount != 2 && TowerCount != 4) ||
+        Data == nullptr ||
+        !Data->TryResolveEqualMerge(SelectedTower->GetTowerId(), TowerCount, TargetId))
+    {
+        LastActionMessage = TEXT("That seed has no matching merge rule.");
+        return false;
+    }
+
+    if(RollsLeft || !Draft.Contains(SelectedTower)) return false;
+    const FString SourceId=SelectedTower->GetTowerId();
+    TArray<ASeedSporeTower*> Candidates;
+    for(auto Plant:Draft) if(Plant.IsValid() && Plant->GetTowerId()==SourceId) Candidates.Add(Plant.Get());
+    if (Candidates.Num() < TowerCount || !InitializeTowerFromRecord(SelectedTower, TargetId))
+    {
+        if (Candidates.Num() < TowerCount)
+        {
+            LastActionMessage = FString::Printf(
+                TEXT("Need %d matching %s towers to merge."),
+                TowerCount,
+                *GetTowerDisplayName(SourceId));
+        }
+        return false;
+    }
+
+    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->PlaySeedMerge();
+    Keep(SelectedTower);
+    return true;
+}
+
+bool ASeedSporeDefenseGameMode::TryUpgradePlacedTower(ASeedSporeTower* SelectedTower, int32 ChoiceIndex)
+{
+    if(Draft.Contains(SelectedTower)) return false;
+    if (bGameOver || !IsValid(SelectedTower))
+    {
+        LastActionMessage = TEXT("Select a placed tower to upgrade.");
+        return false;
+    }
+
+    const FString SourceId = SelectedTower->GetTowerId();
+    const TArray<FString> Targets = GetUpgradeTargets(SourceId);
+    if (Targets.IsEmpty())
+    {
+        LastActionMessage = FString::Printf(TEXT("%s has no upgrade link."), *GetTowerDisplayName(SourceId));
+        return false;
+    }
+
+    if (!Targets.IsValidIndex(ChoiceIndex))
+    {
+        LastActionMessage = TEXT("No upgrade on this branch.");
+        return false;
+    }
+    const FString TargetId = Targets[ChoiceIndex];
+    const int32 Cost = GetUpgradeCost(SourceId, TargetId);
+    if (Gold < Cost)
+    {
+        LastActionMessage = FString::Printf(TEXT("Upgrade costs %d gold."), Cost);
+        return false;
+    }
+    if (!InitializeTowerFromRecord(SelectedTower, TargetId))
+    {
+        return false;
+    }
+
+    Gold -= Cost;
+    RefreshPath();
+    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->PlaySeedMerge();
+    LastActionMessage = FString::Printf(
+        TEXT("Upgraded placed %s into %s for %d gold."),
+        *GetTowerDisplayName(SourceId),
+        *GetTowerDisplayName(TargetId),
+        Cost);
+    return true;
+}
+
+void ASeedSporeDefenseGameMode::CycleMode()
+{
+    if (!InBuildPhase() || CurrentWaveNumber != 0)
+    {
+        LastActionMessage = TEXT("Choose Classic or Race before the first wave.");
+        return;
+    }
+    ModeName = ModeName == TEXT("Classic") ? TEXT("Race") : TEXT("Classic");
+    FinalWave = DataSubsystem.IsValid() ? DataSubsystem->GetFinalWaveForMode(ModeName) : 0;
+    LastActionMessage = FString::Printf(TEXT("%s selected. Place five seeds."), *ModeName);
+}
+
+void ASeedSporeDefenseGameMode::RestartGrove()
+{
+    if (bGameOver && DataSubsystem.IsValid() && !ActiveRoute.IsEmpty() && FinalWave > 0)
+    {
+        ResetRun();
+    }
+}
+
+void ASeedSporeDefenseGameMode::ResetRun()
+{
+    for (TActorIterator<ASeedSporeTower> It(GetWorld()); It; ++It)
+    {
+        It->Destroy();
+    }
+    for (TActorIterator<ASeedSporeCreep> It(GetWorld()); It; ++It)
+    {
+        It->Destroy();
+    }
+    ChanceIndex=0;
+    Draft.Reset();
+    for(auto R:Rocks) if(R.IsValid()) R->Destroy();
+    Rocks.Reset();
+    RefreshPath();
+    Gold = 10;
+    RoundDamage = 0;
+    GoldEarnedTotal = 0;
+    Lives = 25;
+    CurrentRecipeIndex = DataSubsystem->GetRecipeCount() ? 0 : INDEX_NONE;
+
+    CurrentUnitData.Reset();
+    QualityLevel = 0;
+    ExtraChanceLevel = 0;
+    CurrentWaveIndex = INDEX_NONE;
+    CurrentWaveNumber = 0;
+    CurrentTestIndex = INDEX_NONE;
+    CreepsToSpawn = 0;
+    ActiveCreeps = 0;
+    bIntermission = false;
+    bTestWave = false;
+    bGameOver = false;
+    bWon = false;
+    CombatSpeed=1;
+    PrepareRound();
+    LastActionMessage = TEXT("Select Build, then choose five sites.");
+}
+
+void ASeedSporeDefenseGameMode::PrepareRound()
+{
+    CombatRemainder=0;
+    bIntermission = true;
+    bTestWave = false;
+    RollsLeft = 5;
+    bUsedExtraChance = false;
+    Armed.Reset();
+    LastActionMessage = FString::Printf(TEXT("Wave %d cleared. Place five new seeds."), CurrentWaveNumber);
+}
+
+void ASeedSporeDefenseGameMode::CycleDifficulty()
+{
+    if (!InBuildPhase())
+    {
+        LastActionMessage = TEXT("Change difficulty in the build phase.");
+        return;
+    }
+    static const TArray<FString> Difficulties = {
+        TEXT("Easy"), TEXT("Normal"), TEXT("Hard"), TEXT("Extreme")
+    };
+    const int32 CurrentIndex = Difficulties.IndexOfByKey(DifficultyName);
+    DifficultyName = Difficulties[(CurrentIndex + 1 + Difficulties.Num()) % Difficulties.Num()];
+    LastActionMessage = FString::Printf(TEXT("Difficulty set to %s."), *DifficultyName);
+}
+
+void ASeedSporeDefenseGameMode::CycleRoute()
+{
+    if(CurrentWaveNumber || RollsLeft!=5) return;
+    if (!InBuildPhase())
+    {
+        LastActionMessage = TEXT("Choose your route in the build phase.");
+        return;
+    }
+    if (RoutesByPlayer.IsEmpty())
+    {
+        return;
+    }
+
+    int32 NextPlayer = ActiveRoutePlayer;
+    for (int32 Attempt = 0; Attempt < RoutesByPlayer.Num(); ++Attempt)
+    {
+        NextPlayer = NextPlayer % RoutesByPlayer.Num() + 1;
+        if (RoutesByPlayer.Contains(NextPlayer))
+        {
+            SelectRoute(NextPlayer);
+            LastActionMessage = FString::Printf(TEXT("Route %d selected."), ActiveRoutePlayer);
+            return;
+        }
+    }
+}
+
+void ASeedSporeDefenseGameMode::SelectNextRecipe(int32 Direction)
+{
+    const USeedSporeDataSubsystem* Data = DataSubsystem.Get();
+    const int32 RecipeCount = Data != nullptr ? Data->GetRecipeCount() : 0;
+    if (RecipeCount <= 0)
+    {
+        CurrentRecipeIndex = INDEX_NONE;
+        return;
+    }
+
+    if (CurrentRecipeIndex == INDEX_NONE)
+    {
+        CurrentRecipeIndex = Direction < 0 ? RecipeCount - 1 : 0;
+    }
+    else
+    {
+        CurrentRecipeIndex = (CurrentRecipeIndex + Direction + RecipeCount) % RecipeCount;
+    }
+    LastActionMessage = FString::Printf(TEXT("Recipe selected: %s."), *GetCurrentRecipeLabel());
+}
+
+void ASeedSporeDefenseGameMode::RequestNextWave()
+{
+    LastActionMessage=TEXT("Select a seed and press Space to keep it.");
+}
+
+float ASeedSporeDefenseGameMode::CalculateTowerDamage(
+    float BaseDamage,
+    const FString& AttackType,
+    const FString& ArmorType,
+    float Armor) const
+{
+    const USeedSporeDataSubsystem* Data = DataSubsystem.Get();
+    float TypeMultiplier = 1.0f;
+    if (Data != nullptr)
+    {
+        Data->TryGetDamageMultiplier(AttackType, ArmorType, TypeMultiplier);
+        float DifficultyArmorBonus = 0.0f;
+        Data->TryGetDifficultyArmorBonus(DifficultyName, ModeName, CurrentWaveNumber, DifficultyArmorBonus);
+        Armor += DifficultyArmorBonus;
+    }
+
+    const float ArmorMultiplier = Armor >= 0.0f
+        ? 1.0f / (1.0f + 0.06f * Armor)
+        : 2.0f - FMath::Pow(0.94f, -Armor);
+    return FMath::Max(0.0f, BaseDamage * TypeMultiplier * ArmorMultiplier);
+}
+
+bool ASeedSporeDefenseGameMode::AirWave() const
+{
+    if(!InBuildPhase()) return CurrentUnitData.IsValid() && CurrentUnitData->GetBoolField(TEXT("flies"));
+    if(!DataSubsystem.IsValid() || CurrentWaveIndex+1>=FinalWave) return false;
+    auto* Wave=DataSubsystem->GetWaveRecord(CurrentWaveIndex+1);
+    const TSharedPtr<FJsonObject>* Unit=nullptr;
+    if(!Wave) return false;
+    if(DifficultyName!=TEXT("Extreme") || !Wave->TryGetObjectField(TEXT("extreme_override"),Unit))
+        Wave->TryGetObjectField(TEXT("standard"),Unit);
+    return Unit && Unit->IsValid() && (*Unit)->GetBoolField(TEXT("flies"));
+}
+
+void ASeedSporeDefenseGameMode::StartNextWave()
+{
+    USeedSporeDataSubsystem* Data = DataSubsystem.Get();
+    if (bGameOver || Data == nullptr || CurrentWaveIndex + 1 >= FinalWave)
+    {
+        bGameOver = true;
+        return;
+    }
+
+    RoundDamage=0;
+    ++CurrentWaveIndex;
+    const FJsonObject* WaveData = Data->GetWaveRecord(CurrentWaveIndex);
+    const TSharedPtr<FJsonObject>* UnitObject = nullptr;
+    const TSharedPtr<FJsonObject>* ExtremeUnitObject = nullptr;
+    double WaveNumber = 0.0;
+    double CreepCount = 0.0;
+    double WaveSpawnInterval = 1.5;
+    if (WaveData == nullptr ||
+        !WaveData->TryGetNumberField(TEXT("wave"), WaveNumber) ||
+        !WaveData->TryGetNumberField(TEXT("per_active_lane"), CreepCount) ||
+        !WaveData->TryGetNumberField(TEXT("spawn_wait_seconds"), WaveSpawnInterval) ||
+        !WaveData->TryGetObjectField(TEXT("standard"), UnitObject) ||
+        UnitObject == nullptr || !UnitObject->IsValid())
+    {
+        UE_LOG(LogTemp, Error, TEXT("Wave %d is missing required reference data."), CurrentWaveIndex + 1);
+        bGameOver = true;
+        return;
+    }
+
+    if (DifficultyName == TEXT("Extreme") &&
+        WaveData->TryGetObjectField(TEXT("extreme_override"), ExtremeUnitObject) &&
+        ExtremeUnitObject != nullptr && ExtremeUnitObject->IsValid())
+    {
+        CurrentUnitData = *ExtremeUnitObject;
+    }
+    else
+    {
+        CurrentUnitData = *UnitObject;
+    }
+    CurrentWaveNumber = FMath::FloorToInt(WaveNumber);
+    CreepsToSpawn = FMath::Max(0, FMath::FloorToInt(CreepCount));
+    SpawnInterval = FMath::Max(0.05f, static_cast<float>(WaveSpawnInterval));
+    SpawnTimer = 0.0f;
+    bIntermission = false;
+    bTestWave = false;
+    LastActionMessage = FString::Printf(TEXT("Wave %d underway. Select a tower to inspect it."), CurrentWaveNumber);
+
+    if (USeedSporeAudioSubsystem* Audio = GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
+    {
+        Audio->PlayWaveStart();
+    }
+    UE_LOG(LogTemp, Log, TEXT("Starting %s wave %d: %d creeps, %s."),
+        *ModeName, CurrentWaveNumber, CreepsToSpawn, *CurrentUnitData->GetStringField(TEXT("name")));
+}
+
+void ASeedSporeDefenseGameMode::StartTestWave(int32 TestIndex)
+{
+    const USeedSporeDataSubsystem* Data = DataSubsystem.Get();
+    const FJsonObject* TestData = Data != nullptr ? Data->GetTestRecord(TestIndex) : nullptr;
+    const TSharedPtr<FJsonObject>* TestUnit = nullptr;
+    FString TestMode;
+    double AfterWave = 0.0;
+    if (TestData == nullptr ||
+        !TestData->TryGetStringField(TEXT("mode"), TestMode) ||
+        TestMode != ModeName ||
+        !TestData->TryGetNumberField(TEXT("after"), AfterWave) ||
+        FMath::FloorToInt(AfterWave) != CurrentWaveNumber ||
+        !TestData->TryGetObjectField(TEXT("unit"), TestUnit) ||
+        TestUnit == nullptr || !TestUnit->IsValid())
+    {
+        UE_LOG(LogTemp, Error, TEXT("Test encounter %d is invalid for %s wave %d."), TestIndex, *ModeName, CurrentWaveNumber);
+        bGameOver = true;
+        return;
+    }
+
+    RoundDamage=0;
+    CurrentTestIndex = TestIndex;
+    CurrentUnitData = *TestUnit;
+    CreepsToSpawn = 1;
+    SpawnInterval = 1.5f;
+    SpawnTimer = 0.0f;
+    bIntermission = false;
+    bTestWave = true;
+    LastActionMessage = FString::Printf(TEXT("Test encounter: %s."), *CurrentUnitData->GetStringField(TEXT("name")));
+}
+
+void ASeedSporeDefenseGameMode::SpawnWaveCreep()
+{
+    if (CreepsToSpawn <= 0 || !CurrentUnitData.IsValid() || ActiveRoute.Num() < 2)
+    {
+        return;
+    }
+
+    ASeedSporeCreep* Creep = GetWorld()->SpawnActor<ASeedSporeCreep>(ActiveRoute[0], FRotator::ZeroRotator);
+    if (Creep == nullptr)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Could not spawn a creep for wave %d."), CurrentWaveNumber);
+        return;
+    }
+
+    bool bAir=false;
+    CurrentUnitData->TryGetBoolField(TEXT("flies"),bAir);
+    Creep->InitializeCreep(*CurrentUnitData,bAir || Ground.IsEmpty()?ActiveRoute:Ground);
+    --CreepsToSpawn;
+    ++ActiveCreeps;
+}
+
+void ASeedSporeDefenseGameMode::FinishWaveIfReady()
+{
+    const USeedSporeDataSubsystem* Data = DataSubsystem.Get();
+    if (Data == nullptr)
+    {
+        bGameOver = true;
+        return;
+    }
+
+    if (CreepsToSpawn > 0 || ActiveCreeps > 0 || bIntermission || bGameOver)
+    {
+        return;
+    }
+
+    if (!bTestWave)
+    {
+        const int32 Bonus = 5 + CurrentWaveNumber * 2;
+        Gold += Bonus;
+        GoldEarnedTotal += Bonus;
+    }
+
+    for (int32 TestIndex = CurrentTestIndex + 1; TestIndex < Data->GetTestCount(); ++TestIndex)
+    {
+        const FJsonObject* TestData = Data->GetTestRecord(TestIndex);
+        FString TestMode;
+        double AfterWave = 0.0;
+        if (TestData != nullptr &&
+            TestData->TryGetStringField(TEXT("mode"), TestMode) &&
+            TestMode == ModeName &&
+            TestData->TryGetNumberField(TEXT("after"), AfterWave) &&
+            FMath::FloorToInt(AfterWave) == CurrentWaveNumber)
+        {
+            StartTestWave(TestIndex);
+            return;
+        }
+    }
+
+    if (CurrentWaveNumber >= FinalWave)
+    {
+        bWon = true;
+        bGameOver = true;
+        LastActionMessage = TEXT("The grove is safe. Enter to play again.");
+        return;
+    }
+    PrepareRound();
+}
+
+void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    if (bGameOver || bIntermission)
+    {
+        return;
+    }
+
+    constexpr double Step=1./60.;
+    CombatRemainder+=DeltaSeconds*CombatSpeed;
+    while(CombatRemainder>=Step && !bGameOver && !bIntermission)
+    {
+        CombatRemainder-=Step;
+        AdvanceWave(float(Step));
+        if(bGameOver || bIntermission) break;
+        for(TActorIterator<ASeedSporeCreep> It(GetWorld());It && !bGameOver;++It) It->AdvanceCombat(float(Step));
+        for(TActorIterator<ASeedSporeTower> It(GetWorld());It && !bGameOver;++It) It->AdvanceCombat(float(Step));
+    }
+    if(bGameOver) CombatSpeed=1;
+}
+
+void ASeedSporeDefenseGameMode::AdvanceWave(float DeltaSeconds)
+{
+    SpawnTimer -= DeltaSeconds;
+    if (CreepsToSpawn > 0 && SpawnTimer <= 0.0f)
+    {
+        SpawnWaveCreep();
+        SpawnTimer = SpawnInterval;
+    }
+    FinishWaveIfReady();
+}
+
+void ASeedSporeDefenseGameMode::NotifyCreepDefeated(ASeedSporeCreep* Creep)
+{
+    if (Creep == nullptr)
+    {
+        return;
+    }
+    ActiveCreeps = FMath::Max(0, ActiveCreeps - 1);
+    int32 Reward = Creep->GetGoldReward();
+    if (bTestWave && ModeName == TEXT("Classic"))
+    {
+        Reward += CurrentWaveNumber == 14 ? 50 : (CurrentWaveNumber == 28 ? 150 : 0);
+    }
+    Gold += Reward;
+    GoldEarnedTotal += Reward;
+}
+
+void ASeedSporeDefenseGameMode::NotifyCreepLeaked(ASeedSporeCreep* Creep)
+{
+    if (Creep == nullptr)
+    {
+        return;
+    }
+    ActiveCreeps = FMath::Max(0, ActiveCreeps - 1);
+    // The extra test unit measures damage and is not a regular leak.
+    if (bTestWave)
+    {
+        return;
+    }
+    Lives = FMath::Max(0, Lives - Creep->GetLeakPoints());
+    if (USeedSporeAudioSubsystem* Audio = GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
+    {
+        Audio->PlayCreepLeak(Creep->GetActorLocation());
+    }
+    if (Lives == 0)
+    {
+        bGameOver = true;
+        bWon = false;
+        LastActionMessage = TEXT("The grove fell. Press Enter to start again.");
+        UE_LOG(LogTemp, Log, TEXT("The grove has fallen on wave %d."), CurrentWaveNumber);
+    }
+}

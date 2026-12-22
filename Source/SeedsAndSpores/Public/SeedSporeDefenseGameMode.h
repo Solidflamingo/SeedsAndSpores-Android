@@ -1,0 +1,165 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "SeedSporeDefenseGameMode.generated.h"
+
+class ASeedSporeCreep;
+class ASeedSporeTower;
+class FJsonObject;
+class USeedSporeDataSubsystem;
+
+UCLASS()
+class SEEDSANDSPORES_API ASeedSporeDefenseGameMode : public AGameModeBase
+{
+    GENERATED_BODY()
+
+public:
+    bool CanMerge(ASeedSporeTower* Plant,int32 Count,FString& Output) const;
+    bool MatchRecipe(ASeedSporeTower* Plant,int32 Index,TArray<ASeedSporeTower*>& Used,FString& Output) const;
+    TArray<int32> MatchingRecipes(ASeedSporeTower* Plant) const;
+    void Keep(ASeedSporeTower* Choice);
+    bool Combine(ASeedSporeTower* Choice);
+    TArray<TWeakObjectPtr<class AStaticMeshActor>> Flags;
+    void DressLane();
+    void RefreshPath();
+    TSet<FIntPoint> Rim;
+    int32 CombatSpeed=1;
+    void CycleSpeed() { if(!bIntermission && !bGameOver) CombatSpeed=CombatSpeed==4?1:CombatSpeed*2; }
+    FBox GardenBounds=FBox(ForceInit);
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<class UInstancedStaticMeshComponent>> Scenery;
+    void MakeRock(ASeedSporeTower* Plant);
+    void RemoveRock(FVector Location);
+    bool FindPath(TArray<FVector>& Out,const FVector* Extra=nullptr, const ASeedSporeCreep* Walker=nullptr,const ASeedSporeTower* Moving=nullptr, TConstArrayView<FVector> Planned={}) const;
+    bool MovePlant(ASeedSporeTower* Tower,FVector To,FString& Problem,bool Commit);
+    TArray<TWeakObjectPtr<ASeedSporeTower>> Draft;
+    TArray<TWeakObjectPtr<class AStaticMeshActor>> Rocks;
+    TArray<FVector> Ground;
+    ASeedSporeDefenseGameMode();
+
+    virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+
+    bool CanPlaceTower(const FString& TowerId, const FVector& Location, FString& Reason, TConstArrayView<FVector> Planned={}) const;
+    bool TryPlaceTower(const FString& TowerId, const FVector& Location);
+    bool CanSwap(ASeedSporeTower* Tower) const;
+    void Swap(ASeedSporeTower* Tower,FVector Where);
+    void BuyLife();
+    void CycleChance(int32 Direction);
+    void ArmChance();
+    FString ChanceTarget() const;
+    int32 ChancePrice() const {return ChanceIndex<8?175:125;}
+    bool ChanceUsed() const {return bUsedExtraChance;}
+    FString ChanceArmed() const {return Armed;}
+    int32 ChanceIndex=0;
+    FString Armed;
+    bool UpgradeGemQuality();
+    bool UpgradeExtraChance();
+    bool TryMergePlacedTowers(ASeedSporeTower* SelectedTower, int32 TowerCount);
+    bool TryUpgradePlacedTower(ASeedSporeTower* SelectedTower, int32 ChoiceIndex);
+    void CycleMode();
+    void CycleDifficulty();
+    void CycleRoute();
+    void SelectNextRecipe(int32 Direction);
+    void RequestNextWave();
+    void RestartGrove();
+    bool InBuildPhase() const { return bIntermission && !bGameOver; }
+    int32 GetRollsLeft() const { return RollsLeft; }
+    const TArray<FVector>& GetActiveRoute() const { return ActiveRoute; }
+    float GetTowerRange(const FString& TowerId) const;
+    struct FWeapon
+    {
+        float Base=0, Dice=0, Sides=0, Interval=1, Range=0;
+        FString Type, Targets;
+        bool Enabled=true;
+    };
+    bool ReadWeapon(const FString& TowerId,FWeapon& Out) const;
+    void NotifyCreepDefeated(ASeedSporeCreep* Creep);
+    void NotifyCreepLeaked(ASeedSporeCreep* Creep);
+    float CalculateTowerDamage(float BaseDamage, const FString& AttackType, const FString& ArmorType, float Armor) const;
+
+    int32 GetCurrentWave() const { return CurrentWaveNumber; }
+    int32 GetLives() const { return Lives; }
+    int32 GetGold() const { return Gold; }
+    void AwardCombatGold(int32 Amount) { Gold+=Amount; GoldEarnedTotal+=Amount; }
+    double RoundDamage=0;
+    int32 EnemiesLeft() const { return ActiveCreeps+CreepsToSpawn; }
+    bool AirWave() const;
+    int32 GetGoldEarnedTotal() const { return GoldEarnedTotal; }
+    int32 GetActiveCreepCount() const { return ActiveCreeps; }
+    bool IsGameOver() const { return bGameOver; }
+    bool IsTestWave() const { return bTestWave; }
+    bool HasWon() const { return bWon; }
+    int32 GetQualityLevel() const { return QualityLevel; }
+    int32 GetExtraChanceLevel() const { return ExtraChanceLevel; }
+    int32 GetActiveRoutePlayer() const { return ActiveRoutePlayer; }
+    const FString& GetModeName() const { return ModeName; }
+    const FString& GetDifficultyName() const { return DifficultyName; }
+    const FString& GetLastActionMessage() const { return LastActionMessage; }
+    FString GetTowerDisplayName(const FString& TowerId) const;
+    FString GetCurrentRecipeLabel() const;
+    FString GetCurrentRecipeIngredients() const;
+    int32 GetCurrentRecipeIndex() const { return CurrentRecipeIndex; }
+    int32 GetFinalWave() const { return FinalWave; }
+    USeedSporeDataSubsystem* GetReferenceData() const { return DataSubsystem.Get(); }
+    int32 GetQualityUpgradeCost() const;
+    int32 GetExtraChanceUpgradeCost() const;
+    TArray<FString> GetUpgradeTargets(const FString& TowerId) const;
+    int32 GetUpgradeCost(const FString& TowerId, const FString& TargetId) const;
+
+#if !UE_BUILD_SHIPPING
+    void PreviewCast(FVector Center,int32 Sheet=-1);
+    ASeedSporeTower* PreviewMaze();
+    int32 CastSheet=-1;
+    FVector CastCenter=FVector::ZeroVector;
+    TArray<TWeakObjectPtr<ASeedSporeTower>> CastPlants;
+#endif
+private:
+    void AuditGarden();
+    bool LoadRoutes(USeedSporeDataSubsystem* Data);
+    void FitArenaBoard();
+    void PrepareRound();
+    void ResetRun();
+    bool InitializeTowerFromRecord(ASeedSporeTower* Tower, const FString& TowerId);
+    bool RollTowerId(FString& OutTowerId, bool& bBonusHit, int32 ForcedRoll = 0);
+    void SelectRoute(int32 PlayerNumber);
+    void StartNextWave();
+    void StartTestWave(int32 TestIndex);
+    void SpawnWaveCreep();
+    void FinishWaveIfReady();
+
+    TArray<FVector> ActiveRoute;
+    TArray<FVector> MineLocations;
+    TMap<int32, TArray<FVector>> RoutesByPlayer;
+
+    TWeakObjectPtr<USeedSporeDataSubsystem> DataSubsystem;
+    TSharedPtr<FJsonObject> CurrentUnitData;
+    FString ModeName = TEXT("Classic");
+    FString DifficultyName = TEXT("Normal");
+    FString LastActionMessage;
+
+    int32 RollsLeft = 0;
+    bool bUsedExtraChance = false;
+    int32 CurrentWaveIndex = INDEX_NONE;
+    int32 CurrentWaveNumber = 0;
+    int32 CreepsToSpawn = 0;
+    int32 ActiveCreeps = 0;
+    int32 Lives = 25;
+    int32 Gold = 0;
+    int32 GoldEarnedTotal = 0;
+    int32 FinalWave = 0;
+    int32 QualityLevel = 0;
+    int32 ExtraChanceLevel = 0;
+    int32 ActiveRoutePlayer = 1;
+    int32 CurrentTestIndex = INDEX_NONE;
+    int32 CurrentRecipeIndex = INDEX_NONE;
+    float SpawnInterval = 1.5f;
+    float SpawnTimer = 0.0f;
+    bool bIntermission = false;
+    double CombatRemainder=0;
+    void AdvanceWave(float DeltaSeconds);
+    bool bTestWave = false;
+    bool bGameOver = false;
+    bool bWon = false;
+};

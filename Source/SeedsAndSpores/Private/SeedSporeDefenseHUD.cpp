@@ -1,0 +1,991 @@
+#include "SeedSporeDefenseHUD.h"
+#include "SeedSporeGrades.h"
+#include "Engine/Canvas.h"
+#include "CanvasItem.h"
+#include "CanvasTypes.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Fonts/FontMeasure.h"
+#include "Engine/Font.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Engine/Engine.h"
+#include "Engine/Texture2D.h"
+#include "EngineUtils.h"
+#include "Engine/StaticMeshActor.h"
+#include "SeedSporeDefenseController.h"
+#include "SeedSporeDefensePawn.h"
+#include "SeedSporeDefenseGameMode.h"
+#include "SeedSporeDefenseActors.h"
+#include "SeedSporeDataSubsystem.h"
+#include "SeedSporeBoard.h"
+#include "SeedSporeAudioSubsystem.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+
+void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
+{
+    if(Id==31) GuideOpen=!GuideOpen;
+    if(Id>=32 && Id<=36)
+    {
+        if(Section>=2 || Id>33) Sheet=FocusEntry=0;
+        Section=Id-32;
+    }
+    if(Id>=52 && Id<58) GradeIndex=Id-52;
+    if(Id==37 || Id==38)
+    {
+        int32 Count=FMath::Max(1,(Catalog[Section].Num()+11)/12);
+        Sheet=(Sheet+Count+(Id==37?-1:1))%Count;
+        FocusEntry=Sheet*12;
+    }
+    if(Id>=40 && Id<52 && (Section<2?Starts[GradeIndex]:Catalog[Section]).IsValidIndex(Sheet*12+Id-40)) FocusEntry=Sheet*12+Id-40;
+}
+
+int32 ASeedSporeDefenseHUD::CommandAt(FVector2D Point) const
+{
+    for(int32 I=Buttons.Num()-1;I>=0;--I)
+        if(Buttons[I].Key.IsInside(Point)) return Buttons[I].Value;
+    return 0;
+}
+FVector ASeedSporeDefenseHUD::MapPoint(FVector2D Point) const
+{
+    FVector2D D=(Point-Mini.GetCenter())*MapSize/Mini.GetSize().X;
+    return MapCenter+FVector(D.X,D.Y,0);
+}
+
+void ASeedSporeDefenseHUD::DrawHUD()
+{
+    Super::DrawHUD();
+    Buttons.Reset();
+    auto* M=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+    auto* PC=Cast<ASeedSporeDefenseController>(GetOwningPlayerController());
+    auto* Gardener=PC?Cast<ASeedSporeDefensePawn>(PC->GetPawn()):nullptr;
+    if(!Canvas||!GEngine||!M||!Gardener||M->GetActiveRoute().IsEmpty()) return;
+    const bool Mobile=PC->bTouchMode;
+    // UE moves Canvas drawing inside the safe area. Touch and scene projections
+    // remain in full viewport pixels, so cross that boundary exactly once.
+    const FVector2D SafeOrigin=Mobile?FVector2D(Canvas->Canvas->GetTransform().GetOrigin()):FVector2D::ZeroVector;
+    const float S=FMath::Max(.3f,FMath::Min(Canvas->ClipX/1280.f,Canvas->ClipY/(Mobile?620.f:720.f)));
+    const float W=Canvas->ClipX/S,H=Canvas->ClipY/S,Y=H-116;
+    const float Now=GetWorld()->GetTimeSeconds();
+    FVector2D Mouse(-100,-100);
+    PC->PointerAt(Mouse);
+    auto* Selected=PC->GetSelectedWorldTower();
+    auto* Stone=PC->SelectedRock.Get();
+    auto* Enemy=PC->SelectedEnemy.Get();
+    const auto Measure=FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+    if(!Face) Face=LoadObject<UFont>(nullptr,TEXT("/Engine/EngineFonts/Roboto.Roboto"));
+    FSlateFontInfo Font(Face.Get(),11,TEXT("Bold"));
+    auto Pixel=[](double Value){return FMath::RoundToFloat(Value);};
+    auto C=[](const TCHAR* Hex){return FLinearColor::FromSRGBColor(FColor::FromHex(Hex));};
+    const auto Ink=C(TEXT("102125")),Brass=C(TEXT("976d43")),Gold=C(TEXT("ffdb88")),
+        Cream=C(TEXT("fff1d4")),Mint=C(TEXT("bbf5a3")),Dim=C(TEXT("b4d4bd")),Red=C(TEXT("ff7254"));
+    auto Rect=[&](float X,float T,float A,float B,FLinearColor Color){DrawRect(Color,Pixel(X*S),Pixel(T*S),Pixel((X+A)*S)-Pixel(X*S),Pixel((T+B)*S)-Pixel(T*S));};
+    auto Line=[&](FVector2D A,FVector2D B,FLinearColor Color,float Thick=1){DrawLine(A.X*S,A.Y*S,B.X*S,B.Y*S,Color,Thick*S);};
+    auto Txt=[&](FString Str,float X,float T,float Span,FLinearColor Color,float Size=1.f,bool Center=false)
+    {
+        if(Str.IsEmpty() || Span<=0) return;
+        // Rasterise at the final size instead of stretching the medium bitmap font.
+        Font.Size=FMath::Max(6.f,Pixel((Mobile?12.4f:11.f)*S*Size));
+        FVector2D Extent=Measure->Measure(Str,Font);
+        if(Extent.X>Span*S)
+        {
+            Font.Size=FMath::Max(5.f,FMath::FloorToFloat(Font.Size*Span*S/Extent.X));
+            Extent=Measure->Measure(Str,Font);
+        }
+        const FVector2D At(Pixel(X*S+(Center?(Span*S-Extent.X)*.5:0)),Pixel(T*S+(S*18*Size-Extent.Y)*.5));
+        FCanvasTextItem Item(At,FText::FromString(Str),Font,Color);
+        Item.EnableShadow(Ink,FVector2D(1,1));
+        Canvas->DrawItem(Item);
+    };
+    // Draw the border and press state on the same contour at the final pixel scale.
+    auto Round=[&](float X,float T,float A,float B,float R,FLinearColor Color)
+    {
+        R=FMath::Min(R,FMath::Min(A,B)*.5f);
+        Rect(X,T+R,A,B-2*R,Color);
+        for(int J=0;J<8;++J)
+        {
+            const float Dy=R*(1-(J+.5f)/8.f);
+            const float In=R-FMath::Sqrt(R*R-Dy*Dy);
+            Rect(X+In,T+J*R/8,A-2*In,R/8,Color);
+            Rect(X+In,T+B-(J+1)*R/8,A-2*In,R/8,Color);
+        }
+    };
+    auto Frame=[&](float X,float T,float A,float B,FLinearColor Fill,FLinearColor Edge)
+    {
+        Round(X,T+3,A,B,14,C(TEXT("142421")));
+        Round(X,T,A,B,14,Edge);
+        Round(X+2,T+2,A-4,B-4,12,Fill);
+        Rect(X+15,T+3,A-30,1,Cream.CopyWithNewOpacity(.18f));
+    };
+    auto Hit=[&](int32 Id,float X,float T,float A,float B){
+        FBox2D Box(SafeOrigin+FVector2D(X*S,T*S),SafeOrigin+FVector2D((X+A)*S,(T+B)*S));
+        Buttons.Emplace(Box,Id);
+        const bool Flash=Mobile && Id>0 && PC->FlashCommand==Id && PC->FlashUntil>FPlatformTime::Seconds();
+        return Flash || Box.IsInside(Mouse);
+    };
+    auto Art=[&](FString Name,float X,float T,float A,float B,FLinearColor Tint=FLinearColor::White,bool Add=false)
+    {
+        if(!Icons.Contains(Name))
+        {
+            FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/T_%s.T_%s"),Name==TEXT("Glint")?TEXT("Edging"):TEXT("GroveUI"),*Name,*Name);
+            Icons.Add(Name,LoadObject<UTexture2D>(nullptr,*Path));
+        }
+        if(auto* Tex=Icons[Name].Get()) DrawTexture(Tex,Pixel(X*S),Pixel(T*S),Pixel((X+A)*S)-Pixel(X*S),Pixel((T+B)*S)-Pixel(T*S),0,0,1,1,Tint,BLEND_Translucent);
+    };
+    auto Portrait=[&](FString Id,float X,float T,float Size,bool Seed=false)
+    {
+        FString Name=Id.IsEmpty()?FString(TEXT("Keeper")):FString(Seed?TEXT("Kernel"):TEXT("Crown"))+Id;
+        if(!Icons.Contains(Name))
+        {
+            FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/T_Icon%s.T_Icon%s"),Name==TEXT("Keeper")?TEXT("Garden"):TEXT("Nursery"),*Name,*Name);
+            Icons.Add(Name,LoadObject<UTexture2D>(nullptr,*Path));
+        }
+        if(auto* Tex=Icons[Name].Get()) DrawTexture(Tex,Pixel(X*S),Pixel(T*S),Pixel(Size*S),Pixel(Size*S),0,0,1,1,FLinearColor::White,BLEND_Translucent);
+    };
+    auto Icon=[&](ASeedSporeTower* Plant,float X,float T,float Size)
+    {
+        Portrait(Plant?Plant->GetTowerId():FString(),X,T,Size,Plant && Plant->BloomRemaining()>.51f);
+    };
+    auto Button=[&](int32 Key,FString Label,float X,float T,float Width,bool Active=false)
+    {
+        bool Hover=Hit(Key,X,T-(Mobile?6:0),Width,Mobile?47:35);
+        Art(Hover?TEXT("Honey"):Active?TEXT("Bud"):TEXT("Pine"),X,T,Width,35);
+        FString Pic;
+        switch(Key)
+        {
+            case 1:Pic=TEXT("Spade");break;
+            case 2:case 17:Pic=TEXT("Sprig");break;
+            case 3:case 29:Pic=TEXT("Sparkle");break;
+            case 4:case 61:Pic=TEXT("Mallet");break;
+            case 6:case 7:case 8:case 9:Pic=TEXT("Petal");break;
+            case 25:Pic=TEXT("Heart");break;
+            case 26:Pic=TEXT("Cap");break;
+            case 31:Pic=TEXT("Book");break;
+        }
+        if(!Pic.IsEmpty()){ Art(Pic,X+7,T+7,21,21);X+=24;Width-=24; }
+        Txt(Label,X+5,T+8,Width-10,Active||Hover?Cream:Gold,1.03f,true);
+    };
+    auto Screen=[&](FVector P){FVector2D Pixel(0,0); PC->ProjectWorldLocationToScreen(P,Pixel,true);return (Pixel-SafeOrigin)/S;};
+    auto Ring=[&](FVector P,float R,FLinearColor Color,float Stroke,bool Foot=false)
+    {
+        auto O=Screen(P),U=Screen(P+FVector(R,0,0))-O,V=Screen(P+FVector(0,R,0))-O,Last=O+U;
+        for(int32 I=1;I<=44;++I)
+        {
+            float A=2*PI*I/44;
+            auto Next=O+U*FMath::Cos(A)+V*FMath::Sin(A);
+            if(!Foot || I<=22) Line(Last,Next,Color,Stroke);
+            Last=Next;
+        }
+    };
+    auto Spark=[&](FVector2D A,float R,FLinearColor Col)
+    {
+        Line(A-FVector2D(R,0),A+FVector2D(R,0),Col,1.8f);
+        Line(A-FVector2D(0,R*1.6f),A+FVector2D(0,R*1.6f),Col,1.6f);
+        Rect(A.X-1.4f,A.Y-1.4f,2.8f,2.8f,Cream);
+    };
+    if(Now>=CheckTime)
+    {
+        const bool WasClear=Ready.IsEmpty();
+        Ready.Reset();CheckTime=Now+.24f;
+        if(!M->IsGameOver())
+            for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+            {
+                FString Out;
+                if(M->CanMerge(*It,2,Out)||M->CanMerge(*It,4,Out)||M->MatchingRecipes(*It).Num()) Ready.Add(*It);
+            }
+        if(WasClear && Ready.Num())
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Ready"));
+    }
+    if(!M->IsGameOver() && !Gardener->IsHidden()) for(auto P:Ready) if(P.IsValid())
+    {
+        auto V=P->GetActorLocation();
+        auto Base=Screen(V);
+        Art(TEXT("Glint"),Base.X-30,Base.Y-14,60,36,FLinearColor(1,.52f,.05f,.28f),true);
+        const float R=FMath::Max(61.f,P->CrownWidth()*.51f);
+        Ring(V,R+5*FMath::Sin(5*Now),Gold,1.55f,true);
+        for(int J=0;J<6;++J)
+        {
+            float A=Now*2+J*PI/3,L=FMath::Frac(Now*.77f+J*.1667f);
+            Spark(Screen(V+FVector(R*cos(A),R*sin(A),16+L*P->CrownHeight()*.94f)),3*FMath::Sin(L*PI),Gold);
+        }
+    }
+    if(Selected)
+    {
+        Ring(Selected->GetActorLocation(),Selected->IsHybrid()?71:54,Mint,Mobile?3.8f:2.2f,true);
+        if(Mobile) Ring(Selected->GetActorLocation(),Selected->IsHybrid()?78:61,Gold,1.4f,true);
+        Ring(Selected->GetActorLocation(),Selected->GetRange(),FLinearColor(.8f,.9f,.42f,.35f),1);
+    }
+    else if(Enemy) Ring(Enemy->GetActorLocation(),57,Red,2);
+    else if(Stone) Ring(Stone->GetActorLocation(),67,Gold,2.5f);
+    else if(!Mobile && !Gardener->IsHidden()) Ring(Gardener->GetActorLocation(),65,Mint,Mobile?3.8f:1.7f);
+    if(Selected && Selected->FocusedEnemy())
+    {
+        auto V=Selected->FocusedEnemy()->GetActorLocation();
+        Ring(V,56,Red,2.5f);
+        auto P=Screen(V+FVector(0,0,119));
+        Line(P+FVector2D(-7,-6),P,Gold,3);Line(P+FVector2D(7,-6),P,Gold,3);
+    }
+    if(Mobile && PC->RockOrder.IsValid()) Ring(PC->RockOrder->GetActorLocation(),66,Gold,3);
+    const FLinearColor SeedTints[]={C(TEXT("e4e4ce")),C(TEXT("8dee81")),C(TEXT("62deff")),C(TEXT("e7a2ff")),C(TEXT("ffcd54")),C(TEXT("ff816a"))};
+    auto SeedTile=[&](const FString& Id,float X,float T,float D,bool Missing=false,bool Lit=false)
+    {
+        const auto* Entry=M->GetReferenceData()->FindTowerRecord(Id);
+        const int RankId=Entry?SeedSporeGrades::Keys.IndexOfByKey(Entry->GetStringField(TEXT("grade"))):INDEX_NONE;
+        const auto Rim=RankId>=0?SeedTints[RankId]:Gold;
+        const float R=D*.19f;
+        if(Lit) Round(X-3,T-3,D+6,D+6,R+3,Cream);
+        Round(X,T,D,D,R,Rim);
+        Round(X+3,T+3,D-6,D-6,R-2,Ink);
+        Round(X+4,T+4,D-8,D-8,R-3,Rim.CopyWithNewOpacity(Missing?.03f:.14f));
+        Portrait(Id,X+3,T+3,D-6);
+        if(Missing) Round(X+3,T+3,D-6,D-6,R-2,C(TEXT("30383b")).CopyWithNewOpacity(.76f));
+        if(RankId>0) for(int K=0;K<RankId;++K)
+            Round(X+D*.5f+(K-(RankId-1)*.5f)*5-1.7f,T+D-7,3.4f,3.4f,1.7f,Rim);
+    };
+#include "SeedSporeBuildTouchHUD.inl"
+    // Show the actual ground route during maze edits. The cobbles never move.
+    if(Mobile && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen &&
+       (PC->IsBuilding() || PC->IsRemoving() || Stone || PC->bRelocating || PC->RockOrder.IsValid()))
+    {
+        for(int I=1;I<M->Ground.Num();++I)
+        {
+            const auto A=Screen(M->Ground[I-1]),B=Screen(M->Ground[I]);
+            const auto Q=A+(B-A)*FMath::Frac(Now*.87f);
+            if(Q.X<6 || Q.X>W-6 || Q.Y<69 || Q.Y>Y-25) continue;
+            const FVector2D D=(B-A).GetSafeNormal(),N(-D.Y,D.X);
+            for(int Sign:{-1,1})
+            {
+                const auto Tail=Q-D*4+N*Sign*3;
+                Line(Tail,Q+D*2,Ink.CopyWithNewOpacity(.58f),3.6f);
+                Line(Tail,Q+D*2,Cream.CopyWithNewOpacity(.91f),1.7f);
+            }
+        }
+    }
+    if(Mobile && !GuideOpen && !PC->ShopOpen)
+    {
+        if(Now-PC->TapAt<.3)
+        {
+            const float Time=(Now-PC->TapAt)/.3f;
+            Ring(PC->TapWorld,12+55*Time,Gold.CopyWithNewOpacity(.85f*(1-Time)),2.2f);
+        }
+        if(Now-PC->FlourishAt<.88)
+        {
+            const float Time=(Now-PC->FlourishAt)/.88f;
+            const auto P=Screen(PC->FlourishWorld);
+            if(Time<.55f) for(auto Origin:PC->MergeOrigins)
+            {
+                const FVector2D A=Screen(Origin);
+                for(int J=0;J<5;++J)
+                {
+                    const float U=FMath::Clamp((Time-J*.018f)/.46f,0.f,1.f);
+                    const auto Q=A+(P-A)*(U*U*(3-2*U))-FVector2D(0,58*FMath::Sin(U*PI));
+                    const float R=9-J*1.6f;
+                    Art(J?TEXT("Glint"):TEXT("Sparkle"),Q.X-R,Q.Y-R,2*R,2*R,Gold);
+                }
+            }
+            Ring(PC->FlourishWorld,42+78*Time,Mint.CopyWithNewOpacity(1-Time),3.f);
+            for(int I=0;I<14;++I)
+            {
+                const float A=I*2*PI/14+.5f*Time;
+                const auto Q=P+FVector2D(FMath::Cos(A)*(21+Time*61),FMath::Sin(A)*(19+Time*36)-Time*72);
+                const float Size=(I%2?17:12)*(1-Time*Time);
+                Art(I%2?TEXT("Sprig"):TEXT("Sparkle"),Q.X-Size*.5f,Q.Y-Size*.5f,Size,Size,Cream.CopyWithNewOpacity(1-Time*Time));
+            }
+        }
+    }
+    for(auto P:PC->GetOrders()) Ring(P,50,Gold,2);
+    if(PC->HasPreview() && !GuideOpen)
+    {
+        auto P=PC->GetPreviewLocation();
+        auto Color=PC->GetPreviewProblem().IsEmpty()?Mint:Red;
+        {
+            auto F=P+FVector(0,0,5);
+            FLinearColor Edge=Color;
+            for(int D:{-1,1})
+            {
+                Line(Screen(F+FVector(-64,64*D,0)),Screen(F+FVector(64,64*D,0)),Edge,1.4f);
+                Line(Screen(F+FVector(64*D,-64,0)),Screen(F+FVector(64*D,64,0)),Edge,1.4f);
+            }
+        }
+    }
+    for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+    {
+        if(It->IsHidden())continue;
+        if(It->IsSpore())
+        {
+            const auto Center=It->GetActorLocation()+FVector(0,0,15);
+            const auto Hue=It->PollenColor();
+            const float Age=.31f-It->GetBeamTime();
+            if(Age<.31f)
+            {
+                const float T=Age/.31f;
+                const auto Target=It->GetLastImpact();
+                Ring(Center,24+76*T,Hue.CopyWithNewOpacity(.76f*(1-T)),2.1f);
+                if(T>.32f)
+                {
+                    const auto Burst=Target-FVector(0,0,27);
+                    const float Rise=(T-.32f)/.68f;
+                    Ring(Burst,10+Rise*59,Hue.CopyWithNewOpacity(1-Rise),2.6f);
+                    for(int J=0;J<8;J++)
+                    {
+                        const float A=J*2.4f+Rise;
+                        const float Radius=(38+J%3*10)*Rise;
+                        auto P=Screen(Burst+FVector(Radius*cos(A),Radius*sin(A),Rise*(72+J%3*24)));
+                        float G=10*(1-Rise);
+                        Art(TEXT("Glint"),P.X-G,P.Y-G,G*2,G*2,Hue.CopyWithNewOpacity(.7f));
+                    }
+                }
+            }
+            for(int J=0;J<3;++J)
+            {
+                float A=Now*1.3f+J*2.1f+Center.X*.1f;
+                auto P=Screen(Center+FVector(41*cos(A),41*sin(A),10+9*cos(A*2)));
+                Art(TEXT("Glint"),P.X-5,P.Y-5,10,10,Hue.CopyWithNewOpacity(.66f));
+            }
+            continue;
+        }
+        if(It->IsHybrid() || It->GrowthTier()>=4 || It->BloomRemaining()>.1f)
+        {
+            const bool Bloom=It->BloomRemaining()>.1f;
+            const float Power=It->IsHybrid() || It->BloomLevel()>0 ? .35f+It->BloomLevel()*.115f : It->GrowthTier()*.2f;
+            const float Width=It->CrownWidth();
+            auto Pollen=It->PollenColor();
+            const int Count=Bloom?11:2+FMath::RoundToInt(Power*3.f);
+            const auto Location=It->GetActorLocation();
+            const float Phase=Now*(Bloom?1.9f:.43f)+Location.X*.005f+Location.Y*.007f;
+            for(int J=0;J<Count;J++)
+            {
+                const float L=FMath::Frac(FMath::Abs(Phase+J*.38197f)), A=Phase*2.16f+J*2.4f;
+                const float Radius=(.39f+.09f*cos(PI*L))*Width;
+                const float Bright=FMath::Sin(L*PI);
+                if(Bright<.12f)continue;
+                auto P=Screen(Location+FVector(Radius*cos(A),Radius*sin(A),16+L*It->CrownHeight()*.89));
+                const float G=Bright*(Bloom?12.f:5.f+Power*3.f);
+                Art(TEXT("Glint"),P.X-G,P.Y-G,2*G,2*G,Pollen.CopyWithNewOpacity(.6f*Bright));
+                if(J%2==0) Spark(P,(Bloom?3.15f:1.15f+Power*.78f)*Bright,Pollen);
+                else Rect(P.X-1,P.Y-1,2.1f,2.1f,Pollen);
+            }
+        }
+        const float Age=.31f-It->GetBeamTime();
+        if(Age>=.31f)continue;
+        const auto Tint=It->PollenColor();
+        const bool Landed=Age>=.15f;
+        const float Life=Landed?(Age-.15f)/.16f:Age/.15f;
+        auto Glow=Screen(Landed?It->GetLastImpact():It->GetActorLocation()+FVector(0,0,It->ShootHeight()));
+        const float Radius=(Landed?23.f:14.f)*(1+It->BloomLevel()*.036f);
+        Art(TEXT("Glint"),Glow.X-Radius,Glow.Y-Radius,Radius*2,Radius*2,Tint.CopyWithNewOpacity(.68f*(1-Life)));
+    }
+#include "SeedSporeCombatHUD.inl"
+#if !UE_BUILD_SHIPPING
+    if(M->CastSheet>=0 && Gardener->IsHidden())
+    {
+        Rect(0,0,W,44,FLinearColor(.009f,.031f,.029f,.9f));
+        if(M->CastSheet>1)
+        {
+            const TCHAR* Titles[]={TEXT("Hybrid plants"),TEXT("Walkable spores"),TEXT("Combination upgrades"),
+                TEXT("Combination upgrades"),TEXT("Garden varieties"),TEXT("Rare blooms"),TEXT("Bloodroot ingredients")};
+            Txt(Titles[M->CastSheet-2],W*.5f-190,7,380,Gold,1.42f,true);
+            if(M->CastSheet==8)
+            {
+                Rect(0,H*.436f,W,38,FLinearColor(.009f,.031f,.029f,.85f));
+                Txt(TEXT("Bloodroot and its upgrades"),W*.5f-220,H*.436f+6,440,Gold,1.25f,true);
+            }
+            for(auto Plant:M->CastPlants)if(Plant.IsValid())
+            {
+                auto P=Screen(Plant->GetActorLocation());
+                Art(TEXT("Strip"),P.X-86,P.Y+27,172,29);
+                Txt(Plant->GetBotanicalDisplayName(),P.X-81,P.Y+33,162,Cream,.95f,true);
+            }
+            return;
+        }
+        const auto& Headings=SeedSporeGrades::Labels;
+        const TCHAR* Species[]={TEXT("Oak"),TEXT("Amethyst Deceiver"),TEXT("Poppy"),TEXT("Bluebell"),
+            TEXT("Watermoss"),TEXT("Edelweiss"),TEXT("Oyster"),TEXT("Sunflower")};
+        for(int I=0;I<6;I++)
+        {
+            auto Pos=Screen(M->CastCenter+FVector((I-2.5)*377+152,0,0));
+            Txt(Headings[I],Pos.X-65,10,130,I<4?Cream:Gold,1.24f,true);
+        }
+        for(int I=0;I<4;I++)
+        {
+            auto Pos=Screen(M->CastCenter+FVector(0,(I-1.5)*428+50,0));
+            Art(TEXT("Strip"),W*.5f-621,Pos.Y-19,190,39);
+            Txt(Species[4*M->CastSheet+I],W*.5f-610,Pos.Y-10,168,Cream,1.03f,true);
+        }
+        return;
+    }
+#endif
+    const float Left=(W-1280)*.5f;
+    const bool Planting=M->InBuildPhase();
+    const FString Phase=M->IsGameOver()?(M->HasWon()?TEXT("Victory"):TEXT("Grove lost")):Planting?(M->GetRollsLeft()?TEXT("Planting"):TEXT("Choose one")):TEXT("Defending");
+    Art(TEXT("Strip"),20,15,252,44);Hit(-1,12,9,260,54);
+    Art(TEXT("Sun"),9,6,61,61);
+    Txt(FString::Printf(TEXT("Wave %d"),FMath::Min(M->GetCurrentWave()+int(Planting),M->GetFinalWave())),74,24,76,Gold,1.20f);
+    Txt(M->IsTestWave()&&!Planting&&!M->IsGameOver()?TEXT("Damage test"):*Phase,146,26,112,Mint,1.05f,true);
+    const bool IsAir=M->AirWave();
+    if(!M->IsGameOver())
+    {
+        Art(TEXT("Toast"),278,20,142,34);
+        Art(IsAir?TEXT("Sparkle"):TEXT("Bug"),288,26,21,21);
+        Txt(IsAir?TEXT("Flying"):TEXT("Ground"),312,27,93,IsAir?Sky:Mint,1.04f,true);
+    }
+    Rect(76,48,166,2,Ink);
+    Rect(76,48,166.f*M->GetCurrentWave()/FMath::Max(1,M->GetFinalWave()),2,Gold);
+    if(Mobile && Planting && M->GetRollsLeft()==0)
+    {
+        Art(TEXT("Toast"),W*.5f-176,14,352,45);
+        Txt(TEXT("Choose a seed to keep or combine"),W*.5f-170,25,340,Cream,1.08f,true);
+    }
+    else if(Mobile && PC->IsBuilding())
+    {
+        Art(TEXT("Toast"),W*.5f-144,13,288,49);
+        Txt(PC->SiteErrorUntil>Now?PC->SiteError:PC->GetOrders().Num()?FString(TEXT("Tap again to cancel")):FString(TEXT("Tap soil to plant")),W*.5f-134,25,268,PC->SiteErrorUntil>Now?Red:Mint,1.18f,true);
+    }
+    else if(Planting)
+    {
+    Button(21,M->GetModeName(),W*.5f-173,17,109);
+    Button(22,M->GetDifficultyName(),W*.5f-55,17,109);
+    Button(23,FString::Printf(TEXT("Grove %d"),M->GetActiveRoutePlayer()),W*.5f+63,17,109);
+    }
+    else
+    {
+        const float Start=W*.5f-212;
+        Art(TEXT("Strip"),Start,14,321,45);
+        Hit(-1,Start,14,321,45);
+        Txt(FString::Printf(TEXT("%d remaining"),M->EnemiesLeft()),Start+16,26,127,Mint,1.05f,true);
+        Rect(Start+151,24,1,24,Brass);
+        Txt(Amount(M->RoundDamage)+TEXT(" damage"),Start+158,25,146,Gold,1.08f,true);
+        if(!M->IsGameOver()) Button(60,FString::Printf(TEXT("Speed  %dx"),M->CombatSpeed),Start+326,19,108,M->CombatSpeed>1);
+    }
+    Art(TEXT("Strip"),W-405,15,253,44);Hit(-1,W-405,15,253,44);
+    auto Resource=[&](FString Pic,float X,int Count)
+    {
+        Art(Pic,X,24,25,25);Txt(FString::FromInt(Count),X+30,25,47,Cream,1.16f);
+    };
+    Resource(TEXT("Gold"),W-391,M->GetGold());
+    Resource(TEXT("Heart"),W-299,M->GetLives());
+    Resource(TEXT("Bug"),W-219,M->GetActiveCreepCount());
+    Button(31,TEXT("Field guide"),W-143,19,128);
+#include "SeedSporeShop.inl"
+#include "SeedSporeCommandDeck.inl"
+    auto Describe=[&](const FString& Id,ASeedSporeDefenseGameMode::FWeapon& Base,ASeedSporeTower::FStats& CardStats)
+    {
+        auto* Data=M->GetReferenceData();
+    const auto* Record=Data->FindTowerRecord(Id);
+    FString Ability=ASeedSporeTower::Signature(Id);
+    TArray<FString> TraitTags;
+    if(const auto* Raw=Data->FindTowerRawOverride(Id))
+    {
+        double Radius;
+        if(Raw->TryGetNumberField(TEXT("ua1f"),Radius) && Radius>0 && !Data->IsSporeRecord(*Record)) TraitTags.Add(TEXT("Splash"));
+    }
+    for(auto& Val:Record->GetArrayField(TEXT("abilities")))
+    {
+        const FString Skill=Val->AsString();
+        auto* A=Data->FindAbilityOverride(Skill);
+        if(!A) continue;
+        const FString Kind=A->GetStringField(TEXT("base"));
+        auto Num=[&](const TCHAR* Field,float Fallback=0.f){double V;return A->TryGetNumberField(Field,V)?float(V):Fallback;};
+        if(Kind==TEXT("ACct") && Num(TEXT("Ocr2"),2)>1) TraitTags.Add(FString::Printf(TEXT("%g%% crit at %gx"),Num(TEXT("Ocr1"),20),Num(TEXT("Ocr2"),2)));
+        if(Kind==TEXT("Aspo")) TraitTags.Add(FString::Printf(TEXT("Poison %g per sec   %.0f%% slow"),Num(TEXT("Spo1")),100*Num(TEXT("Spo2"),.5f)));
+        if(Kind==TEXT("Aroc")) {TraitTags.Remove(TEXT("Splash")); TraitTags.Add(Num(TEXT("Efk3"))?FString::Printf(TEXT("Hits %d"),1+int32(Num(TEXT("Efk3")))):FString(TEXT("All in reach")));}
+        if(Kind==TEXT("SCae")) TraitTags.Add(FString::Printf(TEXT("+%.0f%% speed aura"),100*Num(TEXT("Oae2"))));
+        if(Kind==TEXT("ACac") && Num(TEXT("Cac1"))>0) TraitTags.Add(FString::Printf(TEXT("+%.0f%% power aura"),100*Num(TEXT("Cac1"))));
+        if(Kind==TEXT("AHad")) TraitTags.Add(FString::Printf(TEXT("%g armor aura"),Num(TEXT("Had1"))));
+        if(Kind==TEXT("Afra")) TraitTags.Add(TEXT("20% slow"));
+        if(Kind==TEXT("AIcb")) TraitTags.Add(FString::Printf(TEXT("Strips %g armor"),Num(TEXT("Iarp"),5)));
+        if(Kind==TEXT("ANpi"))
+        {
+            float Burn=Num(TEXT("Eim1"),10)/FMath::Max(.05f,Num(TEXT("adur"),.25f));
+            TraitTags.Add(FString::Printf(TEXT("Burn %g per sec"),Burn));
+            if(!Base.Enabled) { CardStats.Low=CardStats.High=Burn; Base.Range=Num(TEXT("aare"),265); }
+        }
+    }
+    if(Ability.IsEmpty()) Ability=TraitTags.IsEmpty()?FString(TEXT("Single target")):FString::Join(TraitTags,TEXT("    "));
+
+        return Ability;
+    };
+    if(Mobile) PC->IngredientLabels.Reset();
+    const float Cell=62;
+    const bool ShowingDetail=Mobile && Selected && PC->TouchDetails.Get()==Selected;
+    ASeedSporeTower* Inspected=(Mobile?ShowingDetail:(HoverCard||HoverPortrait))?Selected:nullptr;
+    const bool DraftVisible=Planting && M->Draft.Num()>0;
+    struct FSeedGoal { FString Product; TArray<FString> Missing, Parts; };
+    TArray<FSeedGoal> Goals;
+    TMap<FString,FString> Finishers;
+    if(Mobile && (PC->InventoryOpen || DraftVisible))
+    {
+        TArray<FString> Owned;
+        for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+            if(!M->Draft.Contains(*It)) Owned.Add(It->GetTowerId());
+        auto* GoalData=M->GetReferenceData();
+        for(int J=0;GoalData && J<GoalData->GetRecipeCount();++J)
+        {
+            const auto* Entry=GoalData->GetRecipeRecord(J);
+            if(Entry->GetStringField(TEXT("category"))!=TEXT("Special gem")) continue;
+            TArray<FString> Parts;
+            Entry->TryGetStringArrayField(TEXT("required"),Parts);
+            auto Remaining=Owned;
+            FSeedGoal Goal{Entry->GetStringField(TEXT("id")),{},Parts};
+            for(const auto& Part:Parts)
+                if(!Remaining.RemoveSingle(Part)) Goal.Missing.Add(Part);
+            if(!Goal.Missing.Num() || Goal.Missing.Num()==Parts.Num()) continue;
+            if(Goal.Missing.Num()==1) Finishers.Add(Goal.Missing[0],Goal.Product);
+            Goals.Add(MoveTemp(Goal));
+        }
+        Goals.StableSort([](const FSeedGoal& A,const FSeedGoal& B){return A.Missing.Num()<B.Missing.Num();});
+    }
+#include "SeedSporePlantBar.inl"
+    if(DraftVisible && !Mobile)
+    {
+        Art(TEXT("Summary"),Slots-7,Y+7,328,97);
+        Hit(-1,Slots-7,Y+7,328,97);
+        Txt(M->GetRollsLeft()?FString::Printf(TEXT("Planted   %d of 5"),M->Draft.Num()):TEXT("Choose a seed"),Slots,Y+14,310,Gold,1.f,true);
+        for(int I=0;I<5;++I)
+        {
+            auto* Plant=M->Draft.IsValidIndex(I)?M->Draft[I].Get():nullptr;
+            float X=Slots+I*Cell+3;
+            Art(Plant&&Plant==Selected?TEXT("Chosen"):TEXT("Socket"),X,Y+37,56,56);
+            if(Plant)
+            {
+                Icon(Plant,X+4,Y+41,48);
+                if(Hit(10+I,X-(Mobile?3:0),Y+(Mobile?30:37),Mobile?62:56,Mobile?72:56)) Inspected=Plant;
+                if(Mobile && Plant==Selected) Rect(X+5,Y+94,46,3,Gold);
+                if(Ready.Contains(Plant)) Art(TEXT("Sparkle"),X+39,Y+33,20,20);
+            }
+            else Art(TEXT("Seed"),X+13,Y+50,30,30);
+        }
+    }
+    // A fixed command card keeps the same slots when switching selection.
+    auto Slot=[&](int Col,int Row){return FVector2D(Cmd+Col*88,Y-11+Row*57);};
+    if(!Mobile)
+    {
+    Art(TEXT("Dock"),Cmd-14,Y-22,379,136);
+    Hit(-1,Cmd-14,Y-22,379,136);
+    for(int I=0;I<8;++I)
+    {
+        auto P=Slot(I%4,I/4);
+        Rect(P.X,P.Y,84,54,Brass.CopyWithNewOpacity(.48f));
+        Rect(P.X+1,P.Y+1,82,52,Ink);
+    }
+    }
+    struct FPhoneAction { int32 Id; FString Name; FString Picture; bool Bright; };
+    TArray<FPhoneAction,TInlineAllocator<8>> PhoneActions;
+    FString CommandHint;
+    auto Action=[&](int Key,FString Name,int Col,int Row,bool Bright=false)
+    {
+        const auto P=Slot(Col,Row);
+        const float X=P.X,T=P.Y;
+        const bool Hot=!Mobile && Hit(Key,X,T,84,54);
+        const TCHAR* Pic=TEXT("Seed");
+        FString Shortcut;
+        switch(Key)
+        {
+            case 1:Pic=TEXT("Spade");Shortcut=TEXT("B");break;
+            case 2:Pic=TEXT("Sprig");Shortcut=TEXT("G");break;
+            case 3:Pic=TEXT("Sparkle");Shortcut=TEXT("E");break;
+            case 4:case 61:Pic=TEXT("Mallet");Shortcut=TEXT("X");break;
+            case 5:Pic=TEXT("Sun");break;
+            case 6:Shortcut=TEXT("Space");break;
+            case 7:Pic=TEXT("Petal");Shortcut=TEXT("M");break;
+            case 8:Pic=TEXT("Petal");Shortcut=TEXT("F");break;
+            case 9:Pic=TEXT("Petal");Shortcut=TEXT("C");break;
+            case 17:Pic=TEXT("Sprig");Shortcut=TEXT("U");break;
+            case 25:Pic=TEXT("Heart");break;
+            case 26:Pic=TEXT("Cap");break;
+            case 29:Pic=TEXT("Gold");break;
+            case 31:case 16:Pic=TEXT("Book");break;
+            case 62:Pic=TEXT("Bug");break;
+            default:Pic=TEXT("Arrow");break;
+        }
+        if(Mobile)
+        {
+            if(Key==63) Pic=TEXT("Arrow");
+            Bright|=(Key==62 && PC->bTargeting) || (Key==63 && PC->bRelocating) || (Key==4 && PC->IsRemoving());
+            PhoneActions.Add(FPhoneAction{Key,Name,Pic,Bright});
+            return;
+        }
+        if(Hot) CommandHint=Name+(Shortcut.IsEmpty()?FString():TEXT("     Key  ")+Shortcut);
+        Rect(X,T,84,54,Hot?Cream:Bright?Gold:Brass);
+        Rect(X+1,T+1,82,52,C(Hot?TEXT("74502b"):Bright?TEXT("235438"):TEXT("193637")));
+        Rect(X+2,T+2,80,1,Cream.CopyWithNewOpacity(.25f));
+        if(Key==5) Portrait(TEXT(""),X+26,T,32);
+        else Art(Pic,X+28,T+3,27,27);
+        Txt(Shortcut,X+4,T+3,24,Gold,.72f);
+        Txt(Name,X+3,T+32,78,Hot||Bright?Cream:Gold,Mobile?1.f:.9f,true);
+    };
+    FString Hint=M->GetLastActionMessage();
+    if(M->IsGameOver()) Action(20,TEXT("Play again"),0,0,true);
+    else if(Enemy)
+    {
+        if(!Mobile) Action(5,TEXT("Keeper"),0,0);
+        Action(31,TEXT("Guide"),1,0);
+        Hint.Reset();
+    }
+    else if(Stone)
+    {
+        Action(61,TEXT("Remove rock"),0,0,true);
+        if(!Mobile) Action(5,TEXT("Keeper"),0,1);
+        Hint=TEXT("Send the Keeper to clear this tile.");
+    }
+    else if(Mobile && !Selected)
+    {
+        if(Planting && M->GetRollsLeft()) Action(1,PC->IsBuilding()?(PC->GetOrders().Num()?TEXT("Cancel"):TEXT("Done")):TEXT("Plant"),0,0,true);
+        if(Planting && !PC->IsBuilding()) Action(PC->IsRemoving()?67:4,PC->IsRemoving()?TEXT("Cancel"):TEXT("Remove rock"),0,1);
+        Hint.Reset();
+    }
+    else if(!Selected && PC->MineOpen && M->InBuildPhase())
+    {
+        Action(26,TEXT("Back"),0,1);
+        Action(27,TEXT("Previous"),0,0);
+        Action(28,TEXT("Next"),1,0);
+        Action(29,FString::Printf(TEXT("Arm  %dg"),M->ChancePrice()),2,0,true);
+        if(const auto* Bonus=M->GetReferenceData()->GetExtraChanceRecord(M->GetExtraChanceLevel()))
+            Hint=FString::Printf(TEXT("%s     Bonus %d in %d until hit     Requires rarity 8 before planting"),
+                *M->GetTowerDisplayName(M->ChanceTarget()),int32(Bonus->GetNumberField(TEXT("eligible_outcomes"))),
+                int32(Bonus->GetNumberField(TEXT("roll_count"))));
+    }
+    else if(!Selected)
+    {
+        if(!PC->IsBuilding() && !PC->IsRemoving() && (Hint.StartsWith(TEXT("Select Build")) || Hint.Contains(TEXT("cleared."))) ) Hint.Reset();
+        if(M->InBuildPhase() && M->GetRollsLeft())
+        {
+            Action(1,PC->IsBuilding()?TEXT("Cancel"):TEXT("Build"),0,0,true);
+        }
+        if(M->InBuildPhase())
+        {
+            Action(2,FString::Printf(TEXT("Rarity  %dg"),M->GetQualityUpgradeCost()),1,0);
+            Action(3,FString::Printf(TEXT("Chance  %dg"),M->GetExtraChanceUpgradeCost()),2,0);
+            if(Mobile && PC->IsRemoving()) Action(67,TEXT("Cancel"),0,1,true);
+            else Action(4,TEXT("Clear rock"),0,1);
+            Action(26,TEXT("Mine"),2,1);
+        }
+        Action(25,TEXT("Life  10g"),1,1);
+        if(!Planting){ if(!Mobile) Action(5,TEXT("Find keeper"),0,1);Action(31,TEXT("Guide"),2,1); }
+        if(!M->ChanceArmed().IsEmpty()) Hint=FString(TEXT("Extra chance for "))+M->GetTowerDisplayName(M->ChanceArmed());
+        if(PC->IsRemoving()) Hint=TEXT("Select a rock to remove it. Right click to cancel.");
+        if(PC->IsBuilding()) Hint=PC->HasPreview()&&!PC->GetPreviewProblem().IsEmpty()?PC->GetPreviewProblem():TEXT("Choose a patch of soil. The keeper will plant each queued seed.");
+    }
+    else
+    {
+        if(!Mobile) Action(5,TEXT("Keeper"),0,1);
+        else if(Planting && M->GetRollsLeft()) Action(1,TEXT("Plant"),0,1,true);
+        if(M->CanSwap(Selected)) Action(30,TEXT("Swap 200g"),2,0);
+        const bool Fresh=M->Draft.Contains(Selected);
+        FString Output;
+        if(Fresh && !M->GetRollsLeft()) Action(6,TEXT("Keep"),0,0,true);
+        auto MergeAction=[&](int Count)
+        {
+            if(!M->CanMerge(Selected,Count,Output)) return;
+            FString Species=Selected->GetBotanicalDisplayName();
+            Species.RemoveFromEnd(TEXT(" Seed"));
+            int Cut;
+            if(Species.FindChar(' ',Cut)) Species=Species.Mid(Cut+1);
+            if(Species.EndsWith(TEXT("y")) && !Species.EndsWith(TEXT("ey"))) Species=Species.LeftChop(1)+TEXT("ies");
+            else if(Species.EndsWith(TEXT("ss"))) Species+=TEXT("es");
+            else if(!Species.EndsWith(TEXT("s"))) Species+=TEXT("s");
+            Action(Count==2?7:8,FString::Printf(TEXT("Combine %d %s"),Count,*Species),Count==2?1:2,0,true);
+        };
+        MergeAction(2);MergeAction(4);
+        if(!Fresh)
+        {
+            Action(63,PC->bRelocating?TEXT("Cancel"):TEXT("Move 15g"),3,0);
+            if(!Mobile) Action(31,TEXT("Guide"),3,1);
+            auto Targets=M->GetUpgradeTargets(Selected->GetTowerId());
+            if(Targets.IsValidIndex(PC->GetUpgradeBranch()))
+            {
+                auto To=Targets[PC->GetUpgradeBranch()];
+                Action(17,FString::Printf(TEXT("Upgrade %dg"),M->GetUpgradeCost(Selected->GetTowerId(),To)),0,0,true);
+                if(Targets.Num()>1) Action(18,TEXT("Other path"),1,0);
+                Hint=FString(TEXT("Upgrade to "))+M->GetTowerDisplayName(To);
+            }
+        }
+        if(!Planting && Stats.Interval>0)
+            Action(62,Selected->FocusedEnemy()?TEXT("Auto fire"):PC->bTargeting?TEXT("Cancel"):TEXT("Attack"),2,0,true);
+        auto* Book=M->GetReferenceData();
+        TArray<int32> Choices=M->MatchingRecipes(Selected);
+        const int Available=Choices.Num();
+        for(int I=0;I<Book->GetRecipeCount();++I)
+        {
+            const auto* Row=Book->GetRecipeRecord(I);
+            TArray<FString> Needs,Any;
+            Row->TryGetStringArrayField(TEXT("required"),Needs);
+            Row->TryGetStringArrayField(TEXT("plus_one_of"),Any);
+            if(Needs.Contains(Selected->GetTowerId()) || Any.Contains(Selected->GetTowerId())) Choices.AddUnique(I);
+        }
+#include "SeedSporeRecipeList.inl"
+        else if(!Mobile && !DraftVisible)
+        {
+            Art(TEXT("Summary"),Slots-7,Y+7,328,97);
+            Hit(-1,Slots-7,Y+7,328,97);
+            Txt(Selected->TraitText(),Slots+8,Y+20,290,Mint,1.f,true);
+            Txt(TEXT("No further recipes"),Slots+8,Y+57,290,Dim,.97f,true);
+        }
+    }
+    if(!Planting && !M->IsGameOver() && !Selected && !Stone && !Enemy)
+    {
+        if(Mobile && PC->IsRemoving()) Action(67,TEXT("Cancel"),0,0,true);
+        else Action(4,Mobile?TEXT("Remove rock"):TEXT("Clear rock"),0,0);
+        if(!PC->IsRemoving()) Hint.Reset();
+    }
+    if(Selected && !M->IsGameOver())
+    {
+        if(!Planting && Hint==M->GetLastActionMessage()) Hint=Selected->TraitText();
+        if(PC->bTargeting) Hint=TEXT("Click an enemy to focus fire. Right click to cancel.");
+        else if(CommandAt(Mouse)==62) Hint=TEXT("Right click an enemy to prioritise it while in range.");
+        if(PC->FeedbackUntil>Now) Hint=PC->Feedback;
+        if(Planting && M->Draft.Contains(Selected) && !M->GetRollsLeft())
+        {
+            int Matches=0;
+            for(auto P:M->Draft) if(P.IsValid() && P->GetTowerId()==Selected->GetTowerId()) ++Matches;
+            FString Next;
+            if(Matches==3 && M->CanMerge(Selected,2,Next))
+                Hint=TEXT("3 match. A pair grows ")+M->GetTowerDisplayName(Next)+TEXT(". Four raise two grades.");
+        }
+    }
+    if(CommandAt(Mouse)==60) Hint=TEXT("Cycle combat speed     1x     2x     4x");
+    if(PC->SwapOpen) Hint=TEXT("Choose a kept tower or rock within 1500 range.");
+    if(CommandAt(Mouse)==2 && M->GetReferenceData())
+    {
+        const auto* Quality=M->GetReferenceData()->GetQualityLevelRecord(M->GetQualityLevel()+1);
+        const TSharedPtr<FJsonObject>* Odds=nullptr;
+        if(Quality && Quality->TryGetObjectField(TEXT("percent"),Odds))
+        {
+            Hint=TEXT("Next level");
+            for(int I=0;I<5;++I)
+                Hint+=FString::Printf(TEXT("    %s %.0f%%"),*SeedSporeGrades::Labels[I],(*Odds)->GetNumberField(SeedSporeGrades::Keys[I]));
+        }
+        else Hint=TEXT("Maximum seed rarity");
+    }
+    if(CommandAt(Mouse)==3) Hint=TEXT("Improve the chance of growing the target chosen at the mine.");
+    if(Selected && (CommandAt(Mouse)==7 || CommandAt(Mouse)==8))
+    {
+        FString Outcome;
+        if(M->CanMerge(Selected,CommandAt(Mouse)==7?2:4,Outcome)) Hint=TEXT("Grow ")+M->GetTowerDisplayName(Outcome);
+    }
+    if(PC->bRelocating) Hint=PC->HasPreview() && !PC->GetPreviewProblem().IsEmpty()?PC->GetPreviewProblem():TEXT("Choose a tile or rock for 15 gold. Right click cancels.");
+    else if(CommandAt(Mouse)==63) Hint=TEXT("Move to open ground or a rock for 15 gold. The maze must stay connected.");
+    else if(CommandAt(Mouse)==1) Hint=TEXT("Build five random seeds. Keep one or combine them.     B");
+    else if(CommandAt(Mouse)==17 && Selected)
+    {
+        auto Options=M->GetUpgradeTargets(Selected->GetTowerId());
+        if(Options.IsValidIndex(PC->GetUpgradeBranch())) Hint=TEXT("Upgrade to ")+M->GetTowerDisplayName(Options[PC->GetUpgradeBranch()]);
+    }
+    else if(CommandAt(Mouse)==9) Hint=TEXT("Combine the highlighted ingredients at the selected tile.     C");
+    else if(!CommandHint.IsEmpty() && CommandAt(Mouse)!=2 && CommandAt(Mouse)!=3 && CommandAt(Mouse)!=7 && CommandAt(Mouse)!=8 && CommandAt(Mouse)!=62)
+        Hint=CommandHint;
+    if(PC->bTouchMode)
+    {
+        if(PC->IsRemoving()) Hint=TEXT("Tap a rock to remove it.");
+        if(Selected && !PC->bTargeting && !PC->bRelocating && !PC->SwapOpen && !ShowingDetail)
+            Hint.Reset();
+        if(PC->bTargeting) Hint=TEXT("Tap an enemy to focus fire.");
+        if(PC->bRelocating && !PC->HasPreview()) Hint=TEXT("Tap soil or a rock to move for 15 gold.");
+        if(PC->IsBuilding()) Hint.Reset();
+        if(PC->SwapOpen) Action(67,TEXT("Cancel"),2,0,true);
+        if(PC->TouchHintUntil>Now && Selected==PC->HintTower.Get()) Hint=PC->TouchHint;
+    }
+    if(Inspected && !GuideOpen)
+    {
+        const auto CardStats=Inspected->CombatStats();
+        float X=Left+(ShowingDetail||HoverCard||HoverPortrait?148:520), T=Y-156;
+        if(ShowingDetail) Hit(68,X,T,370,153);
+        Art(TEXT("Inset"),X,T,370,153);
+        Portrait(Inspected->GetTowerId(),X+12,T+13,54);
+        Txt(Inspected->GetBotanicalDisplayName(),X+74,T+15,276,Gold,1.21f);
+        Txt(CardStats.Type+TEXT("    ")+CardStats.Target+FString::Printf(TEXT("    %d kills"),Inspected->GetKills()),X+75,T+40,273,Sky,.98f);
+        StatsLine(X+19,T+70,332,CardStats,Inspected->GetRange());
+        Rect(X+19,T+108,332,1,Brass);
+        Txt(Inspected->TraitText(),X+16,T+117,338,Mint,1.02f,true);
+        Hint.Reset();
+    }
+    if(Mobile && Planting && !M->IsGameOver() && !Enemy && !Stone && (!Selected || M->GetRollsLeft()) && !PC->IsRemoving())
+        Action(75,TEXT("Shop"),0,0);
+#include "SeedSporeTowerTools.inl"
+#include "SeedSporePhoneActions.inl"
+    if(Mobile && !GuideOpen && !M->IsGameOver())
+    {
+        if(PC->FeedbackUntil>Now) Hint=PC->Feedback;
+        if(Selected && !PC->bRelocating && !PC->bTargeting && PC->FeedbackUntil<=Now && !PC->SwapOpen) Hint.Reset();
+        if(PC->IsRemoving()) Hint=TEXT("Tap a rock to send the Keeper");
+        if(PC->bRelocating && PC->FeedbackUntil<=Now) Hint=TEXT("Move to soil or replace a rock     15 gold");
+        if(PC->RockOrder.IsValid()) Hint=TEXT("Clearing rock");
+        if(!Hint.IsEmpty() && !ShowingDetail)
+        {
+            Frame(Left+382,72,516,46,Ink,Brass);
+            Txt(Hint,Left+394,85,492,Cream,1.06f,true);
+        }
+    }
+    if(!Mobile && !Gardener->IsHidden() && !Hint.IsEmpty())
+    {
+        Font.Size=Pixel(11*S);
+        const float A=Measure->Measure(Hint,Font).X/S;
+        const float Span=FMath::Clamp(A+46,205.f,690.f);
+        Art(TEXT("Toast"),Left+535-Span*.5f,Y-33,Span,33);
+        Txt(Hint,Left+535-Span*.5f+8,Y-26,Span-16,Cream,1,true);
+    }
+#include "SeedSporeInventory.inl"
+    if(!GuideOpen || !M->GetReferenceData())return;
+#if !UE_BUILD_SHIPPING
+    // The guide pauses the world. Drive the visual check using display time while open.
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")) && GetWorld()->IsPaused())
+        PC->CheckGarden(FMath::Min(.05f,float(FApp::GetDeltaTime())));
+#endif
+    auto* Data=M->GetReferenceData();
+    const auto& Grades=SeedSporeGrades::Labels;
+    if(Starts[0].IsEmpty())
+    {
+        auto Keys=Data->GetTowerIds();
+        Keys.Sort([&](const FString& A,const FString& B){return M->GetTowerDisplayName(A)<M->GetTowerDisplayName(B);});
+        for(const FString& Id:Keys)
+        {
+            const auto* Record=Data->FindTowerRecord(Id);
+            const int Grade=SeedSporeGrades::Keys.IndexOfByKey(Record->GetStringField(TEXT("grade")));
+            const auto Kind=Record->GetStringField(TEXT("category"));
+            if(Grade!=INDEX_NONE) Starts[Grade].Add(Id);
+            else if(Id==TEXT("n00H")) Catalog[4].Add(Id);
+            else Catalog[Kind==TEXT("Special gem")?2:Kind==TEXT("Slate")?3:4].Add(Id);
+        }
+    }
+    const auto& List=Section<2?Starts[GradeIndex]:Catalog[Section];
+    float GX=W*.5f-494,GY=H*.5f-296;
+    Hit(-1,0,0,W,H);
+    Rect(0,0,W,H,FLinearColor(.003f,.012f,.017f,.67f));
+    Art(TEXT("Journal"),GX,GY,988,592);
+    Art(TEXT("Book"),GX+28,GY+20,39,39);
+    Txt(TEXT("Field guide"),GX+81,GY+19,256,Cream,1.75f);
+    Txt(FString::Printf(TEXT("%d varieties"),List.Num()),GX+612,GY+27,202,Dim,1.03f,true);
+    Button(31,TEXT("Close"),GX+841,GY+22,118);
+    const TCHAR* Tabs[]={TEXT("Dormant"),TEXT("Awake"),TEXT("Hybrids"),TEXT("Spores"),TEXT("Upgrades")};
+    for(int I=0;I<5;I++)Button(32+I,Tabs[I],GX+29+I*120,GY+76,113,I==Section);
+    const int32 Pages=(List.Num()+11)/12;
+    if(Section<2)
+    {
+        Txt(TEXT("Seed rarity"),GX+38,GY+473,567,Gold,1.1f,true);
+        for(int I=0;I<6;I++) Button(52+I,Grades[I],GX+28+I*100,GY+508,94,GradeIndex==I);
+    }
+    else if(Pages>1)
+    {
+        Button(37,TEXT("Previous"),GX+148,GY+533,115);
+        Button(38,TEXT("Next"),GX+395,GY+533,115);
+        Txt(FString::Printf(TEXT("%d of %d"),Sheet+1,Pages),GX+268,GY+541,122,Gold,1,true);
+    }
+    else Txt(TEXT("Select a tower to inspect it"),GX+88,GY+537,470,Dim,1,true);
+    for(int I=0;I<12 && List.IsValidIndex(Sheet*12+I);I++)
+    {
+        int J=Sheet*12+I;
+        const float CellH=Section<2?159:126;
+        float X=GX+29+150*(I%4),T=GY+126+(CellH+7)*(I/4);
+        bool Over=Hit(40+I,X,T,143,CellH);
+        Art(FocusEntry==J?TEXT("Pick"):TEXT("Entry"),X,T,143,CellH,Over?FLinearColor(1.36f,1.4f,1.22f,1):FLinearColor::White);
+        float Size=Section==0?111.f:Section==1?95.f+3.2f*GradeIndex:91.f;
+        Portrait(List[J],X+(143-Size)*.5f,T+4+(Section==1?111-Size:0),Size,Section==0);
+        FString Title=M->GetTowerDisplayName(List[J]);
+        if(Section<2)
+        {
+            Title.RemoveFromStart(Grades[GradeIndex]+TEXT(" "));
+            Title.RemoveFromEnd(TEXT(" Spore"));
+            Title.RemoveFromEnd(TEXT(" Seed"));
+            Txt(Section==0?TEXT("Seed"):Grades[GradeIndex],X+7,T+133,129,Dim,.84f,true);
+        }
+        if(Section==3)Title.RemoveFromEnd(TEXT(" Spore"));
+        Txt(Title,X+7,T+(Section<2?111:96),129,FocusEntry==J?Cream:Dim,1.f,true);
+    }
+    if(!List.IsValidIndex(FocusEntry))return;
+    const FString& Id=List[FocusEntry];
+    float X=GX+642,T=GY+74;
+    Art(TEXT("Inset"),X,T,319,490);
+    Txt(M->GetTowerDisplayName(Id),X+16,T+16,287,Gold,1.35f,true);
+    FString Latin;
+    Data->TryGetTowerScientificName(Id,Latin);
+    Txt(Section==3?TEXT("Ground cover    Enemies walk over it"):Latin,X+14,T+44,291,Dim,.91f,true);
+    Art(TEXT("Glint"),X+86,T+57,148,145,FLinearColor(.3f,.85f,.6f,.35f));
+    Portrait(Id,X+89,T+59,141);
+    Art(TEXT("Socket"),X+28,T+130,63,63);
+    Portrait(Id,X+33,T+135,53,true);
+    ASeedSporeDefenseGameMode::FWeapon Base;
+    if(!M->ReadWeapon(Id,Base)) return;
+    auto CardStats=ASeedSporeTower::FStats();
+    CardStats.Low=Base.Base+(Base.Sides>0?Base.Dice:0);
+    CardStats.High=Base.Base+Base.Dice*Base.Sides;
+    CardStats.Interval=Base.Enabled?Base.Interval:0;
+    const int Wave=FMath::Max(1,M->GetCurrentWave()+int(Planting));
+    if(Id==TEXT("n008")) CardStats.Interval=.3f;
+    if(Id==TEXT("n002")) {CardStats.Interval=3.52f; CardStats.Low=CardStats.High=160;}
+    if(Id==TEXT("n003")) {CardStats.Interval=5.02f; CardStats.Low=CardStats.High=50*Wave;}
+    if(Id==TEXT("n00C")) {CardStats.Interval=1.f; CardStats.Low=CardStats.High=20*Wave;}
+    if(!Base.Enabled) CardStats.Low=CardStats.High=0;
+    const bool Air=Base.Targets.Contains(TEXT("air")), Ground=Base.Targets.Contains(TEXT("ground"));
+    const FString Target=!Base.Enabled?TEXT("Passive"):Air==Ground?TEXT("Air + ground"):Air?TEXT("Air only"):TEXT("Ground only");
+    if(!Base.Type.IsEmpty()) Base.Type[0]=FChar::ToUpper(Base.Type[0]);
+    FString Ability=Describe(Id,Base,CardStats);
+    Txt(Target+TEXT("     ")+Base.Type,X+16,T+200,287,Sky,.97f,true);
+    StatsLine(X+18,T+224,283,CardStats,Base.Range);
+    Txt(Ability,X+16,T+272,287,Mint,1.02f,true);
+    Rect(X+27,T+305,265,1,Brass);
+    const FJsonObject* Recipe=nullptr;
+    for(int I=0;I<Data->GetRecipeCount();I++)
+    {
+        auto* R=Data->GetRecipeRecord(I);
+        if(R && R->GetStringField(TEXT("id"))==Id){Recipe=R;break;}
+    }
+    if(Section<2)
+    {
+        Txt(TEXT("Growth by rarity"),X+14,T+319,291,Mint,1,true);
+        for(int I=0;I<6;I++)
+        {
+            float RowX=X+14+(I%3)*97,RowY=T+343+66*(I/3);
+            if(!Starts[I].IsValidIndex(FocusEntry))continue;
+            const float Scale=30.f+I*4;
+            Portrait(Starts[I][FocusEntry],RowX+48-Scale*.5f,RowY+49-Scale,Scale);
+            Txt(Grades[I],RowX,RowY+47,96,I==GradeIndex?Gold:Dim,.83f,true);
+            Hit(52+I,RowX,RowY,96,64);
+        }
+    }
+    else if(Recipe)
+    {
+        auto ShowNeeds=[&](const TCHAR* Key,float Top,const TCHAR* Label){
+            const TArray<TSharedPtr<FJsonValue>>* Items=nullptr;
+            if(!Recipe->TryGetArrayField(Key,Items)||Items->IsEmpty())return;
+            Txt(Label,X+15,Top,289,Mint,.93f,true);
+            const bool Stack=Section==2;
+            const float Width=284.f/Items->Num();
+            for(int I=0;I<Items->Num();I++)
+            {
+                auto Ingredient=(*Items)[I]->AsString();
+                float CellX=X+17+I*Width;
+                if(Stack)
+                {
+                    if(Mobile) SeedTile(Ingredient,X+34,Top+21+I*34,33); else Portrait(Ingredient,X+34,Top+21+I*34,33);
+                    Txt(M->GetTowerDisplayName(Ingredient),X+81,Top+28+I*34,216,Cream,.97f);
+                }
+                else
+                {
+                    if(Mobile) SeedTile(Ingredient,CellX+Width*.5f-17,Top+19,34); else Portrait(Ingredient,CellX+Width*.5f-17,Top+19,34);
+                    Txt(M->GetTowerDisplayName(Ingredient),CellX+2,Top+55,Width-4,Cream,.84f,true);
+                }
+            }
+        };
+        ShowNeeds(TEXT("required"),T+313,TEXT("Recipe ingredients"));
+        ShowNeeds(TEXT("plus_one_of"),T+391,TEXT("Fixed partner"));
+    }
+    else
+    {
+        auto Targets=M->GetUpgradeTargets(Id);
+        if(Targets.Num())
+        {
+            Txt(TEXT("Upgrades into"),X+14,T+318,291,Mint,1,true);
+            for(int I=0;I<FMath::Min(3,Targets.Num());I++)
+            {
+                Portrait(Targets[I],X+36,T+342+I*39,38);
+                Txt(M->GetTowerDisplayName(Targets[I]),X+81,T+345+I*39,201,Cream,.96f);
+                Txt(FString::Printf(TEXT("%d gold"),M->GetUpgradeCost(Id,Targets[I])),X+81,T+362+I*39,201,Gold,.84f);
+            }
+        }
+        else
+        {
+            Txt(Section<2?TEXT("Dormant form"):TEXT("Bud"),X+12,T+317,295,Mint,1,true);
+            Portrait(Id,X+107,T+345,105,true);
+        }
+    }
+}

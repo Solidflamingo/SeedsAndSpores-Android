@@ -1,0 +1,181 @@
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenTouchCheck")))
+    {
+        auto* Panel=CastChecked<ASeedSporeDefenseHUD>(GetHUD());
+        auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+        int32 W,H;
+        GetViewportSize(W,H);
+        auto Touch=[&](ETouchIndex::Type Index,ETouchType::Type Kind,FVector P)
+        {
+            auto* Client=GetWorld()->GetGameViewport();
+            Client->InputTouch(Client->Viewport,FTouchId(FInputDeviceId::CreateFromInternalId(0),Index),Kind,FVector2D(P),Kind==ETouchType::Ended?0.f:1.f,FPlatformTime::Cycles64());
+        };
+        auto Down=[&](ETouchIndex::Type I,FVector P){Touch(I,ETouchType::Began,P);};
+        auto Up=[&](ETouchIndex::Type I,FVector P){Touch(I,ETouchType::Ended,P);};
+        auto Tap=[&](FVector P){Down(ETouchIndex::Touch1,P); Up(ETouchIndex::Touch1,P+FVector(2,1,0));};
+        auto Press=[&](int32 Cmd)
+        {
+            for(int y=10;y<H;y+=10)
+                for(int x=10;x<W;x+=10)
+                    if(Panel->CommandAt(FVector2D(x,y))==Cmd){Tap(FVector(x,y,0));return true;}
+            return false;
+        };
+        if(CaptureTime>60)
+        {
+            UE_LOG(LogTemp,Error,TEXT("GardenCheck touch timeout stage=%d rolls=%d"),CaptureStage,M->GetRollsLeft());
+            FPlatformMisc::RequestExit(false);
+        }
+        if(CaptureStage==0 && CaptureTime>1.8)
+        {
+            double Error=0;
+            for(double Inset:{0.,68.,96.})
+                for(double Fraction:{.05,.25,.5,.75,.95})
+                {
+                    const FVector2D View(W,H),Origin(Inset,0),Size(3120-Inset,1440);
+                    const FVector2D Ref(8*FMath::FloorToInt(Size.X/8.),1440);
+                    const FVector2D Target(W*Fraction,H*.5);
+                    const FVector2D Event=((Target/View)*Size+Origin)*(View-FVector2D(1,1))/Ref;
+                    Error=FMath::Max(Error,(GardenSurface::Local(Event,View,Ref,Origin,Size)-Target).Size());
+                }
+            UE_LOG(LogTemp,Display,TEXT("GardenCheck inset mapping maxError=%.3f"),Error);
+            CheckAnchor=FVector2D(Cam->GetActorLocation());
+            Tap(FVector(W*.71,H*.58,0));
+            CaptureStage=32;CaptureTime=0;
+        }
+        else if(CaptureStage==32 && CaptureTime>.55)
+        {
+            UE_LOG(LogTemp,Display,TEXT("GardenCheck automated keeper=%d"),(CheckAnchor-FVector2D(Cam->GetActorLocation())).Size()<1. && !Press(74));
+            Shot(TEXT("MobileKeeper"));
+        }
+        else if(CaptureStage==33 && CaptureTime>.45 && Press(1))
+        {
+            FVector P(W*.5,H*.46,0),Q(W*.36,H*.46,0),R(W*.65,H*.46,0);
+            const auto Start=Cam->GetFocus(),Here=Cam->GetActorLocation();
+            const float Initial=Cam->GetViewWidth();
+            Down(ETouchIndex::Touch1,P);
+            Touch(ETouchIndex::Touch1,ETouchType::Moved,Q);
+            Up(ETouchIndex::Touch1,Q);
+            const bool Pan=!Cam->GetFocus().Equals(Start,1.);
+            Down(ETouchIndex::Touch1,P);
+            Down(ETouchIndex::Touch2,R);
+            Touch(ETouchIndex::Touch1,ETouchType::Moved,Q);
+            Up(ETouchIndex::Touch2,R);
+            Up(ETouchIndex::Touch1,Q);
+            UE_LOG(LogTemp,Display,TEXT("GardenCheck touch pan=%d zoom=%d safe=%d"),Pan,Cam->GetViewWidth()<Initial,bBuilding && Orders.IsEmpty() && M->GetRollsLeft()==5);
+            UE_LOG(LogTemp,Display,TEXT("GardenCheck independent=%d"),Here==Cam->GetActorLocation() && Orders.IsEmpty());
+            Cam->Zoom(Initial/Cam->GetViewWidth());
+            Cam->LookAtPoint(Start);
+            CaptureStage=0;
+            Shot(TEXT("MobileBuild"));
+        }
+        else if(CaptureStage==1 && CaptureTime>.45)
+        {
+            int EdgeTests=0,Misses=0;
+            const FVector Center=SeedSporeBoard::Snap(Cam->GetFocus());
+            for(int X=-2;X<=2;++X)
+                for(double Offset:{-63.,0.,63.})
+                {
+                    FVector2D Pixel;
+                    FVector Hit;
+                    const FVector Site=Center+FVector(X*128.,0,0);
+                    ++EdgeTests;
+                    if(!ProjectWorldLocationToScreen(Site+FVector(Offset,0,0),Pixel,true) ||
+                       !ScreenGround(Pixel,Hit) || SeedSporeBoard::Snap(Hit)!=Site) ++Misses;
+                }
+            UE_LOG(LogTemp,Display,TEXT("GardenCheck tile edge checks=%d misses=%d"),EdgeTests,Misses);
+            ProjectWorldLocationToScreen(M->GetActiveRoute()[1],CheckAnchor,true);
+            Press(75);
+            CaptureStage=20;CaptureTime=0;
+        }
+        else if(CaptureStage==20 && CaptureTime>.35)
+        {
+            Press(2);
+            Shot(TEXT("MobileShop"));
+        }
+        else if(CaptureStage==21 && CaptureTime>.35)
+        {
+            const int Gold=M->GetGold();
+            Press(25);
+            UE_LOG(LogTemp,Display,TEXT("GardenCheck shop=%d"),Gold-M->GetGold()==10 && ShopSuccess);
+            Press(76);
+            CaptureStage=22;CaptureTime=0;
+        }
+        else if((CaptureStage==22 || CaptureStage==24) && CaptureTime>.3 && Orders.IsEmpty() && M->GetRollsLeft())
+        {
+            for(int y=4;y<=9 && Orders.IsEmpty();++y)
+                for(int x=5;x<=16 && Orders.IsEmpty();++x)
+                {
+                    const FVector P(W*x/20.,H*y/14.,0);
+                    FVector GroundPoint;
+                    if(Panel->CommandAt(FVector2D(P))==0 && ScreenGround(FVector2D(P),GroundPoint) &&
+                       FVector::Dist2D(GroundPoint,Cam->GetActorLocation())>105)
+                        Tap(P);
+                }
+            if(CaptureStage==22) CaptureStage=23;
+            CaptureTime=0;
+        }
+        else if(CaptureStage==23 && PlantTime>PlantDuration*.4f)
+        {
+            FVector2D Target;
+            ProjectWorldLocationToScreen(Orders[0],Target,true);
+            Tap(FVector(Target,0));
+            UE_LOG(LogTemp,Display,TEXT("GardenCheck canceled=%d"),Orders.IsEmpty() && M->GetRollsLeft()==5);
+            CaptureStage=24;CaptureTime=0;
+        }
+        else if(CaptureStage==24 && !Orders.Num() && !M->GetRollsLeft()) CaptureStage=2;
+        else if(CaptureStage==2 && M->GetRollsLeft()==0 && CaptureTime>1)
+        {
+            FVector2D After;
+            ProjectWorldLocationToScreen(M->GetActiveRoute()[1],After,true);
+            UE_LOG(LogTemp,Display,TEXT("GardenCheck rendered drift=%.2f pixels"),(After-CheckAnchor).Size());
+            Shot(TEXT("MobileDraft"));
+        }
+        else if(CaptureStage==3 && CaptureTime>.6)
+        {
+            const bool Recipe=FParse::Param(FCommandLine::Get(),TEXT("GardenRecipe"));
+            const bool Ok=Press(Recipe?9:6);
+            UE_LOG(LogTemp,Display,TEXT("GardenCheck special=%d accepted=%d"),Recipe,Ok);
+            if(Ok) ++CaptureStage;
+        }
+        else if(CaptureStage==4 && CaptureTime>1.6 && Press(64)) ++CaptureStage;
+        else if(CaptureStage==5 && CaptureTime>2.2) Shot(TEXT("MobileInventory"));
+        else if(CaptureStage==6 && CaptureTime>.45 && Press(200)) ++CaptureStage;
+        else if(CaptureStage==7 && CaptureTime>1.1) Shot(TEXT("MobileSelected"));
+        else if(CaptureStage==8 && CaptureTime>.5)
+        {
+            UE_LOG(LogTemp,Display,TEXT("GardenCheck touch selected=%d wave=%d"),SelectedWorldTower.IsValid(),M->GetCurrentWave());
+            Press(60);Press(60);
+            CaptureStage=9;CaptureTime=0;
+        }
+        else if(CaptureStage==9 && M->InBuildPhase())
+        {
+            UE_LOG(LogTemp,Display,TEXT("GardenCheck next wave speed=%d"),M->CombatSpeed);
+            Shot(TEXT("MobileNextRound"));
+        }
+        else if(CaptureStage==10 && CaptureTime>.4)
+        {
+            Press(63);
+            Shot(TEXT("MobileMove"));
+        }
+        else if(CaptureStage==11 && CaptureTime>.65)
+        {
+            Press(77);
+            if(M->Rocks.Num() && M->Rocks[0].IsValid())
+            {
+                FVector2D Pixel;
+                ProjectWorldLocationToScreen(M->Rocks[0]->GetActorLocation(),Pixel,true);
+                Tap(FVector(Pixel,0));
+            }
+            CaptureStage=12;CaptureTime=0;
+        }
+        else if(CaptureStage==12 && CaptureTime>.4)
+        {
+            Press(61);
+            ++CaptureStage;
+        }
+        else if(CaptureStage==13 && CaptureTime>3)
+        {
+            UE_LOG(LogTemp,Display,TEXT("GardenCheck remaining rocks=%d"),M->Rocks.Num());
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }

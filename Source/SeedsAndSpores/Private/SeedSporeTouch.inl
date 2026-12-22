@@ -1,0 +1,214 @@
+// Android converts window coordinates to render pixels before passing them to Slate.
+// The SurfaceView can start inside that window, particularly beside a cutout.
+namespace GardenSurface
+{
+    inline FVector2D Local(FVector2D At,FVector2D View,FVector2D Reference,FVector2D Origin,FVector2D Size)
+    {
+        if(Size.X<=0 || Size.Y<=0 || View.X<2 || View.Y<2 || Reference.X<2 || Reference.Y<2) return At;
+        return ((At*Reference/(View-FVector2D(1,1)))-Origin)*View/Size;
+    }
+#if PLATFORM_ANDROID
+    static FCriticalSection Guard;
+    static FVector2D Origin(0,0),Size(0,0);
+#endif
+}
+
+#if PLATFORM_ANDROID
+JNI_METHOD void Java_com_epicgames_unreal_GameActivity_nativeGardenSurface(JNIEnv*,jclass,jint X,jint Y,jint W,jint H)
+{
+    FScopeLock Lock(&GardenSurface::Guard);
+    GardenSurface::Origin=FVector2D(X,Y);
+    GardenSurface::Size=FVector2D(W,H);
+}
+#endif
+
+// Handle viewport input in arrival order, including drags that start and end in a single frame.
+bool ASeedSporeDefenseController::InputTouch(FTouchId Id,ETouchType::Type Type,const FVector2D& At,float Force,uint64 Stamp)
+{
+    if(!bTouchMode) return Super::InputTouch(Id,Type,At,Force,Stamp);
+    FVector2D LocalAt=At;
+#if PLATFORM_ANDROID
+    int32 W=0,H=0,SurfaceW=0,SurfaceH=0;
+    GetViewportSize(W,H);
+    FAndroidWindow::CalculateSurfaceSize(SurfaceW,SurfaceH);
+    {
+        FScopeLock Lock(&GardenSurface::Guard);
+        if(GardenSurface::Size.X>GardenSurface::Size.Y && W>H)
+            LocalAt=GardenSurface::Local(At,FVector2D(W,H),FVector2D(SurfaceW,SurfaceH),GardenSurface::Origin,GardenSurface::Size);
+    }
+#endif
+    const FVector P(LocalAt,Force);
+    if(Type==ETouchType::Began) TouchStartAt(Id.GetIndex(),P);
+    else if(Type==ETouchType::Ended) TouchEndAt(Id.GetIndex(),P);
+    else TouchSlide(Id.GetIndex(),P);
+    return true;
+}
+
+void ASeedSporeDefenseController::OrderRock(FVector Site)
+{
+    auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+    if(!Rules) return;
+    ResetPlan();
+    for(auto Rock:Rules->Rocks)
+        if(Rock.IsValid() && SeedSporeBoard::Snap(Rock->GetActorLocation())==SeedSporeBoard::Snap(Site))
+        {
+            RockOrder=Rock;
+            SelectedRock.Reset();
+            bRemove=false;
+            return;
+        }
+    Feedback=TEXT("Tap a maze rock.");
+    FeedbackUntil=GetWorld()->GetTimeSeconds()+1.2;
+}
+
+void ASeedSporeDefenseController::ResetPlan()
+{
+    if(bTouchMode && (Orders.Num() || RockOrder.IsValid()))
+    {
+        if(auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn())) Keeper->StopPlanting();
+        Orders.Reset();
+        RockOrder.Reset();
+    }
+    PlantTime=0;
+    SiteErrorUntil=0;
+}
+
+void ASeedSporeDefenseController::MarkSite(FVector Site)
+{
+    auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+    if(!Rules || !bBuilding) return;
+    const bool Cancel=Orders.Contains(Site);
+    ResetPlan();
+    if(Cancel) return;
+    if(!Rules->CanPlaceTower(FString(),Site,SiteError))
+    {
+        BadSite=Site;
+        SiteErrorUntil=GetWorld()->GetTimeSeconds()+1.6;
+        return;
+    }
+    // Approach a free edge so the keeper does not cover the new seed or its neighbours.
+    auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());
+    if(!Keeper) return;
+    const FVector Here=Keeper->GetActorLocation();
+    const FBox Bounds=Rules->GardenBounds.ExpandBy(-82);
+    double Best=TNumericLimits<double>::Max();
+    for(int I=0;I<8;++I)
+    {
+        const double Angle=I*PI/4;
+        const FVector Candidate=Bounds.GetClosestPointTo(Site+FVector(FMath::Cos(Angle),FMath::Sin(Angle),0)*137.);
+        if(FVector::Dist2D(Site,Candidate)<110) continue;
+        double Cost=FVector::Dist2D(Candidate,Here)+FMath::Abs(Candidate.Y-Site.Y)*.22;
+        for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+            if(FVector::Dist2D(Candidate,It->GetActorLocation())<111) Cost+=1500;
+        for(auto R:Rules->Rocks)
+            if(R.IsValid() && FVector::Dist2D(Candidate,R->GetActorLocation())<110) Cost+=1000;
+        if(Cost<Best){PlantStand=Candidate;Best=Cost;}
+    }
+    if(Best==TNumericLimits<double>::Max()) PlantStand=Bounds.GetClosestPointTo(Site);
+    PlantStand=PlantStand.GetClampedToMaxSize2D(SeedSporeBoard::PlayRadius);
+    Orders.Add(Site);
+    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Tap"));
+}
+
+// Defer the action until release so dragging a planted row never spends a roll.
+bool ASeedSporeDefenseController::PointerAt(FVector2D& Position) const
+{
+    if (!bTouchMode) return GetMousePosition(Position.X,Position.Y);
+    if (!bContact[0] || bGesture) return false;
+    Position=Fingers[0];
+    return true;
+}
+
+void ASeedSporeDefenseController::TouchStartAt(ETouchIndex::Type Finger,FVector Position)
+{
+    const int32 I=static_cast<int32>(Finger);
+    if(!bTouchMode || I<0 || I>1) return;
+    bSteer=false;
+    Fingers[I]=FVector2D(Position);
+    bContact[I]=true;
+    if(I==0)
+    {
+        TouchStart=Fingers[0];
+        const auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());
+        TouchCommand=Panel?Panel->CommandAt(TouchStart):-1;
+        FlashUntil=0;
+        bGesture=bContact[1];
+    }
+    else bGesture=true;
+}
+
+void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Position)
+{
+    const int32 I=static_cast<int32>(Finger);
+    if(!bTouchMode || I<0 || I>1 || !bContact[I]) return;
+    const FVector2D Previous=Fingers[I];
+    const FVector2D Next(Position);
+    Fingers[I]=Next;
+    if (!bContact[0] || Previous==Next) return;
+    auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());
+    const auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());
+    if(!Keeper || !Panel || Panel->GuideOpen || ShopOpen) return;
+    int32 Width=0,Height=0;
+    GetViewportSize(Width,Height);
+    const double Slop=FMath::Max(9.,Height*(TouchCommand>0 && TouchCommand!=19?.055:.025));
+    if(!bGesture && FVector2D::Distance(Next,TouchStart)<Slop) return;
+    // Camera gestures never change queued planting orders.
+    bGesture=true;
+
+    if(TouchCommand==19 && !bContact[1] && Panel->CommandAt(Next)==19)
+    {
+        Keeper->LookAtPoint(Panel->MapPoint(Next));
+        return;
+    }
+    if(TouchCommand>0) return;
+    const FVector2D Other=Fingers[1-I];
+    if(bContact[1])
+    {
+        const double Before=FVector2D::Distance(Previous,Other),After=FVector2D::Distance(Next,Other);
+        if(FMath::Min(Before,After)>Slop*2) Keeper->Zoom(Before/After);
+    }
+    FVector Start,End;
+    if(ScreenGround(Previous,Start) && ScreenGround(Next,End))
+        Keeper->LookAtPoint(Keeper->GetFocus()+(Start-End)*(bContact[1]?.5:1.));
+}
+
+void ASeedSporeDefenseController::TouchEndAt(ETouchIndex::Type Finger,FVector Position)
+{
+    const int32 I=static_cast<int32>(Finger);
+    if(!bTouchMode || I<0 || I>1 || !bContact[I]) return;
+    TouchSlide(Finger,Position);
+    if(I==0 && !bGesture)
+    {
+        const auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());
+        if(Panel && TouchCommand>0)
+        {
+            FlashCommand=TouchCommand; FlashUntil=FPlatformTime::Seconds()+.19;
+            ClickCommand(TouchCommand,TouchStart);
+        }
+        else if(Panel && TouchCommand==0 && !Panel->GuideOpen && Panel->CommandAt(Fingers[0])==0)
+        {
+            Fingers[0]=TouchStart;
+            PlaceSelectedTower();
+        }
+    }
+    bSteer=false;
+    bContact[I]=false;
+    if(!bContact[0] && !bContact[1]) bGesture=false;
+}
+
+void ASeedSporeDefenseController::TouchCancel()
+{
+    bGesture=bContact[0] || bContact[1];
+    if(auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());Panel && Panel->GuideOpen)
+    {
+        ClickCommand(31,FVector2D::ZeroVector);
+        return;
+    }
+    if(ShopOpen){ShopOpen=false;return;}
+    if(InventoryOpen){InventoryOpen=false;return;}
+    ResetPlan();
+    bTargeting=bRelocating=bRemove=bBuilding=SwapOpen=MineOpen=bSteer=false;
+    SelectedRock.Reset();
+    SelectedEnemy.Reset();
+    SelectedWorldTower.Reset();
+}

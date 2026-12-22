@@ -1,0 +1,58 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "SeedSporeAudioSubsystem.generated.h"
+
+class UAudioComponent;
+class USoundBase;
+
+UCLASS()
+class SEEDSANDSPORES_API USeedSporeAudioSubsystem : public UWorldSubsystem
+{
+    GENERATED_BODY()
+
+public:
+    virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+
+    UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
+    void PlayBuildSeed();
+    void GardenSound(FName Name);
+    void BotanicalSound(FName Style, FVector Location, bool Impact, float Pitch, bool Defeat=false);
+    bool HasBotanicalSounds(FName Style) const;
+
+    UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
+    void PlayBuildSpore();
+
+    UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
+    void PlaySeedMerge();
+
+    UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
+    void PlaySeedAttack(FVector Location);
+
+    UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
+    void PlaySporeAttack(FVector Location);
+
+    UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
+    void PlayHit(FVector Location, bool bHeavy);
+
+    UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
+    void PlayWaveStart();
+
+    UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
+    void PlayCreepLeak(FVector Location);
+
+private:
+    TMap<FName,double> NextCue;
+    TMap<FName,int32> Alternates;
+    double NextDefeat=0, NextImpact=0, NextCast=0;
+    void LoadSounds();
+    void Play2D(FName CueName);
+    void PlayAtLocation(FName CueName, const FVector& Location);
+
+    UPROPERTY(Transient)
+    TMap<FName, TObjectPtr<USoundBase>> Sounds;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UAudioComponent> AmbienceComponent;
+};

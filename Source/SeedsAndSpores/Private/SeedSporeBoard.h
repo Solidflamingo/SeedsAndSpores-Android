@@ -1,0 +1,38 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+
+namespace SeedSporeBoard
+{
+    // build_board.py uses source coordinates in cm, a 12 m margin and a 1.5 m rim.
+    // The current FBXs include a second factor of 100. Fit bounds rather than
+    // accumulating scale, so reimported assets in correct units also work.
+    constexpr double PlayRadius = 10800.0;
+    constexpr double SoilZ = 10.0;
+    constexpr double Cell = 128.0;
+    constexpr double TowerWidth = 115.0;
+    constexpr double CreepWidth = 86.0;
+    constexpr double BuilderWidth = 122.0;
+    constexpr double PreviewWidth = 104.0;
+    constexpr const TCHAR* MarkerPath = TEXT("/Game/Art/Gameplay/SM_Builder_Placement.SM_Builder_Placement");
+
+    inline void Fit(UStaticMeshComponent* Component, double Width)
+    {
+        if (Component && Component->GetStaticMesh())
+        {
+            const FVector Extent = Component->GetStaticMesh()->GetBounds().BoxExtent;
+            const double Span = 2.0 * FMath::Max(Extent.X, Extent.Y);
+            if (Span > UE_SMALL_NUMBER)
+            {
+                Component->SetRelativeScale3D(FVector(Width / Span));
+            }
+        }
+    }
+
+    inline FVector Snap(const FVector& Position)
+    {
+        return FVector(FMath::GridSnap(Position.X, Cell), FMath::GridSnap(Position.Y, Cell), SoilZ);
+    }
+}

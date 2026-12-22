@@ -1,0 +1,31 @@
+# Local secrets written by `elevenlabs onboard`
+/.env
+
+# Local tooling environment
+/Tools/.venv/
+
+# Local builds, caches, and credentials
+/Binaries/
+/Build/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/Reference/
+/Content/Developers/
+/Content/Collections/
+.vs/
+.idea/
+*.lnk
+*.sln
+*.blend1
+*.log
+*.apk
+*.aab
+*.keystore
+*.jks
+*.pem
+*.key
+.env*
+__pycache__/
+*.pyc
+node_modules/

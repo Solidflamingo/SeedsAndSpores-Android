@@ -1,0 +1,330 @@
+{
+  "families": {
+    "Amethyst": {
+      "display_name": "Amethyst Deceiver",
+      "scientific_name": "Laccaria amethystina"
+    },
+    "Aquamarine": {
+      "display_name": "Watermoss",
+      "scientific_name": "Salvinia natans"
+    },
+    "Diamond": {
+      "display_name": "Edelweiss",
+      "scientific_name": "Leontopodium nivale"
+    },
+    "Emerald": {
+      "display_name": "Oak",
+      "scientific_name": "Quercus robur"
+    },
+    "Opal": {
+      "display_name": "Oyster",
+      "scientific_name": "Pleurotus ostreatus"
+    },
+    "Ruby": {
+      "display_name": "Poppy",
+      "scientific_name": "Papaver rhoeas"
+    },
+    "Sapphire": {
+      "display_name": "Bluebell",
+      "scientific_name": "Hyacinthoides non-scripta"
+    },
+    "Topaz": {
+      "display_name": "Sunflower",
+      "scientific_name": "Helianthus annuus"
+    }
+  },
+  "towers": {
+    "h015": {
+      "display_name": "Black Bat Flower",
+      "scientific_name": "Tacca chantrieri"
+    },
+    "h01O": {
+      "display_name": "Bloodroot",
+      "scientific_name": "Sanguinaria canadensis"
+    },
+    "h01N": {
+      "display_name": "Black Hellebore",
+      "scientific_name": "Helleborus niger"
+    },
+    "h01B": {
+      "display_name": "American Lotus",
+      "scientific_name": "Nelumbo lutea"
+    },
+    "h018": {
+      "display_name": "Jade Vine",
+      "scientific_name": "Strongylodon macrobotrys"
+    },
+    "h03X": {
+      "display_name": "Green Hellebore",
+      "scientific_name": "Helleborus viridis"
+    },
+    "h040": {
+      "display_name": "Blue Passionflower",
+      "scientific_name": "Passiflora caerulea"
+    },
+    "h017": {
+      "display_name": "Panicle Hydrangea",
+      "scientific_name": "Hydrangea paniculata"
+    },
+    "h029": {
+      "display_name": "Red Spider Lily",
+      "scientific_name": "Lycoris radiata"
+    },
+    "h01A": {
+      "display_name": "Silver Ragwort",
+      "scientific_name": "Jacobaea maritima"
+    },
+    "h016": {
+      "display_name": "Blood Lily",
+      "scientific_name": "Scadoxus multiflorus"
+    },
+    "h019": {
+      "display_name": "Night-blooming Cereus",
+      "scientific_name": "Selenicereus grandiflorus"
+    },
+    "h014": {
+      "display_name": "Yellow Lady's-slipper",
+      "scientific_name": "Cypripedium calceolus"
+    },
+    "n000": {
+      "display_name": "Bird of Paradise",
+      "scientific_name": "Strelitzia reginae"
+    },
+    "n00C": {
+      "display_name": "Crown of Thorns",
+      "scientific_name": "Euphorbia milii"
+    },
+    "n002": {
+      "display_name": "Purple Passionflower",
+      "scientific_name": "Passiflora incarnata"
+    },
+    "n004": {
+      "display_name": "Bearded Iris",
+      "scientific_name": "Iris germanica"
+    },
+    "n008": {
+      "display_name": "Monkshood",
+      "scientific_name": "Aconitum napellus"
+    },
+    "n00E": {
+      "display_name": "Trumpet Creeper",
+      "scientific_name": "Campsis radicans"
+    },
+    "n001": {
+      "display_name": "Round-leaved Sundew",
+      "scientific_name": "Drosera rotundifolia"
+    },
+    "n009": {
+      "display_name": "Moonflower",
+      "scientific_name": "Ipomoea alba"
+    },
+    "n003": {
+      "display_name": "Southern Magnolia",
+      "scientific_name": "Magnolia grandiflora"
+    },
+    "n00A": {
+      "display_name": "Common Elderflower",
+      "scientific_name": "Sambucus nigra"
+    },
+    "n00F": {
+      "display_name": "Viper's Bugloss",
+      "scientific_name": "Echium vulgare"
+    },
+    "n005": {
+      "display_name": "Ghost Orchid",
+      "scientific_name": "Dendrophylax lindenii"
+    },
+    "h02U": {
+      "display_name": "Bloodroot",
+      "scientific_name": "Sanguinaria canadensis"
+    },
+    "h04Z": {
+      "display_name": "Sandbox Tree",
+      "scientific_name": "Hura crepitans"
+    },
+    "hatw": {
+      "display_name": "Star Jasmine",
+      "scientific_name": "Trachelospermum jasminoides"
+    },
+    "h051": {
+      "display_name": "Night-blooming Jasmine",
+      "scientific_name": "Cestrum nocturnum"
+    },
+    "h050": {
+      "display_name": "Common Jasmine",
+      "scientific_name": "Jasminum officinale"
+    },
+    "h059": {
+      "display_name": "Titan Arum",
+      "scientific_name": "Amorphophallus titanum"
+    },
+    "h05E": {
+      "display_name": "Blood Lily",
+      "scientific_name": "Scadoxus multiflorus"
+    },
+    "h02L": {
+      "display_name": "Jade Vine",
+      "scientific_name": "Strongylodon macrobotrys"
+    },
+    "h04U": {
+      "display_name": "Mistletoe",
+      "scientific_name": "Viscum album"
+    },
+    "h056": {
+      "display_name": "Brazilian Cattleya",
+      "scientific_name": "Cattleya labiata"
+    },
+    "h05D": {
+      "display_name": "Blue Water Lily",
+      "scientific_name": "Nymphaea nouchali var. caerulea"
+    },
+    "h02W": {
+      "display_name": "American Lotus",
+      "scientific_name": "Nelumbo lutea"
+    },
+    "h02V": {
+      "display_name": "Monstera",
+      "scientific_name": "Monstera deliciosa"
+    },
+    "h04T": {
+      "display_name": "Queen of the Andes",
+      "scientific_name": "Puya raimondii"
+    },
+    "e006": {
+      "display_name": "Flame Lily",
+      "scientific_name": "Gloriosa superba"
+    },
+    "h04Y": {
+      "display_name": "Black Bat Flower",
+      "scientific_name": "Tacca chantrieri"
+    },
+    "h058": {
+      "display_name": "Garden Dahlia",
+      "scientific_name": "Dahlia × pinnata"
+    },
+    "h02P": {
+      "display_name": "Panicle Hydrangea",
+      "scientific_name": "Hydrangea paniculata"
+    },
+    "h04V": {
+      "display_name": "King Pitcher Plant",
+      "scientific_name": "Nepenthes rajah"
+    },
+    "h05F": {
+      "display_name": "King Protea",
+      "scientific_name": "Protea cynaroides"
+    },
+    "h04S": {
+      "display_name": "Welwitschia",
+      "scientific_name": "Welwitschia mirabilis"
+    },
+    "h04W": {
+      "display_name": "Bristlecone Pine",
+      "scientific_name": "Pinus longaeva"
+    },
+    "h035": {
+      "display_name": "Lucky Bamboo",
+      "scientific_name": "Dracaena sanderiana"
+    },
+    "h05A": {
+      "display_name": "Wax Plant",
+      "scientific_name": "Hoya carnosa"
+    },
+    "h03Z": {
+      "display_name": "Dragon Tree",
+      "scientific_name": "Dracaena draco"
+    },
+    "h02K": {
+      "display_name": "Rothschild's Slipper Orchid",
+      "scientific_name": "Paphiopedilum rothschildianum"
+    },
+    "h041": {
+      "display_name": "Siberian Bugloss",
+      "scientific_name": "Brunnera macrophylla"
+    },
+    "h02J": {
+      "display_name": "Cockscomb",
+      "scientific_name": "Celosia argentea"
+    },
+    "h02Q": {
+      "display_name": "Cabbage Rose",
+      "scientific_name": "Rosa centifolia"
+    },
+    "h05C": {
+      "display_name": "Ghost Pipe",
+      "scientific_name": "Monotropa uniflora"
+    },
+    "h05G": {
+      "display_name": "Blushing Bride",
+      "scientific_name": "Serruria florida"
+    },
+    "h033": {
+      "display_name": "Silver Sage",
+      "scientific_name": "Salvia argentea"
+    },
+    "h02M": {
+      "display_name": "Alpine Aster",
+      "scientific_name": "Aster alpinus"
+    },
+    "h02R": {
+      "display_name": "Black-eyed Susan",
+      "scientific_name": "Rudbeckia hirta"
+    },
+    "h02O": {
+      "display_name": "Silver Ragwort",
+      "scientific_name": "Jacobaea maritima"
+    },
+    "h057": {
+      "display_name": "Queen Victoria Waterlily",
+      "scientific_name": "Victoria amazonica"
+    },
+    "h052": {
+      "display_name": "Himalayan Blue Poppy",
+      "scientific_name": "Meconopsis baileyi"
+    },
+    "h04X": {
+      "display_name": "Autumn Gentian",
+      "scientific_name": "Gentiana sino-ornata"
+    },
+    "h053": {
+      "display_name": "Japanese Iris",
+      "scientific_name": "Iris ensata"
+    },
+    "h054": {
+      "display_name": "Chinese Larkspur",
+      "scientific_name": "Delphinium grandiflorum"
+    },
+    "h055": {
+      "display_name": "Italian Clematis",
+      "scientific_name": "Clematis viticella"
+    },
+    "h05B": {
+      "display_name": "Cosmos",
+      "scientific_name": "Cosmos bipinnatus"
+    },
+    "h02N": {
+      "display_name": "Chinese Lantern Plant",
+      "scientific_name": "Alkekengi officinarum"
+    },
+    "h03Y": {
+      "display_name": "Peacock Plant",
+      "scientific_name": "Goeppertia makoyana"
+    },
+    "h04A": {
+      "display_name": "Rafflesia",
+      "scientific_name": "Rafflesia arnoldi"
+    },
+    "n00H": {
+      "display_name": "Garden Keeper"
+    }
+  },
+  "mesh_assets": {
+    "h00T": "SM_Tower_Poppy",
+    "h00H": "SM_Tower_Amethyst_Deceiver"
+  },
+  "family_mesh_assets": {
+    "Ruby": "SM_Tower_Poppy",
+    "Amethyst": "SM_Tower_Amethyst_Deceiver"
+  },
+  "default_mesh_asset": "SM_Tower_Botanical"
+}

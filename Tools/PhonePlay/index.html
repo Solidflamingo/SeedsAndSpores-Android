@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><title>Seeds and Spores</title>
+<style>
+*{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{margin:0;background:#0c201d;color:#fff1cd;font:15px system-ui;height:100dvh;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#arena{width:min(calc(100vw - 94px),177.777dvh);aspect-ratio:16/9;position:relative;background:#091715}
+video,#surface,#screen{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#surface{z-index:2}
+nav{display:grid;gap:5px;width:44px;padding:3px}
+button{background:#25483a;color:#ffe6aa;border:1px solid #967242;border-radius:10px;font:600 15px system-ui;min-height:41px;padding:0}
+button:active,.on{background:#987238;color:white}
+#cover{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,#254c39,#0a191a);z-index:4;display:grid;place-content:center;text-align:center;padding:16px}
+#cover[hidden]{display:none}h1{font:700 32px Georgia;color:#ffdc91;margin:0}p{margin:12px auto 18px}#go{min-width:172px;justify-self:center;padding:10px 20px}small{color:#c0d9bb;display:block;margin:12px auto}
+@media(orientation:portrait){body:after{content:'Rotate your phone to landscape';position:fixed;bottom:12%;font-size:17px;z-index:5}}
+</style>
+<nav><button id="full" aria-label="Fullscreen">⛶</button><button id="sound" aria-label="Sound">♪</button><button id="home">⌂</button><button id="bag">K</button></nav>
+<div id="arena"><div id="screen"></div><div id="surface"></div></div>
+<nav><button id="build">B</button><button id="back">↶</button><button id="plus">+</button><button id="minus">−</button></nav>
+<div id="cover"><h1>Seeds and Spores</h1><p id="state">Waiting for the garden…</p><button id="go" disabled>Connecting</button><small>Tap to select · Hold to move · Drag with two fingers to pan<br>B builds · K opens inventory · ↶ cancels</small></div>
+<script src="client.js"></script></html>

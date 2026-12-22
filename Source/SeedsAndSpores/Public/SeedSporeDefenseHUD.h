@@ -1,0 +1,33 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/HUD.h"
+#include "SeedSporeDefenseHUD.generated.h"
+
+UCLASS()
+class SEEDSANDSPORES_API ASeedSporeDefenseHUD : public AHUD
+{
+    GENERATED_BODY()
+
+public:
+    virtual void DrawHUD() override;
+    int32 CommandAt(FVector2D Point) const;
+    FVector MapPoint(FVector2D Point) const;
+    bool GuideOpen=false;
+    void GuideCommand(int32 Id);
+private:
+    UPROPERTY(Transient)
+    TObjectPtr<class UFont> Face;
+    int32 Section=0, Sheet=0, FocusEntry=0, GradeIndex=0;
+    TArray<FString> Starts[6];
+    TArray<FString> Catalog[5];
+    TArray<TPair<FBox2D,int32>> Buttons;
+    UPROPERTY(Transient)
+    TMap<FString,TObjectPtr<class UTexture2D>> Icons;
+    TArray<TWeakObjectPtr<class ASeedSporeTower>> Ready;
+    double CheckTime=0;
+    double LastReveal=-1;
+    FBox2D Mini;
+    FVector MapCenter;
+    double MapSize=1;
+};
