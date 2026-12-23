@@ -610,7 +610,7 @@ bool ASeedSporeDefenseGameMode::Combine(ASeedSporeTower* Choice)
         else RefreshPath();
         return true;
     }
-    LastActionMessage=TEXT("No matching towers for that recipe.");
+    LastActionMessage=TEXT("No matching plants for that recipe.");
     return false;
 }
 
@@ -633,7 +633,7 @@ void ASeedSporeDefenseGameMode::Swap(ASeedSporeTower* Tower,FVector Where)
     for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
         if(*It!=Tower && !Draft.Contains(*It) && FVector::Dist2D(Where,It->GetActorLocation())<80) Partner=*It;
     if(!Partner || FVector::Dist2D(From,Partner->GetActorLocation())>1500)
-    { LastActionMessage=TEXT("Choose a rock or kept tower within 1500 range.");return; }
+    { LastActionMessage=TEXT("Choose a rock or kept plant within 1500 range.");return; }
     FVector To=Partner->GetActorLocation();
     Partner->SetActorLocation(From);
     Tower->SetActorLocation(To);
@@ -655,7 +655,7 @@ bool ASeedSporeDefenseGameMode::MovePlant(ASeedSporeTower* Tower,FVector To,FStr
     To=SeedSporeBoard::Snap(To);
     Problem.Reset();
     auto Fail=[&](const TCHAR* Why){Problem=Why;return false;};
-    if(bGameOver || !IsValid(Tower) || Draft.Contains(Tower)) return Fail(TEXT("Choose a kept tower or spore."));
+    if(bGameOver || !IsValid(Tower) || Draft.Contains(Tower)) return Fail(TEXT("Choose a kept plant or spore."));
     if(Gold<15) return Fail(TEXT("Moving costs 15 gold."));
     const FIntPoint Tile(FMath::RoundToInt32(To.X/SeedSporeBoard::Cell),FMath::RoundToInt32(To.Y/SeedSporeBoard::Cell));
     if(!GardenBounds.ExpandBy(-85).IsInsideXY(To) || Rim.Contains(Tile))
@@ -797,7 +797,7 @@ bool ASeedSporeDefenseGameMode::TryPlaceTower(const FString&, const FVector& Pos
     if (Tower == nullptr)
     {
         UE_LOG(LogTemp, Warning, TEXT("Could not place tower %s."), *TowerId);
-        LastActionMessage = TEXT("Tower placement failed.");
+        LastActionMessage = TEXT("Planting failed.");
         return false;
     }
     if (!InitializeTowerFromRecord(Tower, TowerId))
@@ -905,7 +905,7 @@ bool ASeedSporeDefenseGameMode::InitializeTowerFromRecord(ASeedSporeTower* Tower
     const FJsonObject* TowerData = Data != nullptr ? Data->FindTowerRecord(TowerId) : nullptr;
     if (Tower == nullptr || TowerData == nullptr || Data == nullptr)
     {
-        LastActionMessage = FString::Printf(TEXT("Tower source data is missing for %s."), *TowerId);
+        LastActionMessage = FString::Printf(TEXT("Plant source data is missing for %s."), *TowerId);
         return false;
     }
 
@@ -914,7 +914,7 @@ bool ASeedSporeDefenseGameMode::InitializeTowerFromRecord(ASeedSporeTower* Tower
     FString DisplayName;
     if (!Data->TryGetTowerDisplayName(TowerId, DisplayName))
     {
-        LastActionMessage = FString::Printf(TEXT("Botanical display data is missing for tower %s."), *TowerId);
+        LastActionMessage = FString::Printf(TEXT("Botanical display data is missing for plant %s."), *TowerId);
         return false;
     }
     FString ScientificName;
@@ -922,7 +922,7 @@ bool ASeedSporeDefenseGameMode::InitializeTowerFromRecord(ASeedSporeTower* Tower
     FString MeshAssetName;
     if (!Data->TryGetTowerMeshAssetName(TowerId, MeshAssetName))
     {
-        LastActionMessage = FString::Printf(TEXT("Botanical mesh data is missing for tower %s."), *TowerId);
+        LastActionMessage = FString::Printf(TEXT("Botanical mesh data is missing for plant %s."), *TowerId);
         return false;
     }
 
@@ -1192,7 +1192,7 @@ bool ASeedSporeDefenseGameMode::TryMergePlacedTowers(ASeedSporeTower* SelectedTo
         if (Candidates.Num() < TowerCount)
         {
             LastActionMessage = FString::Printf(
-                TEXT("Need %d matching %s towers to merge."),
+                TEXT("Need %d matching %s plants to merge."),
                 TowerCount,
                 *GetTowerDisplayName(SourceId));
         }
@@ -1209,7 +1209,7 @@ bool ASeedSporeDefenseGameMode::TryUpgradePlacedTower(ASeedSporeTower* SelectedT
     if(Draft.Contains(SelectedTower)) return false;
     if (bGameOver || !IsValid(SelectedTower))
     {
-        LastActionMessage = TEXT("Select a placed tower to upgrade.");
+        LastActionMessage = TEXT("Select a placed plant to upgrade.");
         return false;
     }
 
@@ -1470,7 +1470,7 @@ void ASeedSporeDefenseGameMode::StartNextWave()
     SpawnTimer = 0.0f;
     bIntermission = false;
     bTestWave = false;
-    LastActionMessage = FString::Printf(TEXT("Wave %d underway. Select a tower to inspect it."), CurrentWaveNumber);
+    LastActionMessage = FString::Printf(TEXT("Wave %d underway. Select a plant to inspect it."), CurrentWaveNumber);
 
     if (USeedSporeAudioSubsystem* Audio = GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
     {

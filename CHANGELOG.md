@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.10.6
+
+Android version code 18
+
+* Both opening tutorial views wait for Next. A planting diagram shows how rocks redirect bugs. The Field Guide compares a straight path with a zigzag and explains why longer routes give plants more shots.
+* Select a placed plant once to see the full card beside the minimap. Damage, attacks per second, range, targets, kills and effects appear together. Combat balance is unchanged.
+* Garden now says Plant recipes and removes the extra dim seed prompt. Plant descriptions use clearer effect and targeting terms.
+* The Plants tab includes upgraded plants. Select an upgrade or its source to follow the path in either direction and see the gold cost. More opens additional branches.
+* The controls lesson shows touch instructions on Android and keyboard and mouse controls on Windows.
+
 ## 1.10.5
 
 Android version code 17

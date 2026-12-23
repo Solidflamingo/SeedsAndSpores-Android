@@ -117,12 +117,12 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
     if(TourTime>=0)
     {
         const auto& Route=Mode->GetActiveRoute();
-        if(TourTime==0)TourReturn=KeeperPawn->GetFocus();
+        if(TourTime==0 && TourPage==0)TourReturn=KeeperPawn->GetFocus();
         TourTime+=FMath::Min(DeltaSeconds,.075f);
         // Two establishing shots, with a cut under the HUD fade.
-        if(TourTime<3.25f)
+        if(TourPage==0)
             KeeperPawn->LookAtPoint((Route[0]+Route[1])*.5);
-        else if(TourTime<6.6f)
+        else if(TourPage==1)
             KeeperPawn->LookAtPoint(Mode->HeartBase-FVector(0,155,0));
         else
         {
@@ -699,6 +699,16 @@ void ASeedSporeDefenseController::ToggleInventory()
 
 void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
 {
+    if(TourTime>=0)
+    {
+        if(TourPage<2 && Key==97+TourPage)
+        {
+            ++TourPage;
+            TourTime=0;
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Tap"));
+        }
+        return;
+    }
     if(Key>=3000 || Front!=EFront::Playing){
         if(Key>=3000 && Key<3020){ClickAt=FPlatformTime::Seconds();MenuPoint=Mouse;}
         FrontCommand(Key);return;
@@ -785,7 +795,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     if(Key==67){TouchCancel();return;}
     if(Key==64){ToggleInventory();return;}
     if(Key==65 || Key==66){InventoryPage+=Key==65?-1:1;return;}
-    if(Key>=160 && Key<=170)
+    if((Key>=160 && Key<=170) || (Key>=180 && Key<=183))
     {
         if(auto* Guide=Cast<ASeedSporeDefenseHUD>(GetHUD());Guide && Guide->GuideOpen)Guide->GuideCommand(Key);
         return;
@@ -1074,11 +1084,11 @@ if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
     {
         if(CaptureTime<.48f)return;
         if(CaptureStage==0){ClickCommand(31,{});CaptureStage=1;CaptureTime=0;return;}
-        if(CaptureStage==16){FPlatformMisc::RequestExit(false);return;}
+        if(CaptureStage==17){FPlatformMisc::RequestExit(false);return;}
         static int OpenedPage=0;
         if(OpenedPage!=CaptureStage)
         {
-            ClickCommand(CaptureStage>=12?33+CaptureStage-12:159+CaptureStage,{});
+            ClickCommand(CaptureStage==16?180:CaptureStage==15?34:CaptureStage>=12?33+CaptureStage-12:159+CaptureStage,{});
             OpenedPage=CaptureStage;
             CaptureTime=0;
             return;
@@ -1295,7 +1305,7 @@ if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
         if(CaptureStage==0 && !M->QuickGuide)
         {
             M->QuickGuide=true;
-            TourTime=0;
+            TourPage=0; TourTime=0;
             DisableInput(this);
             return;
         }
@@ -1309,6 +1319,15 @@ if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
         {
             if(CaptureTime>.68f){ClickCommand(10,{});CaptureStage=21;CaptureTime=0;}
             return;
+        }
+        if(CaptureStage==4 && CaptureTime>.25f && CaptureTime<.4f)
+        {
+            static bool CapturedPlant=false;
+            if(!CapturedPlant)
+            {
+                CapturedPlant=true;
+                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide/SelectedPlant.png")),true,false);
+            }
         }
         if(CaptureStage==5 && CaptureTime>.37f && GoalPage==0)
         {
@@ -1440,7 +1459,7 @@ if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
     else if(CaptureStage==14 && CaptureTime>.5f) Shot(TEXT("SeedTowers"));
     else if(CaptureStage==15 && CaptureTime>.4f)
     {
-        ClickCommand(36,FVector2D::ZeroVector);
+        ClickCommand(34,FVector2D::ZeroVector);
         ClickCommand(38,FVector2D::ZeroVector);
         CaptureTime=0;++CaptureStage;
     }

@@ -1,18 +1,18 @@
     if(Section==0)
     {
         struct FPageInfo {const TCHAR* Name;const TCHAR* Heading;const TCHAR* A;const TCHAR* B;const TCHAR* D;};
-        static const FPageInfo PagesFX[]={
+        const FPageInfo PagesFX[]={
             {TEXT("The goal"),TEXT("Protect the Heart Tree"),TEXT("Bugs visit the sunflowers in order, then head for the tree."),TEXT("You start with 25 lives. At zero lives, the grove falls."),TEXT("Survive 42 Classic waves. Damage tests measure your firepower.")},
-            {TEXT("Controls"),TEXT("Explore your garden"),TEXT("Drag to pan on mobile. Pinch to zoom. The Keeper stays put."),TEXT("On desktop, use WASD or screen edges and the mouse wheel."),TEXT("Select a plant, rock or bug to inspect it. Use Speed during a wave.")},
+            {TEXT("Controls"),TEXT("Explore your garden"),Mobile?TEXT("Drag to look around. Pinch to zoom."):TEXT("Pan with WASD or the screen edges. Scroll to zoom."),TEXT("Moving the view won't interrupt planting."),TEXT("Select a plant, rock or bug to inspect it. Use Speed during a wave.")},
             {TEXT("Planting"),TEXT("Five seeds, one choice"),TEXT("Choose Plant and pick open tiles. The Keeper reveals one seed at a time."),TEXT("Tap a portrait on the right for stats. After five, keep one or combine."),TEXT("Unused seeds become rocks. Press Start wave below your gold when ready.")},
-            {TEXT("Rock mazes"),TEXT("Make the bugs take the long way"),TEXT("Ground bugs take the shortest open route, even off the cobbles."),TEXT("Use rocks and towers as walls. Leave a gap around each wall."),TEXT("Alternate the gaps to send bugs past your strongest towers twice.")},
+            {TEXT("Rock mazes"),TEXT("Longer paths give plants more shots"),TEXT("Ground bugs take the shortest path. Flying bugs ignore walls."),TEXT("Plant in a line. Keep one seed. The rest turn into rocks."),TEXT("Leave one end open. Switch ends on the next wall to make a zigzag.")},
             {TEXT("Paths and gaps"),TEXT("Close shortcuts, keep an exit"),TEXT("Bugs can move diagonally when both side tiles are clear."),TEXT("One gap can cut a maze short. Check the arrows before the wave."),TEXT("Select a rock to clear it. You must leave a route to every flower.")},
             {TEXT("Combining"),TEXT("Match seeds to grow stronger"),TEXT("Combine two or four identical rolls when offered to raise rarity."),TEXT("Special combine uses only this draw. Garden recipes use kept plants."),TEXT("A glowing seed may finish a recipe. Keep it, then select it to combine.")},
             {TEXT("Spore traps"),TEXT("Put spores where bugs walk"),TEXT("Basic spores use ingredients from the same five rolls."),TEXT("Advanced spores use your garden. The Spores tab lists recipes."),TEXT("Bugs walk over spores. Replacing a wall with one can open a shortcut.")},
             {TEXT("Shop and gold"),TEXT("Buy better odds"),TEXT("Earn gold from kills and cleared waves. Shop even during combat."),TEXT("Seed rarity improves future rolls for this run. A life costs 10 gold."),TEXT("At rarity 8, choose a seed to boost before planting for one round.")},
-            {TEXT("Combat"),TEXT("Watch the next wave"),TEXT("Flying bugs ignore walls. Check that your towers can target air."),TEXT("Select a bug to see its Leak cost. Damage test bugs cost no lives."),TEXT("Use Speed to cycle between normal, double and quadruple speed.")},
+            {TEXT("Combat"),TEXT("Watch the next wave"),TEXT("Flying bugs ignore walls. Check that your plants can target air."),TEXT("Select a bug to see its Leak cost. Damage test bugs cost no lives."),TEXT("Use Speed to cycle between normal, double and quadruple speed.")},
             {TEXT("Garden"),TEXT("Find the seed you need"),TEXT("Open Garden to see your plants and possible recipes."),TEXT("Dim portraits show missing seeds. Select a recipe to see their names."),TEXT("Tap a new seed on the right for stats. Keep it to add it to Garden.")},
-            {TEXT("Tower growth"),TEXT("Strengthen your defenses"),TEXT("Every 10 kills boosts a tower's power. Select a tower for its stats."),TEXT("Some plants have paid upgrades. Select one to see its price."),TEXT("Move costs 15 gold. Pick open soil or a rock to replace it.")}
+            {TEXT("Plant growth"),TEXT("Strengthen your defenses"),TEXT("Every 10 kills boosts a plant's power. Select a plant for its stats."),TEXT("Open Plants and tap an upgrade to see its stats and cost."),TEXT("Move costs 15 gold. Pick open soil or a rock to replace it.")}
         };
         const auto& PageFX=PagesFX[Lesson];
         const float L=GX+268,T=GY+129;
@@ -33,7 +33,7 @@
             for(int J=0;J<2;++J)
             {
                 const float X=L+35+340*J;
-                Txt(J?(Lesson==3?TEXT("With rock walls"):TEXT("Shortcut closed")):(Lesson==3?TEXT("Open field"):TEXT("Gap in the wall")),X,V0+7,270,J?Gold:Cream,1.04f,true);
+                Txt(J?(Lesson==3?TEXT("Long route     More shots"):TEXT("Shortcut closed")):(Lesson==3?TEXT("Short route     Fewer shots"):TEXT("Gap in the wall")),X,V0+7,270,J?Gold:Cream,1.04f,true);
                 auto Pos=[&](int C0,int R0){return FVector2D(X+15+C0*30,V0+46+R0*29);};
                 for(int R0=0;R0<5;++R0)for(int C0=0;C0<9;++C0)
                 {

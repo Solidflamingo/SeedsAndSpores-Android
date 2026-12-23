@@ -44,7 +44,7 @@
                 const float NearestX=FMath::Clamp(float(P.X),X,X+CW);
                 const float NearestY=FMath::Clamp(float(P.Y),T,T+CH);
                 float Cost=FVector2D::Distance(P,FVector2D(NearestX,NearestY))+I*5;
-                if(X<Left+142 && T+CH>Y-98) Cost+=1000;
+                if(X<Left+537 && T+CH>Y-60) Cost+=1000;
                 if(FMath::Abs(P.X-NearestX)<Radius*.85f && T<P.Y+16 && T+CH>P.Y-70) Cost+=3000;
                 for(const auto& Other:Neighbours)
                     if(Other.X>X-Radius*.6f && Other.X<X+CW+Radius*.6f && Other.Y>T-Radius*.6f && Other.Y<T+CH+Radius*.6f)

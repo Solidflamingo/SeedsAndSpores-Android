@@ -233,7 +233,7 @@ ASeedSporeTower::FStats ASeedSporeTower::CombatStats() const
     S.Type=AttackType;
     if(S.Type.Len()) S.Type[0]=FChar::ToUpper(S.Type[0]);
     const bool Air=Targets.Contains(TEXT("air")),Ground=Targets.Contains(TEXT("ground"));
-    S.Target=Air==Ground?TEXT("Air + ground"):Air?TEXT("Air only"):TEXT("Ground only");
+    S.Target=Air==Ground?TEXT("Attacks ground + air"):Air?TEXT("Attacks air"):TEXT("Attacks ground");
     if(!bAttackEnabled)
     {
         S.Speed=S.Boost=0;
@@ -247,11 +247,11 @@ ASeedSporeTower::FStats ASeedSporeTower::CombatStats() const
 FString ASeedSporeTower::Signature(const FString& Id)
 {
     static const TMap<FString,FString> Info={
-        {TEXT("h01N"),TEXT("12.5% root for 1.5s")},
-        {TEXT("h02V"),TEXT("12.5% root for 1.5s")},
+        {TEXT("h01N"),TEXT("12.5% chance to trap for 1.5s")},
+        {TEXT("h02V"),TEXT("12.5% chance to trap for 1.5s")},
         {TEXT("h035"),TEXT("1% gold   1% stun for 2s")},
-        {TEXT("h040"),TEXT("20% frost nova   250 at center")},
-        {TEXT("h041"),TEXT("20% frost nova   350 at center")},
+        {TEXT("h040"),TEXT("20% frost blast   250 at center")},
+        {TEXT("h041"),TEXT("20% frost blast   350 at center")},
         {TEXT("h02U"),TEXT("10% lightning   9 targets")},
         {TEXT("n001"),TEXT("15% slow   20% haste for 5s")},
         {TEXT("n002"),TEXT("Holds for 1.5s   +20 per kill")},
@@ -272,13 +272,13 @@ FString ASeedSporeTower::TraitText() const
     FString Unique=Signature(TowerId);
     if(!Unique.IsEmpty()) Parts.Add(Unique);
     if(PoisonRate>0) Parts.Add(FString::Printf(TEXT("Poison %g per sec"),PoisonRate));
-    if(SlowSeconds>0 && TowerId!=TEXT("n001")) Parts.Add(FString::Printf(TEXT("%.0f%% slow"),(1-SlowFactor)*100));
+    if(SlowSeconds>0 && TowerId!=TEXT("n001")) Parts.Add(FString::Printf(TEXT("Slows by %.0f%%"),(1-SlowFactor)*100));
     if(BurnPerSecond>0) Parts.Add(FString::Printf(TEXT("Burn %g per sec"),BurnPerSecond));
-    if(Splash>0 && !bSpore) Parts.Add(FString::Printf(TEXT("Splash %g"),Splash));
+    if(Splash>0 && !bSpore) Parts.Add(FString::Printf(TEXT("Hits nearby bugs within %g"),Splash));
     for(auto Crit:Criticals)
-        if(Crit.Scale>1) Parts.Add(FString::Printf(TEXT("%g%% crit at %gx"),Crit.Chance,Crit.Scale));
-    if(MaxTargets>1) Parts.Add(MaxTargets==MAX_int32?FString(TEXT("All in reach")):FString::Printf(TEXT("Hits %d"),MaxTargets));
-    if(ArmorPenalty>0) Parts.Add(FString::Printf(TEXT("Strips %g armor"),ArmorPenalty));
+        if(Crit.Scale>1) Parts.Add(FString::Printf(TEXT("%g%% chance for %gx damage"),Crit.Chance,Crit.Scale));
+    if(MaxTargets>1) Parts.Add(MaxTargets==MAX_int32?FString(TEXT("Hits all bugs in range")):FString::Printf(TEXT("Hits %d bugs"),MaxTargets));
+    if(ArmorPenalty>0) Parts.Add(FString::Printf(TEXT("Removes %g armor"),ArmorPenalty));
     float DamageAura=0,SpeedAura=0,ArmorAura=0,SlowAura=0;
     for(const auto& A:Auras)
     {
@@ -287,11 +287,11 @@ FString ASeedSporeTower::TraitText() const
         ArmorAura=FMath::Max(ArmorAura,A.Armor);
         SlowAura=FMath::Max(SlowAura,A.Slow);
     }
-    if(DamageAura) Parts.Add(FString::Printf(TEXT("+%.0f%% power aura"),100*DamageAura));
-    if(SpeedAura) Parts.Add(FString::Printf(TEXT("+%.0f%% speed aura"),100*SpeedAura));
-    if(ArmorAura) Parts.Add(FString::Printf(TEXT("Armor aura  -%g"),ArmorAura));
-    if(SlowAura) Parts.Add(FString::Printf(TEXT("%.0f%% slow aura"),100*SlowAura));
-    if(!Parts.Num()) return bSpore?TEXT("Walkable ground cover"):AttackType==TEXT("pierce")?TEXT("Piercing shots"):TEXT("Single target");
+    if(DamageAura) Parts.Add(FString::Printf(TEXT("Nearby plants +%.0f%% damage"),100*DamageAura));
+    if(SpeedAura) Parts.Add(FString::Printf(TEXT("Nearby plants +%.0f%% attack speed"),100*SpeedAura));
+    if(ArmorAura) Parts.Add(FString::Printf(TEXT("Nearby bugs lose %g armor"),ArmorAura));
+    if(SlowAura) Parts.Add(FString::Printf(TEXT("Slows nearby bugs by %.0f%%"),100*SlowAura));
+    if(!Parts.Num()) return bSpore?TEXT("Walkable ground cover"):AttackType==TEXT("pierce")?TEXT("Piercing shots"):TEXT("Hits one bug");
     return FString::Join(Parts,TEXT("    "));
 }
 

@@ -30,7 +30,7 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         PlantPromptAt=FPlatformTime::Seconds();
         if(Rules->QuickGuide && Rules->GetActiveRoute().Num()>=2)
         {
-            TourTime=0;
+            TourPage=0; TourTime=0;
             bContact[0]=bContact[1]=bSteer=bGesture=false;
             DisableInput(this);
         }

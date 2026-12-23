@@ -20,7 +20,9 @@ private:
     TObjectPtr<class UFont> Face;
     int32 Lesson=0, Section=0, Sheet=0, FocusEntry=0, GradeIndex=0;
     TArray<FString> Starts[6];
-    TArray<FString> Catalog[5];
+    TArray<FString> Catalog[4];
+    TArray<int32> GuideLinks;
+    int32 LinkPage=0;
     TArray<TPair<FBox2D,int32>> Buttons;
     UPROPERTY(Transient)
     TMap<FString,TObjectPtr<class UTexture2D>> Icons;

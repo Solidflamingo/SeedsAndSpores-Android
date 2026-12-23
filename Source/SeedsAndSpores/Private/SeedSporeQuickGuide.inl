@@ -11,9 +11,9 @@
         {
             const bool Decide=ChoosingTip && !InspectTip;
             const bool Matches=Decide && PhoneActions.ContainsByPredicate([](const FPhoneAction& A){return A.Id>=7 && A.Id<=9;});
-            const float SpanFX=FinalTip?548:Decide?434:ChoosingTip?510:664;
+            const float SpanFX=FinalTip?548:Decide?434:ChoosingTip?510:790;
             const float X=FinalTip?GardenX+210:InspectTip?W-282-SpanFX:Decide?MapX+Side+45:(W-SpanFX)*.5f;
-            const float TopFX=FinalTip?TargetY-25:Decide?Y-207:75;
+            const float TopFX=FinalTip?TargetY-55:Decide?Y-207:75;
             if(FinalTip)GuideArrow({X-74,TopFX+54},{-1,0});
             if(InspectTip)GuideArrow({X+SpanFX+74,TopFX+43},{1,0});
             if(Decide)
@@ -29,10 +29,34 @@
             MenuRound(X+3,TopFX+3,SpanFX-6,102,19,Ink);
             const FString TitleFX=VisitShop?FString(TEXT("Open Shop")):FinalTip?TEXT("Open Garden"):InspectTip?(Mobile?TEXT("Tap a seed on the right"):TEXT("Click a seed on the right")):
                 Decide?(Matches?TEXT("Keep or combine?"):TEXT("Keep this seed?")):FString::Printf(TEXT("Plant five seeds     %d of 5"),M->Draft.Num());
-            Txt(TitleFX,X+15,TopFX+12,SpanFX-30,Gold,1.72f,true);
-            const FString BodyFX=VisitShop?TEXT("Compare seed odds before buying."):FinalTip?TEXT("Tap a recipe to preview its tower."):InspectTip?TEXT("Compare stats before choosing."):
-                Decide?(Matches?TEXT("Combine to upgrade on this tile."):TEXT("Keep it here. The other four turn to rocks.")):TEXT("Leave a gap. The other four become rocks.");
-            Txt(BodyFX,X+15,TopFX+63,SpanFX-30,Cream,1.27f,true);
+            const float InsetFX=PlantTip?184:15;
+            if(PlantTip)
+            {
+                const FVector2D OriginFX(X+15,TopFX+11);
+                const FVector2D PathFX[]={{29,56},{47,56},{47,14},{110,14},{110,56},{128,56}};
+                for(int I=1;I<6;++I)Line(OriginFX+PathFX[I-1],OriginFX+PathFX[I],Gold,3);
+                Line(OriginFX+FVector2D(96,7),OriginFX+FVector2D(104,14),Gold,3);
+                Line(OriginFX+FVector2D(96,21),OriginFX+FVector2D(104,14),Gold,3);
+                for(int I=0;I<2;++I)
+                {
+                    MenuRound(X+80,TopFX+42+28*I,28,26,10,FLinearColor(.28f,.32f,.25f));
+                    MenuRound(X+83,TopFX+44+28*I,20,15,7,FLinearColor(.55f,.59f,.45f));
+                }
+                Art(TEXT("Bug"),X+12,TopFX+50,34,34);
+                Art(TEXT("Sun"),X+141,TopFX+50,34,34);
+#if WITH_EDITOR
+                static bool ShotPlant=false;
+                if(!ShotPlant && FParse::Param(FCommandLine::Get(),TEXT("GardenLessonCheck")))
+                {
+                    ShotPlant=true;
+                    FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide/PlantTip.png")),true,false);
+                }
+#endif
+            }
+            Txt(TitleFX,X+InsetFX,TopFX+12,SpanFX-InsetFX-15,Gold,1.72f,true);
+            const FString BodyFX=VisitShop?TEXT("Compare seed odds before buying."):FinalTip?TEXT("Tap a recipe to preview its plant."):InspectTip?TEXT("Compare stats before choosing."):
+                Decide?(Matches?TEXT("Combine to upgrade on this tile."):TEXT("Keep it here. The other four turn to rocks.")):TEXT("Plant in a row. Rocks make bugs walk farther.");
+            Txt(BodyFX,X+InsetFX,TopFX+63,SpanFX-InsetFX-15,Cream,1.27f,true);
             if(!FinalTip)M->ViewedTips|=ChoosingTip?4:2;
             if(FinalTip)
             {

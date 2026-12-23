@@ -38,8 +38,7 @@
             Art(TEXT("Sprig"),X+26,T+17,39,39);
             Txt(TEXT("Your garden"),X+77,T+19,289,Gold,1.6f);
             Button(64,TEXT("Close"),X+967,T+16,126);
-            Txt(TEXT("Tower recipes"),X+459,T+18,254,Gold,1.45f);
-            Txt(TEXT("Roll for dim seeds"),X+710,T+23,236,Dim,1.f);
+            Txt(TEXT("Plant recipes"),X+459,T+18,254,Gold,1.45f);
             Rect(X+437,T+23,1,424,Brass);
             if(!Stock.Num())Txt(TEXT("Keep a seed to start your garden"),X+24,T+230,389,Mint,1.13f,true);
             if(!Goals.Num())Txt(TEXT("Partial recipes will appear here"),X+467,T+230,611,Dim,1.12f,true);
@@ -106,7 +105,7 @@
                 Art(TEXT("Glint"),X+99,T+67,236,208,Mint.CopyWithNewOpacity(.32f));
                 Portrait(Goal.Product,X+126,T+69,183);
                 Txt(M->GetTowerDisplayName(Goal.Product),X+27,T+259,386,Gold,1.5f,true);
-                Txt(!PreviewWeapon.Enabled?TEXT("Passive"):AirFX==GroundFX?TEXT("Air + ground"):AirFX?TEXT("Air only"):TEXT("Ground only"),X+28,T+301,384,Sky,1.09f,true);
+                Txt(!PreviewWeapon.Enabled?TEXT("Passive"):AirFX==GroundFX?TEXT("Attacks ground + air"):AirFX?TEXT("Attacks air"):TEXT("Attacks ground"),X+28,T+301,384,Sky,1.09f,true);
                 StatsLine(X+43,T+348,351,ResultStats,PreviewWeapon.Range);
                 Txt(AbilityFX,X+26,T+412,386,Mint,1.18f,true);
                 Txt(TEXT("Recipe preview"),X+45,T+485,348,Gold,1.2f);
@@ -123,7 +122,7 @@
             else if(M->WaitingForGarden)
             {
                 Art(TEXT("Sprig"),X+45,T+490,40,40);
-                Txt(TEXT("Tap a tower to preview its abilities and recipe."),X+103,T+481,938,Gold,1.16f);
+                Txt(TEXT("Tap a plant to see its effects and recipe."),X+103,T+481,938,Gold,1.16f);
                 Txt(TEXT("Close Garden to visit the Shop."),X+103,T+517,938,Cream,1.02f);
             }
             else if(Selected && !M->Draft.Contains(Selected))

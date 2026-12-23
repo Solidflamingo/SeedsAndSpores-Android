@@ -45,13 +45,12 @@
     const bool ShowUnit=!Mobile || Selected || Stone || Enemy;
     const float Slots=Left+(ShowUnit?553:163),Cmd=Left+901,Dock=FMath::Max(Left+137,MapX+163);
     const auto Stats=Selected?Selected->CombatStats():ASeedSporeTower::FStats();
-    bool HoverCard=false, HoverPortrait=false;
     if(DraftSeed)
     {
         const float X=W-407;
         MenuRound(X,Y+2,395,101,22,Brass);
         MenuRound(X+2,Y+4,391,97,20,Ink);
-        HoverCard=Hit(68,X,Y+2,395,101);
+        Hit(68,X,Y+2,395,101);
         SeedTile(Selected->GetTowerId(),X+13,Y+15,75);
         Txt(Selected->GetBotanicalDisplayName(),X+103,Y+20,278,Gold,1.32f);
         Txt(Selected->TraitText(),X+103,Y+57,278,Mint,1.1f);
@@ -64,66 +63,44 @@
             Txt(Stats.Target,X-173,V+55,370,Sky,1.f,true);
         }
     }
+    else if(Selected)
+    {
+        const float X=Left+166,T=Y-54;
+        Hit(-1,X,T,366,161);
+        MenuRound(X,T,366,161,19,Brass);
+        MenuRound(X+2,T+2,362,157,17,Ink);
+        SeedTile(Selected->GetTowerId(),X+13,T+11,58);
+        Txt(Selected->GetBotanicalDisplayName(),X+82,T+12,270,Gold,1.3f);
+        Txt(Stats.Target,X+82,T+42,186,Sky,1.08f);
+        Txt(FString::Printf(TEXT("%d kills"),Selected->GetKills()),X+271,T+42,81,Cream,1.f,true);
+        StatsLine(X+12,T+76,342,Stats,Selected->GetRange());
+        Rect(X+14,T+114,338,2,Brass);
+        if(Stats.Interval>0)Rect(X+14,T+114,338*(1-Selected->Recharge()),2,Mint);
+        Txt(Selected->TraitText(),X+12,T+125,342,Mint,1.09f,true);
+        if(Selected->ManaFraction()>=0)
+            Rect(X+14,T+69,56*Selected->ManaFraction(),3,Sky);
+    }
     else if(Mobile && ShowUnit)
     {
         const float X=Left+167;
         Frame(X,Y+2,302,102,Ink,Brass);
-        HoverCard=Hit(Selected?68:-1,X,Y+2,302,102);
-        if(Selected)
-        {
-            SeedTile(Selected->GetTowerId(),X+8,Y+20,66);
-            const FString BadgeArt=Stats.Type==TEXT("Siege")?TEXT("Mallet"):Stats.Type==TEXT("Chaos")?TEXT("Sun"):
-                Stats.Type==TEXT("Hero")?TEXT("Medal"):Stats.Type==TEXT("Pierce")?TEXT("Arrow"):
-                Stats.Type==TEXT("Magic")?TEXT("Sparkle"):Stats.Type==TEXT("Spells")?TEXT("Book"):TEXT("Pick");
-            Round(X+80,Y+6,30,30,15,C(TEXT("305047")));
-            Art(BadgeArt,X+82,Y+8,26,26);
-            Txt(Selected->GetBotanicalDisplayName(),X+114,Y+10,179,Gold,1.19f);
-            StatsLine(X+82,Y+38,210,Stats,Selected->GetRange());
-            FString Trait=Selected->TraitText();
-            int SplitAt=Trait.Find(TEXT("    "));
-            if(SplitAt>0 && Trait.Len()>29) Trait=Trait.Left(SplitAt);
-            Txt(Trait,X+80,Y+76,215,Mint,1.05f,true);
-            Rect(X+82,Y+71,210,2,C(TEXT("35504b")));
-            Rect(X+82,Y+71,210*(1-Selected->Recharge()),2,Mint);
-        }
-        else
-        {
+        Hit(-1,X,Y+2,302,102);
             Art(Enemy?TEXT("Bug"):TEXT("Mallet"),X+14,Y+25,55,55);
             Txt(Enemy?(Enemy->IsFlying()?TEXT("Flying enemy"):TEXT("Ground enemy")):TEXT("Maze rock"),X+83,Y+18,212,Gold,1.2f);
             Txt(Enemy?FString::Printf(TEXT("%d HP    %g armor"),FMath::CeilToInt(Enemy->GetCurrentHealth()),Enemy->GetArmor()):FString(TEXT("Blocks ground enemies")),X+83,Y+46,212,Cream);
             Txt(Enemy?FString::Printf(TEXT("Bounty %dg    Leak %d"),Enemy->GetGoldReward(),Enemy->GetLeakPoints()):FString(TEXT("Remove to open this tile")),X+83,Y+72,212,Mint,.98f);
-        }
     }
     else if(ShowUnit)
     {
     Art(TEXT("Dock"),Dock+29,Y+5,369,101);
-    HoverCard=Hit(Mobile && Selected?68:-1,Dock+29,Y+5,369,101);
+    Hit(-1,Dock+29,Y+5,369,101);
     Art(TEXT("Medal"),Dock,Y-2,108,108);
     if(Enemy) Art(TEXT("Bug"),Dock+20,Y+16,70,70);
     else if(Stone) Art(TEXT("Mallet"),Dock+20,Y+16,70,70);
-    else if(Selected) SeedTile(Selected->GetTowerId(),Dock+14,Y+12,80);
     else Icon(Selected,Dock+10,Y+8,88);
-    HoverPortrait=Hit(Mobile?(Selected?68:-1):5,Dock,Y-2,108,108);
+    Hit(5,Dock,Y-2,108,108);
     const float Card=Dock+115;
-    if(Selected)
-    {
-        const FString BadgeArt=Stats.Type==TEXT("Siege")?TEXT("Mallet"):Stats.Type==TEXT("Chaos")?TEXT("Sun"):
-            Stats.Type==TEXT("Hero")?TEXT("Medal"):Stats.Type==TEXT("Pierce")?TEXT("Arrow"):
-            Stats.Type==TEXT("Magic")?TEXT("Sparkle"):Stats.Type==TEXT("Spells")?TEXT("Book"):TEXT("Pick");
-        Art(BadgeArt,Card,Y+9,27,27);
-        Txt(Selected->GetBotanicalDisplayName(),Card+32,Y+14,232,Gold,1.23f,true);
-        StatsLine(Card,Y+38,264,Stats,Selected->GetRange());
-        Txt(Selected->TraitText(),Card,Y+76,185,Mint,1.f);
-        Txt(FString::Printf(TEXT("%d kills"),Selected->GetKills()),Card+186,Y+76,78,Mint,.94f,true);
-        Rect(Card,Y+72,264,2,Ink);
-        Rect(Card,Y+72,264*(1-Selected->Recharge()),2,Gold);
-        if(Selected->ManaFraction()>=0)
-        {
-            Rect(Dock+22,Y+95,66,5,Ink);
-            Rect(Dock+23,Y+96,64*Selected->ManaFraction(),3,Sky);
-        }
-    }
-    else if(Enemy)
+    if(Enemy)
     {
         Txt(Enemy->IsFlying()?TEXT("Flying enemy"):TEXT("Ground enemy"),Card,Y+14,252,Gold,1.24f);
         Txt(FString::Printf(TEXT("%d HP     %g armor     %s"),FMath::CeilToInt(Enemy->GetCurrentHealth()),Enemy->GetArmor(),*Enemy->GetArmorType()),Card,Y+41,256,Cream);

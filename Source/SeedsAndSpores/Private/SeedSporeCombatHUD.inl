@@ -14,11 +14,11 @@
     auto StatsLine=[&](float X,float T,float Span,const ASeedSporeTower::FStats& Stats,float Reach)
     {
         const auto DamageText=Stats.High-Stats.Low>.01f?Amount(Stats.Low)+TEXT(" to ")+Amount(Stats.High):Amount(Stats.High);
-        const FString Interval=Stats.Interval>0?FString::Printf(TEXT("%gs"),FMath::RoundToFloat(100*Stats.Interval)/100):TEXT("Aura");
-        Metric(X,T,Span*.38f,Stats.Interval>0?TEXT("HIT"):TEXT("BURN PER SEC"),DamageText,Stats.Boost>0?Mint:Cream);
-        Metric(X+Span*.38f,T,Span*.33f,TEXT("INTERVAL"),Interval,Stats.Speed>0?Mint:Cream);
-        Metric(X+Span*.71f,T,Span*.29f,TEXT("RANGE"),Amount(Reach),Cream);
-        for(float At:{.38f,.71f}) Rect(X+Span*At,T+3,1,27,Brass.CopyWithNewOpacity(.65f));
+        const FString Rate=Stats.Interval>0?FString::Printf(TEXT("%g per sec"),FMath::RoundToFloat(100.f/Stats.Interval)/100.f):TEXT("Always on");
+        Metric(X,T,Span*.35f,Stats.Interval>0?TEXT("Damage"):TEXT("Burn per sec"),DamageText,Stats.Boost>0?Mint:Cream);
+        Metric(X+Span*.35f,T,Span*.4f,Stats.Interval>0?TEXT("Attack speed"):TEXT("Effect"),Rate,Stats.Speed>0?Mint:Cream);
+        Metric(X+Span*.75f,T,Span*.25f,TEXT("Range"),Amount(Reach),Cream);
+        for(float At:{.35f,.75f}) Rect(X+Span*At,T+3,1,27,Brass.CopyWithNewOpacity(.65f));
     };
     for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
     {

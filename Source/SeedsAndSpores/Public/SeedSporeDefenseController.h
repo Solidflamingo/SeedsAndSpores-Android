@@ -38,6 +38,8 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void SetupInputComponent() override;
+    using APlayerController::InputKey;
+    virtual bool InputKey(const FInputKeyEventArgs& Params) override;
     using APlayerController::InputTouch;
     virtual bool InputTouch(FTouchId Id,ETouchType::Type Type,const FVector2D& At,float Force,uint64 Stamp) override;
     bool MineOpen=false;
@@ -57,6 +59,7 @@ private:
     EFront Front=EFront::Playing;
     bool FromRun=false, ReducedMotion=false;
     int32 MultiChoice=0;
+    int32 TourPage=0;
     float TourTime=-1.f;
     FVector TourReturn=FVector::ZeroVector;
     double PlantPromptAt=-10, LeakAt=-10, ClickAt=-10;

@@ -1,3 +1,18 @@
+#include "InputKeyEventArgs.h"
+
+// Normal gameplay bindings stay disabled until both intro cards are dismissed.
+bool ASeedSporeDefenseController::InputKey(const FInputKeyEventArgs& Params)
+{
+    if(TourTime>=0 && !bTouchMode && Params.Key==EKeys::LeftMouseButton && Params.Event==IE_Pressed)
+    {
+        FVector2D At;
+        if(auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());Panel && PointerAt(At))
+            ClickCommand(Panel->CommandAt(At),At);
+        return true;
+    }
+    return Super::InputKey(Params);
+}
+
 // Android converts window coordinates to render pixels before passing them to Slate.
 // The SurfaceView can start inside that window, particularly beside a cutout.
 namespace GardenSurface
@@ -25,7 +40,6 @@ JNI_METHOD void Java_com_epicgames_unreal_GameActivity_nativeGardenSurface(JNIEn
 // Handle viewport input in arrival order, including drags that start and end in a single frame.
 bool ASeedSporeDefenseController::InputTouch(FTouchId Id,ETouchType::Type Type,const FVector2D& At,float Force,uint64 Stamp)
 {
-    if(TourTime>=0)return true;
     if(!bTouchMode) return Super::InputTouch(Id,Type,At,Force,Stamp);
     FVector2D LocalAt=At;
 #if PLATFORM_ANDROID
@@ -145,6 +159,7 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
     const FVector2D Previous=Fingers[I];
     const FVector2D Next(Position);
     Fingers[I]=Next;
+    if(TourTime>=0)return;
     if (!bContact[0] || Previous==Next) return;
     auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());
     const auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());
@@ -182,12 +197,12 @@ void ASeedSporeDefenseController::TouchEndAt(ETouchIndex::Type Finger,FVector Po
     if(I==0 && !bGesture)
     {
         const auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());
-        if(Panel && TouchCommand>0 && (Front==EFront::Playing || Panel->CommandAt(Fingers[0])==TouchCommand))
+        if(Panel && TouchCommand>0 && ((Front==EFront::Playing && TourTime<0) || Panel->CommandAt(Fingers[0])==TouchCommand))
         {
             FlashCommand=TouchCommand; FlashUntil=FPlatformTime::Seconds()+.19;
             ClickCommand(TouchCommand,TouchStart);
         }
-        else if(Panel && TouchCommand==0 && !Panel->GuideOpen && Panel->CommandAt(Fingers[0])==0)
+        else if(TourTime<0 && Panel && TouchCommand==0 && !Panel->GuideOpen && Panel->CommandAt(Fingers[0])==0)
         {
             Fingers[0]=TouchStart;
             PlaceSelectedTower();

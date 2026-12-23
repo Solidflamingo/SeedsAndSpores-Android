@@ -28,9 +28,19 @@
 
 void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
 {
+    if(Id==183){++LinkPage;return;}
+    LinkPage=0;
+    if(Id>=180 && Id<183 && GuideLinks.IsValidIndex(Id-180))
+    {
+        Section=2;
+        FocusEntry=GuideLinks[Id-180];
+        Sheet=FocusEntry/12;
+        GuideLinks.Reset();
+        return;
+    }
     if(Id==31) GuideOpen=!GuideOpen;
     if(Id>=160 && Id<=170){Lesson=Id-160;Section=0;return;}
-    if(Id>=32 && Id<=36)
+    if(Id>=32 && Id<=35)
     {
         if(Section>=2 || Id>33) Sheet=FocusEntry=0;
         Section=Id-32;
@@ -178,7 +188,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     };
     if(PC->TourTime>=0)
     {
-        const bool TreeFX=PC->TourTime>=3.25f;
+        const bool TreeFX=PC->TourPage==1;
         const auto& Stops=M->GetActiveRoute();
         auto PinFX=[&](FVector Point,const TCHAR* Label)
         {
@@ -197,25 +207,44 @@ void ASeedSporeDefenseHUD::DrawHUD()
             PinFX(SeedSporeBoard::Snap(Stops[0]),TEXT("Bugs enter here"));
             PinFX(SeedSporeBoard::Snap(Stops[1]),TEXT("First sunflower"));
         }
-        const float L=W*.5f-530,V=H-179;
-        MenuRound(L,V,1060,151,28,Gold);
-        MenuRound(L+3,V+3,1054,145,25,Ink);
+        const float L=W*.5f-585,V=H-179;
+        MenuRound(L,V,1170,151,28,Gold);
+        MenuRound(L+3,V+3,1164,145,25,Ink);
         Art(TreeFX?TEXT("Heart"):TEXT("Bug"),L+32,V+38,74,74);
-        Txt(TreeFX?TEXT("Zero lives means game over"):TEXT("Tower defense    Protect your grove"),L+120,V+19,905,Gold,2.15f,true);
-        Txt(TreeFX?TEXT("Each bug that reaches your tree costs lives. You start with 25."):TEXT("Bugs visit each sunflower in order, then attack your tree."),L+118,V+86,912,Cream,1.58f,true);
+        Txt(TreeFX?TEXT("Zero lives means game over"):TEXT("Defend your grove with plants"),L+114,V+19,832,Gold,2.15f,true);
+        Txt(TreeFX?TEXT("Each bug that reaches your tree costs lives. You start with 25."):TEXT("Bugs visit each sunflower in order, then attack your tree."),L+114,V+86,832,Cream,1.58f,true);
+        const float BX=L+966,BY=V+33;
+        Hit(-1,0,0,W,H);
+        const bool OverNext=Hit(97+int(TreeFX),BX,BY,180,85);
+        MenuRound(BX,BY+5,180,85,25,FLinearColor(.38f,.16f,.03f));
+        MenuRound(BX,BY,180,85,25,OverNext?Cream:Gold);
+        Txt(TEXT("Next"),BX+9,BY+22,124,Ink,1.78f,true);
+        Line({BX+139,BY+30},{BX+151,BY+42},Ink,5);
+        Line({BX+151,BY+42},{BX+139,BY+54},Ink,5);
         if(!PC->ReducedMotion)
         {
-            const float FadeFX=1-FMath::SmoothStep(0.f,.19f,FMath::Abs(PC->TourTime-3.25f));
+            const float FadeFX=1-FMath::SmoothStep(0.f,.19f,PC->TourTime);
             if(FadeFX>0) Rect(-120,-120,W+240,H+240,Ink.CopyWithNewOpacity(FadeFX));
         }
 #if WITH_EDITOR
-        if(FParse::Param(FCommandLine::Get(),TEXT("GardenLessonCheck")))
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenLessonCheck")) || FParse::Param(FCommandLine::Get(),TEXT("GardenMenuCheck")))
         {
             static int ShotFX=0;
-            if((!ShotFX && PC->TourTime>1) || (ShotFX==1 && PC->TourTime>4))
+            if(PC->TourTime>1 && ShotFX==PC->TourPage)
             {
                 FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/(ShotFX?TEXT("TourTree.png"):TEXT("TourGate.png"))),true,false);
                 ++ShotFX;
+            }
+            if(PC->TourTime>4.f)
+            {
+                const FVector2D Tap=SafeOrigin+FVector2D(BX+90,BY+42)*S;
+                if(CommandAt(Tap)!=97+PC->TourPage)FPlatformMisc::RequestExit(false);
+                else if(Mobile)
+                {
+                    PC->TouchStartAt(ETouchIndex::Touch1,FVector(Tap,0));
+                    PC->TouchEndAt(ETouchIndex::Touch1,FVector(Tap,0));
+                }
+                else PC->ClickCommand(CommandAt(Tap),Tap);
             }
         }
 #endif
@@ -605,7 +634,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(const auto* Raw=Data->FindTowerRawOverride(Id))
     {
         double Radius;
-        if(Raw->TryGetNumberField(TEXT("ua1f"),Radius) && Radius>0 && !Data->IsSporeRecord(*Record)) TraitTags.Add(TEXT("Splash"));
+        if(Raw->TryGetNumberField(TEXT("ua1f"),Radius) && Radius>0 && !Data->IsSporeRecord(*Record)) TraitTags.Add(TEXT("Hits nearby bugs"));
     }
     for(auto& Val:Record->GetArrayField(TEXT("abilities")))
     {
@@ -614,14 +643,14 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(!A) continue;
         const FString Kind=A->GetStringField(TEXT("base"));
         auto Num=[&](const TCHAR* Field,float Fallback=0.f){double V;return A->TryGetNumberField(Field,V)?float(V):Fallback;};
-        if(Kind==TEXT("ACct") && Num(TEXT("Ocr2"),2)>1) TraitTags.Add(FString::Printf(TEXT("%g%% crit at %gx"),Num(TEXT("Ocr1"),20),Num(TEXT("Ocr2"),2)));
-        if(Kind==TEXT("Aspo")) TraitTags.Add(FString::Printf(TEXT("Poison %g per sec   %.0f%% slow"),Num(TEXT("Spo1")),100*Num(TEXT("Spo2"),.5f)));
-        if(Kind==TEXT("Aroc")) {TraitTags.Remove(TEXT("Splash")); TraitTags.Add(Num(TEXT("Efk3"))?FString::Printf(TEXT("Hits %d"),1+int32(Num(TEXT("Efk3")))):FString(TEXT("All in reach")));}
-        if(Kind==TEXT("SCae")) TraitTags.Add(FString::Printf(TEXT("+%.0f%% speed aura"),100*Num(TEXT("Oae2"))));
-        if(Kind==TEXT("ACac") && Num(TEXT("Cac1"))>0) TraitTags.Add(FString::Printf(TEXT("+%.0f%% power aura"),100*Num(TEXT("Cac1"))));
+        if(Kind==TEXT("ACct") && Num(TEXT("Ocr2"),2)>1) TraitTags.Add(FString::Printf(TEXT("%g%% chance for %gx damage"),Num(TEXT("Ocr1"),20),Num(TEXT("Ocr2"),2)));
+        if(Kind==TEXT("Aspo")) TraitTags.Add(FString::Printf(TEXT("Poison %g per sec   Slows by %.0f%%"),Num(TEXT("Spo1")),100*Num(TEXT("Spo2"),.5f)));
+        if(Kind==TEXT("Aroc")) {TraitTags.Remove(TEXT("Hits nearby bugs")); TraitTags.Add(Num(TEXT("Efk3"))?FString::Printf(TEXT("Hits %d bugs"),1+int32(Num(TEXT("Efk3")))):FString(TEXT("Hits all bugs in range")));}
+        if(Kind==TEXT("SCae")) TraitTags.Add(FString::Printf(TEXT("Nearby plants +%.0f%% attack speed"),100*Num(TEXT("Oae2"))));
+        if(Kind==TEXT("ACac") && Num(TEXT("Cac1"))>0) TraitTags.Add(FString::Printf(TEXT("Nearby plants +%.0f%% damage"),100*Num(TEXT("Cac1"))));
         if(Kind==TEXT("AHad")) TraitTags.Add(FString::Printf(TEXT("%g armor aura"),Num(TEXT("Had1"))));
-        if(Kind==TEXT("Afra")) TraitTags.Add(TEXT("20% slow"));
-        if(Kind==TEXT("AIcb")) TraitTags.Add(FString::Printf(TEXT("Strips %g armor"),Num(TEXT("Iarp"),5)));
+        if(Kind==TEXT("Afra")) TraitTags.Add(TEXT("Slows by 20%"));
+        if(Kind==TEXT("AIcb")) TraitTags.Add(FString::Printf(TEXT("Removes %g armor"),Num(TEXT("Iarp"),5)));
         if(Kind==TEXT("ANpi"))
         {
             float Burn=Num(TEXT("Eim1"),10)/FMath::Max(.05f,Num(TEXT("adur"),.25f));
@@ -629,13 +658,12 @@ void ASeedSporeDefenseHUD::DrawHUD()
             if(!Base.Enabled) { CardStats.Low=CardStats.High=Burn; Base.Range=Num(TEXT("aare"),265); }
         }
     }
-    if(Ability.IsEmpty()) Ability=TraitTags.IsEmpty()?FString(TEXT("Single target")):FString::Join(TraitTags,TEXT("    "));
+    if(Ability.IsEmpty()) Ability=TraitTags.IsEmpty()?FString(TEXT("Hits one bug")):FString::Join(TraitTags,TEXT("    "));
 
         return Ability;
     };
     PC->IngredientLabels.Reset();
-    const bool ShowingDetail=(Mobile || DraftSeed) && Selected && PC->TouchDetails.Get()==Selected;
-    ASeedSporeTower* Inspected=DraftSeed?nullptr:(Mobile?ShowingDetail:(HoverCard||HoverPortrait))?Selected:nullptr;
+    const bool ShowingDetail=DraftSeed && Selected && PC->TouchDetails.Get()==Selected;
     const bool DraftVisible=Planting && M->Draft.Num()>0;
     struct FSeedGoal { FString Product; TArray<FString> Missing, Parts; };
     TArray<FSeedGoal> Goals;
@@ -834,7 +862,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         {
             Art(TEXT("Summary"),Slots-7,Y+7,328,97);
             Hit(-1,Slots-7,Y+7,328,97);
-            Txt(Selected->TraitText(),Slots+8,Y+20,290,Mint,1.f,true);
+            Txt(Selected->IsSpore()?TEXT("Bugs walk over spores"):TEXT("+10% damage every 10 kills"),Slots+8,Y+20,290,Mint,1.f,true);
             Txt(TEXT("No further recipes"),Slots+8,Y+57,290,Dim,.97f,true);
         }
         }
@@ -861,7 +889,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
     }
     if(CommandAt(Mouse)==60) Hint=TEXT("Cycle combat speed     1x     2x     4x");
-    if(PC->SwapOpen) Hint=TEXT("Choose a kept tower or rock within 1500 range.");
+    if(PC->SwapOpen) Hint=TEXT("Choose a kept plant or rock within 1500 range.");
     if(CommandAt(Mouse)==2 && M->GetReferenceData())
     {
         const auto* Quality=M->GetReferenceData()->GetQualityLevelRecord(M->GetQualityLevel()+1);
@@ -902,20 +930,6 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(PC->SwapOpen) Action(67,TEXT("Cancel"),2,0,true);
         if(PC->TouchHintUntil>Now && Selected==PC->HintTower.Get()) Hint=PC->TouchHint;
     }
-    if(Inspected && !GuideOpen && !PC->InventoryOpen)
-    {
-        const auto CardStats=Inspected->CombatStats();
-        float X=Planting?W-506:Left+173, T=Y-(DraftSeed && Finishers.Contains(Inspected->GetTowerId())?218:161);
-        if(ShowingDetail) Hit(68,X,T,370,153);
-        Art(TEXT("Inset"),X,T,370,153);
-        SeedTile(Inspected->GetTowerId(),X+12,T+13,54);
-        Txt(Inspected->GetBotanicalDisplayName(),X+74,T+15,276,Gold,1.21f);
-        Txt(DraftSeed?CardStats.Target:FString::Printf(TEXT("%d kills    Power +10%% every 10 kills"),Inspected->GetKills()),X+75,T+40,273,Sky,.98f);
-        StatsLine(X+19,T+70,332,CardStats,Inspected->GetRange());
-        Rect(X+19,T+108,332,1,Brass);
-        Txt(DraftSeed?TEXT("Every 10 kills boosts attack power"):Inspected->TraitText(),X+16,T+117,338,Mint,1.02f,true);
-        Hint.Reset();
-    }
 #include "SeedSporeTowerTools.inl"
 #include "SeedSporePhoneActions.inl"
     if(Mobile && !GuideOpen && !M->IsGameOver())
@@ -936,8 +950,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Font.Size=Pixel(11*S);
         const float A=Measure->Measure(Hint,Font).X/S;
         const float Span=FMath::Clamp(A+46,205.f,690.f);
-        Art(TEXT("Toast"),Left+535-Span*.5f,Y-33,Span,33);
-        Txt(Hint,Left+535-Span*.5f+8,Y-26,Span-16,Cream,1,true);
+        Art(TEXT("Toast"),Left+705-Span*.5f,Y-90,Span,33);
+        Txt(Hint,Left+705-Span*.5f+8,Y-83,Span-16,Cream,1,true);
     }
     const float Welcome=float(FPlatformTime::Seconds()-PC->PlantPromptAt);
     if(Welcome<.52f)Rect(-150,-150,W+300,H+300,Ink.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.52f,Welcome)));
@@ -978,7 +992,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         MenuRound(X,Baseline,712,106,22,Gold.CopyWithNewOpacity(Opacity));
         MenuRound(X+2,Baseline+2,708,102,20,Ink.CopyWithNewOpacity(Opacity));
         Txt(TEXT("Start planting!"),X,Baseline+10,712,Gold.CopyWithNewOpacity(Opacity),1.93f,true);
-        Txt(TEXT("Grow towers to shoot bugs. Use rocks to slow them down."),X+12,Baseline+61,688,Cream.CopyWithNewOpacity(Opacity),1.32f,true);
+        Txt(TEXT("Plants shoot bugs. Rocks make them take the long way."),X+12,Baseline+61,688,Cream.CopyWithNewOpacity(Opacity),1.32f,true);
         if(Welcome<3.65f)
         {
             const float AlphaFX=1-FMath::SmoothStep(3.f,3.65f,Welcome);
@@ -1011,8 +1025,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             const int Grade=SeedSporeGrades::Keys.IndexOfByKey(Record->GetStringField(TEXT("grade")));
             const auto Kind=Record->GetStringField(TEXT("category"));
             if(Grade!=INDEX_NONE) Starts[Grade].Add(Id);
-            else if(Id==TEXT("n00H")) Catalog[4].Add(Id);
-            else Catalog[Kind==TEXT("Special gem")?2:Kind==TEXT("Slate")?3:4].Add(Id);
+            else Catalog[Kind==TEXT("Slate") && Id!=TEXT("n00H")?3:2].Add(Id);
         }
     }
     const auto& List=Section<2?Starts[GradeIndex]:Catalog[Section];
@@ -1030,8 +1043,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
     }
     if(Section)Txt(FString::Printf(TEXT("%d varieties"),List.Num()),GX+612,GY+27,202,Dim,1.03f,true);
     Button(31,TEXT("Close"),GX+841,GY+22,118);
-    const TCHAR* Tabs[]={TEXT("How to play"),TEXT("Seeds"),TEXT("Plants"),TEXT("Spores"),TEXT("Upgrades")};
-    for(int I=0;I<5;I++)Button(32+I,Tabs[I],GX+29+I*121,GY+76,116,I==Section);
+    const TCHAR* Tabs[]={TEXT("How to play"),TEXT("Seeds"),TEXT("Plants"),TEXT("Spores")};
+    for(int I=0;I<4;I++)Button(32+I,Tabs[I],GX+29+I*151,GY+76,146,I==Section);
 #include "SeedSporeLessons.inl"
     const int32 Pages=(List.Num()+11)/12;
     if(Section<2)
@@ -1045,7 +1058,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Button(38,TEXT("Next"),GX+395,GY+533,115);
         Txt(FString::Printf(TEXT("%d of %d"),Sheet+1,Pages),GX+268,GY+541,122,Gold,1,true);
     }
-    else Txt(TEXT("Select a tower to inspect it"),GX+88,GY+537,470,Dim,1,true);
+    else Txt(TEXT("Select a plant to inspect it"),GX+88,GY+537,470,Dim,1,true);
     for(int I=0;I<12 && List.IsValidIndex(Sheet*12+I);I++)
     {
         int J=Sheet*12+I;
@@ -1066,6 +1079,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(Section==3)Title.RemoveFromEnd(TEXT(" Spore"));
         Txt(Title,X+7,T+(Section<2?111:96),129,FocusEntry==J?Cream:Dim,1.f,true);
     }
+    GuideLinks.Reset();
     if(!List.IsValidIndex(FocusEntry))return;
     const FString& Id=List[FocusEntry];
     float X=GX+642,T=GY+74;
@@ -1074,8 +1088,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
     FString Latin;
     Data->TryGetTowerScientificName(Id,Latin);
     Txt(Section==3?TEXT("Ground cover    Enemies walk over it"):Latin,X+14,T+44,291,Dim,.91f,true);
-    Art(TEXT("Glint"),X+86,T+57,148,145,FLinearColor(.3f,.85f,.6f,.35f));
-    Portrait(Id,X+89,T+59,141);
+    const float Offset=Section==2?64.f:0.f;
+    const float SizeFX=141-Offset;
+    Portrait(Id,X+(319-SizeFX)*.5f,T+59,SizeFX);
+    T-=Offset;
     ASeedSporeDefenseGameMode::FWeapon Base;
     if(!M->ReadWeapon(Id,Base)) return;
     auto CardStats=ASeedSporeTower::FStats();
@@ -1089,10 +1105,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(Id==TEXT("n00C")) {CardStats.Interval=1.f; CardStats.Low=CardStats.High=20*Wave;}
     if(!Base.Enabled) CardStats.Low=CardStats.High=0;
     const bool Air=Base.Targets.Contains(TEXT("air")), Ground=Base.Targets.Contains(TEXT("ground"));
-    const FString Target=!Base.Enabled?TEXT("Passive"):Air==Ground?TEXT("Air + ground"):Air?TEXT("Air only"):TEXT("Ground only");
+    const FString Target=!Base.Enabled?TEXT("Passive"):Air==Ground?TEXT("Attacks ground + air"):Air?TEXT("Attacks air"):TEXT("Attacks ground");
     if(!Base.Type.IsEmpty()) Base.Type[0]=FChar::ToUpper(Base.Type[0]);
     FString Ability=Describe(Id,Base,CardStats);
-    Txt(Target+TEXT("     ")+Base.Type,X+16,T+200,287,Sky,.97f,true);
+    Txt(Target,X+16,T+200,287,Sky,.97f,true);
     StatsLine(X+18,T+224,283,CardStats,Base.Range);
     Txt(Ability,X+16,T+272,287,Mint,1.02f,true);
     Rect(X+27,T+305,265,1,Brass);
@@ -1142,23 +1158,37 @@ void ASeedSporeDefenseHUD::DrawHUD()
         ShowNeeds(TEXT("required"),T+313,TEXT("Recipe ingredients"));
         ShowNeeds(TEXT("plus_one_of"),T+391,TEXT("Fixed partner"));
     }
-    else
+    if(Section==2)
     {
-        auto Targets=M->GetUpgradeTargets(Id);
-        if(Targets.Num())
+        TArray<FString> Links;
+        for(int I=0;I<Data->GetUpgradeLinkCount();++I)
         {
-            Txt(TEXT("Upgrades into"),X+14,T+318,291,Mint,1,true);
-            for(int I=0;I<FMath::Min(3,Targets.Num());I++)
-            {
-                Portrait(Targets[I],X+36,T+342+I*39,38);
-                Txt(M->GetTowerDisplayName(Targets[I]),X+81,T+345+I*39,201,Cream,.96f);
-                Txt(FString::Printf(TEXT("%d gold"),M->GetUpgradeCost(Id,Targets[I])),X+81,T+362+I*39,201,Gold,.84f);
-            }
+            const auto* Link=Data->GetUpgradeLinkRecord(I);
+            if(Link && Link->GetStringField(TEXT("target"))==Id)
+                Links.AddUnique(Link->GetStringField(TEXT("source")));
         }
-        else
+        const int Parents=Links.Num();
+        Links.Append(M->GetUpgradeTargets(Id));
+        const int PerPage=Recipe?1:3;
+        const int PageCount=FMath::Max(1,(Links.Num()+PerPage-1)/PerPage);
+        LinkPage%=PageCount;
+        const float Top=Recipe?T+475:T+318;
+        for(int I=0;I<PerPage && Links.IsValidIndex(LinkPage*PerPage+I);++I)
         {
-            Txt(TEXT("No further upgrades"),X+12,T+317,295,Mint,1,true);
-
+            const int Index=LinkPage*PerPage+I;
+            const bool From=Index<Parents;
+            const auto& Other=Links[Index];
+            const int Cost=From?M->GetUpgradeCost(Other,Id):M->GetUpgradeCost(Id,Other);
+            const float RowY=Top+I*58;
+            const float Width=Recipe && PageCount>1?224:291;
+            GuideLinks.Add(Catalog[2].IndexOfByKey(Other));
+            const bool Hot=Hit(180+I,X+14,RowY,Width,54);
+            MenuRound(X+14,RowY,Width,54,12,Hot?C(TEXT("386853")):C(TEXT("23483f")));
+            Portrait(Other,X+19,RowY+4,46);
+            Txt(From?TEXT("Upgraded from"):TEXT("Upgrades to"),X+71,RowY+4,Width-131,Mint,.92f);
+            Txt(FString::Printf(TEXT("%dg"),Cost),X+Width-58,RowY+4,70,Gold,.93f,true);
+            Txt(M->GetTowerDisplayName(Other),X+71,RowY+26,Width-62,Cream,1.06f);
         }
+        if(PageCount>1)Button(183,TEXT("More"),Recipe?X+241:X+112,Recipe?Top+10:T+497,Recipe?65:95);
     }
 }

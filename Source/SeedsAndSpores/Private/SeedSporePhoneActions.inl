@@ -47,7 +47,7 @@
         if(Main!=INDEX_NONE) PhoneActions.Swap(Main,Count-1);
         const float Right=Left+1268;
         // The selected unit and recipe occupy the left and middle of the dock.
-        const float Start=Left+(ShowUnit?939:785);
+        const float Start=Left+(ShowUnit?997:785);
         const int Rows=Count>3 && Planting && ShowUnit?2:1;
         const int Cols=(Count+Rows-1)/Rows;
         const float Step=FMath::Min(Count==1?174.f:147.f,(Right-Start+9)/Cols);
