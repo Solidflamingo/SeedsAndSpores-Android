@@ -114,6 +114,13 @@ void USeedSporeAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
             false);
     }
     if(AmbienceComponent) AmbienceComponent->bIsUISound=true;
+    // Optional, so a missing cue never silences the normal game loop.
+    if(auto* Theme=LoadObject<USoundWave>(nullptr,TEXT("/Game/Audio/Music/BriarRush.BriarRush"),nullptr,LOAD_NoWarn|LOAD_Quiet))
+    {
+        Theme->bLooping=true;
+        BossComponent=UGameplayStatics::CreateSound2D(&InWorld,Theme,1.f,1.f,0.f,nullptr,false,false);
+        if(BossComponent) BossComponent->bIsUISound=true;
+    }
 #if !UE_BUILD_SHIPPING
     for(const TCHAR* Flag:{TEXT("GardenCheck"),TEXT("GardenAudit"),TEXT("GardenCast"),TEXT("GardenFilm")})
         if(FParse::Param(FCommandLine::Get(),Flag)){ SetMenuMusic(false); break; }
@@ -122,6 +129,7 @@ void USeedSporeAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 
 void USeedSporeAudioSubsystem::ApplyLevels()
 {
+    if(BossComponent) BossComponent->SetVolumeMultiplier(.71f*MusicLevel/5.f);
     if(MusicComponent) MusicComponent->SetVolumeMultiplier((TitleMusic?.32f:.71f)*MusicLevel/5.f);
     if(AmbienceComponent) AmbienceComponent->SetVolumeMultiplier((TitleMusic?.48f:3.6f)*EffectsLevel/5.f);
 }
@@ -132,8 +140,20 @@ void USeedSporeAudioSubsystem::FadeMenuMusic()
     if(AmbienceComponent) AmbienceComponent->FadeOut(4.9f,0.f,EAudioFaderCurve::SCurve);
 }
 
+void USeedSporeAudioSubsystem::SetBossMusic(bool Active)
+{
+    if(TitleMusic || !BossComponent || !MusicComponent || BossPlaying==Active) return;
+    BossPlaying=Active;
+    // Leave a quiet bed running underneath so the grove resumes in place.
+    MusicComponent->AdjustVolume(1.6f,Active?.025f:1.f,EAudioFaderCurve::SCurve);
+    if(Active) BossComponent->FadeIn(1.6f,1.f,0.f,EAudioFaderCurve::SCurve);
+    else BossComponent->FadeOut(1.6f,0.f,EAudioFaderCurve::SCurve);
+}
+
 void USeedSporeAudioSubsystem::SetMenuMusic(bool Title)
 {
+    if(BossComponent) BossComponent->Stop();
+    BossPlaying=false;
     TitleMusic=Title;
     OpeningFilter=false;
     if(MusicComponent) MusicComponent->Stop();

@@ -5,6 +5,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Components/SceneComponent.h"
 #include "SeedSporeBoard.h"
+#include "SeedSporeDefenseController.h"
 #include "SeedSporeDefenseGameMode.h"
 #include "Engine/World.h"
 #include "SeedSporeAudioSubsystem.h"
@@ -44,7 +45,7 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
 
     CameraComponent = CreateDefaultSubobject<UCameraComponent>(TEXT("TopDownCamera"));
     CameraComponent->SetupAttachment(SceneRoot);
-    const FRotator View(-51.0, -90.0, 0.0);
+    const FRotator View(-SeedSporeBoard::CameraDownAngle, -90.0, 0.0);
     CameraComponent->SetRelativeLocationAndRotation(-View.Vector() * 10000.0, View);
     CameraComponent->SetProjectionMode(ECameraProjectionMode::Orthographic);
     CameraComponent->SetOrthoWidth(2020.0f);
@@ -132,17 +133,22 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     Dig=FMath::Max(0.f,Dig-DeltaSeconds);
     const float Stride=WalkBlend*FMath::Cos(Gait), Lift=WalkBlend*FMath::Sin(Gait);
     const float Scoop=FMath::Sin(Dig/.38f*PI);
+    const auto* PC=Cast<ASeedSporeDefenseController>(GetController());
+    const float Rest=PC && PC->UsesReducedMotion()?0.f:(1.f-WalkBlend)*(1.f-Scoop);
+    const double Time=GetWorld()->GetTimeSeconds();
+    const float Breath=Rest*(.5f+.5f*FMath::Sin(Time*1.85));
+    const float Shift=Rest*FMath::Sin(Time*1.13);
     for(int I=0;I<2;++I)
     {
         const float Side=I?1.f:-1.f;
-        Limbs[I]->SetRelativeLocation(FVector(0,16*Side,39+FMath::Max(0.f,-Side*Lift)*13-4*FMath::Abs(Stride)));
+        Limbs[I]->SetRelativeLocation(FVector(0,16*Side,39-1.8f*Breath+FMath::Max(0.f,-Side*Lift)*13-4*FMath::Abs(Stride)));
         Limbs[I]->SetRelativeRotation(FRotator(Side*Stride*40,0,0));
-        Limbs[I+2]->SetRelativeRotation(FRotator(-Side*Stride*(I?18:34)+(I?Scoop*39:0),0,Side*4));
+        Limbs[I+2]->SetRelativeRotation(FRotator(-Side*Stride*(I?18:34)+(I?Scoop*39:0)+Side*Breath*1.4f,0,Side*4));
     }
-    Keeper->SetRelativeLocation(FVector(0,3*Stride,4*FMath::Abs(Lift)));
+    Keeper->SetRelativeLocation(FVector(0,3*Stride,4*FMath::Abs(Lift)+1.8f*Breath));
     auto Facing=Keeper->GetRelativeRotation();
-    Facing.Roll=Stride*4;
-    Facing.Pitch=-Scoop*19-WalkBlend*5;
+    Facing.Roll=Stride*4+.65f*Shift;
+    Facing.Pitch=-Scoop*19-WalkBlend*5+.8f*Breath;
     Keeper->SetRelativeRotation(Facing);
     SetActorLocation(Next);
 }

@@ -28,7 +28,7 @@
             MenuRound(X,TopFX,SpanFX,108,22,Gold);
             MenuRound(X+3,TopFX+3,SpanFX-6,102,19,Ink);
             const FString TitleFX=VisitShop?FString(TEXT("Open Shop")):FinalTip?TEXT("Open Garden"):InspectTip?(Mobile?TEXT("Tap a seed on the right"):TEXT("Click a seed on the right")):
-                Decide?(Matches?TEXT("Keep or combine?"):TEXT("Keep this seed?")):FString::Printf(TEXT("Plant five seeds     %d of 5"),M->Draft.Num());
+                Decide?(Matches?TEXT("Keep or combine?"):TEXT("Keep this seed?")):FString::Printf(TEXT("Plant five seeds. Keep one.     %d of 5"),M->Draft.Num());
             const float InsetFX=PlantTip?184:15;
             if(PlantTip)
             {
@@ -53,10 +53,11 @@
                 }
 #endif
             }
-            Txt(TitleFX,X+InsetFX,TopFX+12,SpanFX-InsetFX-15,Gold,1.72f,true);
+            Txt(TitleFX,X+InsetFX,TopFX+(PlantTip?6:12),SpanFX-InsetFX-15,Gold,1.72f,true);
             const FString BodyFX=VisitShop?TEXT("Compare seed odds before buying."):FinalTip?TEXT("Tap a recipe to preview its plant."):InspectTip?TEXT("Compare stats before choosing."):
-                Decide?(Matches?TEXT("Combine to upgrade on this tile."):TEXT("Keep it here. The other four turn to hedges.")):TEXT("Plant in a row. Hedges make bugs walk farther.");
-            Txt(BodyFX,X+InsetFX,TopFX+63,SpanFX-InsetFX-15,Cream,1.27f,true);
+                Decide?(Matches?TEXT("Combine to upgrade on this tile."):TEXT("Keep it here. The other four turn to hedges.")):TEXT("The other four become hedges that block ground bugs.");
+            Txt(BodyFX,X+InsetFX,TopFX+(PlantTip?42:63),SpanFX-InsetFX-15,Cream,1.27f,true);
+            if(PlantTip)Txt(TEXT("Plant in a row so bugs have to walk around it."),X+InsetFX,TopFX+72,SpanFX-InsetFX-15,Mint,1.22f,true);
             if(!FinalTip)M->ViewedTips|=ChoosingTip?4:2;
             if(FinalTip)
             {

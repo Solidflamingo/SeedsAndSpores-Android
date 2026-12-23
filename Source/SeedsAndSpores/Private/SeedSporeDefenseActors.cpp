@@ -9,6 +9,7 @@
 #include "Serialization/MemoryReader.h"
 #include "Kismet/GameplayStatics.h"
 #include "SeedSporeBoard.h"
+#include "SeedSporeDefenseController.h"
 #include "SeedSporeDataSubsystem.h"
 #include "Dom/JsonValue.h"
 #include "SeedSporeAudioSubsystem.h"
@@ -348,7 +349,8 @@ ASeedSporeTower::ASeedSporeTower()
 {
     PrimaryActorTick.bCanEverTick = true;
     MeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlaceholderMesh"));
-    SetRootComponent(MeshComponent);
+    SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("PlantAnchor")));
+    MeshComponent->SetupAttachment(GetRootComponent());
 
     Kernel=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Kernel"));
     Kernel->SetupAttachment(MeshComponent);
@@ -422,6 +424,7 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     const FString Grade=Record.GetStringField(TEXT("grade"));
     bSpore=Data.IsSporeRecord(Record);
     bHybrid=Family.IsEmpty() && !bSpore;
+    MeshComponent->SetRelativeLocation(FVector(0,0,bSpore?0:SeedSporeBoard::SoilTop));
     MeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     MeshComponent->SetCastShadow(!bSpore);
     Tier=FMath::Max(0,SeedSporeGrades::Keys.IndexOfByKey(Grade));
@@ -633,8 +636,15 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
     const float Swing=FMath::Sin(PI*FMath::Clamp((.31f-BeamTime)/.31f,0.f,1.f));
     const float Kick=Swing*(6.f+BloomStage*.42f);
     if(!bSpore)
-        MeshComponent->SetWorldRotation(FRotator(Kick*AimDirection.Y,77+SwayDegrees*FMath::Cos(.71*Phase),
-            SwayDegrees*FMath::Sin(Phase)+Kick*AimDirection.X));
+    {
+        const auto* PC=::Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController());
+        const double Time=GetWorld()->GetTimeSeconds();
+        const double Breeze=Time*1.68+GetActorLocation().X*.003+GetActorLocation().Y*.002;
+        const double Idle=PC && PC->UsesReducedMotion()?0.:1.;
+        const double Lean=Idle*(bHybrid?SwayDegrees*FMath::Sin(Phase):1.55*FMath::Sin(Breeze)+.55*FMath::Sin(Phase));
+        MeshComponent->SetWorldRotation(FRotator(Kick*AimDirection.Y+Idle*.55*FMath::Cos(Breeze*.71),
+            77+Idle*SwayDegrees*FMath::Cos(.71*Phase),Lean+Kick*AimDirection.X));
+    }
     if(Bounce>0 || BloomTime>0 || BeamTime>0)
     {
         BloomTime=FMath::Max(0.f,BloomTime-DeltaSeconds);

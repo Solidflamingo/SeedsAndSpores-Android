@@ -381,7 +381,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             Check(Bank->HasBotanicalSounds(Model->BotanicalStyle()),TEXT("Attack voice ")+Key);
             Check(Bank->HasBotanicalSounds(Model->ImpactVoice),TEXT("Impact voice ")+Key);
         }
-        auto* Body=Cast<UStaticMeshComponent>(Model->GetRootComponent());
+        auto* Body=Model->MeshComponent.Get();
         Check(Body && Body->GetStaticMesh() && Body->GetStaticMesh()->GetName()==(TEXT("SM_Crown")+Key),TEXT("Model ")+Key);
         if(Data->FindTowerRecord(Key)->GetStringField(TEXT("family")).IsEmpty() && Body && Body->GetStaticMesh())
         {

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.10.11
+
+Android version code 23
+
+* Planted cells now show darker soil with irregular edges and creeping vines. Hedges grow directly from the ground.
+* Rebuilt the hedges in Blender. Neighboring walls join along rows, columns and corners. Wider horizontal foliage fills the tile while leaving the lanes clear.
+* Extended the mobile planting grid across the visible garden and removed grid lines between connected hedges. Hedge selection follows the tile footprint.
+* Improved route arrow contrast and spacing across zoom levels. The wave clear notice no longer covers the planting prompt.
+* Increased every seed tier by 7%. Added gentle foliage movement and idle breathing for the gardener, with support for reduced motion.
+* Updated the first planting lesson to explain how unchosen seeds become hedges and redirect ground bugs.
+* Added Briar Rush, a new 30 second boss theme that loops and crossfades with the garden music over 1.6 seconds.
+
 ## 1.10.10
 
 Android version code 22

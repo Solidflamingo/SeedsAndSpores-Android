@@ -31,6 +31,7 @@ public:
     void CelebrateTower(ASeedSporeTower* Tower,bool Special,const TArray<ASeedSporeTower*>& Ingredients);
     double WaveAt=-10;
     FString WaveCaption;
+    bool UsesReducedMotion() const { return ReducedMotion; }
     void WaveNotice(FString Caption){WaveAt=FPlatformTime::Seconds();WaveCaption=MoveTemp(Caption);}
     void OnGardenLeak(){LeakAt=FPlatformTime::Seconds();}
     ASeedSporeDefenseController();

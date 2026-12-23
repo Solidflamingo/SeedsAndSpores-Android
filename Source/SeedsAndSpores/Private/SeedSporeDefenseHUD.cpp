@@ -370,7 +370,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         GroundArc(Foot,Selected->GetRange(),FLinearColor(.85f,.95f,.52f,.62f),1.75f);
     }
     else if(Enemy) Ring(Enemy->GetActorLocation(),57,Red,2);
-    else if(Stone) GroundArc(Stone->GetActorLocation(),float(SeedSporeBoard::RockWidth*.56),Gold,2.5f);
+    else if(Stone) GroundArc(Stone->GetActorLocation(),float(SeedSporeBoard::HedgeWidth*.56),Gold,2.5f);
     else if(!Mobile && !Gardener->IsHidden()) Ring(Gardener->GetActorLocation(),65,Mint,Mobile?3.8f:1.7f);
     if(Selected && Selected->FocusedEnemy())
     {
@@ -411,7 +411,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
             const bool FlyingFX=M->AirWave();
             const auto& Course=FlyingFX?RouteFX:M->Ground;
             const auto ColorFX=FlyingFX?C(TEXT("adebff")):Cream;
-            constexpr double Spacing=66.;
+            const double ProjectedRow=SeedSporeBoard::Cell*.777146*W/Gardener->GetViewWidth();
+            const double Spacing=FMath::Clamp(.94*ProjectedRow,37.,66.);
             TArray<FVector2D,TInlineAllocator<64>> DrawnArrows;
             TSet<TPair<FVector,FVector>> Segments;
             for(int I=1;I<Course.Num();++I)Segments.Add(TPair<FVector,FVector>(Course[I-1],Course[I]));
@@ -422,7 +423,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 const double LengthFX=(B-A).Size();
                 const auto D=(B-A).GetSafeNormal();
                 const FVector2D N(-D.Y,D.X);
-                const double ShiftFX=Segments.Contains(TPair<FVector,FVector>(Course[I],Course[I-1]))?10.:0.;
+                const double ShiftFX=Segments.Contains(TPair<FVector,FVector>(Course[I],Course[I-1]))?FMath::Min(10.,ProjectedRow*.12):0.;
                 for(;DistanceFX<LengthFX;DistanceFX+=Spacing)
                 {
                     const auto Q=A+D*DistanceFX+N*ShiftFX;
@@ -432,7 +433,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
                     for(int Sign:{-1,1})
                     {
                         const auto Tail=Q-D*5+N*Sign*5;
-                        Line(Tail,Q+D*3,Ink.CopyWithNewOpacity(.7f),4.8f);
+                        Line(Tail,Q+D*3,Ink.CopyWithNewOpacity(.88f),5.f);
                         Line(Tail,Q+D*3,ColorFX.CopyWithNewOpacity(.95f),2.3f);
                     }
                 }
@@ -1080,7 +1081,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         MenuRound(X,Baseline,712,106,22,Gold.CopyWithNewOpacity(Opacity));
         MenuRound(X+2,Baseline+2,708,102,20,Ink.CopyWithNewOpacity(Opacity));
         Txt(TEXT("Start planting!"),X,Baseline+10,712,Gold.CopyWithNewOpacity(Opacity),1.93f,true);
-        Txt(TEXT("Plants shoot bugs. Hedges make them take the long way."),X+12,Baseline+61,688,Cream.CopyWithNewOpacity(Opacity),1.32f,true);
+        Txt(TEXT("Your plants shoot bugs. Make the bugs take the long way."),X+12,Baseline+61,688,Cream.CopyWithNewOpacity(Opacity),1.32f,true);
         if(Welcome<3.65f)
         {
             const float AlphaFX=1-FMath::SmoothStep(3.f,3.65f,Welcome);

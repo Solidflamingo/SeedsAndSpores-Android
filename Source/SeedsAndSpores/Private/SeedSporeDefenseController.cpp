@@ -1055,9 +1055,10 @@ void ASeedSporeDefenseController::PickDefense(FVector2D Mouse)
     for(auto R:Rules->Rocks) if(R.IsValid())
     {
         FVector2D P,Q;
-        const FVector Center=R->GetActorLocation()+FVector(0,0,35);
-        if(!ProjectWorldLocationToScreen(Center,P,true) || !ProjectWorldLocationToScreen(Center+FVector(62,0,0),Q,true)) continue;
-        const double Score=(Mouse-P).Size()*61/FMath::Max(1.,(P-Q).Size());
+        const FVector Center=R->GetActorLocation();
+        if(!ProjectWorldLocationToScreen(Center,P,true) || !ProjectWorldLocationToScreen(Center+FVector(SeedSporeBoard::HedgeWidth*.5,0,0),Q,true)) continue;
+        const auto Delta=(Mouse-P).GetAbs();
+        const double Score=FMath::Max(Delta.X,Delta.Y/FMath::Sin(FMath::DegreesToRadians(SeedSporeBoard::CameraDownAngle)))*62/FMath::Max(1.,(P-Q).Size());
         if(Score<=62 && Score<Best){SelectedRock=R;SelectedWorldTower.Reset();Best=Score;}
     }
 }
@@ -1178,7 +1179,68 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             FPlatformMisc::RequestExit(false);
             return;
         }
-        if(CaptureStage==0 && CaptureTime>1.f)
+        if(CaptureStage==69 && CaptureTime>1.7f) Shot(bTouchMode?TEXT("MazePhone"):TEXT("MazeDesktop"));
+        else if(CaptureStage==70 && CaptureTime>.35f)
+        {
+            ClickCommand(1,FVector2D::ZeroVector);
+            Stage(71);
+        }
+        else if(CaptureStage==71 && CaptureTime>.5f) Shot(bTouchMode?TEXT("WallPhone"):TEXT("WallDesktop"));
+        else if(CaptureStage==72 && CaptureTime>.35f)
+        {
+            if(!FParse::Param(FCommandLine::Get(),TEXT("GardenWallViews"))){FPlatformMisc::RequestExit(false);return;}
+            auto AddWall=[&](int X,int Y)
+            {
+                FString Why;
+                if(!M->CanPlaceTower({},Frame(X,Y),Why)) return;
+                if(auto* Plant=GetWorld()->SpawnActor<ASeedSporeTower>(Frame(X,Y),FRotator::ZeroRotator)) M->MakeRock(Plant);
+            };
+            for(int X=1;X<=4;++X)AddWall(X,2);
+            for(int Y=-1;Y<=4;++Y)AddWall(8,Y);
+            Cam->MoveTo(Frame(4,0));
+            Cam->Zoom(2020.f/Cam->GetViewWidth());
+            Cam->LookAtPoint(Frame(5,1));
+            M->RefreshPath();
+            Stage(73);
+        }
+        else if(CaptureStage==73 && CaptureTime>1.5f) Shot(TEXT("HedgeWide"));
+        else if(CaptureStage==74 && CaptureTime>.3f)
+        {
+            Cam->Zoom(.61f);
+            Cam->LookAtPoint(Frame(7,1));
+            Stage(75);
+        }
+        else if(CaptureStage==75 && CaptureTime>.5f) Shot(TEXT("HedgeLane"));
+        else if(CaptureStage==76 && CaptureTime>.3f)
+        {
+            Cam->LookAtPoint(Frame(4,2));
+            Stage(77);
+        }
+        else if(CaptureStage==77 && CaptureTime>.5f) Shot(TEXT("HedgeRow"));
+        else if(CaptureStage==78 && CaptureTime>.3f)
+        {
+            for(int Y=1;Y<=5;++Y)
+            {
+                FString Why;
+                if(M->CanPlaceTower({},Frame(10,Y),Why))
+                    if(auto* Plant=GetWorld()->SpawnActor<ASeedSporeTower>(Frame(10,Y),FRotator::ZeroRotator)) M->MakeRock(Plant);
+            }
+            Cam->Zoom(2020.f/Cam->GetViewWidth());
+            Cam->LookAtPoint(Frame(7,2));
+            M->RefreshPath();
+            Stage(79);
+        }
+        else if(CaptureStage==79 && CaptureTime>.6f) Shot(TEXT("HedgeMaze"));
+        else if(CaptureStage==80 && CaptureTime>.3f)
+        {
+            ClickCommand(1,FVector2D::ZeroVector);
+            Cam->LookAtPoint(Frame(5,2));
+            Cam->Zoom(.61f);
+            Stage(81);
+        }
+        else if(CaptureStage==81 && CaptureTime>.5f) Shot(TEXT("HedgeGrid"));
+        else if(CaptureStage==82 && CaptureTime>.35f) FPlatformMisc::RequestExit(false);
+        else if(CaptureStage==0 && CaptureTime>1.f)
         {
             Cam->Zoom(.87f);
             Stage(1);
@@ -1201,7 +1263,21 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
                 {{10,3},{11,2},{11,3},{10,5},{9,5}},
                 {{6,-2},{3,-3},{2,-3},{1,-3},{0,-3}}};
             ClickCommand(1,FVector2D::ZeroVector);
+            if(Completed==1 && FParse::Param(FCommandLine::Get(),TEXT("GardenHedgeCheck")))
+            {
+                Cam->MoveTo(Frame(8,2));
+                Cam->LookAtPoint(Frame(5,1));
+                Cam->Zoom(.55f);
+                Stage(69);
+                return;
+            }
             if(FxTest && Completed==0) Orders.Add(Frame(2,0));
+            if(Completed==0 && FParse::Param(FCommandLine::Get(),TEXT("GardenHedgeCheck")))
+            {
+                // One open lane immediately above a hedge wall, then a forced turn.
+                for(FIntPoint Site:{FIntPoint(3,2),FIntPoint(5,2),FIntPoint(6,2),FIntPoint(6,1),FIntPoint(6,0)})
+                    Orders.Add(Frame(Site.X,Site.Y));
+            }
             if(Completed<8)
                 for(auto Site:Sites[Completed])
                 {
@@ -1230,9 +1306,14 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         {
             SelectTowerSlot(0);
             Cam->MoveTo(Frame(5,1));
+            if(FParse::Param(FCommandLine::Get(),TEXT("GardenWallViews")))
+            {
+                Cam->LookAtPoint(Frame(5,1));
+                Cam->Zoom(1180.f/Cam->GetViewWidth());
+            }
             Stage(3);
         }
-        else if(CaptureStage==3 && CaptureTime>(Upcoming?2.0f:.2f))
+        else if(CaptureStage==3 && CaptureTime>(Upcoming || FParse::Param(FCommandLine::Get(),TEXT("GardenWallViews"))?2.0f:.2f))
         {
             if(Upcoming)
             {

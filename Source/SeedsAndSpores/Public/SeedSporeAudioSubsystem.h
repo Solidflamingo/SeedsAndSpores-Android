@@ -29,6 +29,7 @@ public:
     void BeginTitleTrack();
     void UpdateTitleIntro(float Seconds);
     void SetMenuMusic(bool Title);
+    void SetBossMusic(bool Active);
     void ApplyLevels();
     int32 MusicLevel=4, EffectsLevel=5;
 
@@ -65,6 +66,9 @@ private:
     TObjectPtr<UAudioComponent> AmbienceComponent;
     UPROPERTY(Transient)
     TObjectPtr<UAudioComponent> MusicComponent;
+    UPROPERTY(Transient)
+    TObjectPtr<UAudioComponent> BossComponent;
+    bool BossPlaying=false;
     bool TitleMusic=false;
     bool OpeningFilter=false;
 };

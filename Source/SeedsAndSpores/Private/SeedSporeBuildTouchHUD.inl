@@ -7,9 +7,17 @@
         const FVector2D Base=Screen(Origin);
         const FVector2D Dx=Screen(Origin+FVector(Step,0,0))-Base;
         const FVector2D Dy=Screen(Origin+FVector(0,Step,0))-Base;
-        const int NX=FMath::Clamp(FMath::CeilToInt(W/(2.*FMath::Max(1.,Dx.Size())))+2,2,32);
-        const int NY=FMath::Clamp(FMath::CeilToInt(H/(2.*FMath::Max(1.,Dy.Size())))+3,2,32);
+        // Cover the full camera, including partial tiles behind the floating HUD.
+        const FVector2D ViewMin=-SafeOrigin/S;
+        const FVector2D ViewMax=ViewMin+FVector2D(Canvas->SizeX,Canvas->SizeY)/S;
+        const int NX=FMath::CeilToInt(FMath::Max(Base.X-ViewMin.X,ViewMax.X-Base.X)/FMath::Max(1.,Dx.Size()))+1;
+        const int NY=FMath::CeilToInt(FMath::Max(Base.Y-ViewMin.Y,ViewMax.Y-Base.Y)/FMath::Max(1.,Dy.Size()))+1;
         const auto Soil=M->GardenBounds.ExpandBy(-85);
+        TSet<FIntPoint> Occupied,Hedges;
+        auto Key=[Step](FVector P){return FIntPoint(FMath::RoundToInt32(P.X/Step),FMath::RoundToInt32(P.Y/Step));};
+        for(auto R:M->Rocks) if(R.IsValid()) Hedges.Add(Key(R->GetActorLocation()));
+        for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+            if(!It->IsHidden()) Occupied.Add(Key(It->GetActorLocation()));
         auto Open=[&](FVector Site)
         {
             return Soil.IsInsideXY(Site) && !M->Rim.Contains(FIntPoint(FMath::RoundToInt32(Site.X/Step),FMath::RoundToInt32(Site.Y/Step)));
@@ -19,10 +27,21 @@
             const FVector Site=Origin+FVector(I*Step,J*Step,0);
             if(!Open(Site)) continue;
             const auto A=Base+Dx*(I-.5)+Dy*(J-.5);
-            if(A.Y<64 || A.Y>H-136) continue;
             const auto B=A+Dx,C0=A+Dy,D=B+Dy;
-            Line(A,B,GridColor,1.f);
-            Line(A,C0,GridColor,1.f);
+            if(D.Y<ViewMin.Y || A.Y>ViewMax.Y || D.X<ViewMin.X || A.X>ViewMax.X) continue;
+            if(Occupied.Contains(Key(Site)))
+            {
+                const auto Edge=C(TEXT("153928")).CopyWithNewOpacity(.76f);
+                for(auto Corner:{A,B,C0,D})
+                {
+                    Line(Corner,Corner+(A+D-2.*Corner)*FVector2D(.20,0),Edge,3.f);
+                    Line(Corner,Corner+(A+D-2.*Corner)*FVector2D(0,.20),Edge,3.f);
+                }
+            }
+            const FIntPoint CellKey=Key(Site);
+            const bool Wall=Hedges.Contains(CellKey);
+            if(!Wall || !Hedges.Contains(CellKey-FIntPoint(0,1))) Line(A,B,GridColor,1.f);
+            if(!Wall || !Hedges.Contains(CellKey-FIntPoint(1,0))) Line(A,C0,GridColor,1.f);
             if(!Open(Site+FVector(Step,0,0))) Line(B,D,GridColor,1.f);
             if(!Open(Site+FVector(0,Step,0))) Line(C0,D,GridColor,1.f);
             Rect(A.X-1,A.Y-1,2,2,Cream.CopyWithNewOpacity(.53f));

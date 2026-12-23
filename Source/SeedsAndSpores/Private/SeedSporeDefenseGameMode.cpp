@@ -386,6 +386,36 @@ void ASeedSporeDefenseGameMode::RefreshPath()
     TArray<FVector> NewGround;
     if(!FindPath(NewGround)) return;
     Ground=MoveTemp(NewGround);
+    // Join foliage only across shared walls. Preserve the grid edge facing an open lane.
+    constexpr double Step=SeedSporeBoard::Cell;
+    auto Tile=[](const FVector& P){return FIntPoint(FMath::RoundToInt32(P.X/SeedSporeBoard::Cell),FMath::RoundToInt32(P.Y/SeedSporeBoard::Cell));};
+    TSet<FIntPoint> Wall;
+    for(auto R:Rocks) if(R.IsValid()) Wall.Add(Tile(R->GetActorLocation()));
+    for(auto Weak:HedgeLeaves)
+    {
+        auto* Leaves=Weak.Get();
+        if(!Leaves || !Leaves->GetStaticMesh() || !IsValid(Leaves->GetOwner())) continue;
+        const auto P=Tile(Leaves->GetOwner()->GetActorLocation());
+        const double Left=Wall.Contains(P-FIntPoint(1,0))?.075*Step:0.;
+        const double Right=Wall.Contains(P+FIntPoint(1,0))?.075*Step:0.;
+        const double Height=SeedSporeBoard::HedgeHeight;
+        const double Rise=Height/FMath::Tan(FMath::DegreesToRadians(SeedSporeBoard::CameraDownAngle));
+        // At a shared edge, fill the depth reserved for the exposed front face.
+        // Overlap the irregular leaf tips so the crowns meet even as they sway.
+        // The tallest tips and widest branches are at different depths. For a
+        // crosswise run, fill the unused space at the top and foot of the tile.
+        const bool Crosswise=Left>0 || Right>0;
+        const double Back=Wall.Contains(P-FIntPoint(0,1))?Rise+.09*Step:(Crosswise?.145*Step:0.);
+        const double Front=Wall.Contains(P+FIntPoint(0,1))?.09*Step:(Crosswise?.055*Step:0.);
+        const int Turn=FMath::RoundToInt32(Leaves->GetRelativeRotation().Yaw/90.);
+        const FRotator Rotation(0,90*Turn,0);
+        const auto Bounds=Leaves->GetStaticMesh()->GetBounds();
+        FVector Size(Step+Left+Right,Step-Rise+Back+Front,Height);
+        if(Turn%2) ::Swap(Size.X,Size.Y);
+        const FVector Scale=Size/(2.*Bounds.BoxExtent).ComponentMax(FVector(UE_SMALL_NUMBER));
+        Leaves->SetRelativeScale3D(Scale);
+        Leaves->SetRelativeLocation(FVector((Right-Left)*.5,(Rise+Front-Back)*.5,Height*.5)-Rotation.RotateVector(Bounds.Origin*Scale));
+    }
     if(bIntermission || bGameOver) return;
     // Removing a rock or growing a spore can open a shortcut mid wave.
     // Finish the current step and preserve all remaining checkpoints.
@@ -470,15 +500,49 @@ bool ASeedSporeDefenseGameMode::FindPath(TArray<FVector>& Out, const FVector* Ex
     return true;
 }
 
+// Absolute rotation and scale keep the bed on the grid while its occupant animates.
+static void SetSoilPlot(AActor* Owner,bool Enabled)
+{
+    const FName Tag(TEXT("SoilPlot"));
+    if(auto* Existing=Owner->FindComponentByTag<UStaticMeshComponent>(Tag))
+    {
+        Existing->SetVisibility(Enabled);
+        return;
+    }
+    if(!Enabled) return;
+    auto* Plot=NewObject<UStaticMeshComponent>(Owner);
+    Plot->ComponentTags.Add(Tag);
+    Plot->SetupAttachment(Owner->GetRootComponent());
+    Plot->SetAbsolute(false,true,true);
+    Plot->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Plot->SetCastShadow(false);
+    Plot->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Garden/SM_SoilPlot.SM_SoilPlot")));
+    const FVector Site=Owner->GetActorLocation();
+    const uint32 Variation=GetTypeHash(FIntPoint(FMath::RoundToInt32(Site.X/SeedSporeBoard::Cell),FMath::RoundToInt32(Site.Y/SeedSporeBoard::Cell)));
+    Plot->SetRelativeRotation(FRotator(0,90*(Variation%4),0));
+    const double Scale=SeedSporeBoard::Cell/128.;
+    Plot->SetRelativeScale3D(FVector(Scale));
+    Plot->SetRelativeLocation(FVector(0,SeedSporeBoard::SoilTop/FMath::Tan(FMath::DegreesToRadians(SeedSporeBoard::CameraDownAngle)),0));
+    Plot->RegisterComponent();
+}
+
 void ASeedSporeDefenseGameMode::MakeRock(ASeedSporeTower* Plant)
 {
-    auto* Rock=GetWorld()->SpawnActor<AStaticMeshActor>(Plant->GetActorLocation(),FRotator(0,90*FMath::RandRange(0,3),0));
+    auto* Rock=GetWorld()->SpawnActor<AStaticMeshActor>(SeedSporeBoard::Snap(Plant->GetActorLocation()),FRotator::ZeroRotator);
     if(!Rock) return;
-    auto* Mesh=Rock->GetStaticMeshComponent();
+    auto* Anchor=Rock->GetStaticMeshComponent();
+    Anchor->SetMobility(EComponentMobility::Movable);
+    Anchor->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    // Keep the gameplay anchor on the cell. Height projects toward the previous row,
+    // so reserve that space in the mesh depth and center its projected bounds.
+    auto* Mesh=NewObject<UStaticMeshComponent>(Rock);
+    Mesh->SetupAttachment(Anchor);
     Mesh->SetMobility(EComponentMobility::Movable);
     Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Garden/SM_MazeHedge.SM_MazeHedge")));
-    SeedSporeBoard::Fit(Mesh,SeedSporeBoard::RockWidth);
+    Mesh->SetRelativeRotation(FRotator(0,90*FMath::RandRange(0,3),0));
+    Mesh->RegisterComponent();
+    HedgeLeaves.Add(Mesh);
     Rocks.Add(Rock);
     Plant->Destroy();
 }
@@ -940,6 +1004,7 @@ bool ASeedSporeDefenseGameMode::InitializeTowerFromRecord(ASeedSporeTower* Tower
         Weapon.Type,
         Weapon.Targets);
     Tower->ConfigureAbilities(*Data, *TowerData);
+    SetSoilPlot(Tower,!Tower->IsSpore());
     return true;
 }
 
@@ -1289,6 +1354,7 @@ void ASeedSporeDefenseGameMode::RestartGrove()
 
 void ASeedSporeDefenseGameMode::ResetRun()
 {
+    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->SetBossMusic(false);
     WaveReady=WaitingForGarden=false;
     PendingTest=INDEX_NONE;
     ViewedTips=0;
@@ -1304,6 +1370,7 @@ void ASeedSporeDefenseGameMode::ResetRun()
     Draft.Reset();
     for(auto R:Rocks) if(R.IsValid()) R->Destroy();
     Rocks.Reset();
+    HedgeLeaves.Reset();
     RefreshPath();
     Gold = 10;
     RoundDamage = 0;
@@ -1526,6 +1593,7 @@ void ASeedSporeDefenseGameMode::StartTestWave(int32 TestIndex)
     SpawnTimer = 0.0f;
     bIntermission = false;
     bTestWave = true;
+    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->SetBossMusic(true);
     LastActionMessage = FString::Printf(TEXT("Test encounter: %s."), *CurrentUnitData->GetStringField(TEXT("name")));
 }
 
@@ -1564,6 +1632,8 @@ void ASeedSporeDefenseGameMode::FinishWaveIfReady()
         return;
     }
 
+    if(bTestWave)
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->SetBossMusic(false);
     if (!bTestWave)
     {
         const int32 Bonus = 5 + CurrentWaveNumber * 2;
@@ -1608,6 +1678,21 @@ void ASeedSporeDefenseGameMode::FinishWaveIfReady()
 void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    const auto* Viewer=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController());
+    if(!bGameOver && Viewer && !Viewer->UsesReducedMotion())
+    {
+        const double Time=GetWorld()->GetTimeSeconds();
+        for(int32 I=HedgeLeaves.Num()-1;I>=0;--I)
+        {
+            auto* Leaves=HedgeLeaves[I].Get();
+            if(!Leaves){ HedgeLeaves.RemoveAtSwap(I); continue; }
+            const FVector P=Leaves->GetComponentLocation();
+            const double Wind=Time*1.68+P.X*.003+P.Y*.002;
+            const double Yaw=90.*FMath::RoundToDouble(Leaves->GetRelativeRotation().Yaw/90.);
+            const double Lean=.88*FMath::Sin(Wind)+.26*FMath::Sin(Wind*1.61);
+            Leaves->SetRelativeRotation(FRotator(Lean,0.,0.).Quaternion()*FRotator(0.,Yaw,0.).Quaternion());
+        }
+    }
     if (bGameOver || bIntermission)
     {
         return;
@@ -1676,6 +1761,7 @@ void ASeedSporeDefenseGameMode::NotifyCreepLeaked(ASeedSporeCreep* Creep)
     }
     if (Lives == 0)
     {
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->SetBossMusic(false);
         bGameOver = true;
         bWon = false;
         LastActionMessage = TEXT("The grove fell. Press Enter to start again.");

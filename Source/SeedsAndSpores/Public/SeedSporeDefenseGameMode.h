@@ -37,6 +37,7 @@ public:
     bool MovePlant(ASeedSporeTower* Tower,FVector To,FString& Problem,bool Commit);
     TArray<TWeakObjectPtr<ASeedSporeTower>> Draft;
     TArray<TWeakObjectPtr<class AStaticMeshActor>> Rocks;
+    TArray<TWeakObjectPtr<class UStaticMeshComponent>> HedgeLeaves;
     TArray<FVector> Ground;
     ASeedSporeDefenseGameMode();
 
