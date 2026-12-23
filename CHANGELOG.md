@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.10.5
+
+Android version code 17
 
 * Shortened the opening to two views over 6.6 seconds. Large arrows mark the entrance, first sunflower and Heart Tree. The introduction explains tower defense, the enemy route and losing at zero lives.
 * Added larger first round prompts for planting, inspecting, keeping and combining. The final prompt points to Start wave.
