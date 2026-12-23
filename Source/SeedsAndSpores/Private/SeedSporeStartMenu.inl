@@ -247,7 +247,7 @@
         }
 #endif
         if(Entering){DrawLanding();return;}
-        Txt(TEXT("1.10.15"),W-78,H-42,56,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.11.1"),W-78,H-42,56,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Age<.78f)
             Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.78f,Age)));
         return;

@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.10.15
+## 1.11.1
 
-Android version code 27
+Android version code 28
 
 * Fixed a size change that could shrink a Mythic seed after moving it beside another plant. Seeds now keep their tier size when nearby tiles change.
 
@@ -23,6 +23,7 @@ Android version code 27
 ### The gardener's grove
 
 * The opening view looks across a new cottage garden with a smoking chimney, market stall, vegetable beds and greenhouse. Look for spinning windmills, lily ponds, clustered orchards, butterflies and flowering borders near the Heart Tree.
+* Replaced the repeated brick path with eight Blender cobblestone sections. The stones have irregular edges, rounded bevels, individual slopes, warm colour variations and small moss patches in the joints. The paving stays in place as the maze changes.
 * Reworked the ground with a new grass and soil material, scattered clover and little blooms. The decorative changes leave buildable tiles, enemy routes and zoom limits intact.
 * Reduced motion disables the new ambient movement and moving reward effects.
 

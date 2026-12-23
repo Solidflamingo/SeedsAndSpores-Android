@@ -1271,6 +1271,12 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             case 15: ClickCommand(58,{});ClickCommand(58,{});CaptureStage=16;CaptureTime=0;break;
             case 16: ClickCommand(192,{});CaptureStage=17;CaptureTime=0;break;
             case 17: Shot(TEXT("VillageBoss"));break;
+            case 18:
+                ClickCommand(31,{});
+                Cam->Zoom(928/Cam->GetViewWidth());
+                Cam->LookAtPoint(M->GetActiveRoute()[1]+FVector(-.96,.97,0)*SeedSporeBoard::Cell);
+                CaptureStage=19;CaptureTime=0;break;
+            case 19: Shot(TEXT("VillageStones"));break;
             default: FPlatformMisc::RequestExit(false);break;
         }
         return;

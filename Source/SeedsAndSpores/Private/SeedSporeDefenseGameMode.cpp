@@ -283,10 +283,11 @@ void ASeedSporeDefenseGameMode::DressLane()
                    TEXT("GroveTree0"),TEXT("GroveTree1"),TEXT("GroveTree2"),TEXT("GroveTree3"),TEXT("Wild0"),TEXT("Wild1"),TEXT("Wild2"),TEXT("Wild3"),TEXT("Rimrock"),
                    TEXT("Meadow0"),TEXT("Meadow1"),TEXT("Meadow2"),TEXT("GeraniumPots"),TEXT("Apiary"),TEXT("BirdBath"),
                    TEXT("Toadstools"),TEXT("Lavender"),TEXT("StonePosy"),
-                   TEXT("KeeperCottage"),TEXT("Windmill"),TEXT("MillSails"),TEXT("Glasshouse"),TEXT("FarmStand"),TEXT("LilyPool"),TEXT("Allotment0"),TEXT("Allotment1"),TEXT("Allotment2"),TEXT("Pickets"),TEXT("Drift0"),TEXT("Drift1"),TEXT("Drift2"),TEXT("ChimneyPuff"),TEXT("Skipper")})
+                   TEXT("KeeperCottage"),TEXT("Windmill"),TEXT("MillSails"),TEXT("Glasshouse"),TEXT("FarmStand"),TEXT("LilyPool"),TEXT("Allotment0"),TEXT("Allotment1"),TEXT("Allotment2"),TEXT("Pickets"),TEXT("Drift0"),TEXT("Drift1"),TEXT("Drift2"),TEXT("ChimneyPuff"),TEXT("Skipper"),
+                   TEXT("Sett3"),TEXT("Sett4"),TEXT("Sett5"),TEXT("Sett6"),TEXT("Sett7")})
     {
         const int32 Index=Scenery.Num();
-        FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/SM_%s.SM_%s"),Index<3||Index==15?TEXT("Trails"):Index>=7 && Index<15?TEXT("Edging"):TEXT("Garden"),Name,Name);
+        FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/SM_%s.SM_%s"),Index==15 || FCString::Strncmp(Name,TEXT("Sett"),4)==0?TEXT("Trails"):Index>=7 && Index<15?TEXT("Edging"):TEXT("Garden"),Name,Name);
         auto* Part=NewObject<UInstancedStaticMeshComponent>(this);
         Part->SetMobility(EComponentMobility::Movable);
         Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
@@ -416,12 +417,19 @@ void ASeedSporeDefenseGameMode::DressLane()
     }
     // Lay the cobbles once along the empty lane. Only the creep route changes during play.
     TSet<FVector> Used;
+    constexpr int32 Paving[]={0,1,2,40,41,42,43,44};
+    FRandomStream Mason(173+ActiveRoutePlayer);
+    int PrevStone=INDEX_NONE;
     for(int32 I=0;I<Ground.Num();++I)
     {
         auto P=SeedSporeBoard::Snap(Ground[I]);
         if(Used.Contains(P)) continue;
         Used.Add(P);
-        Scenery[GetTypeHash(P)%3]->AddInstance(FTransform(FQuat::Identity,P,FVector(SeedSporeBoard::TileScale)),true);
+        // Edge profiles match in world orientation. Do not rotate on bends.
+        int Stone=Mason.RandRange(0,UE_ARRAY_COUNT(Paving)-1);
+        if(Stone==PrevStone)Stone=(Stone+1)%UE_ARRAY_COUNT(Paving);
+        PrevStone=Stone;
+        Scenery[Paving[Stone]]->AddInstance(FTransform(FQuat::Identity,P,FVector(SeedSporeBoard::TileScale)),true);
     }
     for(const FIntPoint& Tile:Rim)
     {
