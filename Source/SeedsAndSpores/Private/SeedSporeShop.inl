@@ -1,5 +1,7 @@
     if(PC->ShopOpen && !GuideOpen && !M->IsGameOver())
     {
+        const bool ShopLesson=M->WaitingForGarden && (M->ViewedTips&8);
+        if(ShopLesson) M->ViewedTips|=16;
         const float X=W*.5f-410,T=H*.5f-231;
         Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S,Ink.CopyWithNewOpacity(.78f));
         Hit(76,0,0,W,H);
@@ -34,10 +36,10 @@
             Txt(Rank,L+69,T+124,157,Mint,1.f);
             Txt(Desc,L+12,T+158,222,Cream,1.02f,true);
             Txt(More,L+12,T+184,222,Dim,.99f,true);
-            KeyButton(Key,L+16,T+222,214,Price?FString::Printf(TEXT("%d gold"),Price):FString(TEXT("Max level")),Price>0 && M->GetGold()>=Price);
+            KeyButton(Key,L+16,T+222,214,Price?FString::Printf(TEXT("%s   %dg"),Key==25?TEXT("Buy life"):TEXT("Upgrade"),Price):FString(TEXT("Max level")),Price>0 && M->GetGold()>=Price);
         };
-        Card(25,1,TEXT("Heart"),TEXT("Life"),FString::Printf(TEXT("%d of 50"),M->GetLives()),TEXT("Restore one life"),TEXT(""),M->GetLives()<50?10:0);
-        Card(2,0,TEXT("Sprig"),TEXT("Seed rarity"),FString::Printf(TEXT("Level %d of 8"),M->GetQualityLevel()),TEXT("Roll stronger seeds"),TEXT("Improves every future roll"),M->GetQualityUpgradeCost());
+        Card(25,1,TEXT("Heart"),TEXT("Life"),FString::Printf(TEXT("%d of 50"),M->GetLives()),TEXT("Restore one life"),TEXT("Up to 50 lives"),M->GetLives()<50?10:0);
+        Card(2,0,TEXT("Sprig"),TEXT("Seed rarity"),FString::Printf(TEXT("Level %d of 8"),M->GetQualityLevel()),TEXT("Better odds on every roll"),TEXT("Lasts for this game"),M->GetQualityUpgradeCost());
         FString OddsText=TEXT("For the seed chosen below.");
         if(auto* Data=M->GetReferenceData())
             if(const auto* Odds=Data->GetExtraChanceRecord(M->GetExtraChanceLevel()))
@@ -57,11 +59,29 @@
         }
         else
         {
-            Txt(TEXT("Seed rarity"),X+36,T+321,177,Gold,1.3f);
-            for(int J=0;J<8;++J) MenuRound(X+210+J*72,T+325,63,16,7,J<M->GetQualityLevel()?Mint:C(TEXT("38524d")));
-            Txt(TEXT("At level 8, choose a seed to boost for one round."),X+32,T+366,756,Dim,1.f,true);
+            const int LevelFX=M->GetQualityLevel();
+            const auto& BeforeFX=M->GetReferenceData()->GetQualityLevelRecord(LevelFX)->GetObjectField(TEXT("percent"));
+            const auto& AfterFX=M->GetReferenceData()->GetQualityLevelRecord(LevelFX+1)->GetObjectField(TEXT("percent"));
+            const TCHAR* IdsFX[]={TEXT("h002"),TEXT("h009"),TEXT("h00J"),TEXT("h00S"),TEXT("h00U")};
+            const TCHAR* GradesFX[]={TEXT("Chipped"),TEXT("Flawed"),TEXT("Normal"),TEXT("Flawless"),TEXT("Perfect")};
+            Txt(TEXT("Seed odds"),X+33,T+302,148,Gold,1.12f);
+            Txt(TEXT("Now"),X+33,T+342,148,Cream,1.f);
+            Txt(TEXT("After upgrade"),X+33,T+369,148,Mint,1.f);
+            for(int J=0;J<5;++J)
+            {
+                const float L=X+185+122*J;
+                const int Prev=BeforeFX->GetNumberField(GradesFX[J]),Next=AfterFX->GetNumberField(GradesFX[J]);
+                SeedTile(IdsFX[J],L,T+299,35,Next==0);
+                Txt(SeedSporeGrades::Labels[J],L+38,T+306,78,SeedTints[J],.91f);
+                Txt(FString::Printf(TEXT("%d%%"),Prev),L,T+342,108,Prev?Cream:Dim,1.f,true);
+                Txt(FString::Printf(TEXT("%d%%"),Next),L,T+369,108,Next>Prev?Mint:Next<Prev?Gold:Dim,1.04f,true);
+            }
         }
-        Txt(Show?PC->ShopNote:M->ChanceUsed()?FString(TEXT("Seed focus used this round")):FString(TEXT("Upgrades last for this game.")),X+45,T+407,730,Show?(PC->ShopSuccess?Mint:Red):Cream,1.13f,true);
+        const int ShortFX=M->GetQualityUpgradeCost()-M->GetGold();
+        FString HelpFX=ShortFX>0?FString::Printf(TEXT("Earn %d more gold to upgrade seed rarity."),ShortFX):FString(TEXT("Upgrade seed rarity to improve future rolls."));
+        if(ShopLesson) HelpFX+=TEXT("  Close Shop to continue.");
+        if(M->GetQualityLevel()==8) HelpFX=M->ChanceUsed()?TEXT("Seed focus used this round"):TEXT("Seed rarity is at maximum.");
+        Txt(Show?PC->ShopNote:HelpFX,X+35,T+407,750,Show?(PC->ShopSuccess?Mint:Red):Cream,1.08f,true);
         if(Show)
         {
             const float U=FMath::Clamp(float((Now+2.4-PC->ShopNoteUntil)/.52),0.f,1.f);

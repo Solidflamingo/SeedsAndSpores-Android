@@ -363,7 +363,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             const auto Actual=Body->GetStaticMesh()->GetBounds().BoxExtent*Body->GetRelativeScale3D()*2.;
             const FVector2D Size(FMath::Max(Actual.X,Actual.Y),Actual.Z);
             if(Model->IsSpore())
-                Check(Size.X<=128 && Size.Y<27,TEXT("Flat spore ")+Key);
+                Check(Size.X<=SeedSporeBoard::Cell && Size.Y<28.35,TEXT("Flat spore ")+Key);
             else Check(Size.X>135 && Size.Y>170,TEXT("Combination scale ")+Key);
             CombinationSizes.Add(Key,Size);
         }
@@ -456,7 +456,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
                 Check(MatchRecipe(First,I,Used,Product) && Product==Name,TEXT("Current draft alternative ")+Option);
             }
             // Draft ingredients become rocks without transferring kills.
-            Check(Combine(First) && First->GetTowerId()==Name && Rocks.Num()==4 && CurrentWaveNumber==1,TEXT("Draft spore ")+Name);
+            Check(Combine(First) && First->GetTowerId()==Name && Rocks.Num()==4 && WaveReady && CurrentWaveNumber==0,TEXT("Draft spore ")+Name);
             continue;
         }
         Check(First && Combine(First) && First->GetTowerId()==Name && First->GetKills()==Required.Num()*3,TEXT("Combine ")+Name);
@@ -519,7 +519,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             FString Preview;
             Check(CanMerge(First,Count,Preview) && Preview==Row.Value->AsString(),TEXT("Merge preview ")+Row.Key);
             if(Count==2) Check(!CanMerge(First,4,Preview),TEXT("Only a pair ")+Row.Key);
-            Check(TryMergePlacedTowers(First,Count) && First->GetTowerId()==Row.Value->AsString() && Rocks.Num()==4 && CurrentWaveNumber==1,TEXT("Equal ")+Row.Key);
+            Check(TryMergePlacedTowers(First,Count) && First->GetTowerId()==Row.Value->AsString() && Rocks.Num()==4 && WaveReady && CurrentWaveNumber==0,TEXT("Equal ")+Row.Key);
             if(Count==2 && Data->FindTowerRecord(Row.Key)->GetStringField(TEXT("grade"))==TEXT("Perfect"))
             {
                 const FString Species=GetTowerDisplayName(Row.Key).RightChop(FString(TEXT("Ancient ")).Len());
@@ -609,10 +609,17 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         }
         if(Draft.Num()!=5){Check(false,TEXT("Classic placement"));break;}
         Keep(Draft[0].Get());
+        Check(CanBeginDefense() && CurrentWaveNumber==Wave-1,TEXT("Wait for manual wave start"));
+        BeginDefense();
         Check(CurrentWaveNumber==Wave && !bTestWave && !bIntermission,TEXT("Classic wave begins"));
         int32 Attempts=0;
-        while(!bIntermission && !bGameOver && Attempts++<50)
+        while((!bIntermission || PendingTest!=INDEX_NONE) && !bGameOver && Attempts++<50)
         {
+            if(PendingTest!=INDEX_NONE)
+            {
+                Check(CanBeginDefense(),TEXT("Wait for manual damage test start"));
+                BeginDefense();
+            }
             AdvanceWave(1.51f);
             for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It)
             {

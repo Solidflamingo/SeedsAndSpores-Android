@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.10.4
+
+Android version code 16
+
+* Start each wave when you are ready, learn to build a maze, and see what your next rarity upgrade buys.
+
+### Wave control
+
+* Keep or combine after planting five seeds. The game waits for Start wave below the gold, lives and enemy counters. You can check recipes, change a tower or shop before starting.
+* Damage tests also wait for Start test. The desktop Space shortcut respects tutorial steps and open panels.
+* The header changes to Get ready after your choice. Empty seed slots disappear while you prepare.
+
+### First game
+
+* An automatic camera tour follows the entrance, seven sunflowers and Heart Tree. The gameplay controls stay hidden until the view returns to the Keeper. Reduced motion uses direct camera cuts.
+* The planting prompt explains how unused seeds turn into rock walls. Leave a winding route for the bugs.
+* The first selection prompt points to the right hand seed list. Inspect a portrait to see its stats and the next choice prompt.
+* After your first choice, visit Garden, close it, then visit Shop. The tutorial explains rarity without requiring a purchase. Close Shop to reveal Start wave and a pointer to the Field Guide.
+* Finishing the tutorial is remembered after restarting the game. Existing players who finished the earlier tutorial can use How to play in the Field Guide.
+
+### Field Guide
+
+* Eleven illustrated lessons cover the goal, controls, planting, rock mazes, gaps and shortcuts, combinations, spores, Shop, combat, Garden and tower growth.
+* Compare open ground with alternating rock walls. See how closing a shortcut changes the route. Ground enemies can move diagonally when both adjacent tiles are clear. Flyers ignore walls.
+* Learn how leak costs vary by enemy, how damage tests work and how kills improve power. Examples show matching seeds, a missing recipe ingredient and a paid plant upgrade.
+* The Seeds, Plants, Spores and Upgrades reference tabs remain available.
+
+### Seed selection and Garden
+
+* Larger seed portraits and wider tap targets on the right. Info badges, rarity labels and a Selected marker help distinguish your choice.
+* One tap shows damage, attack interval, range and target types alongside the seed description. The stats panel clears the fifth portrait.
+* Larger Garden icons scale with collection size. Missing ingredients keep their rarity border and show a question mark. Select a recipe to see the result, effect and missing ingredients.
+* Smaller recipe lists show larger rows, result names and remaining counts. Longer lists use two columns.
+
+### Shop and controls
+
+* Compare current odds with the next rarity level for Tiny, Fertile, Verdant, Exalted and Ancient. The first upgrade raises Fertile from 0% to 30%. The Shop shows the gold still needed.
+* Removed the Attack command. Move now sits in the bottom controls and costs 15 gold. Plant stays available when selecting a tower during planting if rolls remain.
+* Build tiles, plants, rocks, spores, the Keeper and bugs are 5% larger. The camera can zoom 40% further in and out. The initial zoom is unchanged.
+
 ## 1.10.3
 
 Android version code 15

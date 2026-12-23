@@ -18,6 +18,7 @@
         if(CanAfford) Spark(FVector2D(GardenX+114,GardenY-59),9,Gold);
         if(PC->InventoryOpen)
         {
+            if(M->WaitingForGarden) M->ViewedTips|=8;
             auto& Stock=PC->InventorySlots;
             Stock.Reset();
             for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
@@ -37,43 +38,60 @@
             Art(TEXT("Sprig"),X+26,T+17,39,39);
             Txt(TEXT("Your garden"),X+77,T+19,289,Gold,1.6f);
             Button(64,TEXT("Close"),X+967,T+16,126);
-            Txt(TEXT("What to roll for"),X+459,T+18,254,Gold,1.45f);
-            Txt(TEXT("Dim seeds are missing"),X+710,T+23,236,Dim,1.f);
+            Txt(TEXT("Tower recipes"),X+459,T+18,254,Gold,1.45f);
+            Txt(TEXT("Roll for dim seeds"),X+710,T+23,236,Dim,1.f);
             Rect(X+437,T+23,1,424,Brass);
             if(!Stock.Num())Txt(TEXT("Keep a seed to start your garden"),X+24,T+230,389,Mint,1.13f,true);
             if(!Goals.Num())Txt(TEXT("Partial recipes will appear here"),X+467,T+230,611,Dim,1.12f,true);
-            const int Cols=Stock.Num()>56?10:8;
-            const float Step=FMath::Min(50.f,385.f/FMath::Max(1,FMath::DivideAndRoundUp(Stock.Num(),Cols)));
+            const int Cols=Stock.Num()<=20?5:Stock.Num()<=36?6:Stock.Num()<=49?7:Stock.Num()<=64?8:10;
+            const float Step=FMath::Min(80.f,385.f/FMath::Max(1,FMath::DivideAndRoundUp(Stock.Num(),Cols)));
             for(int N=0;N<Stock.Num();++N)
             {
                 const float U=X+23+400.f/Cols*(N%Cols),V=T+74+Step*(N/Cols);
                 auto* Unit=Stock[N].Get();
                 const bool Down=Hit(200+N,U,V,400.f/Cols,Step);
                 SeedTile(Unit->GetTowerId(),U+2,V+2,FMath::Min(400.f/Cols,Step)-5,false,Down||Selected==Unit);
-                if(Ready.Contains(Unit))Spark(FVector2D(U+35,V+7),7,Gold);
+                if(Ready.Contains(Unit))Spark(FVector2D(U+FMath::Min(400.f/Cols,Step)-8,V+7),7,Gold);
             }
+            const int AcrossFX=Goals.Num()>5?2:1;
+            const float RowH=FMath::Min(100.f,398.f/FMath::Max(1,FMath::DivideAndRoundUp(Goals.Num(),AcrossFX)));
+            const float CardW=646.f/AcrossFX-7;
             for(int J=0;J<Goals.Num();++J)
             {
                 const auto& Goal=Goals[J];
-                const float U=X+455+323*(J%2),V=T+68+56*(J/2);
-                const bool Down=Hit(80+J,U,V,316,54);
-                MenuRound(U,V,316,52,12,Down||PC->GoalPage==80+J?C(TEXT("39684c")):C(TEXT("193e37")));
+                const float U=X+455+323*(J%AcrossFX),V=T+68+RowH*(J/AcrossFX);
+                const bool Down=Hit(80+J,U,V,CardW,RowH-2);
+                const bool Active=Down||PC->GoalPage==80+J;
+                MenuRound(U,V,CardW,RowH-5,14,Active?C(TEXT("36624b")):C(TEXT("193e37")));
+                const float D=FMath::Min(RowH-15,AcrossFX==1?77.f:(CardW-58)/(Goal.Parts.Num()+1)-5);
+                const float TileY=V+(RowH-5-D)*.5f;
                 auto Missing=Goal.Missing;
-                float L=U+7;
+                float L=U+9;
                 for(const auto& Part:Goal.Parts)
                 {
-                    SeedTile(Part,L,V+4,44,Missing.RemoveSingle(Part)>0);
-                    L+=50;
+                    const bool Need=Missing.RemoveSingle(Part)>0;
+                    SeedTile(Part,L,TileY,D,Need);
+                    if(Need)
+                    {
+                        MenuRound(L+D-16,TileY-2,19,19,9,Gold);
+                        Txt(TEXT("?"),L+D-16,TileY-2,19,Ink,.91f,true);
+                    }
+                    L+=D+(AcrossFX==1?12:5);
                 }
-                Art(TEXT("Arrow"),U+212,V+13,26,26);
-                Portrait(Goal.Product,U+252,V+1,50);
-                if(Goal.Missing.Num()==1)Spark(FVector2D(U+299,V+9),7,Gold);
+                const float ResultX=U+(AcrossFX==1?399:CardW-D-9);
+                Art(TEXT("Arrow"),ResultX-34,V+(RowH-31)*.5f,26,26);
+                SeedTile(Goal.Product,ResultX,TileY,D,false,Active);
+                if(AcrossFX==1)
+                {
+                    Txt(M->GetTowerDisplayName(Goal.Product),U+488,V+RowH*.5f-27,142,Cream,1.05f,true);
+                    Txt(FString::Printf(TEXT("Need %d more"),Goal.Missing.Num()),U+488,V+RowH*.5f+3,142,Gold,.94f,true);
+                }
             }
             MenuRound(X+19,T+471,1084,79,17,Ink);
             if(Goals.IsValidIndex(PC->GoalPage-80))
             {
                 const auto& Goal=Goals[PC->GoalPage-80];
-                Portrait(Goal.Product,X+34,T+478,64);
+                SeedTile(Goal.Product,X+34,T+478,64);
                 Txt(M->GetTowerDisplayName(Goal.Product),X+111,T+481,324,Gold,1.2f);
                 ASeedSporeDefenseGameMode::FWeapon PreviewWeapon{};
                 ASeedSporeTower::FStats ResultStats{};
@@ -86,6 +104,12 @@
                     SeedTile(Goal.Missing[J],L+49,T+475,44);
                     Txt(M->GetTowerDisplayName(Goal.Missing[J]),L-8,T+522,160,Cream,.95f,true);
                 }
+            }
+            else if(M->WaitingForGarden)
+            {
+                Art(TEXT("Sprig"),X+45,T+490,40,40);
+                Txt(TEXT("Select a recipe to see the seeds you need."),X+103,T+481,938,Gold,1.16f);
+                Txt(TEXT("Close Garden to visit the Shop."),X+103,T+517,938,Cream,1.02f);
             }
             else if(Selected && !M->Draft.Contains(Selected))
             {

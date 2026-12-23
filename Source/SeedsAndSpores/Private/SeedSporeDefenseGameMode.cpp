@@ -507,25 +507,28 @@ void ASeedSporeDefenseGameMode::Keep(ASeedSporeTower* Choice)
     for(auto Other:Draft) if(Other.IsValid() && Other.Get()!=Choice) MakeRock(Other.Get());
     Draft.Reset();
     RefreshPath();
-    if(QuickGuide && CurrentWaveNumber==0)
-    {
-        WaitingForGarden=true;
-        LastActionMessage.Reset();
-        return;
-    }
-    StartNextWave();
+    WaveReady=true;
+    WaitingForGarden=QuickGuide && CurrentWaveNumber==0;
+    LastActionMessage.Reset();
 }
 
-void ASeedSporeDefenseGameMode::BeginFirstDefense()
+void ASeedSporeDefenseGameMode::BeginDefense()
 {
-    if(!WaitingForGarden || !InBuildPhase() || CurrentWaveNumber!=0 || !(ViewedTips&8))return;
-    WaitingForGarden=false;
-    if(ViewedTips==15)
+    if(!CanBeginDefense())return;
+    WaveReady=false;
+    if(PendingTest!=INDEX_NONE)
+    {
+        const int Index=PendingTest;
+        PendingTest=INDEX_NONE;
+        StartTestWave(Index);
+        return;
+    }
+    if(WaitingForGarden && ViewedTips==31)
     {
         GConfig->SetBool(TEXT("Garden"),TEXT("QuickGuideComplete"),true,GGameUserSettingsIni);
         GConfig->Flush(false,GGameUserSettingsIni);
     }
-    QuickGuide=false;
+    QuickGuide=WaitingForGarden=false;
     StartNextWave();
 }
 
@@ -1270,7 +1273,8 @@ void ASeedSporeDefenseGameMode::RestartGrove()
 
 void ASeedSporeDefenseGameMode::ResetRun()
 {
-    WaitingForGarden=false;
+    WaveReady=WaitingForGarden=false;
+    PendingTest=INDEX_NONE;
     ViewedTips=0;
     for (TActorIterator<ASeedSporeTower> It(GetWorld()); It; ++It)
     {
@@ -1410,6 +1414,7 @@ float ASeedSporeDefenseGameMode::CalculateTowerDamage(
 
 bool ASeedSporeDefenseGameMode::AirWave() const
 {
+    if(PendingTest!=INDEX_NONE) return DataSubsystem->GetTestRecord(PendingTest)->GetObjectField(TEXT("unit"))->GetBoolField(TEXT("flies"));
     if(!InBuildPhase()) return CurrentUnitData.IsValid() && CurrentUnitData->GetBoolField(TEXT("flies"));
     if(!DataSubsystem.IsValid() || CurrentWaveIndex+1>=FinalWave) return false;
     auto* Wave=DataSubsystem->GetWaveRecord(CurrentWaveIndex+1);
@@ -1564,7 +1569,9 @@ void ASeedSporeDefenseGameMode::FinishWaveIfReady()
             TestData->TryGetNumberField(TEXT("after"), AfterWave) &&
             FMath::FloorToInt(AfterWave) == CurrentWaveNumber)
         {
-            StartTestWave(TestIndex);
+            PendingTest=TestIndex;
+            WaveReady=bIntermission=true;
+            LastActionMessage.Reset();
             return;
         }
     }

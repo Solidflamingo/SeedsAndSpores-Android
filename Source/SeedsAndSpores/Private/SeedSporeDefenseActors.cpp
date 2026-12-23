@@ -408,7 +408,7 @@ void ASeedSporeTower::InitializeTower(
     MeshComponent->SetWorldRotation(FRotator(0,77,0));
     Kernel->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Art/Gameplay/Nursery/SM_Kernel%s.SM_Kernel%s"),*TowerId,*TowerId)));
     Kernel->SetWorldRotation(FRotator(0,77,0));
-    SeedSporeBoard::Fit(Kernel,83);
+    SeedSporeBoard::Fit(Kernel,87.15);
     KernelScale=Kernel->GetRelativeScale3D();
     Kernel->SetVisibility(Kernel->GetStaticMesh()!=nullptr);
     MeshComponent->SetVisibility(!Kernel->IsVisible());
@@ -435,8 +435,8 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     BloomStage=Stages.FindRef(TowerId);
     if(bSpore)
     {
-        VisualWidth=BloomStage>=4?124.f:111.f;
-        VisualHeight=BloomStage>=4?23.f:19.f;
+        VisualWidth=BloomStage>=4?130.2f:116.55f;
+        VisualHeight=BloomStage>=4?24.15f:19.95f;
     }
     else if(bHybrid)
     {

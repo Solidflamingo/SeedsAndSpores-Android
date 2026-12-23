@@ -22,10 +22,19 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         UGameplayStatics::SetGamePaused(this,false);
         bool FinishedGuide=false;
         GConfig->GetBool(TEXT("Garden"),TEXT("QuickGuideComplete"),FinishedGuide,GGameUserSettingsIni);
+        #if WITH_EDITOR
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenMenuCheck"))) FinishedGuide=false;
+#endif
         Rules->QuickGuide=!FinishedGuide;
         Rules->ViewedTips=0;
         PlantPromptAt=FPlatformTime::Seconds();
-        Audio->GardenSound(TEXT("GroveStart"));
+        if(Rules->QuickGuide && Rules->GetActiveRoute().Num()>=2)
+        {
+            TourTime=0;
+            bContact[0]=bContact[1]=bSteer=bGesture=false;
+            DisableInput(this);
+        }
+        else Audio->GardenSound(TEXT("GroveStart"));
         return;
     }
     const auto Prev=Front;

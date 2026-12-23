@@ -5,11 +5,12 @@
         TArray<FPhoneAction> Tools;
         PhoneActions.RemoveAll([&](const FPhoneAction& Item)
         {
-            if(Item.Id==1 || Item.Id==75) return false;
+            if(Item.Id==1 || Item.Id==63 || Item.Id==75) return false;
             Tools.Add(Item);
             return true;
         });
-        const bool Cancel=PC->bRelocating || PC->bTargeting || PC->SwapOpen;
+        if(PC->bRelocating) Tools.Reset();
+        const bool Cancel=PC->SwapOpen;
         if(Cancel)
         {
             Tools.Reset();

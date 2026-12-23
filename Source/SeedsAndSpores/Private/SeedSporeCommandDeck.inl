@@ -55,6 +55,14 @@
         SeedTile(Selected->GetTowerId(),X+13,Y+15,75);
         Txt(Selected->GetBotanicalDisplayName(),X+103,Y+20,278,Gold,1.32f);
         Txt(Selected->TraitText(),X+103,Y+57,278,Mint,1.1f);
+        if(PC->TouchDetails.Get()==Selected)
+        {
+            const float V=Y-93;
+            MenuRound(X-185,V,395,91,18,Ink);
+            Hit(68,X-185,V,395,91);
+            StatsLine(X-163,V+9,350,Stats,Selected->GetRange());
+            Txt(Stats.Target,X-173,V+55,370,Sky,1.f,true);
+        }
     }
     else if(Mobile && ShowUnit)
     {

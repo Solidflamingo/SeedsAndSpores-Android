@@ -12,12 +12,12 @@ namespace SeedSporeBoard
     constexpr double PlayRadius = 10800.0;
     constexpr double SoilZ = 10.0;
     constexpr double SourceCell = 128.0;
-    constexpr double TileScale = 1.20;
+    constexpr double TileScale = 1.26;
     constexpr double Cell = SourceCell * TileScale;
     constexpr double TowerWidth = 115.0;
-    constexpr double CreepWidth = 96.0;
-    constexpr double BuilderWidth = 136.0;
-    constexpr double PreviewWidth = 104.0;
+    constexpr double CreepWidth = 100.8;
+    constexpr double BuilderWidth = 142.8;
+    constexpr double PreviewWidth = 109.2;
     constexpr const TCHAR* MarkerPath = TEXT("/Game/Art/Gameplay/SM_Builder_Placement.SM_Builder_Placement");
 
     inline void Fit(UStaticMeshComponent* Component, double Width)

@@ -114,6 +114,40 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
     {
         CenterLane();
     }
+    if(TourTime>=0)
+    {
+        const auto& Route=Mode->GetActiveRoute();
+        if(TourTime==0)TourReturn=KeeperPawn->GetFocus();
+        TourTime+=FMath::Min(DeltaSeconds,.075f);
+        constexpr float Lead=1.35f,Leg=.95f;
+        const float Arrival=Lead+(Route.Num()-1)*Leg;
+        const float ReturnAt=Arrival+1.85f;
+        const FVector HeartView=Mode->HeartBase-FVector(0,155,0);
+        auto Stop=[&](int I){return I==Route.Num()-1?HeartView:SeedSporeBoard::Snap(Route[I]);};
+        auto Ease=[&](float T){return ReducedMotion?(T>.5f?1.f:0.f):FMath::SmoothStep(0.f,1.f,T);};
+        if(TourTime<Arrival)
+        {
+            const float Progress=FMath::Max(0.f,(TourTime-Lead)/Leg);
+            const int I=FMath::Min(Route.Num()-2,int(Progress));
+            KeeperPawn->LookAtPoint(FMath::Lerp(Stop(I),Stop(I+1),Ease((Progress-I)/.84f)));
+            TourCaption=TourTime<Lead+.65f?TEXT("Bugs enter here to infect your Heart Tree."):
+                TEXT("They visit each sunflower in order, even if you make them take a detour.");
+        }
+        else
+        {
+            const float Back=(TourTime-ReturnAt)/1.45f;
+            KeeperPawn->LookAtPoint(FMath::Lerp(HeartView,TourReturn,Ease(Back)));
+            TourCaption=Back<0?TEXT("Protect the Heart Tree. Each leak costs lives."):TEXT("");
+            if(Back>=1)
+            {
+                TourTime=-1;
+                EnableInput(this);
+                PlantPromptAt=FPlatformTime::Seconds();
+                if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("GroveStart"));
+            }
+        }
+        return;
+    }
 
 #if !UE_BUILD_SHIPPING
     if (FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")) && !UGameplayStatics::IsGamePaused(this)) CheckGarden(DeltaSeconds);
@@ -581,9 +615,9 @@ void ASeedSporeDefenseController::StartNextWave()
 {
     if (ASeedSporeDefenseGameMode* GameMode = GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())
     {
-        if(GameMode->WaitingForGarden)
+        if(GameMode->WaveReady)
         {
-            if(Front==EFront::Playing && !InventoryOpen && !ShopOpen && !GetWorld()->IsPaused())GameMode->BeginFirstDefense();
+            if(Front==EFront::Playing && !InventoryOpen && !ShopOpen && !GetWorld()->IsPaused())GameMode->BeginDefense();
             return;
         }
         GameMode->Keep(SelectedWorldTower.Get());
@@ -659,12 +693,13 @@ void ASeedSporeDefenseController::BuildHere()
 {
     auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if(!Mode || !Mode->InBuildPhase() || Mode->GetRollsLeft()==0) return;
+    const bool FromTower=SelectedWorldTower.IsValid();
     SelectedWorldTower.Reset();SelectedRock.Reset();bTargeting=false;
     MineOpen=false;SwapOpen=false;
     bRelocating=false;
     SelectedEnemy.Reset();
     if(bTouchMode){ResetPlan();InventoryOpen=false;RecipePage=0;}
-    bBuilding=!bBuilding;
+    bBuilding=FromTower || !bBuilding;
     bRemove=false;
     bSteer=false;
 }
@@ -691,10 +726,10 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     if(!Rules)return;
     if(Key==96)
     {
-        if(Rules->WaitingForGarden && (Rules->ViewedTips&8))
+        if(Rules->CanBeginDefense() && !InventoryOpen && !ShopOpen && !GetWorld()->IsPaused())
         {
             InventoryOpen=false;
-            Rules->BeginFirstDefense();
+            Rules->BeginDefense();
         }
         return;
     }
@@ -764,6 +799,11 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     if(Key==67){TouchCancel();return;}
     if(Key==64){ToggleInventory();return;}
     if(Key==65 || Key==66){InventoryPage+=Key==65?-1:1;return;}
+    if(Key>=160 && Key<=170)
+    {
+        if(auto* Guide=Cast<ASeedSporeDefenseHUD>(GetHUD());Guide && Guide->GuideOpen)Guide->GuideCommand(Key);
+        return;
+    }
     if(Key>=100 && Key<200)
     {
         ViewedRecipe=Key-100;
@@ -820,7 +860,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     {
         bBuilding=false;
         SelectTowerSlot(Key-10);
-        if(!bTouchMode && SelectedWorldTower.IsValid()) Keeper->LookAtPoint(SelectedWorldTower->GetActorLocation());
+        TouchDetails=SelectedWorldTower;
         return;
     }
     const bool Reward=SelectedWorldTower.IsValid() && (Key==6 || Key==7 || Key==8 || Key==9 || Key==17);
@@ -845,7 +885,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         case 3: UpgradeExtraChance();break;
         case 4: bBuilding=false;bRemove=true;break;
         case 5: SelectedWorldTower.Reset();if(!bTouchMode) Keeper->LookAtPoint(Keeper->GetActorLocation());bBuilding=false;bRemove=false;break;
-        case 6: StartNextWave();break;
+        case 6: if(!Rules->WaveReady)StartNextWave();break;
         case 7: MergePair();break;
         case 8: MergeFour();break;
         case 9: CraftSelectedRecipe();break;
@@ -1042,7 +1082,18 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         CaptureTime=0;
         ++CaptureStage;
     };
+if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
 #include "SeedSporeTouchCheck.inl"
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenBookCheck")))
+    {
+        if(CaptureTime<.48f)return;
+        if(CaptureStage==0){ClickCommand(31,{});CaptureStage=1;CaptureTime=0;return;}
+        if(CaptureStage==12){FPlatformMisc::RequestExit(false);return;}
+        ClickCommand(159+CaptureStage,{});
+        Shot(*FString::Printf(TEXT("Book%d"),CaptureStage));
+        CaptureTime=-.3f;
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenRun")))
     {
         auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
@@ -1246,6 +1297,49 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
     {
         CaptureStage=17;
         ClickCommand(31,FVector2D::ZeroVector);
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenLessonCheck")))
+    {
+        if(CaptureStage==0 && !M->QuickGuide)
+        {
+            M->QuickGuide=true;
+            TourTime=0;
+            DisableInput(this);
+            return;
+        }
+        if(CaptureStage==21 && CaptureTime>.23f && !TouchDetails.IsValid())
+        {
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide/InspectTip.png")),true,false);
+            CaptureStage=22;
+            return;
+        }
+        if(CaptureStage==22)
+        {
+            if(CaptureTime>.68f){ClickCommand(10,{});CaptureStage=21;CaptureTime=0;}
+            return;
+        }
+        if(CaptureStage==5 && CaptureTime>.37f && GoalPage==0)
+        {
+            ClickCommand(80,{});
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide/RecipeInspect.png")),true,false);
+        }
+        if(CaptureStage>=4 && CaptureStage<=8 && CaptureTime>.65f)
+        {
+            if(CaptureStage==4){StartNextWave();ClickCommand(64,{});}
+            if(CaptureStage==5 && CaptureTime<1.2f)
+            {
+                if(GoalPage==0)ClickCommand(80,{});
+                return;
+            }
+            if(CaptureStage==5){StartNextWave();ClickCommand(64,{});}
+            if(CaptureStage==6){StartNextWave();ClickCommand(75,{});}
+            if(CaptureStage==7){StartNextWave();ClickCommand(76,{});}
+            UE_LOG(LogTemp,Display,TEXT("Lesson stage=%d waiting=%d garden=%d shop=%d viewed=%d"),CaptureStage,M->WaitingForGarden,InventoryOpen,ShopOpen,M->ViewedTips);
+            if(CaptureStage==8){FPlatformMisc::RequestExit(false);return;}
+            Shot(*FString::Printf(TEXT("Lesson%d"),CaptureStage));
+            return;
+        }
+        if(CaptureStage>=4 && CaptureStage<=8)return;
     }
     if(CaptureStage==0 && CaptureTime>3) Shot(TEXT("Opening"));
     else if(CaptureStage==1 && CaptureTime>.5)

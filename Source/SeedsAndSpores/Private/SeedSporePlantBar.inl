@@ -1,4 +1,4 @@
-    if(Planting && !GuideOpen && !M->IsGameOver())
+    if(Planting && !M->WaveReady && !GuideOpen && !M->IsGameOver())
     {
         const float Step=FMath::Min(90.f,(Y-81)/5.f);
         const float Size=Step-12;
@@ -14,7 +14,7 @@
         const float Age=Now-PC->SproutAt;
         const bool NewSeed=N>0 && Age<1.35f && M->Draft.Last().IsValid();
         // A vertical stem holds the five choices in planting order.
-        Hit(-1,X-49,Top,100,5*Step);
+        Hit(-1,X-117,Top,169,5*Step);
         Line(FVector2D(X,Top+.5f*Step),FVector2D(X,Top+4.5f*Step),Ink,10);
         Line(FVector2D(X,Top+.5f*Step),FVector2D(X,Top+4.5f*Step),Brass,3);
         for(int I=0;I<5;++I)
@@ -22,7 +22,7 @@
             const float CY=Top+(I+.5f)*Step;
             auto* Plant=M->Draft.IsValidIndex(I)?M->Draft[I].Get():nullptr;
             const bool Fresh=NewSeed && I==N-1;
-            const bool Down=Hit(Plant?10+I:-1,X-49,Top+I*Step,100,Step);
+            const bool Down=Hit(Plant?10+I:-1,X-117,Top+I*Step,169,Step);
             const bool Chosen=Plant && Plant==Selected;
             const float Pulse=Fresh?FMath::Sin(FMath::Clamp(Age/.45f,0.f,1.f)*PI):0.f;
             const float CX=X-(Chosen?8.f:0.f)-Pulse*9-(Down?5.f:0.f);
@@ -39,7 +39,7 @@
                 const int RankIndex=FMath::Clamp(Plant->GrowthTier(),0,5);
                 const auto Hue=SeedTints[RankIndex];
                 if(RankIndex>=2) Art(TEXT("Glint"),CX-D*.72f,CY-D*.79f,D*1.44f,D*1.44f,Hue.CopyWithNewOpacity(.52f+Pulse*.4f));
-                const float TileD=Step-23+Pulse*4;
+                const float TileD=Step-9+Pulse*3;
                 if(Finishers.Contains(Plant->GetTowerId()))
                 {
                     const float GlowFX=PC->ReducedMotion?1.f:.8f+.2f*FMath::Sin(Now*5);
@@ -48,27 +48,35 @@
                     Ring(Plant->GetActorLocation(),73,Mint.CopyWithNewOpacity(GlowFX),3);
                 }
                 SeedTile(Plant->GetTowerId(),CX-TileD*.5f,CY-Step*.5f+3,TileD,false,Chosen||Down);
-                const float TagY=CY+Step*.5f-26;
-                Round(CX-45,TagY,90,24,9,Hue);
-                Round(CX-43,TagY+2,86,20,8,Ink);
-                Txt(SeedSporeGrades::Labels[RankIndex],CX-42,TagY+2,84,Hue,1.f,true);
+                const float TagY=CY-13,TagX=CX-TileD*.5f-39;
+                Round(TagX-46,TagY,92,28,11,Hue);
+                Round(TagX-44,TagY+2,88,24,9,Ink);
+                Txt(SeedSporeGrades::Labels[RankIndex],TagX-43,TagY+4,86,Hue,1.f,true);
+                if(Chosen)
+                {
+                    MenuRound(TagX-46,TagY+28,92,20,9,Gold);
+                    Txt(TEXT("Selected"),TagX-45,TagY+29,90,Ink,.88f,true);
+                }
                 if(Linked.Contains(Plant))
                 {
                     const float Bloom=23+3*FMath::Sin(Now*5);
                     Art(TEXT("Petal"),CX+D*.28f,CY-D*.53f,Bloom,Bloom);
                 }
                 else if(Ready.Contains(Plant)) Art(TEXT("Sparkle"),CX+D*.22f,CY-D*.51f,23,23);
+                MenuRound(CX-D*.61f,CY-Step*.5f+1,21,21,10,Gold);
+                Txt(TEXT("i"),CX-D*.61f,CY-Step*.5f+1,21,Ink,.92f,true);
                 const FString* Finish=Finishers.Find(Plant->GetTowerId());
                 if(Finish)
                 {
                     const float Badge=Fresh?32+Pulse*10:29;
-                    Art(TEXT("Sprig"),CX-D*.6f,CY-D*.1f,Badge,Badge);
+                    Art(TEXT("Sprig"),CX-D*.65f,CY+D*.14f,Badge,Badge);
                     if(Chosen && !PC->InventoryOpen && !GuideOpen)
                     {
-                        Frame(W-403,Y-57,279,52,Ink,Mint);
-                        Portrait(*Finish,W-396,Y-53,44);
-                        Txt(TEXT("Keep to unlock"),W-343,Y-52,206,Mint,.88f);
-                        Txt(M->GetTowerDisplayName(*Finish),W-343,Y-31,206,Gold,1.f);
+                        const float V=Y-(PC->TouchDetails.Get()==Plant?150:57);
+                        Frame(W-477,V,279,52,Ink,Mint);
+                        Portrait(*Finish,W-470,V+4,44);
+                        Txt(TEXT("Keep to unlock"),W-417,V+5,206,Mint,.88f);
+                        Txt(M->GetTowerDisplayName(*Finish),W-417,V+26,206,Gold,1.f);
                     }
                 }
                 if(Fresh && LastReveal!=PC->SproutAt)
@@ -79,7 +87,7 @@
                 }
                 if(!Finish && Fresh && !Selected && !PC->InventoryOpen)
                 {
-                    const float L=CX-D*.5f-220;
+                    const float L=CX-D*.5f-303;
                     Frame(L,CY-22,207,44,Ink,Hue);
                     Txt(Plant->GetBotanicalDisplayName(),L+9,CY-11,190,Hue,1.07f,true);
                 }

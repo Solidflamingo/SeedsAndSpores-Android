@@ -174,6 +174,6 @@ float ASeedSporeDefensePawn::GetViewWidth() const
 
 void ASeedSporeDefensePawn::Zoom(float Factor)
 {
-    CameraComponent->SetOrthoWidth(FMath::Clamp(CameraComponent->OrthoWidth * Factor, 1050.0f, 2075.0f));
+    CameraComponent->SetOrthoWidth(FMath::Clamp(CameraComponent->OrthoWidth * Factor, 750.0f, 2905.0f));
     LookAtPoint(Focus);
 }

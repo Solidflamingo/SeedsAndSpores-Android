@@ -25,6 +25,7 @@ JNI_METHOD void Java_com_epicgames_unreal_GameActivity_nativeGardenSurface(JNIEn
 // Handle viewport input in arrival order, including drags that start and end in a single frame.
 bool ASeedSporeDefenseController::InputTouch(FTouchId Id,ETouchType::Type Type,const FVector2D& At,float Force,uint64 Stamp)
 {
+    if(TourTime>=0)return true;
     if(!bTouchMode) return Super::InputTouch(Id,Type,At,Force,Stamp);
     FVector2D LocalAt=At;
 #if PLATFORM_ANDROID
