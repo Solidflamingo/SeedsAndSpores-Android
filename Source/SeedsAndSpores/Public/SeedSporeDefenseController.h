@@ -22,6 +22,12 @@ public:
         if(Petals.Num()>=12)Petals.RemoveAtSwap(0);
         Petals.Add(FPetalBurst{P,FPlatformTime::Seconds()});
     }
+    double RewardAt=-10;
+    FVector RewardSite=FVector::ZeroVector;
+    FString RewardId, RewardName;
+    bool SpecialBloom=false;
+    TArray<FVector> BloomSources;
+    void CelebrateTower(ASeedSporeTower* Tower,bool Special,const TArray<ASeedSporeTower*>& Ingredients);
     double WaveAt=-10;
     FString WaveCaption;
     void WaveNotice(FString Caption){WaveAt=FPlatformTime::Seconds();WaveCaption=MoveTemp(Caption);}

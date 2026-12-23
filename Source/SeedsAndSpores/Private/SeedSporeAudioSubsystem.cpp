@@ -19,6 +19,8 @@ namespace
     {
         {TEXT("Music"), TEXT("/Game/Audio/Music/BrambleWaltz.BrambleWaltz")},
         {TEXT("LogoBloom"), TEXT("/Game/Audio/SFX/LogoBloom.LogoBloom")},
+        {TEXT("RoyalBloom"), TEXT("/Game/Audio/SFX/RoyalBloom.RoyalBloom")},
+        {TEXT("LeafRise"), TEXT("/Game/Audio/SFX/LeafRise.LeafRise")},
         {TEXT("GardenStart"), TEXT("/Game/Audio/SFX/GardenStart.GardenStart")},
         {TEXT("SoilThump"), TEXT("/Game/Audio/SFX/SoilThump.SoilThump")},
         {TEXT("SpadeTwang"), TEXT("/Game/Audio/SFX/SpadeTwang.SpadeTwang")},

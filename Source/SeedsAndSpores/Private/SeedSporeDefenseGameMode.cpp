@@ -518,6 +518,8 @@ bool ASeedSporeDefenseGameMode::Combine(ASeedSporeTower* Choice)
     if(MatchRecipe(Choice,CurrentRecipeIndex,Used,Product))
     {
         if(!InitializeTowerFromRecord(Choice,Product)) return false;
+        if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
+            LocalPC->CelebrateTower(Choice,true,Used);
         for(auto* Plant:Used) if(Plant!=Choice)
         {
             Choice->InheritKills(Plant->GetKills());
@@ -527,8 +529,7 @@ bool ASeedSporeDefenseGameMode::Combine(ASeedSporeTower* Choice)
         }
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
         {
-            if(Choice->IsSpore()) Audio->PlayBuildSpore();
-            else Audio->PlaySeedMerge();
+            Audio->GardenSound(TEXT("RoyalBloom"));
         }
         if(Draft.Contains(Choice)) Keep(Choice);
         else RefreshPath();
@@ -1175,7 +1176,9 @@ bool ASeedSporeDefenseGameMode::TryUpgradePlacedTower(ASeedSporeTower* SelectedT
 
     Gold -= Cost;
     RefreshPath();
-    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->PlaySeedMerge();
+    if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
+        LocalPC->CelebrateTower(SelectedTower,false,{});
+    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("LeafRise"));
     LastActionMessage = FString::Printf(
         TEXT("Upgraded placed %s into %s for %d gold."),
         *GetTowerDisplayName(SourceId),

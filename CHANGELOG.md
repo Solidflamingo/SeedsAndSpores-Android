@@ -4,6 +4,8 @@
 
 Android version code 10
 
+* Special combinations draw light from each ingredient into a gold flower burst. Upgrades send mint leaves and chevrons up the tower. Both show the resulting tower and play distinct sounds. Reduced motion keeps the result without the particle effects.
+
 * The plants stop dancing to watch the Keeper land. He strains to free the shovel, hops back and winks. The scene now plays at 32 fps. Added a wider opening view and a diagonal pulsing Plant hint.
 * Menu clicks repeat while paused. Rounded controls use filtered corners. The title and buttons arrive first, then music and garden fade in together over 3.2 seconds.
 

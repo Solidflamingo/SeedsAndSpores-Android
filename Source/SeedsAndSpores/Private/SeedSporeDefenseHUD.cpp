@@ -306,7 +306,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             const float Time=(Now-PC->TapAt)/.3f;
             Ring(PC->TapWorld,12+55*Time,Gold.CopyWithNewOpacity(.85f*(1-Time)),2.2f);
         }
-        if(Now-PC->FlourishAt<.88)
+        if(!PC->ReducedMotion && Now-PC->FlourishAt<.88 && FPlatformTime::Seconds()-PC->RewardAt>.9)
         {
             const float Time=(Now-PC->FlourishAt)/.88f;
             const auto P=Screen(PC->FlourishWorld);

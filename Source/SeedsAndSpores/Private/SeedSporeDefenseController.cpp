@@ -425,6 +425,18 @@ void ASeedSporeDefenseController::UpgradeExtraChance()
     }
 }
 
+void ASeedSporeDefenseController::CelebrateTower(ASeedSporeTower* Tower,bool Special,const TArray<ASeedSporeTower*>& Ingredients)
+{
+    RewardAt=FPlatformTime::Seconds();
+    RewardSite=Tower->GetActorLocation();
+    RewardId=Tower->GetTowerId();
+    RewardName=Tower->GetBotanicalDisplayName();
+    SpecialBloom=Special;
+    BloomSources.Reset();
+    for(auto* Ingredient:Ingredients)
+        if(IsValid(Ingredient) && Ingredient!=Tower)BloomSources.Add(Ingredient->GetActorLocation());
+}
+
 void ASeedSporeDefenseController::MergePair()
 {
     if (ASeedSporeDefenseGameMode* GameMode = GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())
