@@ -424,11 +424,11 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     MeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     MeshComponent->SetCastShadow(!bSpore);
     Tier=FMath::Max(0,SeedSporeGrades::Keys.IndexOfByKey(Grade));
-    // The root remains in the 128 cm build cell. Only the canopy overhangs.
+    // The root remains in the build cell. Only the canopy overhangs.
     static constexpr float Widths[]={103,117,132,154,182,212};
     static constexpr float Heights[]={117,142,169,211,265,325};
-    VisualWidth=Widths[Tier];
-    VisualHeight=Heights[Tier];
+    VisualWidth=Widths[Tier]*SeedSporeBoard::TileScale;
+    VisualHeight=Heights[Tier]*SeedSporeBoard::TileScale;
     static const TMap<FString,int32> Stages={
 #include "SeedSporeBloomTiers.inl"
     };
@@ -443,8 +443,8 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
         // The stage belongs to the map record. A botanical name can have multiple forms.
         static constexpr float Spans[]={145,157,170,184,200,217,232,247,263,280,298,318};
         static constexpr float Statures[]={178,195,214,235,258,282,305,329,354,381,410,440};
-        VisualWidth=Spans[BloomStage];
-        VisualHeight=Statures[BloomStage];
+        VisualWidth=Spans[BloomStage]*SeedSporeBoard::TileScale;
+        VisualHeight=Statures[BloomStage]*SeedSporeBoard::TileScale;
     }
     SeedSporeBoard::Fit(MeshComponent,VisualWidth);
     RestScale=MeshComponent->GetRelativeScale3D();

@@ -1026,7 +1026,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
     {
         auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
         const auto Entrance=SeedSporeBoard::Snap(M->GetActiveRoute()[0]);
-        auto Frame=[&](int X,int Y){return Entrance+FVector(128*X,128*Y,0);};
+        auto Frame=[&](int X,int Y){return Entrance+FVector(X,Y,0)*SeedSporeBoard::Cell;};
         auto Stage=[&](int Next){CaptureStage=Next;CaptureTime=0;};
         const int Completed=M->GetCurrentWave();
         const bool Upcoming=Completed==4 || Completed==7;
@@ -1104,7 +1104,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
     {
         auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
         const auto Entrance=SeedSporeBoard::Snap(M->GetActiveRoute()[0]);
-        auto Frame=[&](int X,int Y){return Entrance+FVector(128*X,128*Y,0);};
+        auto Frame=[&](int X,int Y){return Entrance+FVector(X,Y,0)*SeedSporeBoard::Cell;};
         GardenVideo::Grab();
         if(CaptureStage==0 && CaptureTime>.9f)
         {
@@ -1232,7 +1232,8 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         ClickCommand(1,FVector2D::ZeroVector);
         const auto P=SeedSporeBoard::Snap(M->GetActiveRoute()[1]);
         for(auto Offset:{FVector(-2,3,0),FVector(-1,3,0),FVector(0,3,0),FVector(1,3,0),FVector(3,2,0)})
-            Orders.Add(P+Offset*128);
+            Orders.Add(SeedSporeBoard::Snap(P+Offset*SeedSporeBoard::Cell));
+        if(bTouchMode) PlantStand=GetPawn()->GetActorLocation();
         ++CaptureStage;CaptureTime=0;
     }
     else if(CaptureStage==2 && ((!M->GetRollsLeft() && CaptureTime>4) || CaptureTime>11))
@@ -1241,7 +1242,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         for(int32 I=0;I<M->Draft.Num();++I)
             if(M->CanMerge(M->Draft[I].Get(),2,Product)){SelectTowerSlot(I);break;}
         if(FParse::Param(FCommandLine::Get(),TEXT("GardenRecipe"))) SelectTowerSlot(1);
-        // Leave time for the selected recipe preview to stream before capturing it.
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenTipCheck"))) M->QuickGuide=true;
         CaptureTime=0; CaptureStage=21;
     }
     else if(CaptureStage==21 && CaptureTime>.7f)
@@ -1251,6 +1252,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
     }
     else if(CaptureStage==3 && CaptureTime>.65f)
     {
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenTipCheck"))){FPlatformMisc::RequestExit(false);return;}
         FString Product;
         bool Pair=M->CanMerge(SelectedWorldTower.Get(),2,Product);
         ClickCommand(FParse::Param(FCommandLine::Get(),TEXT("GardenRecipe"))?9:(Pair?7:6),FVector2D::ZeroVector);

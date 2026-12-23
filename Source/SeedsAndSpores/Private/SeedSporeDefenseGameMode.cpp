@@ -266,14 +266,16 @@ void ASeedSporeDefenseGameMode::DressLane()
 {
     const auto& Lane=LaneMasks[ActiveRoutePlayer-1];
     constexpr double Unit=SeedSporeBoard::Cell;
-    GardenBounds=FBox(FVector(Lane.X*Unit,Lane.Y*Unit,0),
-        FVector((Lane.X+Lane.Width-1)*Unit,(Lane.Y+Lane.Height-1)*Unit,0)).ExpandBy(100.);
+    // Resample the original cliff mask without stretching the arena.
+    auto GridIndex=[](int Index){return FMath::RoundToInt32(Index/SeedSporeBoard::TileScale);};
+    GardenBounds=FBox(FVector(GridIndex(Lane.X)*Unit,GridIndex(Lane.Y)*Unit,0),
+        FVector(GridIndex(Lane.X+Lane.Width-1)*Unit,GridIndex(Lane.Y+Lane.Height-1)*Unit,0)).ExpandBy(100.);
     Rim.Reset();
     // The open approaches stay buildable. Only the solid ridge blocks terrain.
     for(int Y=0;Y<Lane.Height;++Y) for(int X=0;X<Lane.Width;++X)
     {
         const char Tile=Lane.Cells[Y*Lane.Width+X];
-        if(Tile=='#') Rim.Add(FIntPoint(X+Lane.X,Y+Lane.Y));
+        if(Tile=='#') Rim.Add(FIntPoint(GridIndex(X+Lane.X),GridIndex(Y+Lane.Y)));
     }
     for(auto Component:Scenery) Component->DestroyComponent();
     Scenery.Reset();
@@ -361,7 +363,7 @@ void ASeedSporeDefenseGameMode::DressLane()
         auto P=SeedSporeBoard::Snap(Ground[I]);
         if(Used.Contains(P)) continue;
         Used.Add(P);
-        Scenery[GetTypeHash(P)%3]->AddInstance(FTransform(P),true);
+        Scenery[GetTypeHash(P)%3]->AddInstance(FTransform(FQuat::Identity,P,FVector(SeedSporeBoard::TileScale)),true);
     }
     for(const FIntPoint& Tile:Rim)
     {
@@ -375,7 +377,7 @@ void ASeedSporeDefenseGameMode::DressLane()
             if(Random.FRand()<.44f) Scenery[Random.RandRange(7,10)]->AddInstance(FTransform(FRotator(0,Random.FRandRange(0,360),0),At,FVector(Random.FRandRange(.52,.87))),true);
             continue;
         }
-        Scenery[15]->AddInstance(FTransform(FRotator(0,90*Random.RandRange(0,3),0),At,FVector(1.02,1.02,Random.FRandRange(.83,1.4))),true);
+        Scenery[15]->AddInstance(FTransform(FRotator(0,90*Random.RandRange(0,3),0),At,FVector(1.02*SeedSporeBoard::TileScale,1.02*SeedSporeBoard::TileScale,Random.FRandRange(.83,1.4))),true);
     }
 }
 
@@ -652,7 +654,7 @@ bool ASeedSporeDefenseGameMode::MovePlant(ASeedSporeTower* Tower,FVector To,FStr
     auto Fail=[&](const TCHAR* Why){Problem=Why;return false;};
     if(bGameOver || !IsValid(Tower) || Draft.Contains(Tower)) return Fail(TEXT("Choose a kept tower or spore."));
     if(Gold<15) return Fail(TEXT("Moving costs 15 gold."));
-    const FIntPoint Tile(int(To.X/128),int(To.Y/128));
+    const FIntPoint Tile(FMath::RoundToInt32(To.X/SeedSporeBoard::Cell),FMath::RoundToInt32(To.Y/SeedSporeBoard::Cell));
     if(!GardenBounds.ExpandBy(-85).IsInsideXY(To) || Rim.Contains(Tile))
         return Fail(TEXT("Choose open ground within the ridge."));
     for(auto P:MineLocations) if(FVector::Dist2D(P,To)<315) return Fail(TEXT("Keep the mine clear."));

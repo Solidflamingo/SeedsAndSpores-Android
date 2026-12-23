@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.10.2
+
+Android version code 14
+
+* Larger maze tiles, clearer seed choices and a guided first round.
+
+* Moved seed details to the lower right and separated Keep and Combine from recipe browsing in Garden.
+* Enlarged the minimap, raised Garden and anchored guide tips to the seed list and Garden.
+* Increased build tile width and depth by 20% within the original arena and added a maze tip.
+
 ## 1.10.1
 
 Android version code 13

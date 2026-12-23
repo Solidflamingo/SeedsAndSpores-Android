@@ -31,7 +31,7 @@ ASeedSporeTower* ASeedSporeDefenseGameMode::PreviewMaze()
     {
         if(!(X==-2 || Y==-4 || Y==8 || ((X==3 || X==11) && Y<=5) ||
                 ((X==7 || X==15) && Y>=-1)))continue;
-        FVector Spot=Start+FVector(128*X,128*Y,0);
+        FVector Spot=Start+FVector(SeedSporeBoard::Cell*X,SeedSporeBoard::Cell*Y,0);
         FString Issue;
         if(!CanPlaceTower(FString(),Spot,Issue))
         {
@@ -220,7 +220,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         if(!Rim.IsEmpty())
         {
             const auto P=*Rim.begin();
-            Check(!CanPlaceTower(FString(),FVector(P.X*128,P.Y*128,10),Problem),TEXT("Permanent edge"));
+            Check(!CanPlaceTower(FString(),FVector(P.X*SeedSporeBoard::Cell,P.Y*SeedSporeBoard::Cell,10),Problem),TEXT("Permanent edge"));
         }
         Check(!Road.IsEmpty(),TEXT("Empty cobblestones"));
         if(!TryPlaceTower(FString(),SiteOnRoad)) { Check(false,TEXT("Plant on cobbles")); continue; }
@@ -266,10 +266,10 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         ResetRun();
     }
     SelectRoute(1);
-    const FVector Site=SeedSporeBoard::Snap(ActiveRoute[0])+FVector(512,256,0);
+    const FVector Site=SeedSporeBoard::Snap(ActiveRoute[0])+FVector(4,2,0)*SeedSporeBoard::Cell;
     auto Spawn=[&](const FString& Kind,int32 Slot)
     {
-        auto* Plant=GetWorld()->SpawnActor<ASeedSporeTower>(Site+FVector(128*Slot,0,0),FRotator::ZeroRotator);
+        auto* Plant=GetWorld()->SpawnActor<ASeedSporeTower>(Site+FVector(SeedSporeBoard::Cell*Slot,0,0),FRotator::ZeroRotator);
         Check(InitializeTowerFromRecord(Plant,Kind),Kind);
         return Plant;
     };
@@ -471,7 +471,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     Gold=100000;
     InitializeTowerFromRecord(Focal,TEXT("h01A"));
     Check(TryUpgradePlacedTower(Focal,0),TEXT("Live upgrade"));
-    const FVector SiteA=SeedSporeBoard::Snap(ActiveRoute[1])+FVector(384,384,0);
+    const FVector SiteA=SeedSporeBoard::Snap(ActiveRoute[1])+FVector(3,3,0)*SeedSporeBoard::Cell;
     const int Funds=Gold;
     FString Problem;
     Check(!MovePlant(Focal,ActiveRoute[1],Problem,true) && Gold==Funds,TEXT("Reject checkpoint"));
@@ -485,7 +485,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     Check(MovePlant(Focal,SiteA,Problem,false) && Gold==Funds && Rocks.Num()==RockCount,TEXT("Preview preserves rock"));
     Check(MovePlant(Focal,SiteA,Problem,true) && Gold==Funds-15 && Rocks.Num()==RockCount-1,TEXT("Replace rock in combat"));
     InitializeTowerFromRecord(Focal,TEXT("n001"));
-    Check(MovePlant(Focal,SiteA+FVector(128,0,0),Problem,true) && Gold==Funds-30,TEXT("Move spore in combat"));
+    Check(MovePlant(Focal,SiteA+FVector(SeedSporeBoard::Cell,0,0),Problem,true) && Gold==Funds-30,TEXT("Move spore in combat"));
     CycleSpeed();CycleSpeed();
     Check(CombatSpeed==4,TEXT("Fast forward"));
     Tick(.125f);
@@ -604,7 +604,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         {
             const int32 N=SiteIndex++;
             const FVector Point=SeedSporeBoard::Snap(GardenBounds.Min)+
-                FVector(128*(1+N%64),128*(1+N/64),0);
+                FVector(SeedSporeBoard::Cell*(1+N%64),SeedSporeBoard::Cell*(1+N/64),0);
             if(GardenBounds.ExpandBy(-100).IsInsideXY(Point)) TryPlaceTower(FString(),Point);
         }
         if(Draft.Num()!=5){Check(false,TEXT("Classic placement"));break;}

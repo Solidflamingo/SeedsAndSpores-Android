@@ -11,7 +11,9 @@ namespace SeedSporeBoard
     // accumulating scale, so reimported assets in correct units also work.
     constexpr double PlayRadius = 10800.0;
     constexpr double SoilZ = 10.0;
-    constexpr double Cell = 128.0;
+    constexpr double SourceCell = 128.0;
+    constexpr double TileScale = 1.20;
+    constexpr double Cell = SourceCell * TileScale;
     constexpr double TowerWidth = 115.0;
     constexpr double CreepWidth = 86.0;
     constexpr double BuilderWidth = 122.0;

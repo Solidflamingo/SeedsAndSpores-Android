@@ -372,10 +372,11 @@ void ASeedSporeDefenseHUD::DrawHUD()
         {
             auto F=P+FVector(0,0,5);
             FLinearColor Edge=Color;
+            constexpr double RadiusFX=SeedSporeBoard::Cell*.5;
             for(int D:{-1,1})
             {
-                Line(Screen(F+FVector(-64,64*D,0)),Screen(F+FVector(64,64*D,0)),Edge,1.4f);
-                Line(Screen(F+FVector(64*D,-64,0)),Screen(F+FVector(64*D,64,0)),Edge,1.4f);
+                Line(Screen(F+FVector(-RadiusFX,RadiusFX*D,0)),Screen(F+FVector(RadiusFX,RadiusFX*D,0)),Edge,1.4f);
+                Line(Screen(F+FVector(RadiusFX*D,-RadiusFX,0)),Screen(F+FVector(RadiusFX*D,RadiusFX,0)),Edge,1.4f);
             }
         }
     }
@@ -490,21 +491,22 @@ void ASeedSporeDefenseHUD::DrawHUD()
     const bool Planting=M->InBuildPhase();
     const bool Teaching=M->QuickGuide && Planting && M->GetCurrentWave()==0;
     const bool TipVisible=Teaching && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen;
-    const bool ChoiceDock=Planting && !M->GetRollsLeft() && Selected && M->Draft.Contains(Selected);
+    const bool DraftSeed=Planting && Selected && M->Draft.Contains(Selected);
+    const float HeaderShift=-FMath::Min(26.f,6.f+float(SafeOrigin.X/S)*.55f);
     const FString Phase=M->IsGameOver()?(M->HasWon()?TEXT("Victory"):TEXT("Grove lost")):Planting?(M->GetRollsLeft()?TEXT("Planting"):TEXT("Choose one")):TEXT("Defending");
-    Art(TEXT("Strip"),20,15,252,44);Hit(-1,12,9,260,54);
-    Art(TEXT("Sun"),9,6,61,61);
-    Txt(FString::Printf(TEXT("Wave %d"),FMath::Min(M->GetCurrentWave()+int(Planting),M->GetFinalWave())),74,24,76,Gold,1.20f);
-    Txt(M->IsTestWave()&&!Planting&&!M->IsGameOver()?TEXT("Damage test"):*Phase,146,26,112,Mint,1.05f,true);
+    Art(TEXT("Strip"),HeaderShift+20,15,252,44);Hit(-1,HeaderShift+12,9,260,54);
+    Art(TEXT("Sun"),HeaderShift+9,6,61,61);
+    Txt(FString::Printf(TEXT("Wave %d"),FMath::Min(M->GetCurrentWave()+int(Planting),M->GetFinalWave())),HeaderShift+74,24,76,Gold,1.20f);
+    Txt(M->IsTestWave()&&!Planting&&!M->IsGameOver()?TEXT("Damage test"):*Phase,HeaderShift+146,26,112,Mint,1.05f,true);
     const bool IsAir=M->AirWave();
     if(!M->IsGameOver())
     {
-        Art(TEXT("Toast"),278,20,142,34);
-        Art(IsAir?TEXT("Sparkle"):TEXT("Bug"),288,26,21,21);
-        Txt(IsAir?TEXT("Flying"):TEXT("Ground"),312,27,93,IsAir?Sky:Mint,1.04f,true);
+        Art(TEXT("Toast"),HeaderShift+278,20,142,34);
+        Art(IsAir?TEXT("Sparkle"):TEXT("Bug"),HeaderShift+288,26,21,21);
+        Txt(IsAir?TEXT("Flying"):TEXT("Ground"),HeaderShift+312,27,93,IsAir?Sky:Mint,1.04f,true);
     }
-    Rect(76,48,166,2,Ink);
-    Rect(76,48,166.f*M->GetCurrentWave()/FMath::Max(1,M->GetFinalWave()),2,Gold);
+    Rect(HeaderShift+76,48,166,2,Ink);
+    Rect(HeaderShift+76,48,166.f*M->GetCurrentWave()/FMath::Max(1,M->GetFinalWave()),2,Gold);
     const float BankX=W*.5f-180;
     Art(TEXT("Strip"),BankX,14,360,46);
     Hit(-1,BankX,12,360,50);
@@ -524,11 +526,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Art(TEXT("Toast"),23,65,193,35);
         Txt(Amount(M->RoundDamage)+TEXT(" damage"),32,72,175,Gold,1.02f,true);
     }
-    else if(Planting && !Teaching && (M->GetRollsLeft()==0 || (Mobile && PC->IsBuilding())))
+    else if(Planting && !Teaching && M->GetRollsLeft() && Mobile && PC->IsBuilding())
     {
-        const bool Choosing=M->GetRollsLeft()==0;
-        const bool ErrorFX=!Choosing && PC->SiteErrorUntil>Now;
-        const FString Note=Choosing?FString(TEXT("Choose a seed to keep or combine")):ErrorFX?PC->SiteError:PC->GetOrders().Num()?FString(TEXT("Tap again to cancel")):FString(TEXT("Tap soil to plant"));
+        const bool ErrorFX=PC->SiteErrorUntil>Now;
+        const FString Note=ErrorFX?PC->SiteError:PC->GetOrders().Num()?FString(TEXT("Tap again to cancel")):FString(TEXT("Tap soil to plant"));
         Art(TEXT("Toast"),BankX,66,360,39);
         Txt(Note,BankX+10,75,340,ErrorFX?Red:Cream,1.07f,true);
     }
@@ -605,7 +606,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
 #include "SeedSporePlantBar.inl"
     // A fixed command card keeps the same slots when switching selection.
     auto Slot=[&](int Col,int Row){return FVector2D(Cmd+Col*88,Y-11+Row*57);};
-    if(!Mobile && !ChoiceDock)
+    if(!Mobile && !DraftSeed)
     {
     Art(TEXT("Dock"),Cmd-14,Y-22,379,136);
     Hit(-1,Cmd-14,Y-22,379,136);
@@ -623,7 +624,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     {
         const auto P=Slot(Col,Row);
         const float X=P.X,T=P.Y;
-        const bool Hot=!Mobile && !ChoiceDock && Hit(Key,X,T,84,54);
+        const bool Hot=!Mobile && !DraftSeed && Hit(Key,X,T,84,54);
         const TCHAR* Pic=TEXT("Seed");
         FString Shortcut;
         switch(Key)
@@ -646,7 +647,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             case 62:Pic=TEXT("Bug");break;
             default:Pic=TEXT("Arrow");break;
         }
-        if(Mobile || (ChoiceDock && Key>=6 && Key<=8))
+        if(Mobile || DraftSeed)
         {
             if(Key==63) Pic=TEXT("Arrow");
             Bright|=(Key==62 && PC->bTargeting) || (Key==63 && PC->bRelocating) || (Key==4 && PC->IsRemoving());
@@ -713,7 +714,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     }
     else
     {
-        if(!Mobile && !ChoiceDock) Action(5,TEXT("Keeper"),0,1);
+        if(!Mobile && !DraftSeed) Action(5,TEXT("Keeper"),0,1);
         else if(Planting && M->GetRollsLeft()) Action(1,TEXT("Plant"),0,1,true);
         if(M->CanSwap(Selected)) Action(30,TEXT("Swap 200g"),2,0);
         const bool Fresh=M->Draft.Contains(Selected);
@@ -750,6 +751,20 @@ void ASeedSporeDefenseHUD::DrawHUD()
         auto* Book=M->GetReferenceData();
         TArray<int32> Choices=M->MatchingRecipes(Selected);
         const int Available=Choices.Num();
+        if(Fresh)
+        {
+            PC->ViewedRecipe=INDEX_NONE;
+            if(!M->GetRollsLeft() && Available)
+            {
+                PC->RecipePage%=Available;
+                PC->ViewedRecipe=Choices[PC->RecipePage];
+                PhoneActions.Add({9,TEXT("Special combine"),Book->GetRecipeRecord(PC->ViewedRecipe)->GetStringField(TEXT("id")),true});
+                if(Available>1) PhoneActions.Add({72,TEXT("Next"),TEXT("Arrow"),false});
+            }
+        }
+        else
+        {
+        if(Selected->IsHybrid() || Selected->IsSpore())
         for(int I=0;I<Book->GetRecipeCount();++I)
         {
             const auto* Row=Book->GetRecipeRecord(I);
@@ -759,12 +774,13 @@ void ASeedSporeDefenseHUD::DrawHUD()
             if(Needs.Contains(Selected->GetTowerId()) || Any.Contains(Selected->GetTowerId())) Choices.AddUnique(I);
         }
 #include "SeedSporeRecipeList.inl"
-        else if(!Mobile && !Planting)
+        else if(!Mobile && !Planting && (Selected->IsHybrid() || Selected->IsSpore()))
         {
             Art(TEXT("Summary"),Slots-7,Y+7,328,97);
             Hit(-1,Slots-7,Y+7,328,97);
             Txt(Selected->TraitText(),Slots+8,Y+20,290,Mint,1.f,true);
             Txt(TEXT("No further recipes"),Slots+8,Y+57,290,Dim,.97f,true);
+        }
         }
     }
     if(!Planting && !M->IsGameOver() && !Selected && !Stone && !Enemy)
@@ -861,7 +877,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Txt(Hint,Left+394,85,492,Cream,1.06f,true);
         }
     }
-    if(!Mobile && !Gardener->IsHidden() && !Hint.IsEmpty())
+    if(!Mobile && !DraftSeed && !Gardener->IsHidden() && !Hint.IsEmpty())
     {
         Font.Size=Pixel(11*S);
         const float A=Measure->Measure(Hint,Font).X/S;

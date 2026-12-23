@@ -76,7 +76,7 @@
                 {
                     FVector2D Pixel;
                     FVector Hit;
-                    const FVector Site=Center+FVector(X*128.,0,0);
+                    const FVector Site=Center+FVector(X*SeedSporeBoard::Cell,0,0);
                     ++EdgeTests;
                     if(!ProjectWorldLocationToScreen(Site+FVector(Offset,0,0),Pixel,true) ||
                        !ScreenGround(Pixel,Hit) || SeedSporeBoard::Snap(Hit)!=Site) ++Misses;

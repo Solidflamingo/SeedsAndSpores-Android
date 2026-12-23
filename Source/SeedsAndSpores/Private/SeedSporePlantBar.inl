@@ -56,7 +56,7 @@
                 {
                     const float Badge=Fresh?32+Pulse*10:29;
                     Art(TEXT("Sprig"),CX-D*.6f,CY-D*.1f,Badge,Badge);
-                    if((Fresh || Chosen) && !PC->InventoryOpen && !Linked.Contains(Plant))
+                    if(Fresh && !Selected && !Teaching && !PC->InventoryOpen && !Linked.Contains(Plant))
                     {
                         Frame(CX-270,CY-26,215,52,Ink,Mint);
                         Portrait(*Finish,CX-264,CY-22,44);

@@ -1,9 +1,9 @@
     if(!GuideOpen && !M->IsGameOver())
     {
-        const float IX=Left+7, IY=Y-66;
+        const float IX=GardenX, IY=GardenY;
         if(Mobile)
         {
-            const float BX=Left+9,BY=Y-91;
+            const float BX=GardenX,BY=GardenY;
             const bool Hot=Hit(64,BX,BY,125,57);
             Frame(BX,BY,125,57,Hot?C(TEXT("946737")):PC->InventoryOpen?C(TEXT("276344")):Ink,Gold);
             Art(TEXT("Sprig"),BX+10,BY+14,28,28);
@@ -23,7 +23,7 @@
                 return A->GetBotanicalDisplayName()<B->GetBotanicalDisplayName();
             });
             {
-                const float X=IX,T=Y-365;
+                const float X=IX,T=GardenY-272;
                 const int Sheets=FMath::Max(1,FMath::Max((Stock.Num()+8)/9,(Goals.Num()+2)/3));
                 int& P=PC->InventoryPage;
                 P%=Sheets;
