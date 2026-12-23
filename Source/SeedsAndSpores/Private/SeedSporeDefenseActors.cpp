@@ -426,8 +426,8 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     MeshComponent->SetCastShadow(!bSpore);
     Tier=FMath::Max(0,SeedSporeGrades::Keys.IndexOfByKey(Grade));
     // The root remains in the build cell. Only the canopy overhangs.
-    static constexpr float Widths[]={84,115,145,161,182,212};
-    static constexpr float Heights[]={93,137,182,216,265,325};
+    static constexpr float Widths[]={60,93,130,166,205,247};
+    static constexpr float Heights[]={67,110,162,223,295,370};
     VisualWidth=Widths[Tier]*SeedSporeBoard::TileScale;
     VisualHeight=Heights[Tier]*SeedSporeBoard::TileScale;
     static const TMap<FString,int32> Stages={
@@ -672,10 +672,16 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
     if (BurnPerSecond > 0.f && PulseTimer <= 0.f)
     {
         PulseTimer = .25f;
+        bool NewPulse=BurningNow<=0 || AttackAge>=.52f;
         for (TActorIterator<ASeedSporeCreep> It(GetWorld()); It; ++It)
         {
             if (It->IsAlive() && FVector::DistSquared2D(Here, It->GetActorLocation()) <= FMath::Square(BurnRange))
             {
+                if(NewPulse && !bAttackEnabled)
+                {
+                    BeginBotanicalAttack(It->GetActorLocation()+FVector(0,0,25));
+                    NewPulse=false;
+                }
                 It->HeatFlash=.34f;
                 BurningNow=.34f;
                 SpellDamage(*It,BurnPerSecond*PulseTimer);

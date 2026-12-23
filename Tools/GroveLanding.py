@@ -55,9 +55,9 @@ def ease(a,b,t):
  u=max(0,min(1,(t-a)/(b-a)))
  return u*u*(3-2*u)
 def anim(f):
- t=(f-1)/32
+ t=(f-1)/60
  d=t-1.58
- pose(SimpleNamespace(frame_current=1+min(t,.9756)*32.8))
+ pose(SimpleNamespace(frame_current=1+min(t,.9756)*61.5))
  focus=ease(.15,1.6,t)
  hit=max(0,d)
  jump=sin(pi*min(1,hit/.50))
@@ -177,10 +177,10 @@ for part in extras:
  for poly in part.data.polygons:poly.use_smooth=True
 s.display.render_aa='8'
 s.render.resolution_x=1024;s.render.resolution_y=576
-s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=94
+s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=89
 s.render.filepath=str(out/'land_')
-s.frame_start=1;s.frame_end=176;s.frame_step=1
-for f in range(1,177):
+s.frame_start=1;s.frame_end=330;s.render.fps=60;s.render.fps_base=1;s.frame_step=1
+for f in range(1,331):
  anim(f)
  key_bends(f)
  for ob in [cam,coat,spade,shadow]+extras+limbs+dirt+[o for pair in marks for o in pair]+[o[0] for o in roots+shadows+motes]:

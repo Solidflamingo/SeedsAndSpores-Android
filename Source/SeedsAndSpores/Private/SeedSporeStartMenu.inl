@@ -15,7 +15,7 @@
         if(Entering)
         {
             if(!BeforeLanding){BeforeLanding=MenuFrame;MenuFrame=nullptr;}
-            StreamMenu(256+(PC->ReducedMotion?139:FMath::Min(175,int32(TimeIn*32))));
+            StreamMenu(960+(PC->ReducedMotion?261:FMath::Min(329,int32(TimeIn*60))));
             if(!KeeperLanded && TimeIn>=1.58f){KeeperLanded=true;Audio->GardenSound(TEXT("SoilThump"));}
             if(!SpadeOut && TimeIn>=3.34f){SpadeOut=true;Audio->GardenSound(TEXT("SpadeTwang"));}
         }
@@ -61,7 +61,7 @@
         Hit(-1,-100,-100,W+200,H+200);
         if(!PC->FromRun)
         {
-            if(!Entering)StreamMenu(int32(Beat*8)%256);
+            if(!Entering)StreamMenu(int32(Beat*30)%960);
             auto* Backdrop=Entering?BeforeLanding.Get():MenuFrame.Get();
             Rect(-150,-150,W+300,H+300,Ink);
             const float GardenFade=PC->ReducedMotion?1.f:FMath::SmoothStep(0.f,2.25f,TrackAge);

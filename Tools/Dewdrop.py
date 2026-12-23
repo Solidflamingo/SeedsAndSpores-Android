@@ -19,13 +19,13 @@ sh.show_shadows=True;sh.shadow_intensity=.42;sh.show_specular_highlight=True
 s.display.render_aa='5';s.display.light_direction=(.37,-.48,.78)
 s.view_settings.view_transform='Standard'
 s.render.resolution_x=1280;s.render.resolution_y=720;s.render.resolution_percentage=100
-s.render.fps=33;s.render.fps_base=33/32.8;s.frame_start=1;s.frame_end=512
+s.render.fps=62;s.render.fps_base=62/61.5;s.frame_start=1;s.frame_end=960
 s.render.image_settings.file_format='PNG';s.render.image_settings.compression=12
 s.render.filepath=str(out/'kick_')
 if 'gameframes' in sys.argv:
- s.frame_step=2
+ s.frame_step=1;s.frame_end=960;s.render.fps=62;s.render.fps_base=62/61.5
  s.render.resolution_x=1024;s.render.resolution_y=576
- s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=94
+ s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=83
  s.render.filepath=str(out/'grove_')
 mats={}
 def mat(c):
@@ -104,13 +104,13 @@ for i in (4,5,6):
 def key_bends(f):
  for key in bends.values():key.keyframe_insert(data_path='value',frame=f)
 def pose(scene):
- b=(scene.frame_current-1)/16
+ b=(scene.frame_current-1)/30
  t=b*tau/32
  cam.location=(10+.32*sin(t),.64*sin(t*2),5+.19*cos(t));aim()
- cam.data.ortho_scale=9-.07*cos(tau*b)-.15*sin(t)
+ cam.data.ortho_scale=9-.085*sin(t)
  for i,(o,p,sc) in enumerate(roots):
   # Ballistic hops with an eight percent contact hold; every footfall is on a kick.
-  u=b%1;v=min(1,max(0,(u-.08)/.92));jump=4*v*(1-v)
+  u=b%1;v=min(1,max(0,(u-.08)/.92));jump=sin(pi*v)**1.6
   accent=1 if (int(b)+i)%4==0 else .38
   rise=.38*accent*jump
   lean=.09*sin(pi*b+i*pi)*(.35+jump)
@@ -123,11 +123,12 @@ def pose(scene):
    if 14<=phase<15:
     rise=.54*jump
     turn+=tau*v*v*(3-2*v)
+   turn+=tau*(int(b//16)+(1 if phase>=15 else 0))
    lean+=.105*sin(pi*b)
   elif i==1: # Edelweiss answers with two quick skips.
    if int(b)%4==1:
     q=(2*u)%1
-    rise=.205*4*q*(1-q)
+    rise=.205*sin(pi*q)**1.6
     squash=.085*cos(tau*q)
    drift=-.115*sin(pi*b)*jump
    turn+=.25*sin(pi*b/2)
@@ -167,7 +168,7 @@ s.frame_set(1)
 if 'preview' in sys.argv:
  s.render.filepath=str(out/'poster.png');bpy.ops.render.render(write_still=True)
 else:
- for f in range(1,514):
+ for f in range(1,s.frame_end+2):
   from types import SimpleNamespace
   pose(SimpleNamespace(frame_current=f))
   key_bends(f)

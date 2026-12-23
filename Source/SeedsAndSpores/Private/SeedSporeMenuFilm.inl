@@ -13,7 +13,7 @@ void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
         TArray<uint8> Landing;
         if(FFileHelper::LoadFileToArray(Landing,*(Folder/TEXT("Landing.frames"))))MenuBytes.Append(Landing);
         int32 At=0;
-        while(At<=MenuBytes.Num()-4 && FrameOffsets.Num()<432)
+        while(At<=MenuBytes.Num()-4 && FrameOffsets.Num()<1290)
         {
             int32 Bytes=0;
             FMemory::Memcpy(&Bytes,MenuBytes.GetData()+At,4);

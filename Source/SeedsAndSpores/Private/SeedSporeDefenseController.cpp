@@ -1,4 +1,7 @@
 #include "SeedSporeDefenseController.h"
+#if PLATFORM_ANDROID
+#include "Android/AndroidPlatformFramePacer.h"
+#endif
 #include "SeedSporeDataSubsystem.h"
 #include "Dom/JsonObject.h"
 #if PLATFORM_ANDROID
@@ -48,6 +51,10 @@ ASeedSporeDefenseController::ASeedSporeDefenseController()
 void ASeedSporeDefenseController::BeginPlay()
 {
     Super::BeginPlay();
+#if PLATFORM_ANDROID
+    if(FPlatformRHIFramePacer::GetFramePace()<60 && FPlatformRHIFramePacer::SupportsFramePace(60))
+        FPlatformRHIFramePacer::SetFramePace(60);
+#endif
     if (!IsLocalController())
     {
         return;
@@ -1037,7 +1044,7 @@ void ASeedSporeDefenseController::PickDefense(FVector2D Mouse)
         const FVector2D Axis=Upper-Lower;
         const double T=FMath::Clamp(FVector2D::DotProduct(Mouse-Lower,Axis)/FMath::Max(.001,Axis.SizeSquared()),0.,1.);
         const double PerCm=FVector2D::Distance(Lower,Across)/64.;
-        const double Radius=FMath::Lerp(57.,double(It->CrownWidth())*.51,T);
+        const double Radius=FMath::Lerp(57.,FMath::Max(57.,double(It->CrownWidth())*.51),T);
         const double Dist=FVector2D::Distance(Mouse,Lower+Axis*T)/FMath::Max(.001,PerCm*Radius);
         const double Score=Dist*58+FMath::Abs(T-.64)*14;
         if(Dist<=1.06 && Score<Best){SelectedWorldTower=*It;Best=Score;}
