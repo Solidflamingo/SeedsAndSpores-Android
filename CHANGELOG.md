@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+* Shortened the opening to two views over 6.6 seconds. Large arrows mark the entrance, first sunflower and Heart Tree. The introduction explains tower defense, the enemy route and losing at zero lives.
+* Added larger first round prompts for planting, inspecting, keeping and combining. The final prompt points to Start wave.
+* Keep shows the current seed and rarity. Matching combinations show the required count and resulting rarity. Special combinations show the resulting plant.
+* Select a Garden recipe or result portrait to preview its tower, targets, effect, damage, interval, range and missing ingredients. Switch recipes directly or press Back to return to your plants.
+* Kept ready recipes visible in Garden and separated Field Guide tabs from the tower detail panel.
+
 ## 1.10.4
 
 Android version code 16

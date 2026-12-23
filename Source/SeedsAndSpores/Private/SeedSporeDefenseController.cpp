@@ -119,32 +119,18 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         const auto& Route=Mode->GetActiveRoute();
         if(TourTime==0)TourReturn=KeeperPawn->GetFocus();
         TourTime+=FMath::Min(DeltaSeconds,.075f);
-        constexpr float Lead=1.35f,Leg=.95f;
-        const float Arrival=Lead+(Route.Num()-1)*Leg;
-        const float ReturnAt=Arrival+1.85f;
-        const FVector HeartView=Mode->HeartBase-FVector(0,155,0);
-        auto Stop=[&](int I){return I==Route.Num()-1?HeartView:SeedSporeBoard::Snap(Route[I]);};
-        auto Ease=[&](float T){return ReducedMotion?(T>.5f?1.f:0.f):FMath::SmoothStep(0.f,1.f,T);};
-        if(TourTime<Arrival)
-        {
-            const float Progress=FMath::Max(0.f,(TourTime-Lead)/Leg);
-            const int I=FMath::Min(Route.Num()-2,int(Progress));
-            KeeperPawn->LookAtPoint(FMath::Lerp(Stop(I),Stop(I+1),Ease((Progress-I)/.84f)));
-            TourCaption=TourTime<Lead+.65f?TEXT("Bugs enter here to infect your Heart Tree."):
-                TEXT("They visit each sunflower in order, even if you make them take a detour.");
-        }
+        // Two establishing shots, with a cut under the HUD fade.
+        if(TourTime<3.25f)
+            KeeperPawn->LookAtPoint((Route[0]+Route[1])*.5);
+        else if(TourTime<6.6f)
+            KeeperPawn->LookAtPoint(Mode->HeartBase-FVector(0,155,0));
         else
         {
-            const float Back=(TourTime-ReturnAt)/1.45f;
-            KeeperPawn->LookAtPoint(FMath::Lerp(HeartView,TourReturn,Ease(Back)));
-            TourCaption=Back<0?TEXT("Protect the Heart Tree. Each leak costs lives."):TEXT("");
-            if(Back>=1)
-            {
-                TourTime=-1;
-                EnableInput(this);
-                PlantPromptAt=FPlatformTime::Seconds();
-                if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("GroveStart"));
-            }
+            KeeperPawn->LookAtPoint(TourReturn);
+            TourTime=-1;
+            EnableInput(this);
+            PlantPromptAt=FPlatformTime::Seconds();
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("GroveStart"));
         }
         return;
     }
@@ -1088,10 +1074,16 @@ if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
     {
         if(CaptureTime<.48f)return;
         if(CaptureStage==0){ClickCommand(31,{});CaptureStage=1;CaptureTime=0;return;}
-        if(CaptureStage==12){FPlatformMisc::RequestExit(false);return;}
-        ClickCommand(159+CaptureStage,{});
+        if(CaptureStage==16){FPlatformMisc::RequestExit(false);return;}
+        static int OpenedPage=0;
+        if(OpenedPage!=CaptureStage)
+        {
+            ClickCommand(CaptureStage>=12?33+CaptureStage-12:159+CaptureStage,{});
+            OpenedPage=CaptureStage;
+            CaptureTime=0;
+            return;
+        }
         Shot(*FString::Printf(TEXT("Book%d"),CaptureStage));
-        CaptureTime=-.3f;
         return;
     }
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenRun")))

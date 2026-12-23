@@ -45,7 +45,7 @@
             if(!Goals.Num())Txt(TEXT("Partial recipes will appear here"),X+467,T+230,611,Dim,1.12f,true);
             const int Cols=Stock.Num()<=20?5:Stock.Num()<=36?6:Stock.Num()<=49?7:Stock.Num()<=64?8:10;
             const float Step=FMath::Min(80.f,385.f/FMath::Max(1,FMath::DivideAndRoundUp(Stock.Num(),Cols)));
-            for(int N=0;N<Stock.Num();++N)
+            if(!Goals.IsValidIndex(PC->GoalPage-80)) for(int N=0;N<Stock.Num();++N)
             {
                 const float U=X+23+400.f/Cols*(N%Cols),V=T+74+Step*(N/Cols);
                 auto* Unit=Stock[N].Get();
@@ -81,23 +81,38 @@
                 const float ResultX=U+(AcrossFX==1?399:CardW-D-9);
                 Art(TEXT("Arrow"),ResultX-34,V+(RowH-31)*.5f,26,26);
                 SeedTile(Goal.Product,ResultX,TileY,D,false,Active);
+                MenuRound(ResultX+D-15,TileY-2,20,20,10,Gold);
+                Txt(TEXT("i"),ResultX+D-15,TileY-2,20,Ink,.94f,true);
                 if(AcrossFX==1)
                 {
                     Txt(M->GetTowerDisplayName(Goal.Product),U+488,V+RowH*.5f-27,142,Cream,1.05f,true);
-                    Txt(FString::Printf(TEXT("Need %d more"),Goal.Missing.Num()),U+488,V+RowH*.5f+3,142,Gold,.94f,true);
+                    Txt(Goal.Missing.IsEmpty()?FString(TEXT("Ready")):FString::Printf(TEXT("Need %d more"),Goal.Missing.Num()),U+488,V+RowH*.5f+3,142,Gold,.94f,true);
                 }
             }
             MenuRound(X+19,T+471,1084,79,17,Ink);
             if(Goals.IsValidIndex(PC->GoalPage-80))
             {
                 const auto& Goal=Goals[PC->GoalPage-80];
-                SeedTile(Goal.Product,X+34,T+478,64);
-                Txt(M->GetTowerDisplayName(Goal.Product),X+111,T+481,324,Gold,1.2f);
+
                 ASeedSporeDefenseGameMode::FWeapon PreviewWeapon{};
                 ASeedSporeTower::FStats ResultStats{};
                 M->ReadWeapon(Goal.Product,PreviewWeapon);
-                Txt(Describe(Goal.Product,PreviewWeapon,ResultStats),X+111,T+514,324,Mint,1.f);
-                Txt(TEXT("Missing"),X+467,T+496,96,Dim,1.f);
+                ResultStats.Low=PreviewWeapon.Base+(PreviewWeapon.Sides>0?PreviewWeapon.Dice:0);
+                ResultStats.High=PreviewWeapon.Base+PreviewWeapon.Dice*PreviewWeapon.Sides;
+                ResultStats.Interval=PreviewWeapon.Enabled?PreviewWeapon.Interval:0;
+                const FString AbilityFX=Describe(Goal.Product,PreviewWeapon,ResultStats);
+                const bool AirFX=PreviewWeapon.Targets.Contains(TEXT("air")),GroundFX=PreviewWeapon.Targets.Contains(TEXT("ground"));
+                Button(PC->GoalPage,TEXT("Back"),X+316,T+16,103);
+                Art(TEXT("Glint"),X+99,T+67,236,208,Mint.CopyWithNewOpacity(.32f));
+                Portrait(Goal.Product,X+126,T+69,183);
+                Txt(M->GetTowerDisplayName(Goal.Product),X+27,T+259,386,Gold,1.5f,true);
+                Txt(!PreviewWeapon.Enabled?TEXT("Passive"):AirFX==GroundFX?TEXT("Air + ground"):AirFX?TEXT("Air only"):TEXT("Ground only"),X+28,T+301,384,Sky,1.09f,true);
+                StatsLine(X+43,T+348,351,ResultStats,PreviewWeapon.Range);
+                Txt(AbilityFX,X+26,T+412,386,Mint,1.18f,true);
+                Txt(TEXT("Recipe preview"),X+45,T+485,348,Gold,1.2f);
+                Txt(TEXT("Select another recipe or go back."),X+45,T+517,396,Cream,1.f);
+                if(Goal.Missing.IsEmpty())Txt(TEXT("Ready to combine. Select an ingredient on the map."),X+464,T+497,616,Mint,1.06f,true);
+                else Txt(TEXT("Missing"),X+467,T+496,96,Dim,1.f);
                 for(int J=0;J<Goal.Missing.Num();++J)
                 {
                     const float L=X+565+174*J;
@@ -108,7 +123,7 @@
             else if(M->WaitingForGarden)
             {
                 Art(TEXT("Sprig"),X+45,T+490,40,40);
-                Txt(TEXT("Select a recipe to see the seeds you need."),X+103,T+481,938,Gold,1.16f);
+                Txt(TEXT("Tap a tower to preview its abilities and recipe."),X+103,T+481,938,Gold,1.16f);
                 Txt(TEXT("Close Garden to visit the Shop."),X+103,T+517,938,Cream,1.02f);
             }
             else if(Selected && !M->Draft.Contains(Selected))

@@ -58,7 +58,6 @@ private:
     bool FromRun=false, ReducedMotion=false;
     int32 MultiChoice=0;
     float TourTime=-1.f;
-    FString TourCaption;
     FVector TourReturn=FVector::ZeroVector;
     double PlantPromptAt=-10, LeakAt=-10, ClickAt=-10;
     FVector2D MenuPoint=FVector2D::ZeroVector;

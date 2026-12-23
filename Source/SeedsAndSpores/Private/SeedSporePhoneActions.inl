@@ -16,13 +16,26 @@
             MenuRound(X,T,Width,82,22,Hot?Cream:Keep||Special?Gold:Mint);
             MenuRound(X+3,T+3,Width-6,76,19,Hot?Tone*1.22f:Tone);
             const float D=FMath::Min(51.f,Width*.26f);
-            if(Special) Portrait(A.Picture,X+10,T+41-D*.5f,D);
-            else Art(Keep?TEXT("Sprig"):Merge?TEXT("Petal"):*A.Picture,X+10,T+41-D*.5f,D,D);
+            if(Keep) Portrait(Selected->GetTowerId(),X+10,T+41-D*.5f,D);
+            else if(Special || Merge) Portrait(A.Picture,X+10,T+41-D*.5f,D);
+            else Art(*A.Picture,X+10,T+41-D*.5f,D,D);
             const float LabelX=X+D+15,SpanFX=Width-D-25;
             if(Merge || Special)
             {
-                Txt(Special?TEXT("Special combine"):TEXT("Combine"),LabelX,T+15,SpanFX,Cream,1.25f,true);
-                Txt(Special?M->GetTowerDisplayName(A.Picture):A.Name.Mid(8),LabelX,T+45,SpanFX,Gold,1.1f,true);
+                FString Result=M->GetTowerDisplayName(A.Picture);
+                if(Merge)
+                {
+                    const auto* EntryFX=M->GetReferenceData()->FindTowerRecord(A.Picture);
+                    const int GradeFX=EntryFX?SeedSporeGrades::Keys.IndexOfByKey(EntryFX->GetStringField(TEXT("grade"))):INDEX_NONE;
+                    if(GradeFX>=0)Result=SeedSporeGrades::Labels[GradeFX];
+                }
+                Txt(Special?FString(TEXT("Special combine")):A.Name,LabelX,T+15,SpanFX,Cream,1.15f,true);
+                Txt(Result,LabelX,T+45,SpanFX,Gold,1.1f,true);
+            }
+            else if(Keep)
+            {
+                Txt(TEXT("Keep"),LabelX,T+11,SpanFX,Ink,1.38f,true);
+                Txt(SeedSporeGrades::Labels[FMath::Clamp(Selected->GrowthTier(),0,5)],LabelX,T+46,SpanFX,Ink,1.f,true);
             }
             else Txt(A.Name,LabelX,T+25,SpanFX,Keep?Ink:Cream,Keep?1.55f:1.22f,true);
         }

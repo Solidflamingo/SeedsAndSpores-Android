@@ -9,23 +9,30 @@
         const bool PlantTip=!FinalTip && !ChoosingTip && PC->IsBuilding();
         if(!ReadyForWave && (FinalTip || ChoosingTip || PlantTip) && !PC->InventoryOpen)
         {
-            const float SpanFX=FinalTip?493:ChoosingTip?432:505;
-            const float X=FinalTip?GardenX+163:ChoosingTip?W-231-SpanFX:(W-SpanFX)*.5f;
-            const float TopFX=FinalTip?TargetY-8:ChoosingTip?72+.5f*FMath::Min(90.f,(Y-81)/5.f)-36:72;
-            if(ChoosingTip || FinalTip)
+            const bool Decide=ChoosingTip && !InspectTip;
+            const bool Matches=Decide && PhoneActions.ContainsByPredicate([](const FPhoneAction& A){return A.Id>=7 && A.Id<=9;});
+            const float SpanFX=FinalTip?548:Decide?434:ChoosingTip?510:664;
+            const float X=FinalTip?GardenX+210:InspectTip?W-282-SpanFX:Decide?MapX+Side+45:(W-SpanFX)*.5f;
+            const float TopFX=FinalTip?TargetY-25:Decide?Y-207:75;
+            if(FinalTip)GuideArrow({X-74,TopFX+54},{-1,0});
+            if(InspectTip)GuideArrow({X+SpanFX+74,TopFX+43},{1,0});
+            if(Decide)
             {
-                const float Dir=ChoosingTip?1.f:-1.f;
-                const float AX=(ChoosingTip?X+SpanFX:X)+Dir*(31+(PC->ReducedMotion?0:4*FMath::Sin(Now*5)));
-                const FVector2D TipPoint(AX,TopFX+36);
-                for(float Offset:{-10.f,10.f,0.f})
-                    Line(TipPoint,TipPoint+FVector2D(-Dir*(Offset==0?33:12),Offset),Gold,5);
-            };
-            MenuRound(X,TopFX,SpanFX,73,20,Gold);
-            MenuRound(X+2,TopFX+2,SpanFX-4,69,18,Ink);
-            Art(FinalTip?TEXT("Sprig"):ChoosingTip?TEXT("Petal"):TEXT("Spade"),X+13,TopFX+16,39,39);
-            const float TextWidth=SpanFX-76;
-            Txt(VisitShop?FString(TEXT("Open Shop")):FinalTip?FString(TEXT("Open Garden")):InspectTip?FString(Mobile?TEXT("Tap a seed on the right"):TEXT("Click a seed on the right")):ChoosingTip?FString(TEXT("Choose your seed")):FString::Printf(TEXT("Plant five seeds     %d of 5"),M->Draft.Num()),X+63,TopFX+10,TextWidth,Gold,1.2f);
-            Txt(VisitShop?TEXT("See how to roll stronger seeds."):FinalTip?TEXT("Find recipes and see which seeds you need."):InspectTip?TEXT("Check its stats before you choose."):ChoosingTip?TEXT("Keep this seed or combine matches below."):TEXT("Plant a wall with a gap. Unused seeds turn to rocks."),X+63,TopFX+39,TextWidth,Cream,1.f);
+                for(const auto& Pair:Buttons)
+                    if(Pair.Value>=6 && Pair.Value<=9)
+                    {
+                        const auto Btn=(Pair.Key.GetCenter()-SafeOrigin)/S;
+                        GuideArrow({Btn.X,Y-5},{0,1});
+                    }
+            }
+            MenuRound(X,TopFX,SpanFX,108,22,Gold);
+            MenuRound(X+3,TopFX+3,SpanFX-6,102,19,Ink);
+            const FString TitleFX=VisitShop?FString(TEXT("Open Shop")):FinalTip?TEXT("Open Garden"):InspectTip?(Mobile?TEXT("Tap a seed on the right"):TEXT("Click a seed on the right")):
+                Decide?(Matches?TEXT("Keep or combine?"):TEXT("Keep this seed?")):FString::Printf(TEXT("Plant five seeds     %d of 5"),M->Draft.Num());
+            Txt(TitleFX,X+15,TopFX+12,SpanFX-30,Gold,1.72f,true);
+            const FString BodyFX=VisitShop?TEXT("Compare seed odds before buying."):FinalTip?TEXT("Tap a recipe to preview its tower."):InspectTip?TEXT("Compare stats before choosing."):
+                Decide?(Matches?TEXT("Combine to upgrade on this tile."):TEXT("Keep it here. The other four turn to rocks.")):TEXT("Leave a gap. The other four become rocks.");
+            Txt(BodyFX,X+15,TopFX+63,SpanFX-30,Cream,1.27f,true);
             if(!FinalTip)M->ViewedTips|=ChoosingTip?4:2;
             if(FinalTip)
             {
@@ -36,11 +43,11 @@
         }
         if(ReadyForWave && !PC->InventoryOpen)
         {
-            MenuRound(W-434,72,405,55,16,Ink);
-            Art(TEXT("Book"),W-421,83,31,31);
-            Txt(TEXT("Field Guide has tips and maze examples"),W-380,88,340,Cream,1.f,true);
-            Line({W-88,78},{W-88,59},Gold,4);
-            for(int Dir:{-1,1})Line({W-88,59},{W-88+Dir*8,68},Gold,4);
+            GuideArrow({W*.5f,139},{0,-1});
+            MenuRound(W*.5f-314,213,628,105,24,Ink);
+            Txt(TEXT("Begin the game and defend your grove!"),W*.5f-297,228,594,Gold,1.6f,true);
+            Txt(TEXT("Open the Field Guide for maze examples."),W*.5f-296,273,592,Cream,1.21f,true);
+            GuideArrow({W-79,64},{0,-1});
         }
     }
     if(M->CanBeginDefense() && !PC->InventoryOpen && !PC->ShopOpen && !GuideOpen)

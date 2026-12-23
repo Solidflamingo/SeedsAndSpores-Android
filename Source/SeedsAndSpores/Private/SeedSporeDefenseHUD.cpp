@@ -163,25 +163,62 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(auto* Tex=Icons[Name].Get()) DrawTexture(Tex,Pixel(X*S),Pixel(T*S),Pixel((X+A)*S)-Pixel(X*S),Pixel((T+B)*S)-Pixel(T*S),0,0,1,1,Tint,BLEND_Translucent);
     };
 #include "SeedSporeStartMenu.inl"
+    auto GuideArrow=[&](FVector2D TipPoint,FVector2D Direction)
+    {
+        const auto D=Direction.GetSafeNormal();
+        const FVector2D Across(-D.Y,D.X);
+        const auto End=TipPoint-D*(PC->ReducedMotion?0.:5.+5.*FMath::Sin(Now*5));
+        for(int Pass=0;Pass<2;++Pass)
+        {
+            const auto Tint=Pass?Gold:Ink;
+            const float Stroke=Pass?10:17;
+            Line(End-D*61,End,Tint,Stroke);
+            for(int Sign:{-1,1})Line(End-D*24+Across*(Sign*23),End,Tint,Stroke);
+        }
+    };
     if(PC->TourTime>=0)
     {
+        const bool TreeFX=PC->TourTime>=3.25f;
+        const auto& Stops=M->GetActiveRoute();
+        auto PinFX=[&](FVector Point,const TCHAR* Label)
+        {
+            FVector2D At;
+            if(!PC->ProjectWorldLocationToScreen(Point,At,true))return;
+            At=(At-SafeOrigin)/S;
+            const float L=FMath::Clamp(float(At.X)-144,8.f,W-296);
+            const float V=FMath::Max(12.f,float(At.Y)-(TreeFX?290:180));
+            MenuRound(L,V,288,61,22,Ink);
+            Txt(Label,L+7,V+13,274,Gold,1.58f,true);
+            GuideArrow({At.X,V+140},{0,1});
+        };
+        if(TreeFX)PinFX(M->HeartBase,TEXT("Heart Tree"));
+        else
+        {
+            PinFX(SeedSporeBoard::Snap(Stops[0]),TEXT("Bugs enter here"));
+            PinFX(SeedSporeBoard::Snap(Stops[1]),TEXT("First sunflower"));
+        }
+        const float L=W*.5f-530,V=H-179;
+        MenuRound(L,V,1060,151,28,Gold);
+        MenuRound(L+3,V+3,1054,145,25,Ink);
+        Art(TreeFX?TEXT("Heart"):TEXT("Bug"),L+32,V+38,74,74);
+        Txt(TreeFX?TEXT("Zero lives means game over"):TEXT("Tower defense    Protect your grove"),L+120,V+19,905,Gold,2.15f,true);
+        Txt(TreeFX?TEXT("Each bug that reaches your tree costs lives. You start with 25."):TEXT("Bugs visit each sunflower in order, then attack your tree."),L+118,V+86,912,Cream,1.58f,true);
+        if(!PC->ReducedMotion)
+        {
+            const float FadeFX=1-FMath::SmoothStep(0.f,.19f,FMath::Abs(PC->TourTime-3.25f));
+            if(FadeFX>0) Rect(-120,-120,W+240,H+240,Ink.CopyWithNewOpacity(FadeFX));
+        }
 #if WITH_EDITOR
         if(FParse::Param(FCommandLine::Get(),TEXT("GardenLessonCheck")))
         {
-            static bool SeenTree=false;
-            if(!SeenTree && PC->TourCaption.StartsWith(TEXT("Protect")))
+            static int ShotFX=0;
+            if((!ShotFX && PC->TourTime>1) || (ShotFX==1 && PC->TourTime>4))
             {
-                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide/TourTree.png")),true,false);
-                SeenTree=true;
+                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/(ShotFX?TEXT("TourTree.png"):TEXT("TourGate.png"))),true,false);
+                ++ShotFX;
             }
         }
 #endif
-        if(!PC->TourCaption.IsEmpty())
-        {
-            const float WidthFX=PC->TourCaption.Len()>48?824:590;
-            MenuRound((W-WidthFX)*.5f,H-100,WidthFX,61,25,Ink.CopyWithNewOpacity(.9f));
-            Txt(PC->TourCaption,(W-WidthFX)*.5f+18,H-84,WidthFX-36,Cream,1.28f,true);
-        }
         return;
     }
     auto Portrait=[&](FString Id,float X,float T,float Size,bool Seed=false)
@@ -619,7 +656,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             FSeedGoal Goal{Entry->GetStringField(TEXT("id")),{},Parts};
             for(const auto& Part:Parts)
                 if(!Remaining.RemoveSingle(Part)) Goal.Missing.Add(Part);
-            if(!Goal.Missing.Num() || Goal.Missing.Num()==Parts.Num()) continue;
+            if(Goal.Missing.Num()==Parts.Num() || (!PC->InventoryOpen && Goal.Missing.IsEmpty())) continue;
             if(Goal.Missing.Num()==1) Finishers.Add(Goal.Missing[0],Goal.Product);
             Goals.Add(MoveTemp(Goal));
         }
@@ -751,6 +788,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             else if(Species.EndsWith(TEXT("ss"))) Species+=TEXT("es");
             else if(!Species.EndsWith(TEXT("s"))) Species+=TEXT("s");
             Action(Count==2?7:8,FString::Printf(TEXT("Combine %d %s"),Count,*Species),Count==2?1:2,0,true);
+            if(!PhoneActions.IsEmpty())PhoneActions.Last().Picture=Output;
         };
         MergeAction(2);MergeAction(4);
         if(!Fresh)
@@ -936,16 +974,16 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 Line({MidFX,TipFX-41},{MidFX,TipFX},HueFX,StrokeFX);
             }
         }
-        const float X=W*.5f-245,Baseline=92-(PC->ReducedMotion?0:20*(1-FMath::SmoothStep(0.f,.22f,Welcome)));
-        MenuRound(X,Baseline,490,80,22,Gold.CopyWithNewOpacity(Opacity));
-        MenuRound(X+2,Baseline+2,486,76,20,Ink.CopyWithNewOpacity(Opacity));
-        Txt(TEXT("Start planting!"),X,Baseline+10,490,Gold.CopyWithNewOpacity(Opacity),1.48f,true);
-        Txt(TEXT("Use rock walls to steer bugs away from the tree."),X+10,Baseline+46,470,Cream.CopyWithNewOpacity(Opacity),1.f,true);
+        const float X=W*.5f-356,Baseline=72-(PC->ReducedMotion?0:20*(1-FMath::SmoothStep(0.f,.22f,Welcome)));
+        MenuRound(X,Baseline,712,106,22,Gold.CopyWithNewOpacity(Opacity));
+        MenuRound(X+2,Baseline+2,708,102,20,Ink.CopyWithNewOpacity(Opacity));
+        Txt(TEXT("Start planting!"),X,Baseline+10,712,Gold.CopyWithNewOpacity(Opacity),1.93f,true);
+        Txt(TEXT("Grow towers to shoot bugs. Use rocks to slow them down."),X+12,Baseline+61,688,Cream.CopyWithNewOpacity(Opacity),1.32f,true);
         if(Welcome<3.65f)
         {
             const float AlphaFX=1-FMath::SmoothStep(3.f,3.65f,Welcome);
             const float TravelFX=PC->ReducedMotion?.5f:FMath::SmoothStep(.08f,.78f,FMath::Frac(Welcome/1.55f));
-            const float L=W*.5f-130,TopFX=Baseline+86;
+            const float L=W*.5f-130,TopFX=Baseline+111;
             MenuRound(L,TopFX,260,39,18,Ink.CopyWithNewOpacity(.88f*AlphaFX));
             Line({L+17,TopFX+19},{L+77,TopFX+19},Mint.CopyWithNewOpacity(.62f*AlphaFX),2);
             for(int K:{-1,1}) Line({L+69,TopFX+19+K*6},{L+77,TopFX+19},Gold.CopyWithNewOpacity(AlphaFX),2);
@@ -993,7 +1031,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(Section)Txt(FString::Printf(TEXT("%d varieties"),List.Num()),GX+612,GY+27,202,Dim,1.03f,true);
     Button(31,TEXT("Close"),GX+841,GY+22,118);
     const TCHAR* Tabs[]={TEXT("How to play"),TEXT("Seeds"),TEXT("Plants"),TEXT("Spores"),TEXT("Upgrades")};
-    for(int I=0;I<5;I++)Button(32+I,Tabs[I],GX+29+I*184,GY+76,173,I==Section);
+    for(int I=0;I<5;I++)Button(32+I,Tabs[I],GX+29+I*121,GY+76,116,I==Section);
 #include "SeedSporeLessons.inl"
     const int32 Pages=(List.Num()+11)/12;
     if(Section<2)
