@@ -274,9 +274,9 @@ FString ASeedSporeTower::TraitText() const
     if(PoisonRate>0) Parts.Add(FString::Printf(TEXT("Poison %g per sec"),PoisonRate));
     if(SlowSeconds>0 && TowerId!=TEXT("n001")) Parts.Add(FString::Printf(TEXT("Slows by %.0f%%"),(1-SlowFactor)*100));
     if(BurnPerSecond>0) Parts.Add(FString::Printf(TEXT("Burn %g per sec"),BurnPerSecond));
-    if(Splash>0 && !bSpore) Parts.Add(FString::Printf(TEXT("Hits nearby bugs within %g"),Splash));
+    if(Splash>0 && !bSpore) Parts.Add(FString::Printf(TEXT("Area damage in %g range"),Splash));
     for(auto Crit:Criticals)
-        if(Crit.Scale>1) Parts.Add(FString::Printf(TEXT("%g%% chance for %gx damage"),Crit.Chance,Crit.Scale));
+        if(Crit.Scale>1) Parts.Add(FString::Printf(TEXT("%g%% chance of %gx damage"),Crit.Chance,Crit.Scale));
     if(MaxTargets>1) Parts.Add(MaxTargets==MAX_int32?FString(TEXT("Hits all bugs in range")):FString::Printf(TEXT("Hits %d bugs"),MaxTargets));
     if(ArmorPenalty>0) Parts.Add(FString::Printf(TEXT("Removes %g armor"),ArmorPenalty));
     float DamageAura=0,SpeedAura=0,ArmorAura=0,SlowAura=0;
@@ -287,8 +287,8 @@ FString ASeedSporeTower::TraitText() const
         ArmorAura=FMath::Max(ArmorAura,A.Armor);
         SlowAura=FMath::Max(SlowAura,A.Slow);
     }
-    if(DamageAura) Parts.Add(FString::Printf(TEXT("Nearby plants +%.0f%% damage"),100*DamageAura));
-    if(SpeedAura) Parts.Add(FString::Printf(TEXT("Nearby plants +%.0f%% attack speed"),100*SpeedAura));
+    if(DamageAura) Parts.Add(FString::Printf(TEXT("Allies +%.0f%% damage"),100*DamageAura));
+    if(SpeedAura) Parts.Add(FString::Printf(TEXT("Allies +%.0f%% attack speed"),100*SpeedAura));
     if(ArmorAura) Parts.Add(FString::Printf(TEXT("Nearby bugs lose %g armor"),ArmorAura));
     if(SlowAura) Parts.Add(FString::Printf(TEXT("Slows nearby bugs by %.0f%%"),100*SlowAura));
     if(!Parts.Num()) return bSpore?TEXT("Walkable ground cover"):AttackType==TEXT("pierce")?TEXT("Piercing shots"):TEXT("Hits one bug");

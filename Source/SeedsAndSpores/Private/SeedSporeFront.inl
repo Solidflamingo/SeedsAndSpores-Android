@@ -1,5 +1,6 @@
 void ASeedSporeDefenseController::MenuBack()
 {
+    if(PendingRecipe!=INDEX_NONE){PendingRecipe=INDEX_NONE;return;}
     if(Front==EFront::Playing)
     {
         if(auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());Panel && Panel->GuideOpen){ClickCommand(31,{});return;}

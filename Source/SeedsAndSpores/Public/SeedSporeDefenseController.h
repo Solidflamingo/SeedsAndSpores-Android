@@ -155,6 +155,9 @@ private:
     TArray<TWeakObjectPtr<ASeedSporeTower>> InventorySlots;
     void ToggleInventory();
     int32 ViewedRecipe=INDEX_NONE;
+    int32 PendingRecipe=INDEX_NONE;
+    TWeakObjectPtr<ASeedSporeTower> PendingPlant;
+    void RequestCombine();
     bool OrderAttack();
     void PickDefense(FVector2D Mouse);
     FString Feedback;

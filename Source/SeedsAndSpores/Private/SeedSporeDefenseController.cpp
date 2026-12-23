@@ -407,7 +407,7 @@ void ASeedSporeDefenseController::SetupInputComponent()
     InputComponent->BindKey(EKeys::F, IE_Pressed, this, &ASeedSporeDefenseController::MergeFour);
     InputComponent->BindKey(EKeys::U, IE_Pressed, this, &ASeedSporeDefenseController::UpgradeSelectedTower);
     InputComponent->BindKey(EKeys::I, IE_Pressed, this, &ASeedSporeDefenseController::UpgradeSelectedTowerSecondPath);
-    InputComponent->BindKey(EKeys::C, IE_Pressed, this, &ASeedSporeDefenseController::CraftSelectedRecipe);
+    InputComponent->BindKey(EKeys::C, IE_Pressed, this, &ASeedSporeDefenseController::RequestCombine);
     InputComponent->BindKey(EKeys::LeftBracket, IE_Pressed, this, &ASeedSporeDefenseController::CycleRecipeBackward);
     InputComponent->BindKey(EKeys::RightBracket, IE_Pressed, this, &ASeedSporeDefenseController::CycleRecipeForward);
     InputComponent->BindKey(EKeys::V, IE_Pressed, this, &ASeedSporeDefenseController::CycleMode);
@@ -543,6 +543,11 @@ void ASeedSporeDefenseController::UpgradeSelectedTowerSecondPath()
     ApplyUpgrade(1);
 }
 
+void ASeedSporeDefenseController::RequestCombine()
+{
+    ClickCommand(9,FVector2D::ZeroVector);
+}
+
 void ASeedSporeDefenseController::CraftSelectedRecipe()
 {
     if (ASeedSporeDefenseGameMode* GameMode = GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())
@@ -651,6 +656,7 @@ bool ASeedSporeDefenseController::OrderAttack()
 
 void ASeedSporeDefenseController::SelectTowerUnderCursor()
 {
+    if(PendingRecipe!=INDEX_NONE){PendingRecipe=INDEX_NONE;return;}
     if(Front!=EFront::Playing){MenuBack();return;}
     bSteer=false;
     if(auto* HUDPanel=Cast<ASeedSporeDefenseHUD>(GetHUD()); HUDPanel && HUDPanel->GuideOpen)
@@ -717,9 +723,28 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     if(!Keeper) return;
     if(Key==5||Key==4||Key==19) {MineOpen=false;SwapOpen=false;}
     if(Key>0) if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
-        Audio->GardenSound(((Key>=10 && Key<=14) || Key==72 || (Key>=80 && Key<=95) || Key==64 || Key==66 || Key==65)?TEXT("Choose"):TEXT("Tap"));
+        Audio->GardenSound(Key==9 && SelectedWorldTower.IsValid() && ViewedRecipe!=INDEX_NONE?TEXT("Ready"):((Key>=10 && Key<=14) || Key==72 || (Key>=80 && Key<=95) || Key==64 || Key==66 || Key==65)?TEXT("Choose"):TEXT("Tap"));
     auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if(!Rules)return;
+    if(PendingRecipe!=INDEX_NONE)
+    {
+        if(Key==185){PendingRecipe=INDEX_NONE;return;}
+        if(Key!=184)return;
+        ViewedRecipe=PendingRecipe;
+        PendingRecipe=INDEX_NONE;
+        if(!PendingPlant.IsValid() || PendingPlant!=SelectedWorldTower ||
+           !Rules->MatchingRecipes(PendingPlant.Get()).Contains(ViewedRecipe))return;
+        Key=9;
+    }
+    else if(Key==9 && SelectedWorldTower.IsValid() && !Rules->Draft.Contains(SelectedWorldTower.Get()))
+    {
+        if(Rules->MatchingRecipes(SelectedWorldTower.Get()).Contains(ViewedRecipe))
+        {
+            PendingPlant=SelectedWorldTower;
+            PendingRecipe=ViewedRecipe;
+        }
+        return;
+    }
     if(Key==96)
     {
         if(Rules->CanBeginDefense() && !InventoryOpen && !ShopOpen && !GetWorld()->IsPaused())
@@ -1103,7 +1128,13 @@ if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
         auto Frame=[&](int X,int Y){return Entrance+FVector(X,Y,0)*SeedSporeBoard::Cell;};
         auto Stage=[&](int Next){CaptureStage=Next;CaptureTime=0;};
         const int Completed=M->GetCurrentWave();
-        const bool Upcoming=Completed==4 || Completed==7;
+        const bool Review=FParse::Param(FCommandLine::Get(),TEXT("GardenReview"));
+        const int LastWave=Review?10:8;
+        const bool Upcoming=!Review && (Completed==4 || Completed==7);
+        auto ReviewShot=[&](const TCHAR* Label)
+        {
+            if(Review) FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/FString::Printf(TEXT("%s%d.png"),Label,Completed)),true,false);
+        };
         if(CaptureTime>140 || (CaptureStage==2 && CaptureTime>30))
         {
             UE_LOG(LogTemp,Error,TEXT("GardenRun blocked stage=%d wave=%d rolls=%d"),CaptureStage,Completed,M->GetRollsLeft());
@@ -1116,9 +1147,9 @@ if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
             Cam->Zoom(.87f);
             Stage(1);
         }
-        else if(CaptureStage==1 && M->InBuildPhase() && M->GetRollsLeft()==5 && Completed<8)
+        else if(CaptureStage==1 && M->InBuildPhase() && M->GetRollsLeft()==5 && Completed<LastWave)
         {
-            UGameplayStatics::SetGlobalTimeDilation(this,Upcoming?1.f:2.5f);
+            UGameplayStatics::SetGlobalTimeDilation(this,Review?4.f:Upcoming?1.f:2.5f);
             for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
             {
                 if((It->GetTowerId()==TEXT("h01A") || It->GetTowerId()==TEXT("h03X")) && M->GetGold()>=25 && Completed>=5)
@@ -1134,8 +1165,29 @@ if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
                 {{10,3},{11,2},{11,3},{10,5},{9,5}},
                 {{6,-2},{3,-3},{2,-3},{1,-3},{0,-3}}};
             ClickCommand(1,FVector2D::ZeroVector);
-            for(auto Site:Sites[Completed]) Orders.Add(Frame(Site.X,Site.Y));
+            if(Completed<8)
+                for(auto Site:Sites[Completed])
+                {
+                    FString Why;
+                    if(!Review || M->CanPlaceTower({},Frame(Site.X,Site.Y),Why,Orders)) Orders.Add(Frame(Site.X,Site.Y));
+                }
+            if(Review)
+                for(int Col=12;Col<19 && Orders.Num()<5;++Col)
+                    for(int Row=-2;Row<6 && Orders.Num()<5;++Row)
+                    {
+                        FString Why;
+                        if(M->CanPlaceTower({},Frame(Col,Row),Why,Orders)) Orders.Add(Frame(Col,Row));
+                    }
+            ReviewShot(TEXT("Ready"));
+            if(bTouchMode)PlantStand=GetPawn()->GetActorLocation();
             Stage(2);
+        }
+        else if(Review && CaptureStage==2 && Orders.IsEmpty() && M->GetRollsLeft())
+        {
+            FString Why;
+            for(int Col=3;Col<20 && Orders.IsEmpty();++Col)
+                for(int Row=1;Row<10 && Orders.IsEmpty();++Row)
+                    if(M->CanPlaceTower({},Frame(Col,Row),Why)) Orders.Add(Frame(Col,Row));
         }
         else if(CaptureStage==2 && M->GetRollsLeft()==0)
         {
@@ -1150,17 +1202,23 @@ if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
                 Cam->LookAtPoint(Frame(5,1));
                 GardenVideo::Record(GetWorld(),Completed+1);
             }
+            ReviewShot(TEXT("Roll"));
             Stage(4);
         }
         else if(CaptureStage==4 && CaptureTime>(Upcoming?1.25f:.15f))
         {
             const int Choice[]={9,9,6,7,7,7,6,7};
-            ClickCommand(Choice[Completed],FVector2D::ZeroVector);
-            SelectedWorldTower.Reset();
+            ClickCommand(Review && Completed>=2?(Completed==4?7:6):Choice[Completed],FVector2D::ZeroVector);
+            if(!Review)SelectedWorldTower.Reset();
             UE_LOG(LogTemp,Display,TEXT("GardenRun wave=%d rocks=%d lives=%d gold=%d"),M->GetCurrentWave(),M->Rocks.Num(),M->GetLives(),M->GetGold());
             Stage(5);
         }
-        else if(CaptureStage==5 && (M->InBuildPhase() || M->IsGameOver()))
+        else if(Review && CaptureStage==5 && CaptureTime>3.f && !M->InBuildPhase())
+        {
+            ReviewShot(TEXT("Fight"));
+            Stage(51);
+        }
+        else if((CaptureStage==5 || CaptureStage==51) && ((!M->WaveReady && M->InBuildPhase()) || M->IsGameOver()))
         {
             UE_LOG(LogTemp,Display,TEXT("GardenRun ended wave=%d active=%d lives=%d"),Completed,M->GetActiveCreepCount(),M->GetLives());
             Stage(6);
@@ -1168,7 +1226,7 @@ if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
         else if(CaptureStage==6 && CaptureTime>1.1f)
         {
             GardenVideo::Finish(GetWorld());
-            if(Completed>=8 || M->IsGameOver()) FPlatformMisc::RequestExit(false);
+            if(Completed>=LastWave || M->IsGameOver()) FPlatformMisc::RequestExit(false);
             Stage(1);
         }
         GardenVideo::Grab();
@@ -1375,6 +1433,25 @@ if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
     {
         CaptureStage=2;
         Shot(TEXT("Draft"));
+    }
+    else if(FParse::Param(FCommandLine::Get(),TEXT("GardenConfirm")) && CaptureStage>=3 && CaptureStage<20)
+    {
+        if(CaptureTime<=.55f)return;
+        if(CaptureStage==3){M->Draft.Reset();++CaptureStage;CaptureTime=0;}
+        else if(CaptureStage==4)Shot(TEXT("Placed"));
+        else if(CaptureStage==5){ClickCommand(9,{});++CaptureStage;CaptureTime=0;}
+        else if(CaptureStage==6)Shot(TEXT("Preview"));
+        else if(CaptureStage==7)
+        {
+            ClickCommand(185,{});
+            const auto Old=SelectedWorldTower->GetTowerId();
+            ClickCommand(9,{});
+            ClickCommand(184,{});
+            UE_LOG(LogTemp,Display,TEXT("GardenConfirm before=%s after=%s"),*Old,*SelectedWorldTower->GetTowerId());
+            ++CaptureStage;CaptureTime=0;
+        }
+        else if(CaptureStage==8)Shot(TEXT("Result"));
+        else FPlatformMisc::RequestExit(false);
     }
     else if(CaptureStage==3 && CaptureTime>.65f)
     {

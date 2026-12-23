@@ -8,17 +8,17 @@
             const auto& A=PhoneActions[I];
             const bool Keep=A.Id==6,Special=A.Id==9,Merge=A.Id==7 || A.Id==8;
             const float X=(Start+End-Step*Count+16)*.5f+I*Step;
-            const bool Hot=Hit(A.Id,X,Y+12,Width,82);
+            const bool Hot=Hit(A.Id,X,Y+5,Width,96);
             const bool Held=PC->bContact[0] && !PC->bGesture && PC->TouchCommand==A.Id;
-            const float T=Y+12+(Held?4:Hot?-2:0);
+            const float T=Y+5+(Held?4:Hot?-2:0);
             const auto Tone=Keep?C(TEXT("ffca56")):Special?C(TEXT("853e94")):Merge?C(TEXT("186359")):C(TEXT("174435"));
-            MenuRound(X-2,T+3,Width+4,84,24,Ink);
-            MenuRound(X,T,Width,82,22,Hot?Cream:Keep||Special?Gold:Mint);
-            MenuRound(X+3,T+3,Width-6,76,19,Hot?Tone*1.22f:Tone);
+            MenuRound(X-2,T+3,Width+4,98,24,Ink);
+            MenuRound(X,T,Width,96,22,Hot?Cream:Keep||Special?Gold:Mint);
+            MenuRound(X+3,T+3,Width-6,90,19,Hot?Tone*1.22f:Tone);
             const float D=FMath::Min(51.f,Width*.26f);
-            if(Keep) Portrait(Selected->GetTowerId(),X+10,T+41-D*.5f,D);
-            else if(Special || Merge) Portrait(A.Picture,X+10,T+41-D*.5f,D);
-            else Art(*A.Picture,X+10,T+41-D*.5f,D,D);
+            if(Keep) Portrait(Selected->GetTowerId(),X+10,T+48-D*.5f,D);
+            else if(Special || Merge) Portrait(A.Picture,X+10,T+48-D*.5f,D);
+            else Art(*A.Picture,X+10,T+48-D*.5f,D,D);
             const float LabelX=X+D+15,SpanFX=Width-D-25;
             if(Merge || Special)
             {
@@ -29,15 +29,41 @@
                     const int GradeFX=EntryFX?SeedSporeGrades::Keys.IndexOfByKey(EntryFX->GetStringField(TEXT("grade"))):INDEX_NONE;
                     if(GradeFX>=0)Result=SeedSporeGrades::Labels[GradeFX];
                 }
-                Txt(Special?FString(TEXT("Special combine")):A.Name,LabelX,T+15,SpanFX,Cream,1.15f,true);
-                Txt(Result,LabelX,T+45,SpanFX,Gold,1.1f,true);
+                Txt(Special?FString(TEXT("Special combine")):A.Name,LabelX,T+22,SpanFX,Cream,1.15f,true);
+                Txt(Result,LabelX,T+52,SpanFX,Gold,1.1f,true);
             }
             else if(Keep)
             {
-                Txt(TEXT("Keep"),LabelX,T+11,SpanFX,Ink,1.38f,true);
-                Txt(SeedSporeGrades::Labels[FMath::Clamp(Selected->GrowthTier(),0,5)],LabelX,T+46,SpanFX,Ink,1.f,true);
+                Txt(TEXT("Keep"),LabelX,T+18,SpanFX,Ink,1.38f,true);
+                Txt(SeedSporeGrades::Labels[FMath::Clamp(Selected->GrowthTier(),0,5)],LabelX,T+53,SpanFX,Ink,1.f,true);
             }
             else Txt(A.Name,LabelX,T+25,SpanFX,Keep?Ink:Cream,Keep?1.55f:1.22f,true);
+        }
+    }
+    else if(UseBar && PhoneActions.Num() && !GuideOpen && (Selected || PhoneActions.ContainsByPredicate([](const FPhoneAction& A){return A.Id==1;})))
+    {
+        auto Priority=[](int Id){return Id==63?0:Id==17?1:Id==18?2:Id==30?3:Id==9?4:Id==72?5:6;};
+        PhoneActions.StableSort([&](const FPhoneAction& A,const FPhoneAction& B){return Priority(A.Id)<Priority(B.Id);});
+        auto Span=[](int Id){return Id==9 || Id==1?217.f:Id==17?164.f:128.f;};
+        float Total=0;
+        for(auto& A:PhoneActions)Total+=Span(A.Id)+10;
+        const float Factor=FMath::Min(1.f,(W-Left-554)/Total);
+        float X=Selected?Left+546:W-Total*Factor-12;
+        for(auto& A:PhoneActions)
+        {
+            const bool Big=A.Id==1 || A.Id==9;
+            const float Width=Span(A.Id)*Factor,Height=Big?98:83;
+            const float T=Y+54-Height*.5f;
+            const bool Hot=Hit(A.Id,X,T,Width,Height);
+            const auto Tone=A.Id==9?C(TEXT("78398c")):A.Id==1?C(TEXT("197354")):C(TEXT("20483f"));
+            MenuRound(X,T+4,Width,Height,21,Ink);
+            MenuRound(X,T,Width,Height,21,Hot?Cream:Big?Gold:Brass);
+            MenuRound(X+3,T+3,Width-6,Height-6,18,Hot?Tone*1.45f:Tone);
+            const float D=Big?49:38;
+            if(A.Id==9 || A.Id==17) Portrait(A.Picture,X+(Width-D)*.5f,T+6,D);
+            else Art(A.Picture,X+(Width-D)*.5f,T+7,D,D);
+            Txt(A.Name,X+6,T+D+7,Width-12,Big?Gold:Cream,Big?1.52f:1.13f,true);
+            X+=Width+10*Factor;
         }
     }
     else if(Mobile && PhoneActions.Num() && !GuideOpen)

@@ -265,3 +265,219 @@ def seed_character(k,t,sleep):
             for s in [-1,1]:
                 jewel((7,s*rad,17),4+t*.65,magic)
 
+# Each family keeps its seed coat, colours and eye motif through six ages.
+def growing_seed(k,t):
+    shell,light,_,_,_=shells[k]
+    shadow={'Emerald':'60341f','Ruby':'79172c','Topaz':'262039','Sapphire':'273189','Opal':'be634d','Aquamarine':teal,'Diamond':'b3dfe4','Amethyst':dusk}[k]
+    start=len(verts)
+    # round infant, teardrop juvenile, armoured adolescent, elongated elder
+    w,h=[(29,55),(34,78),(39,88),(43,93),(48,107),(45,126)][t]
+    if k in ('Topaz','Sapphire'):h*=1.21;w*=.85
+    if k in ('Ruby','Aquamarine','Amethyst'):h*=.88;w*=1.08
+    depth=w*(.78 if k in ('Topaz','Opal') else .91)
+    curve=[[(0,.12),(.13,.68),(.4,1),(.65,.94),(.89,.55),(1,.09)],
+           [(0,.18),(.12,.7),(.32,1),(.55,.96),(.78,.61),(1,.06)],
+           [(0,.08),(.15,.62),(.45,1),(.8,.96),(1,.18)],
+           [(0,.05),(.24,.88),(.5,1),(.67,.97),(.86,.52),(1,.11)],
+           [(0,.16),(.18,.63),(.43,1),(.64,1),(.84,.84),(1,.12)],
+           [(0,.05),(.25,.83),(.43,1),(.62,.91),(.77,.55),(1,.04)]][t]
+    lean={'Opal':-1,'Sapphire':1,'Topaz':-.65,'Ruby':.45}.get(k,0)
+    def center(z):return lean*w*.57*max(0,(z/h-.45)*2)**2
+    def rad(z):
+        for (a,r),(b,q) in zip(curve,curve[1:]):
+            if z<=h*b:return w*(r+(q-r)*(z/h-a)/(b-a))
+        return 0
+    def coat(a,z,d=0):
+        r=rad(z)
+        return ((r*depth/w+d)*cos(a),center(z)+(r+d)*sin(a),z)
+    piece(shell,(0,0,0),[(h*a,w*r) for a,r in curve],22,(depth/w,1,1))
+    for v in verts[start:]:v.y+=.01*center(v.z*100)
+    def seam(a,lo,hi,col,r=1.6,sweep=0):
+        stalk(col,[coat(a+i*sweep/10,h*(lo+(hi-lo)*i/10),.25) for i in range(11)],r,.65*r)
+    def fan(c,b,e,r,s):
+        blade(c,b,e,r,4,3,normal=(1,0,0),curl=s*r*.36)
+    def pearl(p,r,col):
+        dot(shadow,p,r);dot(col,V(p)+V((.2*r,0,.2*r)),r*.87)
+        dot(white,V(p)+V((r*.84,-r*.19,r*.46)),r*.23)
+    old=t==5
+    for s in [-1,1]:
+        seam(s*1.12,.06,.96,light,1.3,s*.28)
+    if k=='Emerald':
+        # Acorn helmet. On older oaks the cap splits into two gnarled branches.
+        r=w*(.76 if t==1 else 1.04)
+        cap=h*.68
+        piece('60341f' if t<3 else '225e43',(0,0,cap),[(0,r*.94),(5,r*1.04),(13,r),(h*.28,r*.51),(h*.32,4)],16)
+        rod(bronze,(0,0,h*.94),(0,-7,h+10),5,3)
+        for j in range(t//2+1):
+            for i in range(13):
+                a=tau*(i+j*.5)/13
+                oval(['a55b2b','944621','c87c30'][j] if t<3 else ['23834e','48ab57','9bd84f'][j],((r-j*4)*cos(a),(r-j*4)*sin(a),cap+6+j*7),(5,10,7),(0,0,a))
+        if t>=3:
+            ring(gold,cap,r+2,5)
+            jewel((r+3,0,cap+6),9,light)
+        if t>=4:
+            for s in [-1,1]:
+                b=(-5,s*30,cap+7)
+                pts=[b,(-9,s*59,cap+29),(-7,s*56,h+23)]
+                if old:pts.extend([(-4,s*39,h+39),(1,s*32,h+53)])
+                stalk(bronze,pts,12,2)
+                stalk(gold,[(-2,s*56,cap+26),(1,s*74,h+6),(0,s*71,h+19)],6,1)
+                fan(light,pts[1],(-8,s*86,h-12),10,s)
+                if old:
+                    jewel(pts[-1],9,light)
+                    for j in range(3):fan('9bd84f',(-8,s*49,h+12),(-12,s*(72-j*17),h+41-j*5),8,s)
+    elif k=='Topaz':
+        for a in [-1.55,-.82,-.26,.26,.82,1.55]:
+            seam(a,.64,.99,cream,2.3);seam(a,.02,.27,cream)
+        if t>=3:
+            n=[0,0,0,7,12,18][t]
+            for j in range(n):
+                a=tau*j/n if old else pi*j/(n-1)
+                r=75+(j%2)*14
+                fan(honey if j%2 else orange,(-16,26*cos(a),h*.52+28*sin(a)),(-21,r*cos(a),h*.52+r*sin(a)),9,1)
+                if old:dot(cream,(-20,r*cos(a),h*.52+r*sin(a)),3)
+            if t>=4:
+                arc((-12,0,h*.52),63,0,0,tau,gold,3)
+                jewel((26,0,h*.74),11,honey)
+    elif k=='Ruby':
+        for j in range(13):
+            for a in [.21,.72,.82]:
+                if a>.7 or j%2:dot(shadow,coat(j*tau/13,a*h,1),2+t*.36)
+        if t>=3:
+            for s in [-1,1]:
+                for j in range(t-1):
+                    b=(-5,s*24,h*.28)
+                    q=(-6,s*(47+10*j),h*(1.27-.19*j))
+                    fan(red if j%2 else orange,b,q,14,s)
+                    fan(honey,(3,s*37,h*.42),(1,s*(47+10*j),q[2]-10),6,s)
+            if t>=4:
+                for j in range(3 if not old else 7):
+                    a=j*2.4
+                    fan(red if j%2 else orange,(0,0,h*.7),(7,40*sin(a),h+30+20*cos(a)),13,1)
+                jewel((31,0,h*.8),15,orange)
+    elif k=='Sapphire':
+        for s in [-1,1]:
+            seam(s*.66,.58,.99,sky,2.5,s*.7)
+            if t>=3:
+                for j in range(t-2):
+                    fan(ice if j%2 else sky,(-9,s*22,24),(-14,s*(57+11*j),h*(.81-.19*j)),12,s)
+                if t>=4:
+                    stalk(sky,[(-9,s*23,30),(-11,s*66,h*.46),(-5,s*62,h*.81),(1,s*42,h*.9)],5,1)
+                    pearl((5,s*48,h*.83),9,ice)
+        if t>=4:
+            stalk(blue,[(0,center(h),h-4),(0,11,h+20),(1,-14,h+23),(1,-23,h+8)],9,3)
+            pearl((1,-23,h+5),10,sky)
+            if old:
+                for j in range(5):jewel((-6,-50+j*25,h+36-abs(j-2)*14),11,ice)
+    elif k=='Diamond':
+        for i in range(9):
+            a=tau*i/9
+            seam(a,.06,.24,white,2)
+            if t>=1:
+                tip=(-8+10*cos(a),sin(a)*(18+t*3),h+8+12*cos(2*a))
+                rod(ivory,(0,0,h*.71),tip,1.8,1)
+                oval(white,tip,(5,6,10),(-.48*sin(a),0,0))
+        if t>=3:
+            for s in [-1,1]:
+                for j in range(t):
+                    p=(-7,s*24,h*.32);q=(-9,s*(42+9*j),h*(1.3-.18*j))
+                    fan(ice if j%2 else white,p,q,11,s)
+                    rod(sky,p,q,1.7,.5)
+                if old:
+                    for j in range(3):jewel((0,s*(48+j*16),h*.52-j*15),9,sky)
+            if t>=4:
+                arc((-18,0,h*.88),53,0,.04,pi-.04,gold,3)
+                jewel((0,0,h+42),13,sky)
+    elif k=='Amethyst':
+        if t>=1:
+            for i in range(9):
+                a=i*tau/9
+                dot(lilac,coat(a,h*.71,1),5)
+        if t>=3:
+            for j in range(6 if not old else 10):
+                a=tau*j/(6 if not old else 10)
+                r=54 if t==3 else 72
+                q=(-11,r*cos(a),h*.57+r*sin(a))
+                rod(dusk,(-16,0,h*.57),q,13,2)
+                pearl(q,9,light)
+            if t>=4:
+                arc((-21,0,h*.57),67,0,0,tau,lilac,3)
+                if old:
+                    for s in [-1,1]:
+                        stalk(dusk,[(0,s*24,h*.8),(0,s*29,h+21),(6,s*12,h+47)],10,1)
+                    jewel((0,0,h+29),14,light)
+    elif k=='Aquamarine':
+        for j in range([2,4,5,8,12,15][t]):
+            a=tau*j/[2,4,5,8,12,15][t]
+            pearl((-12,w*cos(a),h*.53+w*sin(a)),8+1.6*t+3*cos(a*3),mint)
+        if t>=3:
+            for s in [-1,1]:
+                fan(light,(-4,s*21,17),(-5,s*69,h*.62),14,s)
+                if t>=4:
+                    pts=[(-7,s*15,h*.6),(-8,s*68,h*.76),(0,s*72,h*1.11),(0,s*49,h*1.28),(0,s*34,h*1.13)]
+                    stalk(teal,pts,12,2);pearl(pts[-1],12,ice)
+                    if old:
+                        pearl((0,s*83,h*.74),11,sky)
+                        pearl((0,s*61,h*1.52),8,ice)
+            if old:pearl((0,0,h+32),22,light)
+    else:
+        # Oyster spore: pleated peach shell, pearl earrings and a folding fan.
+        for a in [-1.4,-.85,-.4,.4,.85,1.4]:seam(a,.61,.99,cream,2)
+        if t>=3:
+            n=2*t+1
+            for i in range(n):
+                a=pi*(i+.5)/n
+                q=(-12,78*cos(a),h*.54+(64+t*5)*sin(a))
+                fan(peach if i%2 else cream,(-14,0,h*.46),q,14,1)
+                if t>=4:pearl(q,8 if i!=t else 15,ivory)
+            if old:
+                for s in [-1,1]:
+                    for i in range(7):pearl((3,s*(48+17*sin(pi*i/6)),h*.6-i*11),6,white)
+    # Expressive eyes sit on the curved coat. Young eyes are near the chin.
+    z=h*[.39,.43,.47,.47,.49,.5][t]
+    def eye(col,y,zz,r,ry,pad=0,tilt=0):
+        x=depth/w*math.sqrt(max(0,rad(zz)**2-(y-center(zz))**2))
+        oval(col,(x+pad,y,zz),(3.8,r,ry),(tilt,0,.43*y/w),n=14)
+    if k=='Amethyst':
+        eye(dusk,0,z,w*.71,w*.62,1)
+        eye(white,0,z,w*.59,w*.49,4)
+        eye(light,0,z,w*.42,w*.46,7)
+        eye(ink,0,z,w*(.31 if t<3 else .13),w*.39,10)
+        eye(white,-5,z+6,4,4,13)
+    else:
+        for s in (-1,1):
+            y=w*.39*s
+            if t<2:
+                eye(ink,y,z,6,7+t,1)
+                eye(white,y-1.5,z+2,2,2,4)
+                eye(blush,y*1.42,z-7,4,2,1)
+            elif k=='Topaz' or k=='Diamond' and t==3:
+                stalk(ink if k!='Topaz' else cream,[(depth*.75,y*1.55,z),(depth,y,z+7),(depth,y*.49,z)],2.8,2.3)
+            else:
+                angle=s*(.32 if k in ('Emerald','Ruby','Sapphire') else -.14)
+                if k in ('Opal','Aquamarine'):eye(bronze if k=='Opal' else mint,y,z,16,16,1)
+                eye(ink,y,z,14,10,3,angle)
+                eye(ivory,y,z,12,8,5,angle)
+                eye(shadow,y-s*2,z,6,8,8)
+                eye(white,y-3,z+3,2.6,2.6,11)
+                if t>=4:eye(gold if old else shadow,y,z+10,16,4,7,angle)
+            if k=='Emerald' and t>=3:
+                eye(tan,s*12,z-13,16,6,3,s*.2)
+                if old:
+                    for j in range(3):fan(cream,(depth-3,s*(3+7*j),z-14),(depth-9,s*(8+9*j),-7+j*9),8,s)
+        if k!='Emerald' or t<3:
+            if k in ('Ruby','Aquamarine','Topaz') and t>=2:
+                eye(ink,0,z-13,10,7,1);eye(rose,0,z-16,6,3,4)
+            else:
+                eye(ink,0,z-9,3 if t<2 else 5,2.4,2)
+    R=Euler((.08 if t<2 else 0,-.64,.08)).to_matrix()
+    shift=V((0,0,.44))
+    for j in range(start,len(verts)):verts[j]=R@(verts[j]-shift)+shift
+    dz=.12-min(q.z for q in verts[start:])
+    for j in range(start,len(verts)):verts[j].z+=dz
+    r=[29,31,34,38,43,46][t]
+    ring('433137',0,r,7,n=12)
+    ring(rim[t],4,r+1,5,n=12)
+    ring('21403e',8,r-2,5,n=12)
+    if old:ring(gold,1,r+2,3,n=12)
+

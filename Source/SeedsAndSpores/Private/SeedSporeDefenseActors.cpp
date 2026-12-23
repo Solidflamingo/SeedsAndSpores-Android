@@ -425,8 +425,8 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     MeshComponent->SetCastShadow(!bSpore);
     Tier=FMath::Max(0,SeedSporeGrades::Keys.IndexOfByKey(Grade));
     // The root remains in the build cell. Only the canopy overhangs.
-    static constexpr float Widths[]={103,117,132,154,182,212};
-    static constexpr float Heights[]={117,142,169,211,265,325};
+    static constexpr float Widths[]={84,117,132,154,182,212};
+    static constexpr float Heights[]={93,142,169,211,265,325};
     VisualWidth=Widths[Tier]*SeedSporeBoard::TileScale;
     VisualHeight=Heights[Tier]*SeedSporeBoard::TileScale;
     static const TMap<FString,int32> Stages={

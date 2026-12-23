@@ -43,8 +43,19 @@
     Spark(MiniPos(Gardener->GetActorLocation()),3.5f,Gold);
 
     const bool ShowUnit=!Mobile || Selected || Stone || Enemy;
-    const float Slots=Left+(ShowUnit?553:163),Cmd=Left+901,Dock=FMath::Max(Left+137,MapX+163);
+    const float Cmd=Left+901,Dock=FMath::Max(Left+137,MapX+163);
     const auto Stats=Selected?Selected->CombatStats():ASeedSporeTower::FStats();
+    auto EffectLines=[](const FString& Details,int Limit)
+    {
+        TArray<FString> Parts,Lines;
+        Details.ParseIntoArray(Parts,TEXT("    "),true);
+        for(const FString& Part:Parts)
+        {
+            if(Lines.IsEmpty() || Lines.Last().Len()+Part.Len()+3>Limit)Lines.Add(Part);
+            else Lines.Last()+=TEXT("   ")+Part;
+        }
+        return Lines;
+    };
     if(DraftSeed)
     {
         const float X=W-407;
@@ -52,8 +63,10 @@
         MenuRound(X+2,Y+4,391,97,20,Ink);
         Hit(68,X,Y+2,395,101);
         SeedTile(Selected->GetTowerId(),X+13,Y+15,75);
-        Txt(Selected->GetBotanicalDisplayName(),X+103,Y+20,278,Gold,1.32f);
-        Txt(Selected->TraitText(),X+103,Y+57,278,Mint,1.1f);
+        auto Effects=EffectLines(Selected->TraitText(),29);
+        Txt(Selected->GetBotanicalDisplayName(),X+103,Y+(Effects.Num()>1?6:20),278,Gold,1.32f);
+        for(int I=0;I<Effects.Num();++I)
+            Txt(Effects[I],X+103,Y+(Effects.Num()==1?57:35+I*63/Effects.Num()),278,Mint,Effects.Num()>2?.96f:1.07f);
         if(PC->TouchDetails.Get()==Selected)
         {
             const float V=Y-93;
@@ -65,10 +78,12 @@
     }
     else if(Selected)
     {
-        const float X=Left+166,T=Y-54;
-        Hit(-1,X,T,366,161);
-        MenuRound(X,T,366,161,19,Brass);
-        MenuRound(X+2,T+2,362,157,17,Ink);
+        const auto Effects=EffectLines(Selected->TraitText(),36);
+        const float Extra=FMath::Max(0,Effects.Num()-1)*23;
+        const float X=Left+166,T=Y-54-Extra;
+        Hit(-1,X,T,366,161+Extra);
+        MenuRound(X,T,366,161+Extra,19,Brass);
+        MenuRound(X+2,T+2,362,157+Extra,17,Ink);
         SeedTile(Selected->GetTowerId(),X+13,T+11,58);
         Txt(Selected->GetBotanicalDisplayName(),X+82,T+12,270,Gold,1.3f);
         Txt(Stats.Target,X+82,T+42,186,Sky,1.08f);
@@ -76,7 +91,7 @@
         StatsLine(X+12,T+76,342,Stats,Selected->GetRange());
         Rect(X+14,T+114,338,2,Brass);
         if(Stats.Interval>0)Rect(X+14,T+114,338*(1-Selected->Recharge()),2,Mint);
-        Txt(Selected->TraitText(),X+12,T+125,342,Mint,1.09f,true);
+        for(int I=0;I<Effects.Num();++I)Txt(Effects[I],X+12,T+125+I*23,342,Mint,1.06f,true);
         if(Selected->ManaFraction()>=0)
             Rect(X+14,T+69,56*Selected->ManaFraction(),3,Sky);
     }
@@ -88,7 +103,7 @@
             Art(Enemy?TEXT("Bug"):TEXT("Mallet"),X+14,Y+25,55,55);
             Txt(Enemy?(Enemy->IsFlying()?TEXT("Flying enemy"):TEXT("Ground enemy")):TEXT("Maze rock"),X+83,Y+18,212,Gold,1.2f);
             Txt(Enemy?FString::Printf(TEXT("%d HP    %g armor"),FMath::CeilToInt(Enemy->GetCurrentHealth()),Enemy->GetArmor()):FString(TEXT("Blocks ground enemies")),X+83,Y+46,212,Cream);
-            Txt(Enemy?FString::Printf(TEXT("Bounty %dg    Leak %d"),Enemy->GetGoldReward(),Enemy->GetLeakPoints()):FString(TEXT("Remove to open this tile")),X+83,Y+72,212,Mint,.98f);
+            Txt(Enemy?FString::Printf(TEXT("%dg reward    Costs %d lives"),Enemy->GetGoldReward(),Enemy->GetLeakPoints()):FString(TEXT("Remove to open this tile")),X+83,Y+72,212,Mint,.98f);
     }
     else if(ShowUnit)
     {
@@ -105,7 +120,7 @@
         Txt(Enemy->IsFlying()?TEXT("Flying enemy"):TEXT("Ground enemy"),Card,Y+14,252,Gold,1.24f);
         Txt(FString::Printf(TEXT("%d HP     %g armor     %s"),FMath::CeilToInt(Enemy->GetCurrentHealth()),Enemy->GetArmor(),*Enemy->GetArmorType()),Card,Y+41,256,Cream);
         Rect(Card,Y+65,249,5,Ink);Rect(Card,Y+65,249*Enemy->GetHealthFraction(),5,Mint);
-        Txt(FString::Printf(TEXT("Bounty  %dg       Leak  %d"),Enemy->GetGoldReward(),Enemy->GetLeakPoints()),Card,Y+75,252,Gold,.91f);
+        Txt(FString::Printf(TEXT("%dg reward    Costs %d lives"),Enemy->GetGoldReward(),Enemy->GetLeakPoints()),Card,Y+75,252,Gold,.91f);
     }
     else if(Stone)
     {
@@ -120,4 +135,4 @@
         Txt(PC->IsBuilding()?FString::Printf(TEXT("%d queued     Right click cancels"),PC->GetOrders().Num()):FString(TEXT("Hold left click to move")),Card,Y+70,258,Mint,.95f);
     }
     }
-    if(!Mobile && !DraftSeed) Art(TEXT("Bough"),Cmd+297,Y-22,76,39);
+    if(!Mobile && !Selected && !Planting) Art(TEXT("Bough"),Cmd+297,Y-22,76,39);

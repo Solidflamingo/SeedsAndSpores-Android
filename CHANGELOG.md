@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.10.7
+
+Android version code 19
+
+* Rebuilt all 48 seed forms and portraits in Blender. Small Common seeds grow into more mature characters with distinct coats, eyes, expressions and silhouettes. Each of the eight species has its own Mythic and Ancient form.
+* Rarities are Common, Uncommon, Rare, Epic, Mythic and Ancient. Existing roll odds, stats and recipes are unchanged.
+* Placed plants show Move, available upgrades and a larger Combine beside their stats. Preview the result and ingredients before confirming. Cancel keeps the ingredients. Five seed choices still resolve immediately.
+* Enlarged Plant, Keep and Combine. Select a rock to remove it. The Field Guide explains moving plants and clearing rocks.
+* Split long plant effects over multiple lines and clarified planting prompts, enemy life costs and attack descriptions. The combine preview uses the existing ready sound.
+* Added a scripted visual review through wave 10 and a separate placed plant confirmation check for development builds.
+
 ## 1.10.6
 
 Android version code 18

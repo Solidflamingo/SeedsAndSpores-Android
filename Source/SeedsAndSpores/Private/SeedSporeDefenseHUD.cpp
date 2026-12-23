@@ -617,7 +617,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     else if(Planting && !Teaching && M->GetRollsLeft() && Mobile && PC->IsBuilding())
     {
         const bool ErrorFX=PC->SiteErrorUntil>Now;
-        const FString Note=ErrorFX?PC->SiteError:PC->GetOrders().Num()?FString(TEXT("Tap again to cancel")):FString(TEXT("Tap soil to plant"));
+        const FString Note=ErrorFX?PC->SiteError:PC->GetOrders().Num()?FString(TEXT("Planting...")):FString(TEXT("Tap soil to plant"));
         Art(TEXT("Toast"),BankX,66,360,39);
         Txt(Note,BankX+10,75,340,ErrorFX?Red:Cream,1.07f,true);
     }
@@ -643,11 +643,11 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(!A) continue;
         const FString Kind=A->GetStringField(TEXT("base"));
         auto Num=[&](const TCHAR* Field,float Fallback=0.f){double V;return A->TryGetNumberField(Field,V)?float(V):Fallback;};
-        if(Kind==TEXT("ACct") && Num(TEXT("Ocr2"),2)>1) TraitTags.Add(FString::Printf(TEXT("%g%% chance for %gx damage"),Num(TEXT("Ocr1"),20),Num(TEXT("Ocr2"),2)));
+        if(Kind==TEXT("ACct") && Num(TEXT("Ocr2"),2)>1) TraitTags.Add(FString::Printf(TEXT("%g%% chance of %gx damage"),Num(TEXT("Ocr1"),20),Num(TEXT("Ocr2"),2)));
         if(Kind==TEXT("Aspo")) TraitTags.Add(FString::Printf(TEXT("Poison %g per sec   Slows by %.0f%%"),Num(TEXT("Spo1")),100*Num(TEXT("Spo2"),.5f)));
         if(Kind==TEXT("Aroc")) {TraitTags.Remove(TEXT("Hits nearby bugs")); TraitTags.Add(Num(TEXT("Efk3"))?FString::Printf(TEXT("Hits %d bugs"),1+int32(Num(TEXT("Efk3")))):FString(TEXT("Hits all bugs in range")));}
-        if(Kind==TEXT("SCae")) TraitTags.Add(FString::Printf(TEXT("Nearby plants +%.0f%% attack speed"),100*Num(TEXT("Oae2"))));
-        if(Kind==TEXT("ACac") && Num(TEXT("Cac1"))>0) TraitTags.Add(FString::Printf(TEXT("Nearby plants +%.0f%% damage"),100*Num(TEXT("Cac1"))));
+        if(Kind==TEXT("SCae")) TraitTags.Add(FString::Printf(TEXT("Allies +%.0f%% attack speed"),100*Num(TEXT("Oae2"))));
+        if(Kind==TEXT("ACac") && Num(TEXT("Cac1"))>0) TraitTags.Add(FString::Printf(TEXT("Allies +%.0f%% damage"),100*Num(TEXT("Cac1"))));
         if(Kind==TEXT("AHad")) TraitTags.Add(FString::Printf(TEXT("%g armor aura"),Num(TEXT("Had1"))));
         if(Kind==TEXT("Afra")) TraitTags.Add(TEXT("Slows by 20%"));
         if(Kind==TEXT("AIcb")) TraitTags.Add(FString::Printf(TEXT("Removes %g armor"),Num(TEXT("Iarp"),5)));
@@ -693,7 +693,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
 #include "SeedSporePlantBar.inl"
     // A fixed command card keeps the same slots when switching selection.
     auto Slot=[&](int Col,int Row){return FVector2D(Cmd+Col*88,Y-11+Row*57);};
-    if(!Mobile && !DraftSeed)
+    const bool UseBar=Mobile || Selected || (!PC->MineOpen && !Enemy && !Stone && Planting);
+    if(!UseBar)
     {
     Art(TEXT("Dock"),Cmd-14,Y-22,379,136);
     Hit(-1,Cmd-14,Y-22,379,136);
@@ -711,7 +712,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     {
         const auto P=Slot(Col,Row);
         const float X=P.X,T=P.Y;
-        const bool Hot=!Mobile && !DraftSeed && Hit(Key,X,T,84,54);
+        const bool Hot=!UseBar && Hit(Key,X,T,84,54);
         const TCHAR* Pic=TEXT("Seed");
         FString Shortcut;
         switch(Key)
@@ -734,7 +735,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             case 62:Pic=TEXT("Bug");break;
             default:Pic=TEXT("Arrow");break;
         }
-        if(Mobile || DraftSeed)
+        if(UseBar)
         {
             if(Key==63) Pic=TEXT("Arrow");
             Bright|=(Key==62 && PC->bTargeting) || (Key==63 && PC->bRelocating) || (Key==4 && PC->IsRemoving());
@@ -760,14 +761,13 @@ void ASeedSporeDefenseHUD::DrawHUD()
     }
     else if(Stone)
     {
-        Action(61,TEXT("Remove rock"),0,0,true);
+        Action(61,TEXT("Remove"),0,0,true);
         if(!Mobile) Action(5,TEXT("Keeper"),0,1);
         Hint=TEXT("Send the Keeper to clear this tile.");
     }
     else if(Mobile && !Selected)
     {
-        if(Planting && M->GetRollsLeft()) Action(1,PC->IsBuilding()?(PC->GetOrders().Num()?TEXT("Cancel"):TEXT("Done")):TEXT("Plant"),0,0,true);
-        if(Planting && !PC->IsBuilding()) Action(PC->IsRemoving()?67:4,PC->IsRemoving()?TEXT("Cancel"):TEXT("Remove rock"),0,1);
+        if(Planting && M->GetRollsLeft()) Action(1,PC->IsBuilding()?TEXT("Cancel"):TEXT("Plant"),0,0,true);
         Hint.Reset();
     }
     else if(!Selected && PC->MineOpen && M->InBuildPhase())
@@ -783,15 +783,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
     }
     else if(!Selected)
     {
-        if(!PC->IsBuilding() && !PC->IsRemoving() && (Hint.StartsWith(TEXT("Select Build")) || Hint.Contains(TEXT("cleared."))) ) Hint.Reset();
+        if(!PC->IsBuilding() && !PC->IsRemoving() && (Hint.StartsWith(TEXT("Select Plant")) || Hint.Contains(TEXT("cleared."))) ) Hint.Reset();
         if(M->InBuildPhase() && M->GetRollsLeft())
         {
             Action(1,PC->IsBuilding()?TEXT("Cancel"):TEXT("Plant"),0,0,true);
-        }
-        if(M->InBuildPhase())
-        {
-            Action(4,TEXT("Remove rock"),1,0);
-            Action(31,TEXT("Guide"),0,1);
         }
         if(!Planting){ if(!Mobile) Action(5,TEXT("Find keeper"),0,1);Action(31,TEXT("Guide"),2,1); }
         if(!M->ChanceArmed().IsEmpty()) Hint=FString(TEXT("Extra chance for "))+M->GetTowerDisplayName(M->ChanceArmed());
@@ -800,7 +795,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     }
     else
     {
-        if(Planting && M->GetRollsLeft()) Action(1,TEXT("Plant"),3,1,true);
+        if(Planting && M->GetRollsLeft() && !PC->bRelocating) Action(1,TEXT("Plant"),3,1,true);
         if(M->CanSwap(Selected)) Action(30,TEXT("Swap 200g"),2,0);
         const bool Fresh=M->Draft.Contains(Selected);
         FString Output;
@@ -822,12 +817,12 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(!Fresh)
         {
             Action(63,PC->bRelocating?TEXT("Cancel"):TEXT("Move 15g"),3,0);
-            if(!Mobile && !Planting) Action(31,TEXT("Guide"),3,1);
             auto Targets=M->GetUpgradeTargets(Selected->GetTowerId());
             if(Targets.IsValidIndex(PC->GetUpgradeBranch()))
             {
                 auto To=Targets[PC->GetUpgradeBranch()];
                 Action(17,FString::Printf(TEXT("Upgrade %dg"),M->GetUpgradeCost(Selected->GetTowerId(),To)),0,0,true);
+                PhoneActions.Last().Picture=To;
                 if(Targets.Num()>1) Action(18,TEXT("Other path"),1,0);
                 Hint=FString(TEXT("Upgrade to "))+M->GetTowerDisplayName(To);
             }
@@ -848,34 +843,25 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
         else
         {
-        if(Selected->IsHybrid() || Selected->IsSpore())
-        for(int I=0;I<Book->GetRecipeCount();++I)
-        {
-            const auto* Row=Book->GetRecipeRecord(I);
-            TArray<FString> Needs,Any;
-            Row->TryGetStringArrayField(TEXT("required"),Needs);
-            Row->TryGetStringArrayField(TEXT("plus_one_of"),Any);
-            if(Needs.Contains(Selected->GetTowerId()) || Any.Contains(Selected->GetTowerId())) Choices.AddUnique(I);
-        }
-#include "SeedSporeRecipeList.inl"
-        else if(!Mobile && !Planting && (Selected->IsHybrid() || Selected->IsSpore()))
-        {
-            Art(TEXT("Summary"),Slots-7,Y+7,328,97);
-            Hit(-1,Slots-7,Y+7,328,97);
-            Txt(Selected->IsSpore()?TEXT("Bugs walk over spores"):TEXT("+10% damage every 10 kills"),Slots+8,Y+20,290,Mint,1.f,true);
-            Txt(TEXT("No further recipes"),Slots+8,Y+57,290,Dim,.97f,true);
-        }
+            PC->ViewedRecipe=INDEX_NONE;
+            if(Available && !PC->bRelocating)
+            {
+                PC->RecipePage%=Available;
+                PC->ViewedRecipe=Choices[PC->RecipePage];
+                Action(9,TEXT("Combine"),1,1,true);
+                PhoneActions.Last().Picture=Book->GetRecipeRecord(PC->ViewedRecipe)->GetStringField(TEXT("id"));
+                if(Available>1)Action(72,TEXT("Next recipe"),2,1);
+            }
         }
     }
     if(!Planting && !M->IsGameOver() && !Selected && !Stone && !Enemy)
     {
         if(Mobile && PC->IsRemoving()) Action(67,TEXT("Cancel"),0,0,true);
-        else Action(4,Mobile?TEXT("Remove rock"):TEXT("Clear rock"),0,0);
         if(!PC->IsRemoving()) Hint.Reset();
     }
     if(Selected && !M->IsGameOver())
     {
-        if(!Planting && Hint==M->GetLastActionMessage()) Hint=Selected->TraitText();
+        if(Hint==M->GetLastActionMessage()) Hint.Reset();
         if(PC->bTargeting) Hint=TEXT("Click an enemy to focus fire. Right click to cancel.");
         else if(CommandAt(Mouse)==62) Hint=TEXT("Right click an enemy to prioritise it while in range.");
         if(PC->FeedbackUntil>Now) Hint=PC->Feedback;
@@ -930,7 +916,9 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(PC->SwapOpen) Action(67,TEXT("Cancel"),2,0,true);
         if(PC->TouchHintUntil>Now && Selected==PC->HintTower.Get()) Hint=PC->TouchHint;
     }
+    if(!Selected){
 #include "SeedSporeTowerTools.inl"
+    }
 #include "SeedSporePhoneActions.inl"
     if(Mobile && !GuideOpen && !M->IsGameOver())
     {
@@ -1003,6 +991,44 @@ void ASeedSporeDefenseHUD::DrawHUD()
             for(int K:{-1,1}) Line({L+69,TopFX+19+K*6},{L+77,TopFX+19},Gold.CopyWithNewOpacity(AlphaFX),2);
             MenuRound(L+12+TravelFX*50,TopFX+11,16,16,8,Cream.CopyWithNewOpacity(AlphaFX));
             Txt(Mobile?TEXT("Drag to pan"):TEXT("WASD to pan"),L+85,TopFX+8,162,Cream.CopyWithNewOpacity(AlphaFX),1.11f,true);
+        }
+    }
+    if(PC->PendingRecipe!=INDEX_NONE)
+    {
+        FString Product;
+        TArray<ASeedSporeTower*> Used;
+        if(!Selected || PC->PendingPlant.Get()!=Selected || GuideOpen || PC->InventoryOpen ||
+            !M->MatchRecipe(Selected,PC->PendingRecipe,Used,Product))
+            PC->PendingRecipe=INDEX_NONE;
+        else
+        {
+            Buttons.Reset();
+            Hit(-1,0,0,W,H);
+            Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S,Ink.CopyWithNewOpacity(.8f));
+            const float X=W*.5f-275,T=H*.5f-218;
+            MenuRound(X,T,550,436,30,Gold);
+            MenuRound(X+3,T+3,544,430,27,Ink);
+            Txt(TEXT("Combine into"),X+22,T+17,506,Mint,1.18f,true);
+            Txt(M->GetTowerDisplayName(Product),X+20,T+46,510,Gold,1.85f,true);
+            Portrait(Product,X+199,T+88,152);
+            ASeedSporeDefenseGameMode::FWeapon ResultWeapon{};
+            ASeedSporeTower::FStats ResultStats{};
+            M->ReadWeapon(Product,ResultWeapon);
+            Txt(Describe(Product,ResultWeapon,ResultStats),X+22,T+242,506,Cream,1.27f,true);
+            for(int I=0;I<Used.Num();++I)
+            {
+                const float U=X+275-Used.Num()*74*.5f+I*74;
+                SeedTile(Used[I]->GetTowerId(),U+9,T+283,55);
+                if(I)Txt(TEXT("+"),U-10,T+297,20,Gold,1.18f,true);
+            }
+            for(int I=0;I<2;++I)
+            {
+                const float U=X+25+I*248;
+                const bool Hot=Hit(I?184:185,U,T+353,232,64);
+                MenuRound(U,T+353,232,64,18,Hot?Cream:I?Gold:C(TEXT("305047")));
+                Txt(I?TEXT("Confirm"):TEXT("Cancel"),U+7,T+368,218,Hot||I?Ink:Cream,1.48f,true);
+            }
+            return;
         }
     }
 #include "SeedSporeInventory.inl"
@@ -1110,7 +1136,9 @@ void ASeedSporeDefenseHUD::DrawHUD()
     FString Ability=Describe(Id,Base,CardStats);
     Txt(Target,X+16,T+200,287,Sky,.97f,true);
     StatsLine(X+18,T+224,283,CardStats,Base.Range);
-    Txt(Ability,X+16,T+272,287,Mint,1.02f,true);
+    const auto GuideEffects=EffectLines(Ability,32);
+    for(int I=0;I<GuideEffects.Num();++I)
+        Txt(GuideEffects[I],X+16,T+(GuideEffects.Num()==1?272:264+I*40/GuideEffects.Num()),287,Mint,1.f,true);
     Rect(X+27,T+305,265,1,Brass);
     const FJsonObject* Recipe=nullptr;
     for(int I=0;I<Data->GetRecipeCount();I++)

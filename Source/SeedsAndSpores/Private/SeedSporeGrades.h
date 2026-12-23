@@ -6,5 +6,5 @@
 namespace SeedSporeGrades
 {
     inline const TArray<FString> Keys={TEXT("Chipped"),TEXT("Flawed"),TEXT("Normal"),TEXT("Flawless"),TEXT("Perfect"),TEXT("Great")};
-    inline const TArray<FString> Labels={TEXT("Tiny"),TEXT("Fertile"),TEXT("Verdant"),TEXT("Exalted"),TEXT("Ancient"),TEXT("Primordial")};
+    inline const TArray<FString> Labels={TEXT("Common"),TEXT("Uncommon"),TEXT("Rare"),TEXT("Epic"),TEXT("Mythic"),TEXT("Ancient")};
 }

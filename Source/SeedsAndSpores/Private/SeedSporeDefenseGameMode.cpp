@@ -733,7 +733,7 @@ bool ASeedSporeDefenseGameMode::CanPlaceTower(const FString& TowerId, const FVec
 {
     if (!InBuildPhase())
     {
-        Reason = TEXT("Wait for the build phase.");
+        Reason = TEXT("Wait until planting starts.");
         return false;
     }
     if(RollsLeft<=0){Reason=TEXT("Select a seed to keep.");return false;}
@@ -756,7 +756,7 @@ bool ASeedSporeDefenseGameMode::CanPlaceTower(const FString& TowerId, const FVec
         }
     }
     for(auto R:Rocks) if(R.IsValid() && FVector::Dist2D(Location,R->GetActorLocation())<100)
-    {Reason=TEXT("Rock occupied. X removes it.");return false;}
+    {Reason=TEXT("Select the rock, then Remove.");return false;}
     for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
         if(FVector::Dist2D(Location,It->GetActorLocation())<100){Reason=TEXT("Occupied");return false;}
     TArray<FVector> Path;
@@ -1080,6 +1080,16 @@ bool ASeedSporeDefenseGameMode::RollTowerId(FString& OutTowerId, bool& bBonusHit
     // Reproducible scenes for the standalone garden check.
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")) && RollsLeft>=1 && RollsLeft<=5)
     {
+        // Fixed draws for the visual review only. Exercise every rarity and late cards.
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenReview")) && CurrentWaveNumber>=2 && CurrentWaveNumber<10)
+        {
+            static const TCHAR* ReviewSeeds[]={TEXT("h03R"),TEXT("e002"),TEXT("h00R"),TEXT("h00Q"),TEXT("h00U"),TEXT("h03W"),TEXT("h02Y"),TEXT("h031")};
+            if(RollsLeft==5 || (CurrentWaveNumber==4 && RollsLeft==3))
+            {
+                OutTowerId=ReviewSeeds[CurrentWaveNumber-2];
+                return true;
+            }
+        }
         if(FParse::Param(FCommandLine::Get(),TEXT("GardenRun")) && CurrentWaveNumber<8)
         {
             static const TCHAR* Draws[8][5]={
@@ -1309,7 +1319,7 @@ void ASeedSporeDefenseGameMode::ResetRun()
     bWon = false;
     CombatSpeed=1;
     PrepareRound();
-    LastActionMessage = TEXT("Select Build, then choose five sites.");
+    LastActionMessage = TEXT("Select Plant, then choose five tiles.");
 }
 
 void ASeedSporeDefenseGameMode::PrepareRound()
@@ -1327,7 +1337,7 @@ void ASeedSporeDefenseGameMode::CycleDifficulty()
 {
     if (!InBuildPhase())
     {
-        LastActionMessage = TEXT("Change difficulty in the build phase.");
+        LastActionMessage = TEXT("Change difficulty between waves.");
         return;
     }
     static const TArray<FString> Difficulties = {
@@ -1343,7 +1353,7 @@ void ASeedSporeDefenseGameMode::CycleRoute()
     if(CurrentWaveNumber || RollsLeft!=5) return;
     if (!InBuildPhase())
     {
-        LastActionMessage = TEXT("Choose your route in the build phase.");
+        LastActionMessage = TEXT("Choose your route between waves.");
         return;
     }
     if (RoutesByPlayer.IsEmpty())

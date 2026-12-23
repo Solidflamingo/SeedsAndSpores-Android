@@ -129,7 +129,9 @@
             {
                 SeedTile(Selected->GetTowerId(),X+33,T+479,62);
                 Txt(Selected->GetBotanicalDisplayName(),X+110,T+482,346,Gold,1.21f);
-                Txt(Selected->TraitText(),X+110,T+515,346,Mint,1.f);
+                const auto LinesFX=EffectLines(Selected->TraitText(),44);
+                for(int I=0;I<LinesFX.Num();++I)
+                    Txt(LinesFX[I],X+110,T+509+I*20,375,Mint,.99f);
                 Txt(FString::Printf(TEXT("%d kills"),Selected->GetKills()),X+505,T+495,137,Cream,1.18f);
                 Txt(TEXT("Every 10 kills boosts attack power"),X+663,T+497,410,Mint,1.06f);
             }

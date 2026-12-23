@@ -6,13 +6,13 @@
             {TEXT("Controls"),TEXT("Explore your garden"),Mobile?TEXT("Drag to look around. Pinch to zoom."):TEXT("Pan with WASD or the screen edges. Scroll to zoom."),TEXT("Moving the view won't interrupt planting."),TEXT("Select a plant, rock or bug to inspect it. Use Speed during a wave.")},
             {TEXT("Planting"),TEXT("Five seeds, one choice"),TEXT("Choose Plant and pick open tiles. The Keeper reveals one seed at a time."),TEXT("Tap a portrait on the right for stats. After five, keep one or combine."),TEXT("Unused seeds become rocks. Press Start wave below your gold when ready.")},
             {TEXT("Rock mazes"),TEXT("Longer paths give plants more shots"),TEXT("Ground bugs take the shortest path. Flying bugs ignore walls."),TEXT("Plant in a line. Keep one seed. The rest turn into rocks."),TEXT("Leave one end open. Switch ends on the next wall to make a zigzag.")},
-            {TEXT("Paths and gaps"),TEXT("Close shortcuts, keep an exit"),TEXT("Bugs can move diagonally when both side tiles are clear."),TEXT("One gap can cut a maze short. Check the arrows before the wave."),TEXT("Select a rock to clear it. You must leave a route to every flower.")},
+            {TEXT("Paths and gaps"),TEXT("Close shortcuts, keep an exit"),TEXT("Bugs can move diagonally when both side tiles are clear."),TEXT("One gap can cut a maze short. Check the arrows before the wave."),TEXT("Select a rock and tap Remove. Keep a route to each flower.")},
             {TEXT("Combining"),TEXT("Match seeds to grow stronger"),TEXT("Combine two or four identical rolls when offered to raise rarity."),TEXT("Special combine uses only this draw. Garden recipes use kept plants."),TEXT("A glowing seed may finish a recipe. Keep it, then select it to combine.")},
             {TEXT("Spore traps"),TEXT("Put spores where bugs walk"),TEXT("Basic spores use ingredients from the same five rolls."),TEXT("Advanced spores use your garden. The Spores tab lists recipes."),TEXT("Bugs walk over spores. Replacing a wall with one can open a shortcut.")},
             {TEXT("Shop and gold"),TEXT("Buy better odds"),TEXT("Earn gold from kills and cleared waves. Shop even during combat."),TEXT("Seed rarity improves future rolls for this run. A life costs 10 gold."),TEXT("At rarity 8, choose a seed to boost before planting for one round.")},
-            {TEXT("Combat"),TEXT("Watch the next wave"),TEXT("Flying bugs ignore walls. Check that your plants can target air."),TEXT("Select a bug to see its Leak cost. Damage test bugs cost no lives."),TEXT("Use Speed to cycle between normal, double and quadruple speed.")},
+            {TEXT("Combat"),TEXT("Watch the next wave"),TEXT("Flying bugs ignore walls. Check that your plants can target air."),TEXT("Select a bug to see how many lives it costs if it reaches the tree."),TEXT("Use Speed to cycle between normal, double and quadruple speed.")},
             {TEXT("Garden"),TEXT("Find the seed you need"),TEXT("Open Garden to see your plants and possible recipes."),TEXT("Dim portraits show missing seeds. Select a recipe to see their names."),TEXT("Tap a new seed on the right for stats. Keep it to add it to Garden.")},
-            {TEXT("Plant growth"),TEXT("Strengthen your defenses"),TEXT("Every 10 kills boosts a plant's power. Select a plant for its stats."),TEXT("Open Plants and tap an upgrade to see its stats and cost."),TEXT("Move costs 15 gold. Pick open soil or a rock to replace it.")}
+            {TEXT("Plant growth"),TEXT("Strengthen your defenses"),TEXT("Every 10 kills boosts a plant's power. Select a plant for its stats."),TEXT("Open Plants and tap an upgrade to see its stats and cost."),TEXT("Select a plant and tap Move (15 gold). Pick soil or a rock.")}
         };
         const auto& PageFX=PagesFX[Lesson];
         const float L=GX+268,T=GY+129;
@@ -93,7 +93,7 @@
                 if(Lesson==5 && I==2){Art(TEXT("Arrow"),U+19,V0+61,54,54);continue;}
                 if(Lesson==5 && I==4)continue;
                 SeedTile(Lesson==2?Types[I]:I<2?TEXT("h002"):TEXT("h009"),U,V0+36,95,false,Lesson==2?I==2:I==3);
-                Txt(Lesson==2?(I==2?TEXT("Keep"):TEXT("Rock")):(I<2?TEXT("Tiny"):TEXT("Fertile")),U-12,V0+142,119,I==2||Lesson==5?Gold:Dim,1.f,true);
+                Txt(Lesson==2?(I==2?TEXT("Keep"):TEXT("Rock")):(I<2?TEXT("Common"):TEXT("Uncommon")),U-12,V0+142,119,I==2||Lesson==5?Gold:Dim,1.f,true);
             }
         }
         else

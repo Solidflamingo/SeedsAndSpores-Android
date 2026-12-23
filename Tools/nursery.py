@@ -333,7 +333,7 @@ for key,u in units.items():
         seed_character(family,rank,True)
         save('SM_Kernel'+key)
         young=False
-        seed_character(family,rank,False)
+        growing_seed(family,rank)
         save('SM_Crown'+key)
         continue
     if key in colonies:

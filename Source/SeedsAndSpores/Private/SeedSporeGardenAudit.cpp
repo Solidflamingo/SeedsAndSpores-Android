@@ -339,7 +339,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         Check(InitializeTowerFromRecord(Model,Key),Key);
         if (!Data->FindTowerRecord(Key)->GetStringField(TEXT("family")).IsEmpty())
         {
-            const TCHAR* Labels[]={TEXT("Tiny "),TEXT("Fertile "),TEXT("Verdant "),TEXT("Exalted "),TEXT("Ancient "),TEXT("Primordial ")};
+            const TCHAR* Labels[]={TEXT("Common "),TEXT("Uncommon "),TEXT("Rare "),TEXT("Epic "),TEXT("Mythic "),TEXT("Ancient ")};
             Check(Model->GetBotanicalDisplayName().StartsWith(Labels[Model->GrowthTier()]),TEXT("Grade ")+Key);
         }
         TArray<FString> Chances,Multipliers;
@@ -505,7 +505,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     Draft.Reset();
     Check(!MatchingRecipes(FreshSeed).IsEmpty(),TEXT("Kept seeds can combine together"));
     ResetRun();
-    int Merges=0, AncientPairs=0;
+    int Merges=0, MythicPairs=0;
     for(int Count:{2,4})
     {
         auto Table=Json->GetObjectField(TEXT("equal_gem_merges"))->GetObjectField(Count==2?TEXT("pair"):TEXT("four"));
@@ -522,16 +522,16 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             Check(TryMergePlacedTowers(First,Count) && First->GetTowerId()==Row.Value->AsString() && Rocks.Num()==4 && WaveReady && CurrentWaveNumber==0,TEXT("Equal ")+Row.Key);
             if(Count==2 && Data->FindTowerRecord(Row.Key)->GetStringField(TEXT("grade"))==TEXT("Perfect"))
             {
-                const FString Species=GetTowerDisplayName(Row.Key).RightChop(FString(TEXT("Ancient ")).Len());
-                Check(First->GetBotanicalDisplayName()==FString(TEXT("Primordial "))+Species,TEXT("Primordial pair ")+Row.Key);
-                ++AncientPairs;
+                const FString Species=GetTowerDisplayName(Row.Key).RightChop(FString(TEXT("Mythic ")).Len());
+                Check(First->GetBotanicalDisplayName()==FString(TEXT("Ancient "))+Species,TEXT("Ancient pair ")+Row.Key);
+                ++MythicPairs;
             }
             ++Merges;
         }
     }
     ResetRun();
-    Check(AncientPairs==8,TEXT("Eight Ancient pairs"));
-    UE_LOG(LogTemp,Display,TEXT("GardenBalance Ancient pairs tested=%d"),AncientPairs);
+    Check(MythicPairs==8,TEXT("Eight Mythic pairs"));
+    UE_LOG(LogTemp,Display,TEXT("GardenBalance Mythic pairs tested=%d"),MythicPairs);
     Check(FFileHelper::SaveStringToFile(Stats,*(FPaths::ProjectSavedDir()/TEXT("TowerBalance.psv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM),TEXT("Save combat records"));
     Gold=1250;
     for(int I=0;I<8;++I) Check(UpgradeGemQuality(),TEXT("Rarity research"));
