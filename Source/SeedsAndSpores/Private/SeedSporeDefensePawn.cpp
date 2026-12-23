@@ -88,14 +88,14 @@ void ASeedSporeDefensePawn::FocusRoute(const TArray<FVector>& Route)
     }
     const FVector Ahead=Route.Num()>2?(Route[2]-Route[1]).GetSafeNormal2D():FVector::RightVector;
     const FVector Inward=Route.Num()>2?(Route[1]-Route[0]).GetSafeNormal2D():FVector::ForwardVector;
-    const FVector Focus=Route.Num()>2?Route[1]+Ahead*88+Inward*84:Route[0];
+    const FVector OpeningView=Route.Num()>2?Route[1]+Ahead*88+Inward*84:Route[0];
     FVector Center=Route.Num()>2?SeedSporeBoard::Snap(Route[1])+Ahead*SeedSporeBoard::Cell*.86-Inward*SeedSporeBoard::Cell*1.08:Route[0];
     Center.Z=SeedSporeBoard::SoilZ;
     Keeper->SetRelativeRotation(FRotator(0,68,0));
     bWalking = false;
     SetActorLocationAndRotation(Center, FRotator::ZeroRotator);
     CameraComponent->SetOrthoWidth(2020.0f);
-    LookAtPoint(Focus-Ahead*235-Inward*365);
+    LookAtPoint(OpeningView-Ahead*235-Inward*365);
 }
 
 void ASeedSporeDefensePawn::MoveTo(const FVector& Destination)
