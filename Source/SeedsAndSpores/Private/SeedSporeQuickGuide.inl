@@ -1,3 +1,6 @@
+    // Leave a fixed slot under the last seed portrait, clear of the action dock.
+    constexpr float LaunchWidth=178.f*1.25f,LaunchHeight=47.f*1.25f;
+    const float LaunchX=W-22-LaunchWidth,LaunchY=Y+54-LaunchHeight*.5f;
     if(Teaching && !GuideOpen && !PC->ShopOpen)
     {
         const bool FinalTip=M->WaitingForGarden;
@@ -11,7 +14,7 @@
         {
             const bool Decide=ChoosingTip && !InspectTip;
             const float SpanFX=FinalTip?548:Decide?434:ChoosingTip?510:790;
-            const float X=FinalTip?GardenX+GardenWidth+85:InspectTip?W-282-SpanFX:Decide?MapX+Side+45:(W-SpanFX)*.5f;
+            const float X=FinalTip?GardenX+GardenWidth+85:InspectTip?W-375-SpanFX:Decide?MapX+Side+45:(W-SpanFX)*.5f;
             const float TopFX=FinalTip?TargetY+GardenHeight*.5f-54:Decide?Y-207:75;
             if(FinalTip)GuideArrow({X-74,TopFX+54},{-1,0});
             if(InspectTip)GuideArrow({X+SpanFX+74,TopFX+43},{1,0});
@@ -21,13 +24,13 @@
                     if(Pair.Value>=6 && Pair.Value<=9)
                     {
                         const auto Btn=(Pair.Key.GetCenter()-SafeOrigin)/S;
-                        GuideArrow({Btn.X,Y-5},{0,1});
+                        GuideArrow({Btn.X,(Pair.Key.Min.Y-SafeOrigin.Y)/S-8},{0,1});
                     }
             }
             MenuRound(X,TopFX,SpanFX,108,22,Gold);
             MenuRound(X+3,TopFX+3,SpanFX-6,102,19,Ink);
             const FString TitleFX=VisitShop?FString(TEXT("Open Shop")):FinalTip?TEXT("Open Garden"):InspectTip?(Mobile?TEXT("Tap a seed on the right"):TEXT("Click a seed on the right")):
-                Decide?TEXT("Keep or combine?"):FString::Printf(TEXT("Plant five seeds. Keep one.     %d of 5"),M->Draft.Num());
+                Decide?TEXT("Keep or combine?"):FString::Printf(TEXT("Plant five seeds     %d of 5"),M->Draft.Num());
             const float InsetFX=PlantTip?232:15;
             if(PlantTip)
             {
@@ -55,8 +58,8 @@
 #endif
             }
             Txt(TitleFX,X+InsetFX,TopFX+(PlantTip?16:12),SpanFX-InsetFX-15,Gold,1.72f,true);
-            const FString BodyFX=VisitShop?TEXT("Compare seed odds before buying."):FinalTip?TEXT("Tap a recipe to preview its plant."):InspectTip?TEXT("Compare stats before choosing."):
-                Decide?TEXT("The rest of the seeds will become maze hedges."):TEXT("The other four become hedges. Ground bugs go around them.");
+            const FString BodyFX=VisitShop?TEXT("Raise seed rarity for better rolls."):FinalTip?TEXT("Select a recipe to preview the plant."):InspectTip?TEXT("Compare stats before choosing."):
+                Decide?TEXT("The rest of the seeds will become maze hedges."):TEXT("Keep one. The rest become hedges that redirect ground bugs.");
             Txt(BodyFX,X+InsetFX,TopFX+(PlantTip?59:63),SpanFX-InsetFX-15,Cream,1.27f,true);
             if(!FinalTip)M->ViewedTips|=ChoosingTip?4:2;
             if(FinalTip)
@@ -68,9 +71,9 @@
         }
         if(ReadyForWave && !PC->InventoryOpen)
         {
-            GuideArrow({BankX+459,74},{0,-1});
+            GuideArrow({LaunchX+LaunchWidth*.5f,LaunchY-14},{0,1});
             MenuRound(W*.5f-314,213,628,105,24,Ink);
-            Txt(TEXT("Begin the game and defend your grove!"),W*.5f-297,228,594,Gold,1.6f,true);
+            Txt(TEXT("Start the wave to defend your grove!"),W*.5f-297,228,594,Gold,1.6f,true);
             Txt(TEXT("Open the Field Guide for maze examples."),W*.5f-296,273,592,Cream,1.21f,true);
             GuideArrow({W-79,64},{0,-1});
         }
@@ -82,14 +85,13 @@
             MenuRound(W*.5f-260,67,520,42,16,Ink);
             Txt(TEXT("Damage test    Use your current plants. No lives at risk."),W*.5f-248,76,496,Gold,1.07f,true);
         }
-        const float X=BankX+370,TopFX=12;
-        const bool Over=Hit(96,X,TopFX-3,178,54);
+        const bool Over=Hit(96,LaunchX,LaunchY-4,LaunchWidth,LaunchHeight+8);
         const float Shine=PC->ReducedMotion?.6f:.5f+.5f*FMath::Sin(Now*4);
-        MenuRound(X-6,TopFX-6,190,59,21,Gold.CopyWithNewOpacity(.18f+.4f*Shine));
-        MenuRound(X-2,TopFX-2,182,51,19,Cream);
-        MenuRound(X,TopFX+3,178,47,17,Ink);
-        MenuRound(X,TopFX,178,47,17,Over?Cream:Gold);
-        Motion(EFx::Leaves,{X+171,TopFX+6},37,LoopFX);
-        Art(TEXT("Arrow"),X+10,TopFX+9,29,29,Ink);
-        Txt(M->PendingTest!=INDEX_NONE?TEXT("Start test"):TEXT("Start wave"),X+41,TopFX+11,128,Ink,1.18f,true);
+        MenuRound(LaunchX-7,LaunchY-7,LaunchWidth+14,LaunchHeight+14,26,Gold.CopyWithNewOpacity(.18f+.4f*Shine));
+        MenuRound(LaunchX,LaunchY+5,LaunchWidth,LaunchHeight,21,Ink);
+        MenuRound(LaunchX-2,LaunchY-2,LaunchWidth+4,LaunchHeight+4,23,Cream);
+        MenuRound(LaunchX,LaunchY,LaunchWidth,LaunchHeight,21,Over?Cream:Gold);
+        Motion(EFx::Leaves,{LaunchX+LaunchWidth-9,LaunchY+5},45,LoopFX);
+        Art(TEXT("Arrow"),LaunchX+13,LaunchY+11,36,36,Ink);
+        Txt(M->PendingTest!=INDEX_NONE?TEXT("Start test"):TEXT("Start wave"),LaunchX+51,LaunchY+13,160,Ink,1.48f,true);
     }

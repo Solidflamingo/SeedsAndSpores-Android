@@ -100,6 +100,10 @@ public:
     int32 GetGold() const { return Gold; }
     void AwardCombatGold(int32 Amount) { Gold+=Amount; GoldEarnedTotal+=Amount; }
     double RoundDamage=0;
+    static constexpr float IntroSeconds=3.f;
+    float IntroLeft=0;
+    FString IntroTip;
+    void BeginWaveIntro();
     int32 EnemiesLeft() const { return ActiveCreeps+CreepsToSpawn; }
     bool AirWave() const;
     int32 GetGoldEarnedTotal() const { return GoldEarnedTotal; }

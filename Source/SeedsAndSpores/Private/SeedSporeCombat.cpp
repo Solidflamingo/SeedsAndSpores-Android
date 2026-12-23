@@ -225,7 +225,7 @@ ASeedSporeTower::FStats ASeedSporeTower::CombatStats(bool SignalAura) const
         }
     }
     S.Speed+=Haste>0?1.f:0.f;
-    S.Boost+=.1f*FMath::Min(12,Kills/10);
+    S.Boost+=.1f*(PlantLevel()-1);
     S.Interval=Cooldown/(1.f+S.Speed);
     S.Low=(Damage+(DamageSides>0?DamageDice:0))*(1.f+S.Boost);
     S.High=(Damage+DamageSides*DamageDice)*(1.f+S.Boost);

@@ -33,7 +33,9 @@ public:
     FString WaveCaption;
     bool UsesReducedMotion() const { return ReducedMotion; }
     void WaveNotice(FString Caption){WaveAt=FPlatformTime::Seconds();WaveCaption=MoveTemp(Caption);}
-    void OnGardenLeak(){LeakAt=FPlatformTime::Seconds();}
+    int32 CleanWaves=0;
+    bool WaveLeaked=false;
+    void OnGardenLeak(){LeakAt=FPlatformTime::Seconds();WaveLeaked=true;}
     ASeedSporeDefenseController();
 
     virtual void BeginPlay() override;
@@ -58,7 +60,7 @@ public:
 private:
     enum class EFront : uint8 { Playing, Title, Solo, Multi, Options, Pause, Leave, Entering };
     EFront Front=EFront::Playing;
-    bool FromRun=false, ReducedMotion=false;
+    bool FromRun=false, ReducedMotion=false, ShowPathArrows=true;
     int32 MultiChoice=0;
     int32 TourPage=0;
     float TourTime=-1.f;
@@ -115,7 +117,7 @@ private:
     void CenterOnKeeper();
     void RestartRun();
     void BuildHere();
-    void CycleUpgradeBranch();
+    void PreviewUpgrade(int32 Choice);
     void ApplyUpgrade(int32 Choice);
 
     void SelectFirstTowerSlot();
@@ -152,6 +154,9 @@ private:
     ASeedSporeCreep* EnemyAt(FVector2D Mouse) const;
     bool InventoryOpen=false;
     int32 InventoryPage=0, GoalPage=0;
+    bool GardenInspect=false;
+    TArray<TWeakObjectPtr<ASeedSporeTower>> RecipeSites;
+    int32 SiteRecipe=INDEX_NONE;
     FBox2D RecipeWindow=FBox2D(ForceInit);
     bool RecipeMouse=false;
     float RecipeOffset=0,RecipeLimit=0,RecipeScale=1,DragOrigin=0;
@@ -160,6 +165,7 @@ private:
     void ToggleInventory();
     int32 ViewedRecipe=INDEX_NONE;
     int32 PendingRecipe=INDEX_NONE;
+    FString PendingUpgrade, UpgradeSource;
     TWeakObjectPtr<ASeedSporeTower> PendingPlant;
     void RequestCombine();
     bool OrderAttack();

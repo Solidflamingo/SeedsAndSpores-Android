@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.10.14
+
+Android version code 26
+
+### Grove and maze
+
+* Bugs are 30% larger. Their health bars, status icons and hit effects follow the new size. Sunflower checkpoints are 40% larger.
+* Added twelve Blender meshes, including three new hedge shapes for a total of eight. Meadow flowers, lavender, geranium pots, birdbaths, beehives, mushrooms and small flower arrangements dress the grove and the approach to the Heart Tree.
+* Closely spaced plants leave each other more room. The new scenery leaves tile occupancy and the route unchanged.
+* Halved the number of direction arrows. Settings remembers whether to show them. The selection ring now cleans up when leaving the map.
+
+### Planting and progression
+
+* Enlarged the right side seed portraits, made the selected seed stand out and rebalanced the space for Keep, pair and Special combine when several choices are available.
+* The plant panel shows level, XP progress and individual abilities. Each ten XP grants a level, up to level 13. Combining plants carries over the ingredients’ XP.
+* Replaced the extra Swap and Other path buttons with an upgrade preview. Check the result, stats, effects and cost before confirming. Branches appear inside the preview.
+* Move and Upgrade sit beside the plant card. Selecting a hedge puts Remove beside its details, clear of wave and tutorial messages.
+* New effects mark moving a plant, gaining a level, combining plants and buying upgrades. The biggest celebration remains the lucky five seed combination.
+
+### Garden and Shop
+
+* The Garden holds up to 30 items on each page to keep portraits readable. It opens on the page with the selected plant. Selecting an item keeps Garden open and brings matching recipes to the top.
+* View missing ingredients by rarity, scroll through long recipe lists, and select a ready ingredient with Find on map to choose where to combine. This selects the plant without consuming ingredients.
+* When no kept seeds match a recipe, Garden suggests three starter recipes with all missing ingredients dimmed. This also covers a first round Special combine that leaves no separate seeds.
+* The Shop highlights available upgrades. The rarity preview shows the change in odds. Seed boost shows its unlock requirement and cost. Added an animated bud to the locked card.
+
+### Waves and audio
+
+* Start wave is larger and sits at the bottom right. Classic waves and the three damage tests have short introductions before spawning. The screen shows the bug type and a relevant tip.
+* Planting uses the calmer track. Every battle brings in the combat track, with less nature ambience and quieter repeated impacts.
+* Added twelve sound cues for Epic and Mythic seed reveals, starting a wave, opening the journal, selecting a recipe, buying a seed boost, levelling up, lifting and replanting, seed pairs, plant combinations and upgrades.
+* Added a staged late game test with 51 Garden items and 35 hedges. Updated touch checks to close Garden explicitly before testing map controls and hedge removal.
+
 ## 1.10.13
 
 Android version code 25

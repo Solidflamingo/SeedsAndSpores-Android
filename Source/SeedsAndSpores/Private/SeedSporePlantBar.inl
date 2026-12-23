@@ -1,8 +1,8 @@
     if(Planting && !M->WaveReady && !GuideOpen && !M->IsGameOver())
     {
-        const float Step=FMath::Min(90.f,(Y-81)/5.f);
-        const float Size=Step-12;
-        const float X=W-57,Top=72.f;
+        const float Step=FMath::Min(104.f,(Y-78)/5.f);
+        const float Size=Step-9;
+        const float X=W-61,Top=68.f;
         const int N=M->Draft.Num();
         const float Age=Now-PC->SproutAt;
         const bool NewSeed=N>0 && Age<1.35f && M->Draft.Last().IsValid();
@@ -17,9 +17,9 @@
             const bool Fresh=NewSeed && I==N-1;
 
             const bool Chosen=Plant && Plant==Selected;
-            const bool Down=Hit(Plant?10+I:-1,X-(Chosen?167:117),Top+I*Step,Chosen?219:169,Step);
+            const bool Down=Hit(Plant?10+I:-1,X-(Chosen?218:145),Top+I*Step,Chosen?277:204,Step);
             const float Pulse=Fresh?FMath::Sin(FMath::Clamp(Age/.45f,0.f,1.f)*PI):0.f;
-            const float CX=X-(Chosen?48.f:0.f)-Pulse*9-(Down?5.f:0.f);
+            const float CX=X-(Chosen?68.f:0.f)-Pulse*9-(Down?5.f:0.f);
             const float D=Size+(Chosen?7.f:0.f)+Pulse*5;
             if(Chosen || (Down && Plant))
             {
@@ -33,14 +33,17 @@
                 const int RankIndex=FMath::Clamp(Plant->GrowthTier(),0,5);
                 const auto Hue=SeedTints[RankIndex];
                 if(RankIndex>=2) Art(TEXT("Glint"),CX-D*.72f,CY-D*.79f,D*1.44f,D*1.44f,Hue.CopyWithNewOpacity(.52f+Pulse*.4f));
-                const float TileD=Step-9+Pulse*3+(Chosen?9:0);
+                const float TileD=Step-7+Pulse*2+(Chosen?9:0);
                 const float TileTop=CY-TileD*.5f-1;
                 if(Chosen)
                 {
                     const auto Selection=LuckySeeds.Contains(Plant)?Violet:Gold;
                     MenuRound(CX-TileD*.5f-6,TileTop-6,TileD+12,TileD+12,16,Selection.CopyWithNewOpacity(.7f*DrawPulse));
                     MenuRound(CX-TileD*.5f-3,TileTop-3,TileD+6,TileD+6,14,Selection);
-                    Spark({CX+TileD*.5f+17,CY},9*DrawPulse,Selection);
+                    const float Mark=CX+TileD*.5f+26;
+                    MenuRound(Mark-17,CY-17,34,34,17,Selection);
+                    Line({Mark-9,CY},{Mark-2,CY+7},Ink,4);
+                    Line({Mark-2,CY+7},{Mark+10,CY-7},Ink,4);
                 }
                 if(LuckySeeds.Contains(Plant))
                 {
@@ -54,7 +57,7 @@
                     MenuRound(CX-TileD*.5f-4,TileTop-4,TileD+8,TileD+8,14,Mint.CopyWithNewOpacity(GlowFX));
                     GroundArc(Plant->GetActorLocation(),73,Mint.CopyWithNewOpacity(GlowFX),3);
                 }
-                SeedTile(Plant->GetTowerId(),CX-TileD*.5f,TileTop,TileD,false,Chosen||Down);
+                SeedTile(Plant->GetTowerId(),CX-TileD*.5f,TileTop,TileD,false,Chosen||Down,true);
                 const float TagY=CY-13,TagX=CX-TileD*.5f-39;
                 Round(TagX-46,TagY,92,28,11,Hue);
                 Round(TagX-44,TagY+2,88,24,9,Ink);
@@ -71,8 +74,7 @@
                     Motion(EFx::OrchidBloom,{CX+D*.22f+Bloom*.5f,CY-D*.54f+Bloom*.5f},Bloom*1.16f,LoopFX);
                 }
                 else if(Ready.Contains(Plant)) Motion(EFx::Daisy,{CX+D*.38f,CY-D*.35f},33,LoopFX);
-                MenuRound(CX-D*.61f,CY-Step*.5f+1,21,21,10,Gold);
-                Txt(TEXT("i"),CX-D*.61f,CY-Step*.5f+1,21,Ink,.92f,true);
+
                 const FString* Finish=Finishers.Find(Plant->GetTowerId());
                 if(Finish)
                 {
@@ -84,7 +86,7 @@
                     MenuRound(BX-Radius,BY-Radius,2*Radius,2*Radius,Radius,Ink);
                     Portrait(*Finish,BX-Radius,BY-Radius,Radius*2);
                     Spark({BX-14,BY-13},6+4*Beat,Gold);
-                    if(Chosen && !PC->InventoryOpen && !GuideOpen)
+                    if(Chosen && !PC->InventoryOpen && !GuideOpen && !M->QuickGuide)
                     {
                         const float U=TagX-304,V=CY-29;
                         Line({U+242,CY},{TagX-46,CY},Mint,3);

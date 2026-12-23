@@ -59,10 +59,22 @@
         }
         return Lines;
     };
+    auto PlantProgress=[&](const ASeedSporeTower* Unit,float L,float Top,float Width){
+        const int Level=Unit->PlantLevel();
+        const bool Full=Level==ASeedSporeTower::MaxPlantLevel;
+        MenuRound(L,Top,Width,48,13,C(TEXT("203d36")));
+        Txt(FString::Printf(TEXT("Level %d"),Level),L+3,Top+2,Width-6,Gold,1.f,true);
+        const FString XP=Full?TEXT("Max level"):FString::Printf(TEXT("%d of %d XP"),Unit->GetKills(),Level*ASeedSporeTower::XPPerLevel);
+        Txt(XP,L+3,Top+24,Width-6,Mint,.88f,true);
+    };
     if(Selected)
     {
-        const auto Effects=EffectLines(Selected->TraitText(),36);
-        const float Extra=FMath::Max(0,Effects.Num()-1)*23;
+        TArray<FString> Effects;
+        Selected->TraitText().ParseIntoArray(Effects,TEXT("    "),true);
+        auto Pair=[&](int I){return Effects.IsValidIndex(I+1) && Effects[I].Len()<=19 && Effects[I+1].Len()<=19;};
+        int Rows=0;
+        for(int I=0;I<Effects.Num();I+=Pair(I)?2:1)++Rows;
+        const float Extra=FMath::Max(0,Rows-1)*30.f;
         const float X=Left+166+CardShift,T=Y-54-Extra;
         const auto PickColor=LuckySeeds.Contains(Selected)?Violet:Gold;
         if(DraftSeed)
@@ -74,13 +86,26 @@
         MenuRound(X,T,366,161+Extra,19,DraftSeed?PickColor:Brass);
         MenuRound(X+2,T+2,362,157+Extra,17,Ink);
         SeedTile(Selected->GetTowerId(),X+13,T+11,58);
-        Txt(Selected->GetBotanicalDisplayName(),X+82,T+12,270,Gold,1.3f);
-        Txt(Stats.Target,X+82,T+42,186,Sky,1.08f);
-        if(!DraftSeed) Txt(FString::Printf(TEXT("%d kills"),Selected->GetKills()),X+271,T+42,81,Cream,1.f,true);
-        StatsLine(X+12,T+76,342,Stats,Selected->GetRange());
-        Rect(X+14,T+114,338,2,Brass);
-        if(Stats.Interval>0)Rect(X+14,T+114,338*(1-Selected->Recharge()),2,Mint);
-        for(int I=0;I<Effects.Num();++I)Txt(Effects[I],X+12,T+125+I*23,342,Mint,1.06f,true);
+        const float HeaderWidth=DraftSeed?270.f:179.f;
+        Txt(Selected->GetBotanicalDisplayName(),X+82,T+11,HeaderWidth,Gold,1.26f);
+        Txt(Stats.Target,X+82,T+40,HeaderWidth,Sky,1.03f);
+        if(!DraftSeed)PlantProgress(Selected,X+266,T+15,89);
+        StatsLine(X+12,T+75,342,Stats,Selected->GetRange());
+        int Row=0;
+        for(int I=0;I<Effects.Num();++Row)
+        {
+            const int Count=Pair(I)?2:1;
+            const float Width=Count==2?168.f:342.f;
+            for(int J=0;J<Count;++J,++I)
+            {
+                const FString& Effect=Effects[I];
+                const bool Cold=Effect.Contains(TEXT("slow")) || Effect.Contains(TEXT("frost"));
+                const bool Fire=Effect.Contains(TEXT("burn")) || Effect.Contains(TEXT("fire"));
+                const float U=X+12+J*174,V=T+121+Row*30;
+                MenuRound(U,V,Width,26,9,Cold?C(TEXT("193e4b")):Fire?C(TEXT("543527")):C(TEXT("203e36")));
+                Txt(Effect,U+5,V+2,Width-10,Cold?Sky:Fire?Gold:Mint,1.f,true);
+            }
+        }
         if(Selected->ManaFraction()>=0)
             Rect(X+14,T+69,56*Selected->ManaFraction(),3,Sky);
     }

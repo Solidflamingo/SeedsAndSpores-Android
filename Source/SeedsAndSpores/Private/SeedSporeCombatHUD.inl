@@ -28,6 +28,14 @@
     {
         if(It->IsHidden())continue;
         const auto Origin=It->GetActorLocation();
+        const float AgeLevel=Now-It->GrowthTime;
+        if(AgeLevel>=0 && AgeLevel<1.05f && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen)
+        {
+            const float Alpha=1.f-FMath::SmoothStep(.66f,1.05f,AgeLevel);
+            const FVector2D Mark=Screen(Origin+FVector(0,0,It->CrownHeight()+40))-FVector2D(0,PC->ReducedMotion?0:AgeLevel*21);
+            if(!PC->ReducedMotion)Motion(EFx::Growth,Mark,62,AgeLevel/1.05f,Cream.CopyWithNewOpacity(Alpha));
+            Txt(FString::Printf(TEXT("Lv %d"),It->PlantLevel()),Mark.X-39,Mark.Y-38,78,Gold.CopyWithNewOpacity(Alpha),1.06f,true);
+        }
         const bool Lit=It->HeatRadius()>0;
         if((Lit || It->PetalPulse>0) && !M->InBuildPhase() && M->GetActiveCreepCount()>0)
         {
@@ -129,8 +137,8 @@
     };
     for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It) if(It->IsAlive())
     {
-        const auto P=Screen(It->GetActorLocation()+FVector(0,0,99));
-        const float Bar=M->IsTestWave()?42:17;
+        const auto P=Screen(It->GetActorLocation()+FVector(0,0,99*SeedSporeBoard::PestScale));
+        const float Bar=M->IsTestWave()?42:20;
         const float LifeWidth=2*Bar*It->GetHealthFraction();
         Round(P.X-Bar-2,P.Y-5,2*Bar+4,9,4,Ink);
         Rect(P.X-Bar,P.Y-3,2*Bar,5,C(TEXT("4a2a2b")));
@@ -141,7 +149,7 @@
         float ColX=P.X-(Count-1)*10.f;
         auto Badge=[&](int Code){StatusGlyph(Code,FVector2D(ColX,P.Y-17),1.f);ColX+=20;};
         if(Frozen)Badge(0);
-        const auto Body=Screen(It->GetActorLocation()+FVector(0,0,42));
+        const auto Body=Screen(It->GetActorLocation()+FVector(0,0,42*SeedSporeBoard::PestScale));
         if(It->AreaFlash>0)
         {
             const float F=FMath::Min(1.f,It->AreaFlash*4);

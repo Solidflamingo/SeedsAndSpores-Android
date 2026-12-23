@@ -138,7 +138,16 @@
         }
         else if(CaptureStage==4 && CaptureTime>1.6 && Press(64)) ++CaptureStage;
         else if(CaptureStage==5 && CaptureTime>2.2) Shot(TEXT("MobileInventory"));
-        else if(CaptureStage==6 && CaptureTime>.45 && Press(200)) ++CaptureStage;
+        else if(CaptureStage==6 && CaptureTime>.45 && Press(200))
+        {
+            // Inspect now stays in Garden. Close explicitly before testing world actions.
+            UE_LOG(LogTemp,Display,TEXT("GardenCheck inspect stays open=%d"),InventoryOpen && SelectedWorldTower.IsValid());
+            CaptureStage=26;CaptureTime=0;
+        }
+        else if(CaptureStage==26 && CaptureTime>.45 && Press(64))
+        {
+            CaptureStage=7;CaptureTime=0;
+        }
         else if(CaptureStage==7 && CaptureTime>1.1) Shot(TEXT("MobileSelected"));
         else if(CaptureStage==8 && CaptureTime>.5)
         {
@@ -153,12 +162,16 @@
         }
         else if(CaptureStage==10 && CaptureTime>.4)
         {
-            Press(63);
+            if(!Press(63)) return;
             Shot(TEXT("MobileMove"));
         }
         else if(CaptureStage==11 && CaptureTime>.65)
         {
-            Press(77);
+            if(!bRelocating || !Press(63))return;
+            CaptureStage=27;CaptureTime=0;
+        }
+        else if(CaptureStage==27 && CaptureTime>.4)
+        {
             if(M->Rocks.Num() && M->Rocks[0].IsValid())
             {
                 FVector2D Pixel;
@@ -169,7 +182,7 @@
         }
         else if(CaptureStage==12 && CaptureTime>.4)
         {
-            Press(61);
+            if(!SelectedRock.IsValid() || !Press(61))return;
             ++CaptureStage;
         }
         else if(CaptureStage==13 && CaptureTime>3)

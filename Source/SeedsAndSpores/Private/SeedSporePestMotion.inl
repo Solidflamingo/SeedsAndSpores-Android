@@ -54,6 +54,7 @@ bool ASeedSporeCreep::BuildPest(int32 Index)
         Assets.Add(Asset);
     }
     MeshComponent->SetStaticMesh(nullptr);
+    MeshComponent->SetRelativeScale3D(FVector(SeedSporeBoard::PestScale));
     PestIndex=Index;
     PestTime=(GetUniqueID()%23)/24.f;
     NextChirp=PestTime+.1f;

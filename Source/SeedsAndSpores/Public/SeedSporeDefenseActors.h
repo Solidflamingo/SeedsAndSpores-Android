@@ -125,14 +125,18 @@ public:
     const FVector& GetLastImpact() const { return LastImpact; }
     void InheritKills(int32 Count){ Kills+=Count; }
     int32 GetKills() const { return Kills; }
+    static constexpr int32 XPPerLevel=10;
+    static constexpr int32 MaxPlantLevel=13;
+    float GrowthTime=-10;
+    int32 PlantLevel() const {return FMath::Min(MaxPlantLevel,1+Kills/XPPerLevel);}
     int32 BloomLevel() const {return BloomStage;}
     bool IsSpore() const {return bSpore;}
     bool IsHybrid() const {return bHybrid;}
-    float CrownWidth() const {return VisualWidth;}
-    float CrownHeight() const {return VisualHeight;}
+    float CrownWidth() const {return VisualWidth*CanopyFit;}
+    float CrownHeight() const {return VisualHeight*CanopyFit;}
     int32 GrowthTier() const {return Tier;}
     FLinearColor PollenColor() const {return Pollen;}
-    float ShootHeight() const {return MuzzleHeight;}
+    float ShootHeight() const {return MuzzleHeight*CanopyFit;}
     FVector ShotOrigin() const;
     float BlastRadius() const {return FMath::Max3(Splash,HalfSplash,QuarterSplash);}
     float HeatRadius() const {return BurningNow>0?BurnRange:0;}
@@ -202,11 +206,16 @@ private:
     FName ImpactVoice;
     int32 Tier=0, BloomStage=0;
     float VisualWidth=115, VisualHeight=140;
+    float CanopyFit=1.f,DesiredFit=1.f;
     float SwayRate=1, SwayDegrees=1, Bounce=0;
     FLinearColor Pollen=FLinearColor::White;
     bool bHybrid=false, bSpore=false;
     FVector AimDirection=FVector::ForwardVector;
     FVector RestScale=FVector::OneVector;
+    friend class ASeedSporeDefenseHUD;
+    FVector TransplantFrom=FVector::ZeroVector;
+    double TransplantAt=-10;
+    bool LandingDue=false;
     float BloomTime=0;
     float BeamTime = 0.f;
     FVector LastImpact = FVector::ZeroVector;

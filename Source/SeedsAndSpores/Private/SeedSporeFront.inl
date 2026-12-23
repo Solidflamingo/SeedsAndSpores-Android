@@ -1,5 +1,6 @@
 void ASeedSporeDefenseController::MenuBack()
 {
+    if(!PendingUpgrade.IsEmpty()){PendingUpgrade.Reset();return;}
     if(PendingRecipe!=INDEX_NONE){PendingRecipe=INDEX_NONE;return;}
     if(Front==EFront::Playing)
     {
@@ -80,10 +81,18 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
     }
     else if(Front==EFront::Multi && (Key==3005 || Key==3006)) MultiChoice=Key;
     else if(Key==3004 && Front!=EFront::Title) Front=FromRun?EFront::Pause:EFront::Title;
-    else if(Front==EFront::Options && Key>=3010 && Key<=3014)
+    else if(Front==EFront::Options && Key>=3010 && Key<=3016 && Key!=3015)
     {
         if(Key<=3011) Audio->MusicLevel=FMath::Clamp(Audio->MusicLevel+(Key==3010?-1:1),0,5);
         else if(Key<=3013) Audio->EffectsLevel=FMath::Clamp(Audio->EffectsLevel+(Key==3012?-1:1),0,5);
+        else if(Key==3016)
+        {
+            ShowPathArrows=!ShowPathArrows;
+            GConfig->SetBool(TEXT("Garden"),TEXT("ShowPathArrows"),ShowPathArrows,GGameUserSettingsIni);
+            GConfig->Flush(false,GGameUserSettingsIni);
+            Audio->GardenSound(TEXT("BudClick"));
+            return;
+        }
         else ReducedMotion=!ReducedMotion;
         Audio->ApplyLevels();
         GConfig->SetInt(TEXT("Garden"),TEXT("Music"),Audio->MusicLevel,GGameUserSettingsIni);

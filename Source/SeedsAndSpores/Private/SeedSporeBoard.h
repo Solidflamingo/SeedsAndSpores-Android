@@ -24,7 +24,8 @@ namespace SeedSporeBoard
     constexpr double HedgeHeight = Cell * .54;
     constexpr double CameraDownAngle = 51.;
     constexpr double TowerWidth = 115.0;
-    constexpr double CreepWidth = 100.8;
+    constexpr float PestScale=1.30f;
+    constexpr double CreepWidth = 100.8*PestScale;
     constexpr double BuilderWidth = 142.8;
     constexpr double PreviewWidth = 109.2 * FootprintGrowth;
     constexpr const TCHAR* MarkerPath = TEXT("/Game/Art/Gameplay/SM_Builder_Placement.SM_Builder_Placement");

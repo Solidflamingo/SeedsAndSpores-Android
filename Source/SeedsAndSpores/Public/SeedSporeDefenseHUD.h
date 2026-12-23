@@ -11,6 +11,7 @@ class SEEDSANDSPORES_API ASeedSporeDefenseHUD : public AHUD
 
 public:
     virtual void DrawHUD() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     int32 CommandAt(FVector2D Point) const;
     FVector MapPoint(FVector2D Point) const;
     bool GuideOpen=false, WaveBook=false;
@@ -36,7 +37,7 @@ private:
     TObjectPtr<class UTexture2D> BeforeLanding;
     bool KeeperLanded=false, SpadeOut=false;
     UPROPERTY(Transient)
-    TObjectPtr<class UTexture2D> MenuMask;
+    TArray<TObjectPtr<class UTexture2D>> CornerMasks;
     double TrackAt=0;
     TArray<uint8> MenuBytes;
     TArray<int32> FrameOffsets;

@@ -1,5 +1,5 @@
-#include "Misc/ScopeExit.h"
 #include "SeedSporeDefenseHUD.h"
+#include "Misc/ScopeExit.h"
 #include "SeedSporeGrades.h"
 #include "Engine/Canvas.h"
 #include "Components/LineBatchComponent.h"
@@ -27,6 +27,14 @@
 #include "ImageCore.h"
 #include "Misc/FileHelper.h"
 #include "SeedSporeMenuFilm.inl"
+
+void ASeedSporeDefenseHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    // These world-space overlays have no actor owner to unregister them on map exit.
+    if(IsValid(GroundRings.Get())) GroundRings->DestroyComponent();
+    GroundRings=nullptr;
+    Super::EndPlay(EndPlayReason);
+}
 
 void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
 {
@@ -118,19 +126,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Canvas->DrawItem(Item);
     };
     // Draw the border and press state on the same contour at the final pixel scale.
-    auto Round=[&](float X,float T,float A,float B,float R,FLinearColor Color)
-    {
-        R=FMath::Min(R,FMath::Min(A,B)*.5f);
-        Rect(X,T+R,A,B-2*R,Color);
-        for(int J=0;J<8;++J)
-        {
-            const float Dy=R*(1-(J+.5f)/8.f);
-            const float In=R-FMath::Sqrt(R*R-Dy*Dy);
-            Rect(X+In,T+J*R/8,A-2*In,R/8,Color);
-            Rect(X+In,T+B-(J+1)*R/8,A-2*In,R/8,Color);
-        }
-    };
-    if(!MenuMask)
+    if(CornerMasks.IsEmpty())for(float RadiusPx:{3.f,6.f,10.f,16.f,25.f,40.f,64.f})
     {
         TArray64<uint8> Mask;
         Mask.Init(255,128*128*4);
@@ -138,23 +134,28 @@ void ASeedSporeDefenseHUD::DrawHUD()
         {
             const float Dx=FMath::Max(0.f,FMath::Abs(I-63.5f)-4);
             const float Dy=FMath::Max(0.f,FMath::Abs(J-63.5f)-4);
-            Mask[(128*J+I)*4+3]=uint8(255*FMath::SmoothStep(0.f,3.f,60-FMath::Sqrt(Dx*Dx+Dy*Dy)));
+            Mask[(128*J+I)*4+3]=uint8(255*FMath::SmoothStep(0.f,75.f/RadiusPx,60-FMath::Sqrt(Dx*Dx+Dy*Dy)));
         }
-        MenuMask=UTexture2D::CreateTransient(128,128,PF_B8G8R8A8,NAME_None,Mask);
+        auto* MenuMask=UTexture2D::CreateTransient(128,128,PF_B8G8R8A8,NAME_None,Mask);
         MenuMask->Filter=TF_Bilinear;
         MenuMask->AddressX=TA_Clamp;
         MenuMask->AddressY=TA_Clamp;
         MenuMask->UpdateResource();
+        CornerMasks.Add(MenuMask);
     }
     auto MenuRound=[&](float X,float T,float A,float B,float R,FLinearColor Tint)
     {
         R=FMath::Min(R,FMath::Min(A,B)*.5f);
+        if(R<=0 || A<=0 || B<=0)return;
+        const float Pixels=R*S;
+        auto* MenuMaskPtr=CornerMasks[Pixels<4?0:Pixels<8?1:Pixels<13?2:Pixels<20?3:Pixels<32?4:Pixels<51?5:6].Get();
         const float U[]={0,60/128.f,68/128.f,1};
         const float XS[]={Pixel(X*S),Pixel((X+R)*S),Pixel((X+A-R)*S),Pixel((X+A)*S)};
         const float YS[]={Pixel(T*S),Pixel((T+R)*S),Pixel((T+B-R)*S),Pixel((T+B)*S)};
         for(int J=0;J<3;++J)for(int I=0;I<3;++I)
-            DrawTexture(MenuMask,XS[I],YS[J],XS[I+1]-XS[I],YS[J+1]-YS[J],U[I],U[J],U[I+1]-U[I],U[J+1]-U[J],Tint,BLEND_Translucent);
+            if(XS[I+1]>XS[I] && YS[J+1]>YS[J])DrawTexture(MenuMaskPtr,XS[I],YS[J],XS[I+1]-XS[I],YS[J+1]-YS[J],U[I],U[J],U[I+1]-U[I],U[J+1]-U[J],Tint,BLEND_Translucent);
     };
+    const auto& Round=MenuRound;
     auto Frame=[&](float X,float T,float A,float B,FLinearColor Fill,FLinearColor Edge)
     {
         Round(X,T+3,A,B,14,C(TEXT("142421")));
@@ -169,15 +170,17 @@ void ASeedSporeDefenseHUD::DrawHUD()
         return Flash || Box.IsInside(Mouse);
     };
     // Blender sheets are sampled in real time, independently of combat speed.
-    enum class EFx { Daisy, Leaves, Scatter, Fire, Petal, Frost, Poison, OrchidBloom, Luck, Vines, Spores, Wreath, Impact };
+    enum class EFx { Daisy, Leaves, Scatter, Fire, Petal, Frost, Poison, OrchidBloom, Luck, Vines, Spores, Wreath, Impact, Roots, Growth };
     const double MotionClock=FPlatformTime::Seconds();
+    if(!Icons.Contains(TEXT("DewGrowth")))
+        Icons.Add(TEXT("DewGrowth"),LoadObject<UTexture2D>(nullptr,TEXT("/Game/Art/Gameplay/GroveUI/T_DewGrowth.T_DewGrowth")));
     const float LoopFX=PC->ReducedMotion?.28f:float(FMath::Fmod(MotionClock*60.,32.)/32.);
     auto Motion=[&](EFx Kind,FVector2D At,float Size,float Phase,FLinearColor Tint=FLinearColor::White)
     {
         if(Size<1 || Tint.A<=.01f)return;
-        const bool Wide=Kind==EFx::Luck;
+        const bool Wide=Kind==EFx::Luck || Kind==EFx::Roots || Kind==EFx::Growth;
         const bool CastFX=Kind>=EFx::Vines;
-        const FString Name=Wide?TEXT("LuckyPetals"):CastFX?TEXT("GroveCasts"):TEXT("GroveMotion");
+        const FString Name=Kind==EFx::Growth?TEXT("DewGrowth"):Kind==EFx::Roots?TEXT("RootMotion"):Wide?TEXT("LuckyPetals"):CastFX?TEXT("GroveCasts"):TEXT("GroveMotion");
         if(!Icons.Contains(Name))
         {
             const FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/GroveUI/T_%s.T_%s"),*Name,*Name);
@@ -187,7 +190,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(!Tex)return;
         const int N=Wide?8:16,Count=(Wide || CastFX)?64:32;
         const int FrameFX=(Wide?0:CastFX?(int(Kind)-int(EFx::Vines))*64:int(Kind)*32)+FMath::Clamp(int(Phase*Count),0,Count-1);
-        const float Pad=1.f/2048.f;
+        const float Pad=1.f/Tex->GetSizeX();
         DrawTexture(Tex,(At.X-Size*.5)*S,(At.Y-Size*.5)*S,Size*S,Size*S,
             (FrameFX%N)/float(N)+Pad,(FrameFX/N)/float(N)+Pad,1.f/N-2*Pad,1.f/N-2*Pad,Tint,BLEND_Translucent);
     };
@@ -300,8 +303,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
     };
     auto Button=[&](int32 Key,FString Label,float X,float T,float Width,bool Active=false)
     {
-        bool Hover=Hit(Key,X,T-(Mobile?6:0),Width,Mobile?47:35);
-        Art(Hover?TEXT("Honey"):Active?TEXT("Bud"):TEXT("Pine"),X,T,Width,35);
+        const bool Hover=Hit(Key,X,T-(Mobile?6:0),Width,Mobile?47:35);
+        const float Pad=Mobile?2.f:0.f;
+        MenuRound(X,T-Pad,Width,35+2*Pad,14,Hover?Cream:Active?Mint:Brass);
+        MenuRound(X+2,T+2-Pad,Width-4,31+2*Pad,12,Hover?C(TEXT("87552a")):Active?C(TEXT("285f46")):C(TEXT("13372f")));
         FString Pic;
         switch(Key)
         {
@@ -313,7 +318,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             case 6:case 7:case 8:case 9:Pic=TEXT("Petal");break;
             case 25:Pic=TEXT("Heart");break;
             case 26:Pic=TEXT("Cap");break;
-            case 31:Pic=TEXT("Book");break;
+            case 31:if(Label!=TEXT("Close"))Pic=TEXT("Book");break;
         }
         if(!Pic.IsEmpty()){ Art(Pic,X+7,T+7,21,21);X+=24;Width-=24; }
         Txt(Label,X+5,T+8,Width-10,Active||Hover?Cream:Gold,1.03f,true);
@@ -475,32 +480,33 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Rect(SiteCenter.X-30,SiteCenter.Y+23,60*FMath::Clamp(PC->PlantTime/PC->PlantDuration,0.f,1.f),3,Mint);
     }
     if(Mobile && PC->RockOrder.IsValid()) Ring(PC->RockOrder->GetActorLocation(),66,Gold,3);
-    auto SeedTile=[&](const FString& Id,float X,float T,float D,bool Missing=false,bool Lit=false)
+    auto SeedTile=[&](const FString& Id,float X,float T,float D,bool Missing=false,bool Lit=false,bool Rail=false)
     {
         const auto* Entry=M->GetReferenceData()->FindTowerRecord(Id);
         const int RankId=Entry?SeedSporeGrades::Keys.IndexOfByKey(Entry->GetStringField(TEXT("grade"))):INDEX_NONE;
         const auto Rim=RankId>=0?SeedTints[RankId]:Gold;
-        const float R=D*.19f;
-        if(Lit) Round(X-3,T-3,D+6,D+6,R+3,Cream);
-        Round(X,T,D,D,R,Rim);
-        Round(X+4,T+4,D-8,D-8,R-3,Ink);
-        Round(X+5,T+5,D-10,D-10,R-4,Rim.CopyWithNewOpacity(Missing?.03f:.14f));
-        Portrait(Id,X+5,T+5,D-10);
-        if(Missing) Round(X+5,T+5,D-10,D-10,R-4,C(TEXT("182222")).CopyWithNewOpacity(.66f));
-        if(RankId>0) for(int K=0;K<RankId;++K)
-            Round(X+D*.5f+(K-(RankId-1)*.5f)*5-1.7f,T+D-7,3.4f,3.4f,1.7f,Rim);
+        const float R=D*.195f;
+        const float Border=FMath::Clamp(D*.043f,1.8f,3.1f);
+        if(Lit) MenuRound(X-3,T-3,D+6,D+6,R+3,Cream);
+        MenuRound(X,T,D,D,R,Rim);
+        MenuRound(X+Border,T+Border,D-2*Border,D-2*Border,R-Border,Ink);
+        MenuRound(X+Border,T+Border,D-2*Border,D-2*Border,R-Border,Rim.CopyWithNewOpacity(Missing?.03f:.14f));
+        Portrait(Id,X+(Rail?-2:4),T+(Rail?-2:4),D+(Rail?4:-8));
+        if(Missing)MenuRound(X+Border,T+Border,D-2*Border,D-2*Border,R-Border,C(TEXT("182222")).CopyWithNewOpacity(.66f));
+        if(RankId>0 && D>42) for(int K=0;K<RankId;++K)
+            MenuRound(X+D*.5f+(K-(RankId-1)*.5f)*5-1.7f,T+D-7,3.4f,3.4f,1.7f,Rim);
     };
 #include "SeedSporeBuildTouchHUD.inl"
     if(!GuideOpen && !PC->ShopOpen && !PC->InventoryOpen && !M->IsGameOver())
     {
         const auto& RouteFX=M->GetActiveRoute();
-        if(M->InBuildPhase())
+        if(M->InBuildPhase() && PC->ShowPathArrows)
         {
             const bool FlyingFX=M->AirWave();
             const auto& Course=FlyingFX?RouteFX:M->Ground;
             const auto ColorFX=FlyingFX?C(TEXT("adebff")):Cream;
             const double ProjectedRow=SeedSporeBoard::Cell*.777146*W/Gardener->GetViewWidth();
-            const double Spacing=FMath::Clamp(.94*ProjectedRow,37.,66.);
+            const double Spacing=2.*FMath::Clamp(.94*ProjectedRow,37.,66.);
             TArray<FVector2D,TInlineAllocator<64>> DrawnArrows;
             TSet<TPair<FVector,FVector>> Segments;
             for(int I=1;I<Course.Num();++I)Segments.Add(TPair<FVector,FVector>(Course[I-1],Course[I]));
@@ -587,6 +593,19 @@ void ASeedSporeDefenseHUD::DrawHUD()
     for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
     {
         if(It->IsHidden())continue;
+        if(It->TransplantAt>=0 && !PC->ReducedMotion)
+        {
+            const float AgeFX=Now-It->TransplantAt;
+            const auto Dest=It->GetActorLocation();
+            const float D=1.27f*(Screen(Dest+FVector(SeedSporeBoard::Cell,0,0))-Screen(Dest)).Size();
+            if(AgeFX<.44f)
+            {
+                const auto Start=Screen(It->TransplantFrom);
+                Motion(EFx::Roots,Start,D,AgeFX/.88f,FLinearColor::White.CopyWithNewOpacity(1-FMath::SmoothStep(.09f,.24f,AgeFX)));
+            }
+            if(AgeFX>=.27f && AgeFX<.8f)
+                Motion(EFx::Roots,Screen(Dest),D,.5f+(AgeFX-.27f)*.9375f);
+        }
         if(It->IsSpore())
         {
             const auto Center=It->GetActorLocation()+FVector(0,0,15);
@@ -808,8 +827,9 @@ void ASeedSporeDefenseHUD::DrawHUD()
     PC->IngredientLabels.Reset();
     const bool ShowingDetail=DraftSeed && Selected && PC->TouchDetails.Get()==Selected;
     const bool DraftVisible=Planting && M->Draft.Num()>0;
-    struct FSeedGoal { FString Product; TArray<FString> Missing, Parts; };
+    struct FSeedGoal { FString Product; TArray<FString> Missing, Parts; int32 Recipe; int32 CostScore=0; };
     TArray<FSeedGoal> Goals;
+    bool StarterRecipes=false;
     TMap<FString,FString> Finishers;
     if(PC->InventoryOpen || DraftVisible)
     {
@@ -817,6 +837,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
             if(!M->Draft.Contains(*It)) Owned.Add(It->GetTowerId());
         auto* GoalData=M->GetReferenceData();
+        TArray<FSeedGoal> Starters;
         for(int J=0;GoalData && J<GoalData->GetRecipeCount();++J)
         {
             const auto* Entry=GoalData->GetRecipeRecord(J);
@@ -824,14 +845,42 @@ void ASeedSporeDefenseHUD::DrawHUD()
             TArray<FString> Parts;
             Entry->TryGetStringArrayField(TEXT("required"),Parts);
             auto Remaining=Owned;
-            FSeedGoal Goal{Entry->GetStringField(TEXT("id")),{},Parts};
+            FSeedGoal Goal{Entry->GetStringField(TEXT("id")),{},Parts,J};
             for(const auto& Part:Parts)
                 if(!Remaining.RemoveSingle(Part)) Goal.Missing.Add(Part);
-            if(Goal.Missing.Num()==Parts.Num() || (!PC->InventoryOpen && Goal.Missing.IsEmpty())) continue;
+            if(Goal.Missing.Num()==Parts.Num())
+            {
+                // A first-round special leaves nothing to match. Offer real, unowned recipes.
+                if(PC->InventoryOpen && Parts.Num()>0 && Goals.IsEmpty())
+                    Starters.Add(MoveTemp(Goal));
+                continue;
+            }
+            if(!PC->InventoryOpen && Goal.Missing.IsEmpty()) continue;
             if(Goal.Missing.Num()==1) Finishers.Add(Goal.Missing[0],Goal.Product);
             Goals.Add(MoveTemp(Goal));
         }
-        Goals.StableSort([](const FSeedGoal& A,const FSeedGoal& B){return A.Missing.Num()<B.Missing.Num();});
+        if(Goals.IsEmpty() && !Starters.IsEmpty())
+        {
+            for(auto& Entry:Starters)
+            {
+                for(const FString& Id:Entry.Parts)
+                {
+                    const auto* DataFX=GoalData->FindTowerRecord(Id);
+                    const int32 Tier=DataFX?SeedSporeGrades::Keys.IndexOfByKey(DataFX->GetStringField(TEXT("grade"))):INDEX_NONE;
+                    Entry.CostScore+=1 << FMath::Clamp(Tier==INDEX_NONE?6:Tier,0,6);
+                }
+            }
+            Starters.StableSort([](const FSeedGoal& A,const FSeedGoal& B){return A.CostScore<B.CostScore;});
+            Starters.SetNum(FMath::Min(3,Starters.Num()));
+            Goals=MoveTemp(Starters);
+            StarterRecipes=true;
+        }
+        const FString Focus=PC->InventoryOpen && PC->GardenInspect && Selected?Selected->GetTowerId():FString();
+        Goals.StableSort([&](const FSeedGoal& A,const FSeedGoal& B)
+        {
+            if(!Focus.IsEmpty() && A.Parts.Contains(Focus)!=B.Parts.Contains(Focus))return A.Parts.Contains(Focus);
+            return A.Missing.Num()<B.Missing.Num();
+        });
     }
 #include "SeedSporePlantBar.inl"
     if(!GroundLines.IsEmpty())
@@ -848,7 +897,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
 
     // A fixed command card keeps the same slots when switching selection.
     auto Slot=[&](int Col,int Row){return FVector2D(Cmd+Col*88,Y-11+Row*57);};
-    const bool UseBar=Mobile || Selected || (!PC->MineOpen && !Enemy && !Stone && Planting);
+    const bool UseBar=Mobile || M->CanBeginDefense() || Selected || (!PC->MineOpen && !Enemy && !Stone && Planting);
     if(!UseBar)
     {
     Art(TEXT("Dock"),Cmd-14,Y-22,379,136);
@@ -917,7 +966,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     else if(Stone)
     {
         Action(61,TEXT("Remove"),0,0,true);
-        if(!Mobile) Action(5,TEXT("Keeper"),0,1);
+        if(!UseBar) Action(5,TEXT("Keeper"),0,1);
         Hint=TEXT("Send the Keeper to clear this tile.");
     }
     else if(Mobile && !Selected)
@@ -951,7 +1000,6 @@ void ASeedSporeDefenseHUD::DrawHUD()
     else
     {
         if(Planting && M->GetRollsLeft() && !PC->bRelocating) Action(1,TEXT("Plant"),3,1,true);
-        if(M->CanSwap(Selected)) Action(30,TEXT("Swap 200g"),2,0);
         const bool Fresh=M->Draft.Contains(Selected);
         FString Output;
         if(Fresh && !M->GetRollsLeft()) Action(6,TEXT("Keep"),0,0,true);
@@ -973,13 +1021,11 @@ void ASeedSporeDefenseHUD::DrawHUD()
         {
             Action(63,PC->bRelocating?TEXT("Cancel"):TEXT("Move 15g"),3,0);
             auto Targets=M->GetUpgradeTargets(Selected->GetTowerId());
-            if(Targets.IsValidIndex(PC->GetUpgradeBranch()))
+            if(Targets.IsValidIndex(0))
             {
-                auto To=Targets[PC->GetUpgradeBranch()];
-                Action(17,FString::Printf(TEXT("Upgrade %dg"),M->GetUpgradeCost(Selected->GetTowerId(),To)),0,0,true);
+                auto To=Targets[0];
+                Action(17,Targets.Num()>1?FString(TEXT("Upgrade")):FString::Printf(TEXT("Upgrade %dg"),M->GetUpgradeCost(Selected->GetTowerId(),To)),0,0,true);
                 PhoneActions.Last().Picture=To;
-                if(Targets.Num()>1) Action(18,TEXT("Other path"),1,0);
-                Hint=FString(TEXT("Upgrade to "))+M->GetTowerDisplayName(To);
             }
         }
         auto* Book=M->GetReferenceData();
@@ -1043,7 +1089,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
         else Hint=TEXT("Maximum seed rarity");
     }
-    if(CommandAt(Mouse)==3) Hint=TEXT("Improve the chance of growing the target chosen at the mine.");
+    if(CommandAt(Mouse)==3) Hint=TEXT("Improve the odds for your chosen seed.");
     if(Selected && (CommandAt(Mouse)==7 || CommandAt(Mouse)==8))
     {
         FString Outcome;
@@ -1052,11 +1098,6 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(PC->bRelocating) Hint=PC->HasPreview() && !PC->GetPreviewProblem().IsEmpty()?PC->GetPreviewProblem():TEXT("Choose a tile or hedge for 15 gold. Right click cancels.");
     else if(CommandAt(Mouse)==63) Hint=TEXT("Move to open ground or a hedge for 15 gold. The maze must stay connected.");
     else if(CommandAt(Mouse)==1) Hint=TEXT("Plant five seeds. Keep one or combine them.     B");
-    else if(CommandAt(Mouse)==17 && Selected)
-    {
-        auto Options=M->GetUpgradeTargets(Selected->GetTowerId());
-        if(Options.IsValidIndex(PC->GetUpgradeBranch())) Hint=TEXT("Upgrade to ")+M->GetTowerDisplayName(Options[PC->GetUpgradeBranch()]);
-    }
     else if(CommandAt(Mouse)==9) Hint=TEXT("Combine the highlighted ingredients at the selected tile.     C");
     else if(!CommandHint.IsEmpty() && CommandAt(Mouse)!=2 && CommandAt(Mouse)!=3 && CommandAt(Mouse)!=7 && CommandAt(Mouse)!=8 && CommandAt(Mouse)!=62)
         Hint=CommandHint;
@@ -1070,9 +1111,6 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(PC->IsBuilding()) Hint.Reset();
         if(PC->SwapOpen) Action(67,TEXT("Cancel"),2,0,true);
         if(PC->TouchHintUntil>Now && Selected==PC->HintTower.Get()) Hint=PC->TouchHint;
-    }
-    if(!Selected){
-#include "SeedSporeTowerTools.inl"
     }
 #include "SeedSporePhoneActions.inl"
     if(Mobile && !GuideOpen && !M->IsGameOver())
@@ -1148,6 +1186,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Txt(Mobile?TEXT("Drag to pan"):TEXT("WASD to pan"),L+85,TopFX+8,162,Cream.CopyWithNewOpacity(AlphaFX),1.11f,true);
         }
     }
+#include "SeedSporeUpgradePreview.inl"
     if(PC->PendingRecipe!=INDEX_NONE)
     {
         FString Product;

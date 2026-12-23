@@ -170,26 +170,26 @@
             Back();break;
         case EPage::Options:
             Header(TEXT("Settings"));
-            for(int J=0;J<3;++J)
+            for(int J=0;J<4;++J)
             {
-                const float T=B+41+76*J;
-                Frame(CX,T,D,66,Ink,Brass);
-                Txt(J==0?TEXT("Music"):J==1?TEXT("Effects"):TEXT("Menu motion"),CX+16,T+21,151,Cream,1.18f);
-                if(J==2)
+                const float T=B+37+59*J;
+                Frame(CX,T,D,54,Ink,Brass);
+                Txt(J==0?TEXT("Music"):J==1?TEXT("Effects"):J==2?TEXT("Menu motion"):TEXT("Path arrows"),CX+16,T+15,151,Cream,1.18f);
+                if(J>=2)
                 {
-                    const bool Over=Hit(3014,CX,T,D,66);
-                    MenuRound(CX+250,T+9,134,48,21,Over?C(TEXT("39795c")):C(TEXT("235647")));
-                    Txt(PC->ReducedMotion?TEXT("Off"):TEXT("On"),CX+250,T+22,134,Gold,1.18f,true);
+                    const bool Over=Hit(J==2?3014:3016,CX,T,D,54);
+                    MenuRound(CX+250,T+6,134,42,19,Over?C(TEXT("39795c")):C(TEXT("235647")));
+                    Txt((J==2?!PC->ReducedMotion:PC->ShowPathArrows)?TEXT("On"):TEXT("Off"),CX+250,T+16,134,Gold,1.18f,true);
                     continue;
                 }
                 for(int K=0;K<2;++K)
                 {
                     const float U=CX+155+K*178;
-                    const bool Over=Hit(3010+J*2+K,U-5,T,66,66);
-                    MenuRound(U,T+7,54,52,22,Over?C(TEXT("39795c")):C(TEXT("235647")));
-                    Txt(K?TEXT("+"):TEXT("-"),U,T+16,54,Cream,1.65f,true);
+                    const bool Over=Hit(3010+J*2+K,U-5,T,66,54);
+                    MenuRound(U,T+4,54,46,20,Over?C(TEXT("39795c")):C(TEXT("235647")));
+                    Txt(K?TEXT("+"):TEXT("-"),U,T+10,54,Cream,1.65f,true);
                 }
-                for(int K=0;K<5;++K)MenuRound(CX+219+K*22,T+20,16,26,7,K<(J?Audio->EffectsLevel:Audio->MusicLevel)?Gold:C(TEXT("42564a")));
+                for(int K=0;K<5;++K)MenuRound(CX+219+K*22,T+14,16,26,7,K<(J?Audio->EffectsLevel:Audio->MusicLevel)?Gold:C(TEXT("42564a")));
             }
             Back();break;
         case EPage::Pause:
@@ -247,7 +247,7 @@
         }
 #endif
         if(Entering){DrawLanding();return;}
-        Txt(TEXT("1.10.13"),W-78,H-42,56,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.10.14"),W-78,H-42,56,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Age<.78f)
             Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.78f,Age)));
         return;

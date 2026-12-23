@@ -320,7 +320,16 @@ void ASeedSporeCreep::ReceiveHit(float Damage,ASeedSporeTower* Source)
     Health -= Damage;
     if (Health <= 0.0f)
     {
-        if(Source) ++Source->Kills;
+        if(Source)
+        {
+            const int Previous=Source->PlantLevel();
+            ++Source->Kills;
+            if(Source->PlantLevel()>Previous)
+            {
+                Source->GrowthTime=GetWorld()->GetTimeSeconds();
+                if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("GrowthDew"));
+            }
+        }
         Die(false);
     }
 }
@@ -626,6 +635,23 @@ void ASeedSporeTower::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     const auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if(Rules && Rules->InBuildPhase()) AdvanceCombat(DeltaSeconds);
+    if(TransplantAt>=0)
+    {
+        const float Age=GetWorld()->GetTimeSeconds()-TransplantAt;
+        const auto* Local=::Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController());
+        const bool Still=Local && Local->UsesReducedMotion();
+        const float Slide=FMath::SmoothStep(.105f,.44f,Age);
+        const float Lift=Age<.44f?FMath::Sin(PI*FMath::Clamp(Age/.44f,0.f,1.f))*SeedSporeBoard::Cell*.83f:
+            12*FMath::Sin(PI*FMath::Clamp((Age-.44f)/.16f,0.f,1.f));
+        const FVector Offset=Still?FVector::ZeroVector:(TransplantFrom-GetActorLocation())*(1-Slide)+FVector(0,0,Lift);
+        MeshComponent->SetRelativeLocation(Offset+FVector(0,0,bSpore?0:SeedSporeBoard::SoilTop));
+        if(LandingDue && Age>=.44f)
+        {
+            LandingDue=false;
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("RootSet"));
+        }
+        if(Age>=.98f)TransplantAt=-10;
+    }
 }
 
 void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
@@ -643,7 +669,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
         Impact.Delay-=DeltaSeconds;
         auto* Enemy=Impact.Enemy.Get();
         if(!Enemy || !Enemy->IsAlive()) {Pending.RemoveAtSwap(I);continue;}
-        if(Impact.Primary) LastImpact=Enemy->GetActorLocation()+FVector(0,0,40);
+        if(Impact.Primary) LastImpact=Enemy->GetActorLocation()+FVector(0,0,40*SeedSporeBoard::PestScale);
         if(Impact.Delay>0) continue;
         if(Impact.Duration>0) Enemy->Slow(Impact.Factor,Impact.Duration);
         if(Impact.Primary)
@@ -675,7 +701,9 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
         MeshComponent->SetWorldRotation(FRotator(Kick*AimDirection.Y+Idle*.55*FMath::Cos(Breeze*.71),
             77+Idle*SwayDegrees*FMath::Cos(.71*Phase),Lean+Kick*AimDirection.X));
     }
-    if(Bounce>0 || BloomTime>0 || BeamTime>0)
+    if(!FMath::IsNearlyEqual(CanopyFit,DesiredFit))
+        CanopyFit=FMath::FInterpTo(CanopyFit,DesiredFit,DeltaSeconds,10.f);
+    if(Bounce>0 || BloomTime>0 || BeamTime>0 || CanopyFit!=1.f)
     {
         BloomTime=FMath::Max(0.f,BloomTime-DeltaSeconds);
         const bool Germinating=BloomTime>.43f && Kernel->GetStaticMesh()!=nullptr;
@@ -691,7 +719,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
         float T=FMath::Min(1.f,BloomTime/.51f);
         float Recoil=bSpore?.046f*Swing:.105f*Swing+Bounce*FMath::Cos(Phase*1.35);
         float Grow=1.f-.88f*T*T+.26f*FMath::Sin(PI*T);
-        MeshComponent->SetRelativeScale3D(RestScale*FMath::Max(.04f,Grow-Recoil*.42f));
+        MeshComponent->SetRelativeScale3D(RestScale*(CanopyFit*FMath::Max(.04f,Grow-Recoil*.42f)));
     }
     auto* Mode = GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if (!Mode || Mode->IsGameOver() || Mode->InBuildPhase() || !Mode->GetActiveCreepCount())

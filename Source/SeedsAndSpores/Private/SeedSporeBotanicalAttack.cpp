@@ -5,7 +5,7 @@
 FVector ASeedSporeTower::ShotOrigin() const
 {
     if(!LocalLip.IsZero())return MeshComponent->GetComponentTransform().TransformPosition(LocalLip);
-    return GetActorLocation()+FVector(0,0,MuzzleHeight);
+    return GetActorLocation()+FVector(0,0,ShootHeight());
 }
 
 void ASeedSporeTower::SetBotanicalAttack(const FString& Family)

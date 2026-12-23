@@ -62,6 +62,39 @@ ASeedSporeTower* ASeedSporeDefenseGameMode::PreviewMaze()
     }
     RefreshPath();
     UE_LOG(LogTemp,Display,TEXT("GardenCheck spore route unchanged=%d"),Ground==ClearPath);
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenDense")))
+    {
+        // Late Classic stress fixture. Use real recipe components and legal build sites.
+        TArray<FString> Pool;
+        for(int J=0;J<DataSubsystem->GetRecipeCount();++J)
+        {
+            const auto* Recipe=DataSubsystem->GetRecipeRecord(J);
+            if(Recipe->GetStringField(TEXT("category"))!=TEXT("Special gem"))continue;
+            TArray<FString> Parts;
+            Recipe->TryGetStringArrayField(TEXT("required"),Parts);
+            for(const auto& Part:Parts) Pool.AddUnique(Part);
+        }
+        int Added=0;
+        for(int Col:{2,6,10,14,1,5,9,13,12,4,8})for(int Row=-3;Row<=7 && Added<32;++Row)
+        {
+            const FVector Spot=Start+FVector(Col,Row,0)*SeedSporeBoard::Cell;
+            FString Issue;
+            if(Pool.IsEmpty() || !CanPlaceTower({},Spot,Issue)) continue;
+            auto* Plant=GetWorld()->SpawnActor<ASeedSporeTower>(Spot,FRotator::ZeroRotator);
+            if(InitializeTowerFromRecord(Plant,Pool[Added%Pool.Num()]))Plant->InheritKills((Added++*17)%129);
+            else Plant->Destroy();
+        }
+        RefreshPath();
+        ModeName=TEXT("Classic");
+        FinalWave=42;
+        Gold=635;
+        CurrentWaveNumber=FParse::Param(FCommandLine::Get(),TEXT("GardenDenseFinal"))?41:37;
+        CurrentWaveIndex=CurrentWaveNumber-1;
+        RollsLeft=0;
+        WaveReady=true;
+        UE_LOG(LogTemp,Display,TEXT("Dense maze extra=%d pool=%d hedges=%d path=%d"),Added,Pool.Num(),Rocks.Num(),Ground.Num());
+        return Focus;
+    }
     CurrentWaveIndex=47;
     RollsLeft=0;
     StartNextWave();
@@ -462,7 +495,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         for(int32 J=0;J<Required.Num();++J)
         {
             auto* Plant=Spawn(Required[J],J);
-            Plant->InheritKills(3);
+            Plant->InheritKills(8);
             if(!J) First=Plant;
         }
         auto Name=Row->GetStringField(TEXT("id"));
@@ -488,11 +521,11 @@ void ASeedSporeDefenseGameMode::AuditGarden()
                 InitializeTowerFromRecord(Partner,Option);
                 Check(MatchRecipe(First,I,Used,Product) && Product==Name,TEXT("Current draft alternative ")+Option);
             }
-            // Draft ingredients become rocks without transferring kills.
+            // Only matching ingredients transfer XP. All other draft tiles become hedges.
             Check(Combine(First) && First->GetTowerId()==Name && Rocks.Num()==4 && WaveReady && CurrentWaveNumber==0,TEXT("Draft spore ")+Name);
             continue;
         }
-        Check(First && Combine(First) && First->GetTowerId()==Name && First->GetKills()==Required.Num()*3,TEXT("Combine ")+Name);
+        Check(First && Combine(First) && First->GetTowerId()==Name && First->GetKills()==Required.Num()*8 && First->PlantLevel()==1+Required.Num()*8/10,TEXT("Combine ")+Name);
     }
     ResetRun();
     auto* Focal=Spawn(TEXT("h00X"),0);
@@ -521,7 +554,9 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     Check(MovePlant(Focal,SiteA+FVector(SeedSporeBoard::Cell,0,0),Problem,true) && Gold==Funds-30,TEXT("Move spore in combat"));
     CycleSpeed();CycleSpeed();
     Check(CombatSpeed==4,TEXT("Fast forward"));
-    Tick(.125f);
+    Tick(IntroSeconds-.125f);
+    Check(ActiveCreeps==0 && FMath::IsNearlyEqual(IntroLeft,.125f),TEXT("Intro ignores combat speed"));
+    Tick(.25f);
     Check(ActiveCreeps>0,TEXT("Accelerated wave"));
     PrepareRound();
     Check(CombatSpeed==4,TEXT("Speed persists between waves"));

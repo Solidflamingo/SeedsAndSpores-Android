@@ -3,9 +3,18 @@
         const float LeakAge=float(ClockFX-PC->LeakAt);
         const float WaveAge=float(ClockFX-PC->WaveAt);
         PC->Petals.RemoveAllSwap([ClockFX](const auto& Petal){return ClockFX-Petal.At>=.32;});
+        auto RewardPop=[&](float AgeFX){
+            if(PC->ReducedMotion)return 1.f;
+            const float Progress=FMath::Clamp(AgeFX/.28f,0.f,1.f);
+            return .66f+.34f*FMath::SmoothStep(0.f,.48f,Progress)+.12f*FMath::Sin(PI*Progress);
+        };
         auto Word=[&](FString Name,FVector2D Center,float Width,float Alpha)
         {
+            const bool WaveWord=Name.StartsWith(TEXT("Wave")) || Name.StartsWith(TEXT("Test"));
             const FString Key=TEXT("Reward_")+Name;
+            if(WaveWord && !Icons.Contains(Key))
+                for(auto It=Icons.CreateIterator();It;++It)
+                    if(It.Key().StartsWith(TEXT("Reward_Wave")) || It.Key().StartsWith(TEXT("Reward_Test")))It.RemoveCurrent();
             if(!Icons.Contains(Key))
             {
                 TArray<uint8> Bytes;
@@ -14,6 +23,7 @@
             }
             if(auto* Tex=Icons.FindRef(Key).Get())
             {
+                if(WaveWord)Width=FMath::Min(Width,88.f*Tex->GetSizeX()/Tex->GetSizeY());
                 const float Height=Width*Tex->GetSizeY()/Tex->GetSizeX();
                 DrawTexture(Tex,Pixel((Center.X-Width*.5f)*S),Pixel((Center.Y-Height*.5f)*S),
                     Pixel(Width*S),Pixel(Height*S),0,0,1,1,FLinearColor::White.CopyWithNewOpacity(Alpha),BLEND_Translucent);
@@ -49,7 +59,10 @@
                     const TCHAR* Ranks[]={TEXT("Rare"),TEXT("Epic"),TEXT("Mythic"),TEXT("Ancient")};
                     const auto At=Screen(PC->SproutSite);
                     const float Lift=PC->ReducedMotion?0:Age*27;
-                    Word(Ranks[Grade-2],{FMath::Clamp(double(At.X),120.,double(W-265)),FMath::Clamp(double(At.Y)-90-Lift,135.,double(Y-65))},90+13*Grade,1-FMath::SmoothStep(.56f,1.f,Age));
+                    const FVector2D Spot(FMath::Clamp(double(At.X),120.,double(W-265)),FMath::Clamp(double(At.Y)-90-Lift,135.,double(Y-65)));
+                    if(Grade>=4 && !PC->ReducedMotion && Age<.85f)
+                        Motion(EFx::Wreath,Spot,183,Age/.85f);
+                    Word(Ranks[Grade-2],Spot,(90+13*Grade)*RewardPop(Age),1-FMath::SmoothStep(.56f,1.f,Age));
                 }
             }
             if(!PC->ReducedMotion)for(const auto& Petal:PC->Petals)
@@ -69,7 +82,7 @@
             }
             const float RewardAge=float(ClockFX-PC->RewardAt);
             const bool Special=PC->SpecialBloom;
-            const float DurationFX=Special?1.85f:1.25f;
+            const float DurationFX=Special?1.85f:1.48f;
             if(RewardAge<DurationFX)
             {
                 const auto P=Screen(PC->RewardSite);
@@ -87,6 +100,7 @@
                     if(Special && RewardAge<.49f)for(const auto& Site:PC->BloomSources)
                     {
                         const auto StartFX=Screen(Site);
+                        Motion(EFx::Vines,StartFX-FVector2D(0,22),92,FMath::Min(1.f,RewardAge*2.1f),FLinearColor::White.CopyWithNewOpacity(1-FMath::SmoothStep(.24f,.48f,RewardAge)));
                         for(int J=0;J<6;++J)
                         {
                             const float V=FMath::SmoothStep(0.f,.39f,RewardAge-.016f*J);
@@ -98,20 +112,35 @@
                     {
                         const float Size=(Special?175:115)*(1-U);
                         Art(TEXT("Glint"),P.X-Size*.5f,P.Y-Size*.5f-34,Size,Size,Hue.CopyWithNewOpacity(1-U));
-                        if(Special)Motion(EFx::Luck,P-FVector2D(0,48+28*U),330,U);
+                        if(PC->FiveSeedBloom)Motion(EFx::Luck,P-FVector2D(0,48+28*U),330,U);
+                        else if(Special)
+                        {
+                            Motion(EFx::Wreath,P-FVector2D(0,47),236,U);
+                            if(U<.55f)Motion(EFx::Scatter,P-FVector2D(0,42),274,U*1.82f);
+                        }
                         else Motion(EFx::Wreath,P-FVector2D(0,52),184,U);
                     }
                 }
-                if(RewardAge>=DelayFX)
+                if(!PC->FiveSeedBloom && RewardAge>=DelayFX)
+                {
+                    const float MidX=FMath::Clamp(float(P.X),180.f,W-180.f);
+                    const float MidY=FMath::Clamp(float(P.Y)-152-(PC->ReducedMotion?0.f:16.f*U),122.f,Y-74.f);
+                    const float PopFX=RewardPop(RewardAge-DelayFX);
+                    if(!PC->ReducedMotion && RewardAge<.534f)
+                        Motion(EFx::Scatter,{MidX,MidY},240,RewardAge*1.875f);
+                    Word(Special?TEXT("Grown"):TEXT("Upgrade"),{MidX,MidY},(Special?230:211)*PopFX,Fade);
+                    MenuRound(MidX-149,MidY+32,298,47,19,Ink.CopyWithNewOpacity(.95f*Fade));
+                    if(Fade>.25f)Portrait(PC->RewardId,MidX-142,MidY+33,44);
+                    Txt(PC->RewardName,MidX-95,MidY+43,231,Cream.CopyWithNewOpacity(Fade),1.17f,true);
+                }
+                else if(RewardAge>=DelayFX)
                 {
                     const float L=FMath::Clamp(float(P.X)-136,18.f,W-398.f);
                     const float TopFX=FMath::Clamp(float(P.Y)-190,138.f,Y-82.f);
                     MenuRound(L,TopFX,272,61,18,Hue.CopyWithNewOpacity(Fade));
                     MenuRound(L+2,TopFX+2,268,57,16,Ink.CopyWithNewOpacity(Fade));
                     if(Fade>.25f)Portrait(PC->RewardId,L+7,TopFX+5,51);
-                    if(PC->FiveSeedBloom || !Special)
-                        Word(PC->FiveSeedBloom?TEXT("Bloom"):TEXT("Upgrade"),{L+161,TopFX+17},PC->FiveSeedBloom?126:100,Fade);
-                    else Txt(TEXT("Special combine"),L+63,TopFX+7,197,Hue.CopyWithNewOpacity(Fade),.98f);
+                    Word(TEXT("Bloom"),{L+161,TopFX+17},126*RewardPop(RewardAge-DelayFX),Fade);
                     Txt(PC->RewardName,L+63,TopFX+28,197,Cream.CopyWithNewOpacity(Fade),1.19f);
                 }
             }
@@ -121,7 +150,37 @@
                 Rect(0,0,6,H,Warn);
                 Rect(W-6,0,6,H,Warn);
             }
-            if(WaveAge<1.45f && !PC->IsBuilding())
+            if(M->IntroLeft>0 && !M->InBuildPhase() && !M->IsGameOver())
+            {
+                const float AgeFX=M->IntroSeconds-M->IntroLeft;
+                const float FadeFX=FMath::SmoothStep(0.f,.15f,AgeFX)*FMath::SmoothStep(0.f,.5f,M->IntroLeft);
+                const float MidX=W*.5f,MidY=H*.445f;
+                const int N=M->GetCurrentWave();
+                const bool Test=M->IsTestWave();
+                const FString LabelFX=Test?(N==14 || N==28 || N==42?FString::Printf(TEXT("Test%d"),N):FString(TEXT("TestBug"))):
+                    N<=42?FString::Printf(TEXT("Wave%d"),N):FString(TEXT("WaveBugs"));
+                const auto Accent=Test?Lavender:Gold;
+                MenuRound(MidX-321,MidY-90,642,190,42,Ink.CopyWithNewOpacity(.86f*FadeFX));
+                Txt(Test?FString(TEXT("Damage test")):FString::Printf(TEXT("Wave %d"),N),MidX-137,MidY-80,274,Accent.CopyWithNewOpacity(FadeFX),1.55f,true);
+                if(!PC->ReducedMotion && AgeFX<.533f)
+                    Motion(EFx::Scatter,{MidX,MidY},446,AgeFX*1.875f,FLinearColor::White.CopyWithNewOpacity(.72f*FadeFX));
+                Word(LabelFX,{MidX,MidY},483*RewardPop(AgeFX),FadeFX);
+                Txt(M->IntroTip,MidX-300,MidY+52,600,Cream.CopyWithNewOpacity(FadeFX),1.21f,true);
+                for(int Sign:{-1,1})Motion(EFx::Leaves,{MidX+Sign*281,MidY},50,LoopFX,FLinearColor::White.CopyWithNewOpacity(FadeFX));
+#if WITH_EDITOR
+                if(FParse::Param(FCommandLine::Get(),TEXT("GardenIntroCheck")))
+                {
+                    static int Captured=0;
+                    if(Captured!=N && AgeFX>.8f)
+                    {
+                        Captured=N;
+                        UE_LOG(LogTemp,Display,TEXT("Wave intro %d active=%d %s"),N,M->GetActiveCreepCount(),*M->IntroTip);
+                        FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Screenshots/FieldGuide/Intro%d.png"),N)),true,false);
+                    }
+                }
+#endif
+            }
+            else if(WaveAge<1.45f && !PC->IsBuilding())
             {
                 const float FadeFX=1-FMath::SmoothStep(.98f,1.45f,WaveAge);
                 const float TopFX=84-(PC->ReducedMotion?0:12*FMath::Square(1-FMath::Clamp(WaveAge*5,0.f,1.f)));
@@ -131,7 +190,16 @@
                 FString WaveText,BonusText;
                 if(PC->WaveCaption.Split(TEXT(" clear   "),&WaveText,&BonusText))
                 {
-                    Word(TEXT("Clear"),{LeftFX+107,TopFX+21},136,FadeFX);
+                    const bool Milestone=PC->CleanWaves>0 && PC->CleanWaves%3==0;
+                    const FVector2D CaptionAt(LeftFX+107,TopFX+21);
+                    if(Milestone && !PC->ReducedMotion && WaveAge<.534f)
+                        Motion(EFx::Scatter,CaptionAt,192,WaveAge*1.875f);
+                    Word(Milestone?TEXT("Streak"):TEXT("Clear"),CaptionAt,136*RewardPop(WaveAge),FadeFX);
+                    if(Milestone)
+                    {
+                        MenuRound(W*.5f-111,TopFX+46,222,32,13,Ink.CopyWithNewOpacity(.92f*FadeFX));
+                        Txt(FString::Printf(TEXT("%d waves without a leak"),PC->CleanWaves),W*.5f-108,TopFX+51,216,Mint.CopyWithNewOpacity(FadeFX),1.f,true);
+                    }
                     Txt(BonusText,LeftFX+183,TopFX+9,111,Gold.CopyWithNewOpacity(FadeFX),1.18f,true);
                 }
                 else Txt(PC->WaveCaption,LeftFX+8,TopFX+9,WidthFX-16,Gold.CopyWithNewOpacity(FadeFX),1.18f,true);

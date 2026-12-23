@@ -4,39 +4,39 @@
         const float Start=Left+554+CardShift,End=W-20;
         const bool HasSpecial=PhoneActions.ContainsByPredicate([](const FPhoneAction& A){return A.Id==9;});
         const float Space=End-Start-16*(Count-1);
-        const float Unit=FMath::Min(209.f,Space/(Count+(HasSpecial?.46f:0.f)));
+        const float Unit=FMath::Min(254.f,Space/(Count+(HasSpecial?.07f:0.f)));
         float NextX=Start;
         for(int I=0;I<Count;++I)
         {
             const auto& A=PhoneActions[I];
             const bool Keep=A.Id==6,Special=A.Id==9,Merge=A.Id==7 || A.Id==8;
-            const float Width=Unit*(Special?1.46f:1.f),X=NextX;
+            const float Width=Unit*(Special?1.07f:1.f),X=NextX;
             NextX+=Width+16;
-            const bool Hot=Hit(A.Id,X,Y+5,Width,96);
+            const bool Hot=Hit(A.Id,X,Y-4,Width,105);
             const bool Held=PC->bContact[0] && !PC->bGesture && PC->TouchCommand==A.Id;
-            const float T=Y+5+(Held?4:Hot?-2:0);
+            const float T=Y-4+(Held?4:Hot?-2:0);
             const auto Tone=Keep?C(TEXT("ffca56")):Special?C(TEXT("652499")):Merge?C(TEXT("186359")):C(TEXT("174435"));
             if(Special)
             {
-                MenuRound(X-7,T-6,Width+14,110,28,Violet.CopyWithNewOpacity(.34f*DrawPulse));
-                MenuRound(X-4,T-3,Width+8,104,26,Violet);
+                MenuRound(X-7,T-6,Width+14,119,28,Violet.CopyWithNewOpacity(.34f*DrawPulse));
+                MenuRound(X-4,T-3,Width+8,113,26,Violet);
             }
-            MenuRound(X-2,T+3,Width+4,98,24,Ink);
-            MenuRound(X,T,Width,96,22,Special?Lavender:Hot?Cream:Keep?Gold:Mint);
-            MenuRound(X+3,T+3,Width-6,90,19,Hot?Tone*1.22f:Tone);
+            MenuRound(X-2,T+3,Width+4,107,24,Ink);
+            MenuRound(X,T,Width,105,22,Special?Lavender:Hot?Cream:Keep?Gold:Mint);
+            MenuRound(X+3,T+3,Width-6,99,19,Hot?Tone*1.22f:Tone);
             if(Special)
             {
-                MenuRound(X+5,T+5,Width-10,86,18,C(TEXT("8c3ac0")));
-                MenuRound(X+7,T+7,Width-14,36,16,Violet.CopyWithNewOpacity(.45f));
-                MenuRound(X+10,T+11,Width-20,73,15,C(TEXT("682099")).CopyWithNewOpacity(.55f));
-                Art(TEXT("Glint"),X-6,T+5,85,85,Lavender.CopyWithNewOpacity(.48f*DrawPulse));
+                MenuRound(X+5,T+5,Width-10,95,18,C(TEXT("8c3ac0")));
+                MenuRound(X+7,T+7,Width-14,39,16,Violet.CopyWithNewOpacity(.45f));
+                MenuRound(X+10,T+11,Width-20,82,15,C(TEXT("682099")).CopyWithNewOpacity(.55f));
+                Art(TEXT("Glint"),X-6,T+6,92,92,Lavender.CopyWithNewOpacity(.48f*DrawPulse));
                 Motion(EFx::OrchidBloom,{X+Width-10,T+10},41,LoopFX);
-                Motion(EFx::Leaves,{X+12,T+85},35,LoopFX);
+                Motion(EFx::Leaves,{X+12,T+94},35,LoopFX);
             }
-            const float D=FMath::Min(Special?76.f:51.f,Width*.26f);
-            if(Keep) Portrait(Selected->GetTowerId(),X+10,T+48-D*.5f,D);
-            else if(Special || Merge) Portrait(A.Picture,X+10,T+48-D*.5f,D);
-            else Art(*A.Picture,X+10,T+48-D*.5f,D,D);
+            const float D=FMath::Min(Special?92.f:66.f,Width*.26f);
+            if(Keep) Portrait(Selected->GetTowerId(),X+10,T+52-D*.5f,D);
+            else if(Special || Merge) Portrait(A.Picture,X+10,T+52-D*.5f,D);
+            else Art(*A.Picture,X+10,T+52-D*.5f,D,D);
             const float LabelX=X+D+15,SpanFX=Width-D-25;
             if(Merge || Special)
             {
@@ -47,26 +47,37 @@
                     const int GradeFX=EntryFX?SeedSporeGrades::Keys.IndexOfByKey(EntryFX->GetStringField(TEXT("grade"))):INDEX_NONE;
                     if(GradeFX>=0)Result=SeedSporeGrades::Labels[GradeFX];
                 }
-                Txt(Special?FString(TEXT("Special combine")):A.Name,LabelX,T+22,SpanFX,Special?Lavender:Cream,Special?1.31f:1.15f,true);
-                Txt(Result,LabelX,T+52,SpanFX,Gold,Special?1.18f:1.1f,true);
+                if(Merge && Width<245 && A.Name.Len()>15)
+                {
+                    FString Verb,Number,Species,Tail;
+                    A.Name.Split(TEXT(" "),&Verb,&Tail);
+                    Tail.Split(TEXT(" "),&Number,&Species);
+                    Txt(Verb+TEXT(" ")+Number,LabelX,T+9,SpanFX,Cream,1.19f,true);
+                    Txt(Species,LabelX,T+36,SpanFX,Cream,1.08f,true);
+                    Txt(Result,LabelX,T+66,SpanFX,Gold,1.18f,true);
+                    continue;
+                }
+                Txt(Special?FString(TEXT("Special combine")):A.Name,LabelX,T+21,SpanFX,Special?Lavender:Cream,Special?1.52f:1.34f,true);
+                Txt(Result,LabelX,T+58,SpanFX,Gold,Special?1.35f:1.27f,true);
             }
             else if(Keep)
             {
-                Txt(TEXT("Keep"),LabelX,T+18,SpanFX,Ink,1.38f,true);
-                Txt(SeedSporeGrades::Labels[FMath::Clamp(Selected->GrowthTier(),0,5)],LabelX,T+53,SpanFX,Ink,1.f,true);
+                Txt(TEXT("Keep"),LabelX,T+16,SpanFX,Ink,1.65f,true);
+                Txt(SeedSporeGrades::Labels[FMath::Clamp(Selected->GrowthTier(),0,5)],LabelX,T+59,SpanFX,Ink,1.25f,true);
             }
-            else Txt(A.Name,LabelX,T+25,SpanFX,Keep?Ink:Cream,Keep?1.55f:1.22f,true);
+            else Txt(A.Name,LabelX,T+35,SpanFX,Keep?Ink:Cream,Keep?1.55f:1.22f,true);
         }
     }
-    else if(UseBar && PhoneActions.Num() && !GuideOpen && (Selected || PhoneActions.ContainsByPredicate([](const FPhoneAction& A){return A.Id==1;})))
+    else if(UseBar && PhoneActions.Num() && !GuideOpen && (Selected || Stone || PhoneActions.ContainsByPredicate([](const FPhoneAction& A){return A.Id==1;})))
     {
         auto Priority=[](int Id){return Id==63?0:Id==17?1:Id==18?2:Id==30?3:Id==9?4:Id==72?5:6;};
         PhoneActions.StableSort([&](const FPhoneAction& A,const FPhoneAction& B){return Priority(A.Id)<Priority(B.Id);});
         auto Span=[](int Id){return Id==9 || Id==1?217.f:Id==17?164.f:128.f;};
         float Total=0;
         for(auto& A:PhoneActions)Total+=Span(A.Id)+10;
-        const float Factor=FMath::Min(1.f,(W-Left-554-CardShift)/Total);
-        float X=Selected?Left+546+CardShift:W-Total*Factor-12;
+        const float LaunchReserve=M->CanBeginDefense()?258.f:0.f;
+        const float Factor=FMath::Min(1.f,(W-Left-554-CardShift-LaunchReserve)/Total);
+        float X=Stone?Left+484+CardShift:Selected?Left+546+CardShift:W-Total*Factor-12-LaunchReserve;
         for(auto& A:PhoneActions)
         {
             const bool Big=A.Id==1 || A.Id==9;
@@ -89,9 +100,9 @@
         const int Count=PhoneActions.Num();
         const int Main=PhoneActions.IndexOfByPredicate([](const FPhoneAction& A){return A.Id==1 || A.Id==6;});
         if(Main!=INDEX_NONE) PhoneActions.Swap(Main,Count-1);
-        const float Right=Left+1268;
+        const float Right=Left+1268-(M->CanBeginDefense()?252.f:0.f);
         // The selected unit and recipe occupy the left and middle of the dock.
-        const float Start=Left+(ShowUnit?997:785);
+        const float Start=Left+(M->CanBeginDefense()?560:ShowUnit?997:785);
         const int Rows=Count>3 && Planting && ShowUnit?2:1;
         const int Cols=(Count+Rows-1)/Rows;
         const float Step=FMath::Min(Count==1?174.f:147.f,(Right-Start+9)/Cols);

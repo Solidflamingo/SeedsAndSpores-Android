@@ -5,7 +5,7 @@
         TArray<FPhoneAction> Tools;
         PhoneActions.RemoveAll([&](const FPhoneAction& Item)
         {
-            if(Item.Id==1 || Item.Id==63 || Item.Id==75) return false;
+            if(Item.Id==1 || Item.Id==17 || Item.Id==63 || Item.Id==75) return false;
             Tools.Add(Item);
             return true;
         });

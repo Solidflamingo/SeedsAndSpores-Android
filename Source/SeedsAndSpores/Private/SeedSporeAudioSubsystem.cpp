@@ -25,6 +25,13 @@ namespace
         {TEXT("PlantSurge"), TEXT("/Game/Audio/SFX/PlantSurge.PlantSurge")},
         {TEXT("RareBud"), TEXT("/Game/Audio/SFX/RareBud.RareBud")},
         {TEXT("WildFusion"), TEXT("/Game/Audio/SFX/WildFusion.WildFusion")},
+        {TEXT("LeafJournal"), TEXT("/Game/Audio/SFX/LeafJournal.LeafJournal")},
+        {TEXT("RecipeBud"), TEXT("/Game/Audio/SFX/RecipeBud.RecipeBud")},
+        {TEXT("SeedPouch"), TEXT("/Game/Audio/SFX/SeedPouch.SeedPouch")},
+        {TEXT("GrowthDew"), TEXT("/Game/Audio/SFX/GrowthDew.GrowthDew")},
+        {TEXT("EpicBurst"), TEXT("/Game/Audio/SFX/EpicBurst.EpicBurst")},
+        {TEXT("MythicBurst"), TEXT("/Game/Audio/SFX/MythicBurst.MythicBurst")},
+        {TEXT("WavePress"), TEXT("/Game/Audio/SFX/WavePress.WavePress")},
         {TEXT("EpicSprout"), TEXT("/Game/Audio/SFX/EpicSprout.EpicSprout")},
         {TEXT("MythicBloom"), TEXT("/Game/Audio/SFX/MythicBloom.MythicBloom")},
         {TEXT("AncientCanopy"), TEXT("/Game/Audio/SFX/AncientCanopy.AncientCanopy")},
@@ -37,6 +44,11 @@ namespace
         {TEXT("LeafPress"), TEXT("/Game/Audio/SFX/LeafPress.LeafPress")},
         {TEXT("DewSelect"), TEXT("/Game/Audio/SFX/DewSelect.DewSelect")},
         {TEXT("Purse"), TEXT("/Game/Audio/SFX/Purse.Purse")},
+        {TEXT("VineFusion"), TEXT("/Game/Audio/SFX/VineFusion.VineFusion")},
+        {TEXT("SproutAscend"), TEXT("/Game/Audio/SFX/SproutAscend.SproutAscend")},
+        {TEXT("SeedPair"), TEXT("/Game/Audio/SFX/SeedPair.SeedPair")},
+        {TEXT("RootLift"), TEXT("/Game/Audio/SFX/RootLift.RootLift")},
+        {TEXT("RootSet"), TEXT("/Game/Audio/SFX/RootSet.RootSet")},
         {TEXT("RootPop"), TEXT("/Game/Audio/SFX/RootPop.RootPop")},
         {TEXT("SunSeed"), TEXT("/Game/Audio/SFX/SunSeed.SunSeed")},
         {TEXT("WaveClear"), TEXT("/Game/Audio/SFX/WaveClear.WaveClear")},
@@ -135,9 +147,9 @@ void USeedSporeAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 
 void USeedSporeAudioSubsystem::ApplyLevels()
 {
-    if(BossComponent) BossComponent->SetVolumeMultiplier(.71f*MusicLevel/5.f);
-    if(MusicComponent) MusicComponent->SetVolumeMultiplier((TitleMusic?.32f:.71f)*MusicLevel/5.f);
-    if(AmbienceComponent) AmbienceComponent->SetVolumeMultiplier((TitleMusic?.48f:3.6f)*EffectsLevel/5.f);
+    if(BossComponent) BossComponent->SetVolumeMultiplier(.83f*MusicLevel/5.f);
+    if(MusicComponent) MusicComponent->SetVolumeMultiplier((TitleMusic?.32f:.83f)*MusicLevel/5.f);
+    if(AmbienceComponent) AmbienceComponent->SetVolumeMultiplier((TitleMusic?.48f:1.52f)*EffectsLevel/5.f);
 }
 
 void USeedSporeAudioSubsystem::FadeMenuMusic()
@@ -150,9 +162,10 @@ void USeedSporeAudioSubsystem::SetBossMusic(bool Active)
 {
     if(TitleMusic || !BossComponent || !MusicComponent || BossPlaying==Active) return;
     BossPlaying=Active;
+    if(AmbienceComponent)AmbienceComponent->AdjustVolume(1.35f,Active?.64f:1.f,EAudioFaderCurve::SCurve);
     // Leave a quiet bed running underneath so the grove resumes in place.
-    MusicComponent->AdjustVolume(1.6f,Active?.025f:1.f,EAudioFaderCurve::SCurve);
-    if(Active) BossComponent->FadeIn(1.6f,1.f,0.f,EAudioFaderCurve::SCurve);
+    MusicComponent->AdjustVolume(2.2f,Active?.001f:1.f,EAudioFaderCurve::SCurve);
+    if(Active) BossComponent->FadeIn(2.2f,1.f,0.f,EAudioFaderCurve::SCurve);
     else BossComponent->FadeOut(1.6f,0.f,EAudioFaderCurve::SCurve);
 }
 
@@ -171,8 +184,8 @@ void USeedSporeAudioSubsystem::SetMenuMusic(bool Title)
         if(MusicComponent) MusicComponent->bIsUISound=true;
     }
     ApplyLevels();
-    if(!Title && MusicComponent) MusicComponent->Play();
-    if(!Title && AmbienceComponent){AmbienceComponent->bIsUISound=false;AmbienceComponent->Play();}
+    if(!Title && MusicComponent) MusicComponent->FadeIn(.85f,1.f,0.f,EAudioFaderCurve::SCurve);
+    if(!Title && AmbienceComponent){AmbienceComponent->bIsUISound=false;AmbienceComponent->FadeIn(1.1f,1.f,0.f,EAudioFaderCurve::SCurve);}
 }
 
 void USeedSporeAudioSubsystem::BeginTitleTrack()
@@ -239,7 +252,7 @@ void USeedSporeAudioSubsystem::PlayAtLocation(FName CueName, const FVector& Loca
 
     if (UWorld* World = GetWorld())
     {
-        const double Now=World->GetTimeSeconds();
+        const double Now=FPlatformTime::Seconds();
         const bool Leak=CueName==TEXT("CreepLeak");
         if(NextCue.FindRef(CueName)>Now) return;
         NextCue.Add(CueName,Now+(Leak?.28:.13));
@@ -263,7 +276,7 @@ void USeedSporeAudioSubsystem::BotanicalSound(FName Style, FVector Location, boo
 {
     UWorld* World=GetWorld();
     if(!World)return;
-    const double Now=World->GetTimeSeconds();
+    const double Now=FPlatformTime::Seconds();
     double& Budget=Defeat?NextDefeat:Impact?NextImpact:NextCast;
     if(Now<Budget)return;
     const FString Part=Style.ToString()+(Impact?TEXT("Hit"):TEXT("Cast"));
@@ -278,7 +291,7 @@ void USeedSporeAudioSubsystem::BotanicalSound(FName Style, FVector Location, boo
     const float Weight=Bed?.49f:Style==TEXT("Dew")?.63f:Style==TEXT("Silver")?.71f:1.f;
     Budget=Now+(Defeat?.42:Impact?.115:.075);
     NextCue.Add(Bank,Now+(Defeat?.52:Bed?.46:.26));
-    const float Gain=Defeat?.16f:Weight*(Impact?.215f:.36f);
+    const float Gain=Defeat?.16f:Weight*(Impact?.19f:.33f);
     UGameplayStatics::PlaySoundAtLocation(World,Clip->Get(),Location,Gain*EffectsLevel/5.f,Pitch*FMath::FRandRange(.955f,1.045f));
 }
 
@@ -308,7 +321,7 @@ void USeedSporeAudioSubsystem::PlayBuildSpore()
 
 void USeedSporeAudioSubsystem::PlaySeedMerge()
 {
-    Play2D(TEXT("SeedMerge"));
+    GardenSound(TEXT("SeedPair"));
 }
 
 void USeedSporeAudioSubsystem::PlaySeedAttack(FVector Location)
@@ -344,17 +357,25 @@ void USeedSporeAudioSubsystem::GardenSound(FName Name)
     const bool Green=Name==TEXT("GreenReveal");
     const bool Reveal=Name==TEXT("Reveal") || Green || Epic || Rare;
     const bool Highest=Name==TEXT("PrimordialReveal"),Mythic=Name==TEXT("AncientReveal");
-    const FName Bloom=Highest?TEXT("AncientCanopy"):Mythic?TEXT("MythicBloom"):TEXT("EpicSprout");
+    const FName Bloom=Highest?TEXT("AncientCanopy"):Mythic?TEXT("MythicBurst"):TEXT("EpicBurst");
     if(auto* Entry=Sounds.Find(Epic?Bloom:Rare?FName(TEXT("RareBud")):Reveal?FName(TEXT("DewSelect")):Name))
     {
         auto* World=GetWorld();
         if(!World)return;
         const double UiTime=FPlatformTime::Seconds();
         if(Name!=TEXT("BudClick") && NextCue.FindRef(Name)>UiTime)return;
-        NextCue.Add(Name,UiTime+.075);
-        if(Mythic || Highest)
+        NextCue.Add(Name,UiTime+(Name==TEXT("GrowthDew")?.85:.075));
+        if(Epic && !Highest)
+        {
+            if(auto* Impact=Sounds.Find(Mythic?TEXT("SoilThump"):TEXT("RootPop")))
+                UGameplayStatics::PlaySound2D(World,Impact->Get(),(Mythic?.39f:.42f)*EffectsLevel/5.f,Mythic?.82f:1.12f);
+            if(Mythic)
+                if(auto* Burst=Sounds.Find(TEXT("PlantSurge")))
+                    UGameplayStatics::PlaySound2D(World,Burst->Get(),.35f*EffectsLevel/5.f,.93f);
+        }
+        if(Highest)
             if(auto* Shimmer=Sounds.Find(TEXT("EpicSprout")))
-                UGameplayStatics::PlaySound2D(World,Shimmer->Get(),.32f*EffectsLevel/5.f,Highest?1.12f:.89f);
-        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("HedgeRise")?.28f:Name==TEXT("LuckyBloom")?.82f:Name==TEXT("PlantSurge")?.78f:Name==TEXT("BudClick")?.88f:Name==TEXT("LogoBloom")?.38f:Highest?.76f:Mythic?.68f:Epic?.58f:Rare?.41f:Reveal?.38f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Rare?1.05f:Green?1.28f:1.f):FMath::FRandRange(.95f,1.04f));
+                UGameplayStatics::PlaySound2D(World,Shimmer->Get(),.32f*EffectsLevel/5.f,1.12f);
+        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("HedgeRise")?.28f:Name==TEXT("LuckyBloom")?.82f:Name==TEXT("VineFusion")?.81f:Name==TEXT("SproutAscend")?.76f:Name==TEXT("PlantSurge")?.78f:Name==TEXT("GrowthDew")?.58f:Name==TEXT("RecipeBud")?.68f:Name==TEXT("LeafJournal")?1.08f:Name==TEXT("SeedPouch")?1.25f:Name==TEXT("WavePress")?.84f:Name==TEXT("BudClick")?.88f:Name==TEXT("LogoBloom")?.38f:Highest?.76f:Mythic?.51f:Epic?.91f:Rare?.41f:Reveal?.38f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Rare?1.05f:Green?1.28f:1.f):FMath::FRandRange(.95f,1.04f));
     }
 }
