@@ -281,21 +281,51 @@ void ASeedSporeDefenseHUD::DrawHUD()
     };
 #include "SeedSporeBuildTouchHUD.inl"
 #include "SeedSporeFeedback.inl"
-    // Show the actual ground route during maze edits. The cobbles never move.
-    if(!GuideOpen && !PC->ShopOpen && !PC->InventoryOpen &&
-       (PC->IsBuilding() || PC->IsRemoving() || Stone || PC->bRelocating || PC->RockOrder.IsValid()))
+    if(!GuideOpen && !PC->ShopOpen && !PC->InventoryOpen && !M->IsGameOver())
     {
-        for(int I=1;I<M->Ground.Num();++I)
+        const auto& RouteFX=M->GetActiveRoute();
+        if(M->InBuildPhase())
         {
-            const auto A=Screen(M->Ground[I-1]),B=Screen(M->Ground[I]);
-            const auto Q=A+(B-A)*FMath::Frac(Now*.87f);
-            if(Q.X<6 || Q.X>W-6 || Q.Y<69 || Q.Y>Y-25) continue;
-            const FVector2D D=(B-A).GetSafeNormal(),N(-D.Y,D.X);
-            for(int Sign:{-1,1})
+            const bool FlyingFX=M->AirWave();
+            const auto& Course=FlyingFX?RouteFX:M->Ground;
+            const auto ColorFX=FlyingFX?C(TEXT("adebff")):Cream;
+            constexpr double Spacing=66.;
+            double DistanceFX=PC->ReducedMotion?33.:FMath::Fmod(double(Now)*34.,Spacing);
+            for(int I=1;I<Course.Num();++I)
             {
-                const auto Tail=Q-D*4+N*Sign*3;
-                Line(Tail,Q+D*2,Ink.CopyWithNewOpacity(.58f),3.6f);
-                Line(Tail,Q+D*2,Cream.CopyWithNewOpacity(.91f),1.7f);
+                const auto A=Screen(Course[I-1]),B=Screen(Course[I]);
+                const double LengthFX=(B-A).Size();
+                const auto D=(B-A).GetSafeNormal();
+                const FVector2D N(-D.Y,D.X);
+                for(;DistanceFX<LengthFX;DistanceFX+=Spacing)
+                {
+                    const auto Q=A+D*DistanceFX;
+                    if(Q.X<9 || Q.X>W-9 || Q.Y<75 || Q.Y>Y-18)continue;
+                    for(int Sign:{-1,1})
+                    {
+                        const auto Tail=Q-D*5+N*Sign*5;
+                        Line(Tail,Q+D*3,Ink.CopyWithNewOpacity(.7f),4.8f);
+                        Line(Tail,Q+D*3,ColorFX.CopyWithNewOpacity(.95f),2.3f);
+                    }
+                }
+                DistanceFX-=LengthFX;
+            }
+        }
+        if(RouteFX.Num()>1)
+        {
+            const auto TreeFX=RouteFX.Last()+(RouteFX.Last()-RouteFX[RouteFX.Num()-2]).GetSafeNormal2D()*102;
+            const auto P=Screen(TreeFX+FVector(0,0,358));
+            if(P.X>0 && P.X<W && P.Y>68 && P.Y<Y)
+            {
+                const float GlowFX=PC->ReducedMotion?0.f:FMath::Sin(Now*3);
+                const float D=44+GlowFX*3;
+                Art(TEXT("Glint"),P.X-58,P.Y-58,116,116,Gold);
+                Art(TEXT("Heart"),P.X-D*.5,P.Y-D*.5,D,D);
+                if(!PC->ReducedMotion)for(int J=0;J<9;++J)
+                {
+                    const float A=J*2.4f+Now*.45f;
+                    Spark(P+FVector2D(86*FMath::Cos(A),52*FMath::Sin(A)+14),3+2*FMath::Sin(A*3),Gold);
+                }
             }
         }
     }
@@ -886,7 +916,18 @@ void ASeedSporeDefenseHUD::DrawHUD()
         MenuRound(X,Baseline,490,80,22,Gold.CopyWithNewOpacity(Opacity));
         MenuRound(X+2,Baseline+2,486,76,20,Ink.CopyWithNewOpacity(Opacity));
         Txt(TEXT("Start planting!"),X,Baseline+10,490,Gold.CopyWithNewOpacity(Opacity),1.48f,true);
-        Txt(TEXT("Keep the bugs away from the Heart of the Grove!"),X+10,Baseline+46,470,Cream.CopyWithNewOpacity(Opacity),1.f,true);
+        Txt(TEXT("Maze the bugs to protect the Heart Tree."),X+10,Baseline+46,470,Cream.CopyWithNewOpacity(Opacity),1.f,true);
+        if(Welcome<3.65f)
+        {
+            const float AlphaFX=1-FMath::SmoothStep(3.f,3.65f,Welcome);
+            const float TravelFX=PC->ReducedMotion?.5f:FMath::SmoothStep(.08f,.78f,FMath::Frac(Welcome/1.55f));
+            const float L=W*.5f-130,TopFX=Baseline+86;
+            MenuRound(L,TopFX,260,39,18,Ink.CopyWithNewOpacity(.88f*AlphaFX));
+            Line({L+17,TopFX+19},{L+77,TopFX+19},Mint.CopyWithNewOpacity(.62f*AlphaFX),2);
+            for(int K:{-1,1}) Line({L+69,TopFX+19+K*6},{L+77,TopFX+19},Gold.CopyWithNewOpacity(AlphaFX),2);
+            MenuRound(L+12+TravelFX*50,TopFX+11,16,16,8,Cream.CopyWithNewOpacity(AlphaFX));
+            Txt(Mobile?TEXT("Drag to pan"):TEXT("WASD to pan"),L+85,TopFX+8,162,Cream.CopyWithNewOpacity(AlphaFX),1.11f,true);
+        }
     }
 #include "SeedSporeInventory.inl"
     if(!GuideOpen || !M->GetReferenceData())return;

@@ -292,6 +292,10 @@ void ASeedSporeDefenseGameMode::DressLane()
         Part->SetHiddenInGame(false);
         Scenery.Add(Part);
     }
+    // The Heart is scenery only. Leave the final path cell and the entrance to the tree clear.
+    const auto LastStep=(ActiveRoute.Last()-ActiveRoute[ActiveRoute.Num()-2]).GetSafeNormal2D();
+    const FVector HeartBase=SeedSporeBoard::Snap(ActiveRoute.Last())+LastStep*102;
+    Scenery[10]->AddInstance(FTransform(FRotator(0,24,0),HeartBase,FVector(1.32,1.32,1.53)),true);
     SetActorHiddenInGame(false);
     FRandomStream Random(300+ActiveRoutePlayer);
     auto Wall=[&](FVector A,FVector B)

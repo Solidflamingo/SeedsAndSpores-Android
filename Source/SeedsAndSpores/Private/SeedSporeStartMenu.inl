@@ -41,7 +41,7 @@
             PlayedBloom=true;
             Audio->GardenSound(TEXT("LogoBloom"));
         }
-        if(!Entering && !PC->FromRun && TrackAt==0 && (Age>=2.48f || PC->ReducedMotion))
+        if(!Entering && !PC->FromRun && TrackAt==0 && (Age>=.85f || PC->ReducedMotion))
         {
             TrackAt=Clock;
             Audio->BeginTitleTrack();
@@ -63,7 +63,7 @@
             Rect(-150,-150,W+300,H+300,Ink);
             const float Wide=FMath::Max(W,H*16/9.f),Tall=Wide*9/16.f;
             const float LeftEdge=(W-Wide)*.5f,Upper=(H-Tall)*.5f;
-            const float GardenFade=PC->ReducedMotion?1.f:FMath::SmoothStep(0.f,3.2f,TrackAge);
+            const float GardenFade=PC->ReducedMotion?1.f:FMath::SmoothStep(0.f,2.25f,TrackAge);
             if(Backdrop && GardenFade>0)DrawTexture(Backdrop,LeftEdge*S,Upper*S,Wide*S,Tall*S,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(GardenFade),BLEND_Translucent);
             for(int J=0;J<96;++J)
             {
@@ -104,10 +104,10 @@
         const float B=StartY+Shift;
         auto MenuButton=[&](int Id,int Row,const TCHAR* Label,const TCHAR* Pic,bool Highlight=false,const FString& Sub=FString())
         {
-            const float Arrival=Intro?FMath::Clamp((Age-1.82f-Row*.32f)/.59f,0.f,1.f):1.f;
+            const float Arrival=Intro?FMath::Clamp((Age-.45f)/1.28f,0.f,1.f):1.f;
             if(Arrival<=0)return;
             const float T=B+Row*91+42*FMath::Square(1-Arrival)-9*FMath::Sin(PI*Arrival);
-            const float Inset=38*FMath::Square(1-Arrival)-6*FMath::Sin(PI*Arrival);
+            const float Inset=15*FMath::Square(1-Arrival)-6*FMath::Sin(PI*Arrival);
             const bool Over=Hit(Id,CX,T,D,80);
             const bool Held=Mobile?(PC->bContact[0] && PC->TouchCommand==Id && !PC->bGesture):Over && PC->IsInputKeyDown(EKeys::LeftMouseButton);
             const float V=T+(Held?4:Over?-2:0);
@@ -119,7 +119,7 @@
             MenuRound(CX+Inset+2,V+2,D-2*Inset-4,74,24,Highlight?C(TEXT("ab562c")):C(TEXT("092b2c")));
             MenuRound(CX+Inset+3,V+3,D-2*Inset-6,66,23,Fill);
             Rect(CX+24+Inset,V+5,D-48-2*Inset,2,Cream.CopyWithNewOpacity(.3f));
-            if(Arrival<.23f)return;
+            if(Arrival<.035f)return;
             MenuRound(CX+14+Inset,V+10,55,55,27,Ink.CopyWithNewOpacity(Highlight?.9f:.55f));
             Art(Pic,CX+23+Inset,V+18,37,37);
             Txt(Label,CX+85,V+(Sub.IsEmpty()?22:12),D-140,Letter,1.58f);
@@ -231,7 +231,7 @@
             }
         }
         if(Entering){DrawLanding();return;}
-        Txt(TEXT("1.9"),W-78,H-42,56,Cream,.91f,true);
+        Txt(TEXT("1.9.1"),W-78,H-42,56,Cream,.91f,true);
         if(Age<.64f)
             Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.64f,Age)));
         return;
@@ -246,10 +246,17 @@
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/(Mobile?TEXT("PlantPhone.png"):TEXT("PlantPC.png"))),true,false);
             CapturedPlant=true;
         }
-        if(Elapsed>1.1)
+        if(Elapsed>1.1)Gardener->LookAtPoint(M->GetActiveRoute().Last());
+        static bool CapturedHeart=false;
+        if(!CapturedHeart && Elapsed>1.6)
         {
-        UE_LOG(LogTemp,Display,TEXT("GardenMenuCheck reached gameplay frame=%d"),LastFrame);
-        FPlatformMisc::RequestExit(false);
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/(Mobile?TEXT("HeartPhone.png"):TEXT("HeartPC.png"))),true,false);
+            CapturedHeart=true;
+        }
+        if(Elapsed>2.1)
+        {
+            UE_LOG(LogTemp,Display,TEXT("GardenMenuCheck reached gameplay"));
+            FPlatformMisc::RequestExit(false);
         }
     }
 #endif

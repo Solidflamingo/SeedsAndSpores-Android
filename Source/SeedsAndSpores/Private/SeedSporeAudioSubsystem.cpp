@@ -134,7 +134,7 @@ void USeedSporeAudioSubsystem::SetMenuMusic(bool Title)
 void USeedSporeAudioSubsystem::BeginTitleTrack()
 {
     if(TitleMusic && MusicComponent)
-        MusicComponent->FadeIn(3.2f,1.f,0.f,EAudioFaderCurve::SCurve);
+        MusicComponent->FadeIn(2.25f,1.f,0.f,EAudioFaderCurve::SCurve);
 }
 
 void USeedSporeAudioSubsystem::LoadSounds()

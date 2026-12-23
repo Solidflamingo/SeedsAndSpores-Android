@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.1
+
+Android version code 11
+
+* Added a brief pan hint, a living Heart Tree and route arrows throughout planning. The Keeper starts closer to the first flag with a wider view. The menu title and buttons appear together and the music fades in faster.
+
 ## 1.9
 
 Android version code 10

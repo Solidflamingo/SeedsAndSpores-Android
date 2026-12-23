@@ -47,7 +47,7 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
     const FRotator View(-51.0, -90.0, 0.0);
     CameraComponent->SetRelativeLocationAndRotation(-View.Vector() * 10000.0, View);
     CameraComponent->SetProjectionMode(ECameraProjectionMode::Orthographic);
-    CameraComponent->SetOrthoWidth(1650.0f);
+    CameraComponent->SetOrthoWidth(2020.0f);
     CameraComponent->SetAbsolute(true,true,false);
     CameraComponent->bConstrainAspectRatio = false;
 
@@ -85,14 +85,15 @@ void ASeedSporeDefensePawn::FocusRoute(const TArray<FVector>& Route)
     {
         return;
     }
-    FVector Center = Route.Num()>2 ? FMath::Lerp(Route[1],Route[2],.17) : Route[0];
-    Center.Z = SeedSporeBoard::SoilZ;
-    Center.X += 172;
+    const FVector Ahead=Route.Num()>2?(Route[2]-Route[1]).GetSafeNormal2D():FVector::RightVector;
+    const FVector Inward=Route.Num()>2?(Route[1]-Route[0]).GetSafeNormal2D():FVector::ForwardVector;
+    FVector Center=Route.Num()>2?Route[1]+Ahead*88+Inward*84:Route[0];
+    Center.Z=SeedSporeBoard::SoilZ;
     Keeper->SetRelativeRotation(FRotator(0,68,0));
     bWalking = false;
     SetActorLocationAndRotation(Center, FRotator::ZeroRotator);
-    CameraComponent->SetOrthoWidth(1650.0f);
-    LookAtPoint(Center-FVector(125,0,0));
+    CameraComponent->SetOrthoWidth(2020.0f);
+    LookAtPoint(Center+Ahead*175-Inward*36);
 }
 
 void ASeedSporeDefensePawn::MoveTo(const FVector& Destination)
