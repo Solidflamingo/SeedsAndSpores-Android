@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.10.13
+
+Android version code 25
+
+* Enlarged tiles, seeds, plants and spores by 15% while keeping camera zoom unchanged. Added five hedge shapes and animated vine growth.
+* Added Blender animations for button presses, Lucky combinations, plant upgrades, spores, impacts, fire, frost and poison. Added distinct Epic, Mythic and Ancient reveal sounds.
+* Moved seed details beside the minimap. Selected seeds stand out on the right, with a plant preview when keeping a seed unlocks a recipe. Enlarged Special combine and clarified the first choice tutorial.
+* Garden recipes support dragging and scrolling. Larger Shop and Garden buttons, clearer planting progress and a highlighted Start wave button.
+* The rarity level 8 shop shows bonus odds per roll and across five rolls, the cost and the active target.
+* Tap the wave number to inspect upcoming bugs, health, armor, speed and lives at risk. Damage tests use the existing garden and cost no lives.
+
 ## 1.10.12
 
 Android version code 24

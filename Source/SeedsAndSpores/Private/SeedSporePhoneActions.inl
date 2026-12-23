@@ -1,13 +1,17 @@
     if(DraftSeed && !PhoneActions.IsEmpty() && !GuideOpen)
     {
         const int Count=PhoneActions.Num();
-        const float Start=MapX+Side+46,End=W-435;
-        const float Step=FMath::Min(226.f,(End-Start+16)/Count),Width=Step-16;
+        const float Start=Left+554+CardShift,End=W-20;
+        const bool HasSpecial=PhoneActions.ContainsByPredicate([](const FPhoneAction& A){return A.Id==9;});
+        const float Space=End-Start-16*(Count-1);
+        const float Unit=FMath::Min(209.f,Space/(Count+(HasSpecial?.46f:0.f)));
+        float NextX=Start;
         for(int I=0;I<Count;++I)
         {
             const auto& A=PhoneActions[I];
             const bool Keep=A.Id==6,Special=A.Id==9,Merge=A.Id==7 || A.Id==8;
-            const float X=(Start+End-Step*Count+16)*.5f+I*Step;
+            const float Width=Unit*(Special?1.46f:1.f),X=NextX;
+            NextX+=Width+16;
             const bool Hot=Hit(A.Id,X,Y+5,Width,96);
             const bool Held=PC->bContact[0] && !PC->bGesture && PC->TouchCommand==A.Id;
             const float T=Y+5+(Held?4:Hot?-2:0);
@@ -22,13 +26,14 @@
             MenuRound(X+3,T+3,Width-6,90,19,Hot?Tone*1.22f:Tone);
             if(Special)
             {
-                MenuRound(X+6,T+6,Width-12,40,16,Violet.CopyWithNewOpacity(.28f));
-                MenuRound(X+6,T+14,Width-12,68,17,C(TEXT("852fc3")).CopyWithNewOpacity(.52f));
+                MenuRound(X+5,T+5,Width-10,86,18,C(TEXT("8c3ac0")));
+                MenuRound(X+7,T+7,Width-14,36,16,Violet.CopyWithNewOpacity(.45f));
+                MenuRound(X+10,T+11,Width-20,73,15,C(TEXT("682099")).CopyWithNewOpacity(.55f));
                 Art(TEXT("Glint"),X-6,T+5,85,85,Lavender.CopyWithNewOpacity(.48f*DrawPulse));
-                Spark({X+Width-13,T+9},11*DrawPulse,Cream);
-                Spark({X+13,T+86},7*DrawPulse,Lavender);
+                Motion(EFx::OrchidBloom,{X+Width-10,T+10},41,LoopFX);
+                Motion(EFx::Leaves,{X+12,T+85},35,LoopFX);
             }
-            const float D=FMath::Min(Special?59.f:51.f,Width*.26f);
+            const float D=FMath::Min(Special?76.f:51.f,Width*.26f);
             if(Keep) Portrait(Selected->GetTowerId(),X+10,T+48-D*.5f,D);
             else if(Special || Merge) Portrait(A.Picture,X+10,T+48-D*.5f,D);
             else Art(*A.Picture,X+10,T+48-D*.5f,D,D);
@@ -42,8 +47,8 @@
                     const int GradeFX=EntryFX?SeedSporeGrades::Keys.IndexOfByKey(EntryFX->GetStringField(TEXT("grade"))):INDEX_NONE;
                     if(GradeFX>=0)Result=SeedSporeGrades::Labels[GradeFX];
                 }
-                Txt(Special?FString(TEXT("Special combine")):A.Name,LabelX,T+22,SpanFX,Special?Lavender:Cream,Special?1.08f:1.15f,true);
-                Txt(Result,LabelX,T+52,SpanFX,Special?Cream:Gold,1.1f,true);
+                Txt(Special?FString(TEXT("Special combine")):A.Name,LabelX,T+22,SpanFX,Special?Lavender:Cream,Special?1.31f:1.15f,true);
+                Txt(Result,LabelX,T+52,SpanFX,Gold,Special?1.18f:1.1f,true);
             }
             else if(Keep)
             {
@@ -127,9 +132,7 @@
                 else Art(Shop?TEXT("Gold"):A.Picture,X+Width*.5f-18,T+8,36,36);
                 if(Shop || Keep)
                 {
-                    const float Shine=13+3*FMath::Sin(Now*5);
-                    Art(TEXT("Sparkle"),X+Width*.72f-Shine*.5f,T+12,Shine,Shine);
-                    Art(TEXT("Sparkle"),X+Width*.24f,T+30,10,10);
+                    Motion(EFx::Leaves,{X+Width*.72f,T+19},33,LoopFX);
                 }
                 Txt(A.Name,X+7,T+(Keep?67:51),Width-14,Cream,Keep?1.52f:1.2f,true);
             }

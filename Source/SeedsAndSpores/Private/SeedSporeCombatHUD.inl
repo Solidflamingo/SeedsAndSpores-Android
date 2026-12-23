@@ -20,33 +20,34 @@
         Metric(X+Span*.75f,T,Span*.25f,TEXT("Range"),Amount(Reach),Cream);
         for(float At:{.35f,.75f}) Rect(X+Span*At,T+3,1,27,Brass.CopyWithNewOpacity(.65f));
     };
+    auto FlameTip=[&](FVector2D Point,float Radius,float PhaseFX)
+    {
+        Motion(EFx::Fire,Point-FVector2D(0,Radius*.83),Radius*3.9f,FMath::Frac(LoopFX+PhaseFX));
+    };
     for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
     {
         if(It->IsHidden())continue;
         const auto Origin=It->GetActorLocation();
-        const float Heat=It->HeatRadius();
-        if(Heat>0)
+        const bool Lit=It->HeatRadius()>0;
+        if((Lit || It->PetalPulse>0) && !M->InBuildPhase() && M->GetActiveCreepCount()>0)
         {
-            const auto Fire=C(TEXT("ff752c"));
-            Ring(Origin,Heat,Fire.CopyWithNewOpacity(.65f),2);
-            for(int J=0;J<12;++J)
+            const auto Crown=Origin+FVector(0,0,It->CrownHeight()*.74f);
+            const float Radius=It->CrownWidth()*.36f;
+            const float ScaleFX=FMath::Clamp(float((Screen(Crown+FVector(Radius,0,0))-Screen(Crown)).Size()),8.f,53.f);
+            const int CountFX=PC->ReducedMotion?3:Lit?8:5;
+            for(int J=0;J<CountFX;++J)
             {
-                const float A=J*2.4f;
-                const float U=FMath::Frac(Now*1.7f+J*.38f);
-                auto P=Screen(Origin+FVector(cos(A)*Heat*.86,sin(A)*Heat*.86,8+U*58));
-                const float Size=13*FMath::Sin(U*PI);
-                Art(TEXT("Glint"),P.X-Size,P.Y-Size,Size*2,Size*2,Fire,true);
-                Line(P,P+FVector2D(2,-Size*.6f),Gold.CopyWithNewOpacity(1-U),2);
+                const float Angle=J*2*PI/CountFX;
+                const auto Petal=Screen(Crown+FVector(cos(Angle)*Radius,sin(Angle)*Radius,0));
+                if(Lit) FlameTip(Petal,ScaleFX*.26f,J*.37f);
+                else
+                {
+                    const float F=FMath::Min(1.f,It->PetalPulse*5);
+                    const float D=ScaleFX*.80f;
+                    Art(TEXT("Glint"),Petal.X-D,Petal.Y-D,2*D,2*D,It->PetalHue.CopyWithNewOpacity(F*.65f));
+                    Spark(Petal,4*F,It->PetalHue);
+                }
             }
-        }
-        const float Blast=It->BlastRadius();
-        const float Elapsed=.16f-It->GetBeamTime();
-        if(Blast>0 && Elapsed>0 && Elapsed<.16f)
-        {
-            const auto CenterFX=It->GetLastImpact()-FVector(0,0,29);
-            const float U=Elapsed/.16f;
-            Ring(CenterFX,Blast*(1-FMath::Square(1-U)),It->PollenColor().CopyWithNewOpacity(1-U),3.3f);
-            Ring(CenterFX,Blast,Cream.CopyWithNewOpacity(.65f*(1-U)),1.2f);
         }
         if(It->EffectAge>.57f) continue;
         const float A=It->EffectAge/.57f;
@@ -54,7 +55,12 @@
         const auto Center=Screen(It->EffectCenter);
         if(It->EffectRadius>0 && A<.8f)
         {
-            Ring(It->EffectCenter,It->EffectRadius*(1-FMath::Square(1-A*1.25f)),Tint.CopyWithNewOpacity(.7f-A*.85f),2.4f-1.4f*A);
+            if(!PC->ReducedMotion)for(int J=0;J<9;++J)
+            {
+                const float Angle=J*2.4f;
+                const float Reach=It->EffectRadius*(.12f+A)*(.5f+.16f*(J%3));
+                Spark(Screen(It->EffectCenter+FVector(cos(Angle)*Reach,sin(Angle)*Reach,18+32*A)),6*(1-A),Tint);
+            }
             Art(TEXT("Glint"),Center.X-52,Center.Y-52,104,104,Tint.CopyWithNewOpacity(.58f*(1-A)));
         }
         if(A<.58f) for(auto End:It->Arcs)
@@ -135,22 +141,33 @@
         float ColX=P.X-(Count-1)*10.f;
         auto Badge=[&](int Code){StatusGlyph(Code,FVector2D(ColX,P.Y-17),1.f);ColX+=20;};
         if(Frozen)Badge(0);
-        if(Slow)Badge(1);
+        const auto Body=Screen(It->GetActorLocation()+FVector(0,0,42));
+        if(It->AreaFlash>0)
+        {
+            const float F=FMath::Min(1.f,It->AreaFlash*4);
+            Art(TEXT("Glint"),Body.X-23,Body.Y-23,46,46,It->AreaHue.CopyWithNewOpacity(.6f*F));
+            for(int J=0;J<4;++J)
+            {
+                const float R=PC->ReducedMotion?12.f:21-32*It->AreaFlash;
+                Spark(Body+FVector2D(R*cos(J*1.57),R*sin(J*1.57)),4*F,It->AreaHue);
+            }
+        }
+        if(Slow)
+        {
+            Badge(1);
+            Motion(EFx::Frost,Body+FVector2D(0,7),19,LoopFX);
+        }
+        if(It->Exposed())Spark(Body+FVector2D(0,10),4,Orchid);
         if(It->Poisoned())
         {
             Badge(2);
-            auto Q=Screen(It->GetActorLocation()+FVector(0,0,45));
-            for(int I=0;I<3;++I)
-            {
-                const float U=FMath::Frac(Now*1.4f+.33f*I);
-                Round(Q.X+9*FMath::Sin(5*U+I),Q.Y-U*19,4,4,2,Mint.CopyWithNewOpacity(1-U));
-            }
+            Motion(EFx::Poison,Body-FVector2D(0,6),29,LoopFX);
         }
         if(It->Exposed())Badge(3);
         if(It->Scorched())
         {
             Badge(4);
-            auto Q=Screen(It->GetActorLocation()+FVector(0,0,42));
-            Art(TEXT("Glint"),Q.X-18,Q.Y-18,36,36,C(TEXT("ff7816")),true);
+            FlameTip(Body+FVector2D(-7,4),5.4f,.13f);
+            FlameTip(Body+FVector2D(6,7),4.2f,.61f);
         }
     }

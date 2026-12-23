@@ -10,6 +10,30 @@ bool ASeedSporeDefenseController::InputKey(const FInputKeyEventArgs& Params)
             ClickCommand(Panel->CommandAt(At),At);
         return true;
     }
+    if(!bTouchMode && Params.Key==EKeys::LeftMouseButton)
+    {
+        FVector2D At;
+        if(Params.Event==IE_Pressed && InventoryOpen && RecipeLimit>0 && PointerAt(At) && RecipeWindow.IsInside(At))
+        {
+            RecipeMouse=true;
+            TouchStart=At;
+            DragOrigin=RecipeOffset;
+            bGesture=false;
+            return true;
+        }
+        if(RecipeMouse && Params.Event==IE_Released)
+        {
+            RecipeMouse=false;
+            if(InventoryOpen && !bGesture && PointerAt(At) && (At-TouchStart).Size()<7*RecipeScale)
+                if(auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD()))
+                {
+                    const int Key=Panel->CommandAt(TouchStart);
+                    if(Key>=80 && Key<=95)ClickCommand(Key,TouchStart);
+                }
+            bGesture=false;
+            return true;
+        }
+    }
     return Super::InputKey(Params);
 }
 
@@ -144,6 +168,7 @@ void ASeedSporeDefenseController::TouchStartAt(ETouchIndex::Type Finger,FVector 
     if(I==0)
     {
         TouchStart=Fingers[0];
+        DragOrigin=RecipeOffset;
         const auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());
         TouchCommand=Panel?Panel->CommandAt(TouchStart):-1;
         FlashUntil=0;
@@ -163,6 +188,16 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
     if (!bContact[0] || Previous==Next) return;
     auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());
     const auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());
+    if(InventoryOpen && !bContact[1] && RecipeWindow.IsInside(TouchStart) && RecipeLimit>0)
+    {
+        const double Drag=(TouchStart.Y-Next.Y)/RecipeScale;
+        if(bGesture || FMath::Abs(Drag)>7)
+        {
+            bGesture=true;
+            RecipeOffset=FMath::Clamp(DragOrigin+float(Drag),0.f,RecipeLimit);
+        }
+        return;
+    }
     if(!Keeper || !Panel || Panel->GuideOpen || InventoryOpen || ShopOpen) return;
     int32 Width=0,Height=0;
     GetViewportSize(Width,Height);

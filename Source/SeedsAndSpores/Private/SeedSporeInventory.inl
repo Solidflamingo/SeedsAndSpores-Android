@@ -1,21 +1,20 @@
     if(!GuideOpen && !M->IsGameOver())
     {
-        const float IX=GardenX, IY=GardenY;
-        if(Mobile)
+
         {
             const float BX=GardenX,BY=GardenY;
             const bool Hot=Hit(64,BX,BY,GardenWidth,GardenHeight);
             Frame(BX,BY,GardenWidth,GardenHeight,Hot?C(TEXT("946737")):PC->InventoryOpen?C(TEXT("276344")):Ink,Gold);
-            Art(TEXT("Sprig"),BX+12,BY+15,38,38);
-            Txt(PC->InventoryOpen?TEXT("Close"):TEXT("Garden"),BX+49,BY+20,104,Cream,1.32f,true);
+            Art(TEXT("Sprig"),BX+12,BY+(GardenHeight-44)*.5f,44,44);
+            Txt(PC->InventoryOpen?TEXT("Close"):TEXT("Garden"),BX+53,BY+GardenHeight*.5f-16,GardenWidth-60,Cream,Mobile?1.47f:1.18f,true);
         }
-        else Button(64,PC->InventoryOpen?TEXT("Close    K"):TEXT("Garden    K"),IX,IY,133,PC->InventoryOpen);
+
         const bool CanAfford=M->GetQualityUpgradeCost()>0 && M->GetGold()>=M->GetQualityUpgradeCost();
         const bool ShopHover=Hit(75,GardenX,ShopY,GardenWidth,GardenHeight);
         Frame(GardenX,ShopY,GardenWidth,GardenHeight,ShopHover?C(TEXT("a7692a")):C(TEXT("653c24")),CanAfford?Gold:Brass);
-        Art(TEXT("Gold"),GardenX+12,ShopY+(GardenHeight-(Mobile?38:29))*.5f,Mobile?38:29,Mobile?38:29);
-        Txt(TEXT("Shop"),GardenX+(Mobile?49:42),ShopY+(Mobile?20:16),Mobile?104:69,Cream,Mobile?1.32f:1.11f,true);
-        if(CanAfford) Spark(FVector2D(GardenX+GardenWidth-11,ShopY+7),9,Gold);
+        Art(TEXT("Gold"),GardenX+12,ShopY+(GardenHeight-(Mobile?44:35))*.5f,Mobile?44:35,Mobile?44:35);
+        Txt(TEXT("Shop"),GardenX+53,ShopY+GardenHeight*.5f-16,GardenWidth-60,Cream,Mobile?1.47f:1.18f,true);
+        if(CanAfford) Motion(EFx::Daisy,{GardenX+GardenWidth-12,ShopY+8},36,LoopFX);
         if(PC->InventoryOpen)
         {
             if(M->WaitingForGarden) M->ViewedTips|=8;
@@ -37,8 +36,6 @@
             MenuRound(X+3,T+3,1116,562,26,C(TEXT("102e2b")));
             Art(TEXT("Sprig"),X+26,T+17,39,39);
             Txt(TEXT("Your garden"),X+77,T+19,289,Gold,1.6f);
-            Button(64,TEXT("Close"),X+967,T+16,126);
-            Txt(TEXT("Plant recipes"),X+459,T+18,254,Gold,1.45f);
             Rect(X+437,T+23,1,424,Brass);
             if(!Stock.Num())Txt(TEXT("Keep a seed to start your garden"),X+24,T+230,389,Mint,1.13f,true);
             if(!Goals.Num())Txt(TEXT("Partial recipes will appear here"),X+467,T+230,611,Dim,1.12f,true);
@@ -52,17 +49,29 @@
                 SeedTile(Unit->GetTowerId(),U+2,V+2,FMath::Min(400.f/Cols,Step)-5,false,Down||Selected==Unit);
                 if(Ready.Contains(Unit))Spark(FVector2D(U+FMath::Min(400.f/Cols,Step)-8,V+7),7,Gold);
             }
-            const int AcrossFX=Goals.Num()>5?2:1;
-            const float RowH=FMath::Min(100.f,398.f/FMath::Max(1,FMath::DivideAndRoundUp(Goals.Num(),AcrossFX)));
-            const float CardW=646.f/AcrossFX-7;
+            constexpr float RowH=75,ViewH=375,CardW=613;
+            const float RowX=X+455,FirstY=T+81,LastY=FirstY+ViewH;
+            PC->RecipeWindow=FBox2D(SafeOrigin+FVector2D(RowX,FirstY)*S,SafeOrigin+FVector2D(X+1102,LastY)*S);
+            PC->RecipeScale=S;
+            PC->RecipeLimit=FMath::Max(0.f,Goals.Num()*RowH-ViewH);
+            if(PC->RecipeMouse && Mouse.Y>=0)
+            {
+                const float Delta=(PC->TouchStart.Y-Mouse.Y)/S;
+                PC->bGesture|=FMath::Abs(Delta)>7.f;
+                if(PC->bGesture)PC->RecipeOffset=PC->DragOrigin+Delta;
+            }
+            PC->RecipeOffset=FMath::Clamp(PC->RecipeOffset,0.f,PC->RecipeLimit);
+            const bool Overflow=PC->RecipeLimit>0;
             for(int J=0;J<Goals.Num();++J)
             {
                 const auto& Goal=Goals[J];
-                const float U=X+455+323*(J%AcrossFX),V=T+68+RowH*(J/AcrossFX);
-                const bool Down=Hit(80+J,U,V,CardW,RowH-2);
+                const float U=RowX,V=FirstY+RowH*J-PC->RecipeOffset;
+                if(V+RowH<=FirstY || V>=LastY) continue;
+                const float Visible=FMath::Max(V,FirstY);
+                const bool Down=Hit(80+J,U,Visible,CardW,FMath::Min(V+RowH,LastY)-Visible);
                 const bool Active=Down||PC->GoalPage==80+J;
                 MenuRound(U,V,CardW,RowH-5,14,Active?C(TEXT("36624b")):C(TEXT("193e37")));
-                const float D=FMath::Min(RowH-15,AcrossFX==1?77.f:(CardW-58)/(Goal.Parts.Num()+1)-5);
+                const float D=FMath::Min(RowH-15,322.f/Goal.Parts.Num()-7);
                 const float TileY=V+(RowH-5-D)*.5f;
                 auto Missing=Goal.Missing;
                 float L=U+9;
@@ -75,18 +84,31 @@
                         MenuRound(L+D-16,TileY-2,19,19,9,Gold);
                         Txt(TEXT("?"),L+D-16,TileY-2,19,Ink,.91f,true);
                     }
-                    L+=D+(AcrossFX==1?12:5);
+                    L+=D+7;
                 }
-                const float ResultX=U+(AcrossFX==1?399:CardW-D-9);
+                const float ResultX=U+364;
                 Art(TEXT("Arrow"),ResultX-34,V+(RowH-31)*.5f,26,26);
                 SeedTile(Goal.Product,ResultX,TileY,D,false,Active);
                 MenuRound(ResultX+D-15,TileY-2,20,20,10,Gold);
                 Txt(TEXT("i"),ResultX+D-15,TileY-2,20,Ink,.94f,true);
-                if(AcrossFX==1)
                 {
-                    Txt(M->GetTowerDisplayName(Goal.Product),U+488,V+RowH*.5f-27,142,Cream,1.05f,true);
-                    Txt(Goal.Missing.IsEmpty()?FString(TEXT("Ready")):FString::Printf(TEXT("Need %d more"),Goal.Missing.Num()),U+488,V+RowH*.5f+3,142,Gold,.94f,true);
+                    Txt(M->GetTowerDisplayName(Goal.Product),U+435,V+RowH*.5f-27,169,Cream,1.05f,true);
+                    Txt(Goal.Missing.IsEmpty()?FString(TEXT("Ready")):FString::Printf(TEXT("Need %d more"),Goal.Missing.Num()),U+435,V+RowH*.5f+3,169,Gold,.94f,true);
                 }
+            }
+            // Mask only the scrolling column. The preview and Close stay fixed.
+            Rect(RowX-1,T+4,CardW+2,77,C(TEXT("102e2b")));
+            Rect(RowX-1,LastY,CardW+2,76,C(TEXT("102e2b")));
+            Button(64,TEXT("Close"),X+967,T+16,126);
+            Txt(TEXT("Plant recipes"),X+459,T+18,221,Gold,1.45f);
+            if(Overflow)
+            {
+                Txt(Mobile?TEXT("Drag to scroll"):TEXT("Scroll for more"),X+718,T+21,201,Mint,1.03f,true);
+                const float Grip=ViewH*ViewH/(ViewH+PC->RecipeLimit);
+                MenuRound(X+1082,FirstY,9,ViewH,4,Ink);
+                MenuRound(X+1081,FirstY+(ViewH-Grip)*PC->RecipeOffset/PC->RecipeLimit,11,Grip,5,Gold);
+                if(PC->RecipeOffset<PC->RecipeLimit-1)
+                    for(int Sign:{-1,1})Line({X+1086+Sign*8,LastY+3},{X+1086,LastY+10},Gold,3);
             }
             MenuRound(X+19,T+471,1084,79,17,Ink);
             if(Goals.IsValidIndex(PC->GoalPage-80))

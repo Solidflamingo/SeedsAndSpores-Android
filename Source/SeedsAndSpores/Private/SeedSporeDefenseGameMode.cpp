@@ -416,6 +416,7 @@ void ASeedSporeDefenseGameMode::RefreshPath()
         if(Turn%2) ::Swap(Size.X,Size.Y);
         const FVector Scale=Size/(2.*Bounds.BoxExtent).ComponentMax(FVector(UE_SMALL_NUMBER));
         Leaves->SetRelativeScale3D(Scale);
+        for(auto& Bud:HedgeBuds) if(Bud.Mesh.Get()==Leaves) Bud.FullScale=Scale;
         Leaves->SetRelativeLocation(FVector((Right-Left)*.5,(Rise+Front-Back)*.5,Height*.5)-Rotation.RotateVector(Bounds.Origin*Scale));
     }
     if(bIntermission || bGameOver) return;
@@ -541,7 +542,15 @@ void ASeedSporeDefenseGameMode::MakeRock(ASeedSporeTower* Plant)
     Mesh->SetupAttachment(Anchor);
     Mesh->SetMobility(EComponentMobility::Movable);
     Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Garden/SM_MazeHedge.SM_MazeHedge")));
+    const auto Site=Rock->GetActorLocation();
+    const FIntPoint Patch(FMath::RoundToInt32(Site.X/SeedSporeBoard::Cell),FMath::RoundToInt32(Site.Y/SeedSporeBoard::Cell));
+    const uint32 Pattern=HashCombineFast(GetTypeHash(Patch.X),GetTypeHash(Patch.Y));
+    const int Variant=Pattern%5;
+    FString Asset=TEXT("SM_MazeHedge");
+    if(Variant)Asset+=FString::FromInt(Variant);
+    auto* FoliageMesh=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Art/Gameplay/Garden/%s.%s"),*Asset,*Asset));
+    if(!FoliageMesh)FoliageMesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Garden/SM_MazeHedge.SM_MazeHedge"));
+    Mesh->SetStaticMesh(FoliageMesh);
     Mesh->SetRelativeRotation(FRotator(0,90*FMath::RandRange(0,3),0));
     Mesh->RegisterComponent();
     HedgeLeaves.Add(Mesh);
@@ -570,9 +579,22 @@ void ASeedSporeDefenseGameMode::Keep(ASeedSporeTower* Choice)
         LastActionMessage=TEXT("Build five, then select one of the five to keep.");
         return;
     }
+    const int FirstNew=HedgeLeaves.Num();
     for(auto Other:Draft) if(Other.IsValid() && Other.Get()!=Choice) MakeRock(Other.Get());
     Draft.Reset();
     RefreshPath();
+    if(HedgeLeaves.Num()>FirstNew)
+    {
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("HedgeRise"));
+        const auto* Viewer=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController());
+        if(Viewer && !Viewer->UsesReducedMotion())
+            for(int J=FirstNew;J<HedgeLeaves.Num();++J)
+                if(auto* Mesh=HedgeLeaves[J].Get())
+                {
+                    HedgeBuds.Add(FHedgeBud{Mesh,Mesh->GetOwner()->GetActorLocation(),Mesh->GetRelativeScale3D(),GetWorld()->GetTimeSeconds()+.042*(J-FirstNew)});
+                    Mesh->SetRelativeScale3D(Mesh->GetRelativeScale3D()*.015);
+                }
+    }
     WaveReady=true;
     WaitingForGarden=QuickGuide && CurrentWaveNumber==0;
     LastActionMessage.Reset();
@@ -784,7 +806,7 @@ void ASeedSporeDefenseGameMode::CycleChance(int32 Direction)
 
 void ASeedSporeDefenseGameMode::ArmChance()
 {
-    if(!InBuildPhase() || bUsedExtraChance || RollsLeft!=5 || QualityLevel!=8 || Gold<ChancePrice())
+    if(!InBuildPhase() || WaveReady || bUsedExtraChance || RollsLeft!=5 || QualityLevel!=8 || Gold<ChancePrice())
     {
         LastActionMessage=TEXT("Buy before planting at rarity 8. One choice per wave.");
         return;
@@ -1325,7 +1347,7 @@ bool ASeedSporeDefenseGameMode::TryUpgradePlacedTower(ASeedSporeTower* SelectedT
     RefreshPath();
     if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
         LocalPC->CelebrateTower(SelectedTower,false,{});
-    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("LeafRise"));
+    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("PlantSurge"));
     LastActionMessage = FString::Printf(
         TEXT("Upgraded placed %s into %s for %d gold."),
         *GetTowerDisplayName(SourceId),
@@ -1373,6 +1395,7 @@ void ASeedSporeDefenseGameMode::ResetRun()
     for(auto R:Rocks) if(R.IsValid()) R->Destroy();
     Rocks.Reset();
     HedgeLeaves.Reset();
+    HedgeBuds.Reset();
     RefreshPath();
     Gold = 10;
     RoundDamage = 0;
@@ -1681,6 +1704,22 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     const auto* Viewer=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController());
+    for(int J=HedgeBuds.Num()-1;J>=0;--J)
+    {
+        const auto& Bud=HedgeBuds[J];
+        auto* Leaf=Bud.Mesh.Get();
+        if(!Leaf){HedgeBuds.RemoveAtSwap(J);continue;}
+        const double Age=GetWorld()->GetTimeSeconds()-Bud.Start;
+        if(Age>=.64 || !Viewer || Viewer->UsesReducedMotion())
+        {
+            Leaf->SetRelativeScale3D(Bud.FullScale);
+            HedgeBuds.RemoveAtSwap(J);
+            continue;
+        }
+        const double Grow=.015+.985*FMath::SmoothStep(.06,.47,Age);
+        const double Lift=Grow+.14*sin(PI*FMath::Clamp((Age-.30)/.34,0.,1.));
+        Leaf->SetRelativeScale3D(Bud.FullScale*FVector(Grow,Grow,Lift));
+    }
     if(!bGameOver && Viewer && !Viewer->UsesReducedMotion())
     {
         const double Time=GetWorld()->GetTimeSeconds();

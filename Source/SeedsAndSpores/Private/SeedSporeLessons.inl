@@ -5,12 +5,12 @@
             {TEXT("The goal"),TEXT("Protect the Heart Tree"),TEXT("Bugs visit the sunflowers in order, then head for the tree."),TEXT("You start with 25 lives. At zero lives, the grove falls."),TEXT("Survive 42 Classic waves. Damage tests measure your firepower.")},
             {TEXT("Controls"),TEXT("Explore your garden"),Mobile?TEXT("Drag to look around. Pinch to zoom."):TEXT("Pan with WASD or the screen edges. Scroll to zoom."),TEXT("Moving the view won't interrupt planting."),TEXT("Select a plant, hedge or bug to inspect it. Use Speed during a wave.")},
             {TEXT("Planting"),TEXT("Five seeds, one choice"),TEXT("Choose Plant and pick open tiles. The Keeper reveals one seed at a time."),TEXT("Tap a portrait on the right for stats. After five, keep one or combine."),TEXT("Unused seeds become hedges. Press Start wave beside your gold when ready.")},
-            {TEXT("Hedge mazes"),TEXT("Longer paths give plants more shots"),TEXT("Ground bugs take the shortest path. Flying bugs ignore walls."),TEXT("Plant in a line. Keep one seed. The rest turn into hedges."),TEXT("Leave one end open. Switch ends on the next wall to make a zigzag.")},
+            {TEXT("Hedge mazes"),TEXT("Longer paths give plants more shots"),TEXT("Ground bugs take the shortest path. Flying bugs ignore hedges."),TEXT("Plant in a line. Keep one seed. The rest turn into hedges."),TEXT("Leave one end open. Switch ends on the next hedge to make a zigzag.")},
             {TEXT("Paths and gaps"),TEXT("Close shortcuts, keep an exit"),TEXT("Bugs can move diagonally when both side tiles are clear."),TEXT("One gap can cut a maze short. Check the arrows before the wave."),TEXT("Select a hedge and tap Remove. Keep a route to each flower.")},
             {TEXT("Combining"),TEXT("Match seeds to grow stronger"),TEXT("Combine two or four identical rolls when offered to raise rarity."),TEXT("Special combine uses only this draw. Garden recipes use kept plants."),TEXT("A glowing seed may finish a recipe. Keep it, then select it to combine.")},
-            {TEXT("Spore traps"),TEXT("Put spores where bugs walk"),TEXT("Basic spores use ingredients from the same five rolls."),TEXT("Advanced spores use your garden. The Spores tab lists recipes."),TEXT("Bugs walk over spores. Replacing a wall with one can open a shortcut.")},
-            {TEXT("Shop and gold"),TEXT("Buy better odds"),TEXT("Earn gold from kills and cleared waves. Shop even during combat."),TEXT("Seed rarity improves future rolls for this run. A life costs 10 gold."),TEXT("At rarity 8, choose a seed to boost before planting for one round.")},
-            {TEXT("Combat"),TEXT("Watch the next wave"),TEXT("Flying bugs ignore walls. Check that your plants can target air."),TEXT("Select a bug to see how many lives it costs if it reaches the tree."),TEXT("Use Speed to cycle between normal, double and quadruple speed.")},
+            {TEXT("Spore traps"),TEXT("Put spores where bugs walk"),TEXT("Basic spores use ingredients from the same five rolls."),TEXT("Advanced spores use your garden. The Spores tab lists recipes."),TEXT("Bugs walk over spores. Replacing a hedge with one can open a shortcut.")},
+            {TEXT("Shop and gold"),TEXT("Buy better odds"),TEXT("Earn gold from kills and cleared waves. Shop even during combat."),TEXT("Seed rarity improves future rolls for this run. A life costs 10 gold."),TEXT("At rarity 8, buy a boost before planting. It can trigger once in five rolls.")},
+            {TEXT("Combat"),TEXT("Watch the next wave"),TEXT("Flying bugs ignore hedges. Check that your plants can target air."),TEXT("Select a bug to see how many lives it costs if it reaches the tree."),TEXT("Tap the wave number for health, armor, speed and lives at risk.")},
             {TEXT("Garden"),TEXT("Find the seed you need"),TEXT("Open Garden to see your plants and possible recipes."),TEXT("Dim portraits show missing seeds. Select a recipe to see their names."),TEXT("Tap a new seed on the right for stats. Keep it to add it to Garden.")},
             {TEXT("Plant growth"),TEXT("Strengthen your defenses"),TEXT("Every 10 kills boosts a plant's power. Select a plant for its stats."),TEXT("Open Plants and tap an upgrade to see its stats and cost."),TEXT("Select a plant and tap Move (15 gold). Pick soil or a hedge.")}
         };
@@ -33,7 +33,7 @@
             for(int J=0;J<2;++J)
             {
                 const float X=L+35+340*J;
-                Txt(J?(Lesson==3?TEXT("Long route     More shots"):TEXT("Shortcut closed")):(Lesson==3?TEXT("Short route     Fewer shots"):TEXT("Gap in the wall")),X,V0+7,270,J?Gold:Cream,1.04f,true);
+                Txt(J?(Lesson==3?TEXT("Long route     More shots"):TEXT("Shortcut closed")):(Lesson==3?TEXT("Short route     Fewer shots"):TEXT("Gap in the hedge")),X,V0+7,270,J?Gold:Cream,1.04f,true);
                 auto Pos=[&](int C0,int R0){return FVector2D(X+15+C0*30,V0+46+R0*29);};
                 for(int R0=0;R0<5;++R0)for(int C0=0;C0<9;++C0)
                 {

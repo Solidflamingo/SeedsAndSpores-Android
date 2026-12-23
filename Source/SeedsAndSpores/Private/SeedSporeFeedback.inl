@@ -29,14 +29,7 @@
                     +.13f*FMath::Sin(PI*FMath::Clamp((LuckAge-.08f)/.29f,0.f,1.f));
                 const FVector2D Mid(W*.5f,H*.408f-(PC->ReducedMotion?0:15*LuckAge));
                 Art(TEXT("Glint"),Mid.X-230,Mid.Y-103,460,206,Violet.CopyWithNewOpacity(.86f*Fade));
-                if(!PC->ReducedMotion)for(int I=0;I<18;++I)
-                {
-                    const float U=FMath::Clamp(LuckAge*1.08f-I%3*.045f,0.f,1.f);
-                    const double A=I*PI/9+.24*U;
-                    const float R=(1-FMath::Square(1-U))*(I%2?219:175);
-                    const auto At=Mid+FVector2D(R*cos(A),R*.51*sin(A)+24*U*U);
-                    Spark(At,(I%3?9:14)*(1-U*U),I%3?Lavender:Gold);
-                }
+                if(!PC->ReducedMotion && LuckAge<1.067f)Motion(EFx::Luck,Mid,598,LuckAge*.9375f);
                 Word(TEXT("Lucky"),Mid,292*Pop,Fade);
 #if WITH_EDITOR
                 static bool CapturedLuck=false;
@@ -63,12 +56,16 @@
             {
                 const auto CenterFX=Screen(Petal.Position);
                 const float U=float(ClockFX-Petal.At)/.32f;
-                for(int J=0;J<5;++J)
-                {
-                    const float A=J*2*PI/5;
-                    const float D=10*(1-U);
-                    Art(J%2?TEXT("Sparkle"):TEXT("Sprig"),CenterFX.X+36*U*FMath::Cos(A)-D*.5f,CenterFX.Y+24*U*FMath::Sin(A)-U*20,D,D,Cream.CopyWithNewOpacity(1-U));
-                }
+                Motion(EFx::Scatter,CenterFX,98,U);
+            }
+            for(const auto& Bud:M->HedgeBuds)
+            {
+                const float U=FMath::Clamp(float(Now-Bud.Start)/.64f,0.f,1.f);
+                if(U<=0 || U>=1) continue;
+                const float FadeBud=1-FMath::SmoothStep(.43f,1.f,U);
+                const auto Anchor=Screen(Bud.Site);
+                const float Span=1.39f*(Screen(Bud.Site+FVector(SeedSporeBoard::Cell,0,0))-Anchor).Size();
+                Motion(EFx::Vines,Anchor-FVector2D(0,Span*.22f),Span,U,FLinearColor::White.CopyWithNewOpacity(FadeBud));
             }
             const float RewardAge=float(ClockFX-PC->RewardAt);
             const bool Special=PC->SpecialBloom;
@@ -76,12 +73,17 @@
             if(RewardAge<DurationFX)
             {
                 const auto P=Screen(PC->RewardSite);
-                const auto Hue=PC->FiveSeedBloom?Violet:Special?Gold:Mint;
+                const auto Hue=PC->FiveSeedBloom?Violet:Gold;
                 const float DelayFX=Special && !PC->ReducedMotion?.39f:0.f;
                 const float U=FMath::Clamp((RewardAge-DelayFX)/.97f,0.f,1.f);
                 const float Fade=1-FMath::SmoothStep(DurationFX-.32f,DurationFX,RewardAge);
                 if(!PC->ReducedMotion && U<1)
                 {
+                    if(!Special)
+                    {
+                        if(U<.55f)Motion(EFx::Scatter,P-FVector2D(0,32+65*U),202,U*1.82f);
+                        Art(TEXT("Glint"),P.X-90,P.Y-138,180,180,Gold.CopyWithNewOpacity(.74f*(1-U)));
+                    }
                     if(Special && RewardAge<.49f)for(const auto& Site:PC->BloomSources)
                     {
                         const auto StartFX=Screen(Site);
@@ -94,29 +96,10 @@
                     }
                     if(RewardAge>=DelayFX)
                     {
-                        const float Travel=1-FMath::Square(1-U);
                         const float Size=(Special?175:115)*(1-U);
                         Art(TEXT("Glint"),P.X-Size*.5f,P.Y-Size*.5f-34,Size,Size,Hue.CopyWithNewOpacity(1-U));
-                        Ring(PC->RewardSite,28+(Special?115:70)*Travel,Hue.CopyWithNewOpacity(1-U),3);
-                        if(Special)for(int J=0;J<24;++J)
-                        {
-                            const float Angle=J*PI/12+Travel*.65f;
-                            const float Radius=(J%2?107:76)*Travel;
-                            const auto Q=P+FVector2D(Radius*FMath::Cos(Angle),Radius*.68f*FMath::Sin(Angle)-36-54*U);
-                            const float D=(J%2?25:17)*(1-U*U);
-                            Art(J%2?TEXT("Petal"):TEXT("Sparkle"),Q.X-D*.5f,Q.Y-D*.5f,D,D,Cream.CopyWithNewOpacity(1-U));
-                        }
-                        else for(int J=0;J<3;++J)
-                        {
-                            const float RiseFX=FMath::Clamp((U-J*.12f)*1.32f,0.f,1.f);
-                            if(RiseFX<=0)continue;
-                            const auto Q=P-FVector2D(0,30+RiseFX*93);
-                            for(int Sign:{-1,1})
-                            {
-                                Line(Q,Q+FVector2D(16*Sign,12),Hue.CopyWithNewOpacity(1-RiseFX),4);
-                                Art(TEXT("Sprig"),Q.X+Sign*(22+RiseFX*24)-9,Q.Y+12,18,18,Cream.CopyWithNewOpacity(1-RiseFX));
-                            }
-                        }
+                        if(Special)Motion(EFx::Luck,P-FVector2D(0,48+28*U),330,U);
+                        else Motion(EFx::Wreath,P-FVector2D(0,52),184,U);
                     }
                 }
                 if(RewardAge>=DelayFX)
@@ -152,7 +135,8 @@
                     Txt(BonusText,LeftFX+183,TopFX+9,111,Gold.CopyWithNewOpacity(FadeFX),1.18f,true);
                 }
                 else Txt(PC->WaveCaption,LeftFX+8,TopFX+9,WidthFX-16,Gold.CopyWithNewOpacity(FadeFX),1.18f,true);
-                for(int J:{-1,1})Art(TEXT("Sparkle"),W*.5f+J*WidthFX*.5f-12,TopFX+9,24,24,Mint.CopyWithNewOpacity(FadeFX));
+                for(int J:{-1,1})Motion(EFx::Leaves,{W*.5f+J*WidthFX*.5f,TopFX+21},32,LoopFX,FLinearColor::White.CopyWithNewOpacity(FadeFX));
+
             }
         }
     }

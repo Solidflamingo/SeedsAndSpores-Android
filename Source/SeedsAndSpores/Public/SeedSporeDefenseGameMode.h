@@ -38,6 +38,13 @@ public:
     TArray<TWeakObjectPtr<ASeedSporeTower>> Draft;
     TArray<TWeakObjectPtr<class AStaticMeshActor>> Rocks;
     TArray<TWeakObjectPtr<class UStaticMeshComponent>> HedgeLeaves;
+    struct FHedgeBud
+    {
+        TWeakObjectPtr<UStaticMeshComponent> Mesh;
+        FVector Site,FullScale;
+        double Start;
+    };
+    TArray<FHedgeBud> HedgeBuds;
     TArray<FVector> Ground;
     ASeedSporeDefenseGameMode();
 

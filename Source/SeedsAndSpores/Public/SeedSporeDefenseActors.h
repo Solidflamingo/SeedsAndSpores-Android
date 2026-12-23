@@ -9,6 +9,14 @@ class USeedSporeDataSubsystem;
 class FJsonObject;
 class ASeedSporeTower;
 
+struct FSeedSporeBugStats
+{
+    explicit FSeedSporeBugStats(const FJsonObject& UnitData);
+    float Health=1, MoveSpeed=200, Armor=0;
+    int32 LeakPoints=1;
+    FString ArmorType, TargetedAs;
+};
+
 UCLASS()
 class SEEDSANDSPORES_API ASeedSporeCreep : public AActor
 {
@@ -23,7 +31,8 @@ public:
     bool Poisoned() const {return !Poisons.IsEmpty() || VenomLeft>0;}
     bool Chilled() const {return SpeedFactor<.999f;}
     bool Scorched() const {return FlameLeft>0 || HeatFlash>0;}
-    float HeatFlash=0.f;
+    float HeatFlash=0.f, AreaFlash=0.f;
+    FLinearColor AreaHue=FLinearColor::White;
     bool Exposed() const {return GetArmor()<Armor;}
     bool CanHold() const {return !Stunned() && Acquisition>=251.f;}
     void Slow(float Factor, float Duration);
@@ -236,7 +245,7 @@ public:
         float Speed=0,Boost=0,Interval=0,Low=0,High=0;
         FString Target,Type;
     };
-    FStats CombatStats() const;
+    FStats CombatStats(bool SignalAura=false) const;
     FString TraitText() const;
     static FString Signature(const FString& Id);
     double DamageDealt=0;
@@ -248,5 +257,7 @@ public:
     TArray<FVector> Arcs;
     FString EffectText;
     float EffectAge=1, EffectRadius=0;
+    float PetalPulse=0;
+    FLinearColor PetalHue=FLinearColor::White;
     bool IsFiring() const {return bAttackEnabled;}
 };

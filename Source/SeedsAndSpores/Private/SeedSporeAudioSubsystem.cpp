@@ -20,8 +20,14 @@ namespace
     {
         {TEXT("Music"), TEXT("/Game/Audio/Music/BrambleWaltz.BrambleWaltz")},
         {TEXT("LogoBloom"), TEXT("/Game/Audio/SFX/LogoBloom.LogoBloom")},
+        {TEXT("HedgeRise"), TEXT("/Game/Audio/SFX/HedgeRise.HedgeRise")},
+        {TEXT("LuckyBloom"), TEXT("/Game/Audio/SFX/LuckyBloom.LuckyBloom")},
+        {TEXT("PlantSurge"), TEXT("/Game/Audio/SFX/PlantSurge.PlantSurge")},
         {TEXT("RareBud"), TEXT("/Game/Audio/SFX/RareBud.RareBud")},
         {TEXT("WildFusion"), TEXT("/Game/Audio/SFX/WildFusion.WildFusion")},
+        {TEXT("EpicSprout"), TEXT("/Game/Audio/SFX/EpicSprout.EpicSprout")},
+        {TEXT("MythicBloom"), TEXT("/Game/Audio/SFX/MythicBloom.MythicBloom")},
+        {TEXT("AncientCanopy"), TEXT("/Game/Audio/SFX/AncientCanopy.AncientCanopy")},
         {TEXT("RoyalBloom"), TEXT("/Game/Audio/SFX/RoyalBloom.RoyalBloom")},
         {TEXT("LeafRise"), TEXT("/Game/Audio/SFX/LeafRise.LeafRise")},
         {TEXT("GardenStart"), TEXT("/Game/Audio/SFX/GardenStart.GardenStart")},
@@ -337,16 +343,18 @@ void USeedSporeAudioSubsystem::GardenSound(FName Name)
     const bool Epic=Name==TEXT("EpicReveal") || Name==TEXT("AncientReveal") || Name==TEXT("PrimordialReveal"),Rare=Name==TEXT("RareReveal");
     const bool Green=Name==TEXT("GreenReveal");
     const bool Reveal=Name==TEXT("Reveal") || Green || Epic || Rare;
-    if(Rare)
-        if(auto* Accent=Sounds.Find(TEXT("Ready")))
-            UGameplayStatics::PlaySound2D(GetWorld(),Accent->Get(),.32f*EffectsLevel/5.f,1.31f);
-    if(auto* Entry=Sounds.Find(Epic?FName(TEXT("RoyalBloom")):Rare?FName(TEXT("RareBud")):Reveal?FName(TEXT("DewSelect")):Name))
+    const bool Highest=Name==TEXT("PrimordialReveal"),Mythic=Name==TEXT("AncientReveal");
+    const FName Bloom=Highest?TEXT("AncientCanopy"):Mythic?TEXT("MythicBloom"):TEXT("EpicSprout");
+    if(auto* Entry=Sounds.Find(Epic?Bloom:Rare?FName(TEXT("RareBud")):Reveal?FName(TEXT("DewSelect")):Name))
     {
         auto* World=GetWorld();
         if(!World)return;
         const double UiTime=FPlatformTime::Seconds();
         if(Name!=TEXT("BudClick") && NextCue.FindRef(Name)>UiTime)return;
         NextCue.Add(Name,UiTime+.075);
-        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("BudClick")?.88f:Name==TEXT("LogoBloom")?.38f:Reveal?.43f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Epic?(Name==TEXT("PrimordialReveal")?1.22f:Name==TEXT("AncientReveal")?1.1f:.96f):Rare?1.05f:Green?1.28f:1.f):FMath::FRandRange(.95f,1.04f));
+        if(Mythic || Highest)
+            if(auto* Shimmer=Sounds.Find(TEXT("EpicSprout")))
+                UGameplayStatics::PlaySound2D(World,Shimmer->Get(),.32f*EffectsLevel/5.f,Highest?1.12f:.89f);
+        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("HedgeRise")?.28f:Name==TEXT("LuckyBloom")?.82f:Name==TEXT("PlantSurge")?.78f:Name==TEXT("BudClick")?.88f:Name==TEXT("LogoBloom")?.38f:Highest?.76f:Mythic?.68f:Epic?.58f:Rare?.41f:Reveal?.38f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Rare?1.05f:Green?1.28f:1.f):FMath::FRandRange(.95f,1.04f));
     }
 }

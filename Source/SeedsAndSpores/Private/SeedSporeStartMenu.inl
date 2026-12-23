@@ -93,23 +93,14 @@
             if(Rise>.42f){
             const float Trim=FMath::SmoothStep(.42f,.98f,Rise);
             Art(TEXT("Sprig"),L+350,Top+28-3*Pulse,53,53,FLinearColor::White.CopyWithNewOpacity(Trim));
-            Art(TEXT("Sparkle"),L+12,Top+52,21+Pulse*6,21+Pulse*6,FLinearColor::White.CopyWithNewOpacity(Trim));
-            Art(TEXT("Sparkle"),L+382,Top+139,21,21,FLinearColor::White.CopyWithNewOpacity(Trim));
+            Motion(EFx::Daisy,{L+24,Top+63},38,LoopFX,FLinearColor::White.CopyWithNewOpacity(Trim));
+            Motion(EFx::Leaves,{L+394,Top+147},38,LoopFX,FLinearColor::White.CopyWithNewOpacity(Trim));
             MenuRound(L+335,Top+173,60,37,17,Ink.CopyWithNewOpacity(Trim));
             MenuRound(L+338,Top+176,54,31,15,Gold.CopyWithNewOpacity(Trim));
             Txt(TEXT("TD"),L+338,Top+180,54,Ink.CopyWithNewOpacity(Trim),1.22f,true);
             }
-            if(Intro && Age>.68f)
-            {
-                const float U=FMath::Clamp((Age-.68f)/1.08f,0.f,1.f);
-                for(int I=0;I<18;++I)
-                {
-                    const float A=I*2*PI/18;
-                    const float Size=(1-U)*(I%3?22.f:31.f);
-                    const float Radius=1-FMath::Square(1-U);
-                    Art(I%3?TEXT("Sparkle"):TEXT("Sprig"),L+D*.5f+FMath::Cos(A)*(112+122*Radius)-Size*.5f,Top+98+FMath::Sin(A)*(55+72*Radius)+26*U*U,Size,Size,Cream.CopyWithNewOpacity(.48f*FMath::Sin(PI*U)));
-                }
-            }
+            if(Intro && Age>.68f && Age<1.21f && !PC->ReducedMotion)
+                Motion(EFx::Scatter,{L+D*.5f,Top+98},470,(Age-.68f)*1.875f);
             }
         }
         else
@@ -255,18 +246,8 @@
             if(Age>15) FPlatformMisc::RequestExit(false);
         }
 #endif
-        const float Burst=float(Clock-PC->ClickAt)*4;
-        if(!PC->ReducedMotion && Burst<1)
-        {
-            const FVector2D P=(PC->MenuPoint-SafeOrigin)/S;
-            for(int J=0;J<7;++J)
-            {
-                const float A=J*2*PI/7, R=14+Burst*49, GlintSize=21*(1-Burst);
-                Art(TEXT("Sparkle"),P.X+R*FMath::Cos(A)-GlintSize*.5f,P.Y+R*FMath::Sin(A)-GlintSize*.5f,GlintSize,GlintSize,Gold.CopyWithNewOpacity(1-Burst));
-            }
-        }
         if(Entering){DrawLanding();return;}
-        Txt(TEXT("1.10.12"),W-78,H-42,56,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.10.13"),W-78,H-42,56,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Age<.78f)
             Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.78f,Age)));
         return;

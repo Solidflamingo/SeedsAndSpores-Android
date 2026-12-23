@@ -14,8 +14,9 @@ namespace SeedSporeBoard
     constexpr double SourceCell = 128.0;
     // Independent visual scales relative to the 1.10.9 board.
     constexpr double BaseScale = 1.323;
-    constexpr double TileScale = BaseScale * 1.05;
-    constexpr double SeedScale = BaseScale * 1.10 * 1.07;
+    constexpr double FootprintGrowth = 1.15;
+    constexpr double TileScale = BaseScale * 1.05 * FootprintGrowth;
+    constexpr double SeedScale = BaseScale * 1.10 * 1.07 * FootprintGrowth;
     constexpr double Cell = SourceCell * TileScale;
     // Keep the projected canopy out of the next lane at the 51 degree camera pitch.
     constexpr double HedgeWidth = Cell;
@@ -25,7 +26,7 @@ namespace SeedSporeBoard
     constexpr double TowerWidth = 115.0;
     constexpr double CreepWidth = 100.8;
     constexpr double BuilderWidth = 142.8;
-    constexpr double PreviewWidth = 109.2;
+    constexpr double PreviewWidth = 109.2 * FootprintGrowth;
     constexpr const TCHAR* MarkerPath = TEXT("/Game/Art/Gameplay/SM_Builder_Placement.SM_Builder_Placement");
 
     inline void Fit(UStaticMeshComponent* Component, double Width)

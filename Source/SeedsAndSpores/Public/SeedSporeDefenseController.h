@@ -152,6 +152,9 @@ private:
     ASeedSporeCreep* EnemyAt(FVector2D Mouse) const;
     bool InventoryOpen=false;
     int32 InventoryPage=0, GoalPage=0;
+    FBox2D RecipeWindow=FBox2D(ForceInit);
+    bool RecipeMouse=false;
+    float RecipeOffset=0,RecipeLimit=0,RecipeScale=1,DragOrigin=0;
     static constexpr float PlantDuration=.25f;
     TArray<TWeakObjectPtr<ASeedSporeTower>> InventorySlots;
     void ToggleInventory();

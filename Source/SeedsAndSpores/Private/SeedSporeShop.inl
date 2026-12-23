@@ -40,22 +40,31 @@
         };
         Card(25,1,TEXT("Heart"),TEXT("Life"),FString::Printf(TEXT("%d of 50"),M->GetLives()),TEXT("+1 life"),TEXT(""),M->GetLives()<50?10:0);
         Card(2,0,TEXT("Sprig"),TEXT("Seed rarity"),FString::Printf(TEXT("Level %d of 8"),M->GetQualityLevel()),TEXT("Better odds on every roll"),TEXT(""),M->GetQualityUpgradeCost());
-        FString OddsText=TEXT("For the seed chosen below.");
-        if(auto* Data=M->GetReferenceData())
-            if(const auto* Odds=Data->GetExtraChanceRecord(M->GetExtraChanceLevel()))
-                OddsText=FString::Printf(TEXT("Bonus chance %.1f%%"),100.*Odds->GetNumberField(TEXT("eligible_outcomes"))/FMath::Max(1.,Odds->GetNumberField(TEXT("roll_count"))));
-        Card(3,2,TEXT("Sparkle"),TEXT("Seed boost"),FString::Printf(TEXT("Level %d of 5"),M->GetExtraChanceLevel()),TEXT("Improve your chosen seed odds"),OddsText,M->GetExtraChanceUpgradeCost());
+        const int BL=M->GetExtraChanceLevel();
+        auto BoostRate=[&](int Level){
+            const auto* Odds=M->GetReferenceData()->GetExtraChanceRecord(Level);
+            return Odds?Odds->GetNumberField(TEXT("eligible_outcomes"))/FMath::Max(1.,Odds->GetNumberField(TEXT("roll_count"))):0.;
+        };
+        const double Rate=BoostRate(BL);
+        const FString OddsText=BL<5?FString::Printf(TEXT("%.1f%%  to  %.1f%% per roll"),100*Rate,100*BoostRate(BL+1)):FString::Printf(TEXT("%.1f%% per roll"),100*Rate);
+        Card(3,2,TEXT("Sparkle"),TEXT("Boost odds"),FString::Printf(TEXT("Level %d of 5"),BL),TEXT("Improves paid boosts"),OddsText,M->GetExtraChanceUpgradeCost());
         if(M->GetQualityLevel()==8)
         {
-        const bool Allowed=Planting && M->GetRollsLeft()==5 && !M->ChanceUsed();
-        Art(TEXT("Cap"),X+70,T+374,49,49);
-        Txt(TEXT("Focus"),X+130,T+384,174,Gold,1.25f);
-        KeyButton(27,X+235,T+372,70,TEXT("Prev"),true);
-        SeedTile(M->ChanceTarget(),X+333,T+365,68);
-        Txt(M->GetTowerDisplayName(M->ChanceTarget()),X+417,T+382,225,Cream,1.f,true);
-        KeyButton(28,X+667,T+372,70,TEXT("Next"),true);
-        KeyButton(29,X+776,T+372,190,FString::Printf(TEXT("Arm   %dg"),M->ChancePrice()),Allowed && M->GetGold()>=M->ChancePrice());
-        Txt(TEXT("Choose a seed before planting to boost its odds for one round."),X+24,T+456,992,Dim,1.f,true);
+            const bool Used=M->ChanceUsed();
+            const bool Allowed=Planting && !M->WaveReady && M->GetRollsLeft()==5 && !Used;
+            MenuRound(X+32,T+337,976,166,19,Ink);
+            Txt(TEXT("Pick a target"),X+48,T+350,462,Gold,1.15f,true);
+            KeyButton(27,X+50,T+402,72,TEXT("Prev"),!Used);
+            SeedTile(M->ChanceTarget(),X+137,T+391,74);
+            Txt(M->GetTowerDisplayName(M->ChanceTarget()),X+219,T+403,214,Cream,1.07f,true);
+            Txt(Used?TEXT("Chosen"):TEXT("Bonus target"),X+222,T+433,208,Mint,.95f,true);
+            KeyButton(28,X+438,T+402,72,TEXT("Next"),!Used);
+            Rect(X+528,T+353,1,133,Brass);
+            Txt(FString::Printf(TEXT("%.1f%% chance in five rolls"),100*(1-FMath::Pow(1.-Rate,5.))),X+541,T+350,453,Gold,1.24f,true);
+            Txt(TEXT("One bonus hit at most. No guarantee."),X+541,T+382,453,Cream,1.f,true);
+            const FString Label=Used?(M->ChanceArmed().IsEmpty()?TEXT("Boost used"):TEXT("Boost active")):
+                !Allowed?TEXT("Buy before planting"):FString::Printf(TEXT("Boost this round    %dg"),M->ChancePrice());
+            KeyButton(29,X+594,T+424,343,Label,Allowed && M->GetGold()>=M->ChancePrice());
         }
         else
         {

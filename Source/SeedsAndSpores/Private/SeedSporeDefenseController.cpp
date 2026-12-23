@@ -351,6 +351,7 @@ void ASeedSporeDefenseController::CenterOnKeeper()
 
 void ASeedSporeDefenseController::ZoomIn()
 {
+    if(InventoryOpen){RecipeOffset=FMath::Clamp(RecipeOffset-75.f,0.f,RecipeLimit);return;}
     if (auto* KeeperPawn = Cast<ASeedSporeDefensePawn>(GetPawn()))
     {
         KeeperPawn->Zoom(0.8f);
@@ -359,6 +360,7 @@ void ASeedSporeDefenseController::ZoomIn()
 
 void ASeedSporeDefenseController::ZoomOut()
 {
+    if(InventoryOpen){RecipeOffset=FMath::Clamp(RecipeOffset+75.f,0.f,RecipeLimit);return;}
     if (auto* KeeperPawn = Cast<ASeedSporeDefensePawn>(GetPawn()))
     {
         KeeperPawn->Zoom(1.25f);
@@ -706,12 +708,13 @@ void ASeedSporeDefenseController::BuildHere()
 void ASeedSporeDefenseController::ToggleInventory()
 {
     InventoryOpen=!InventoryOpen;
-    InventoryPage=GoalPage=0;
+    InventoryPage=GoalPage=0; RecipeOffset=RecipeLimit=0;
     bSteer=false;
 }
 
 void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
 {
+    if(Key>0 && Key!=19 && !Mouse.IsNearlyZero()){ClickAt=FPlatformTime::Seconds();MenuPoint=Mouse;}
     if(TourTime>=0)
     {
         if(TourPage<2 && Key==97+TourPage)
@@ -876,7 +879,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         if(auto* HUDPanel=Cast<ASeedSporeDefenseHUD>(GetHUD()))
         {
             HUDPanel->GuideCommand(Key);
-            if(Key==31)
+            if(Key==31 || Key==36)
             {
                 bSteer=false;
                 UGameplayStatics::SetGamePaused(this,HUDPanel->GuideOpen);
@@ -1111,6 +1114,30 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         CaptureTime=0;
         ++CaptureStage;
     };
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenBoostCheck")))
+    {
+        if(CaptureStage==0 && CaptureTime>1.f)
+        {
+            M->AwardCombatGold(3000);
+            for(int K=0;K<8;++K)M->UpgradeGemQuality();
+            ClickCommand(75,{});
+            CaptureStage=1;CaptureTime=0;
+        }
+        else if(CaptureStage==1 && CaptureTime>.6f)Shot(TEXT("ShopEight"));
+        else if(CaptureStage==2 && CaptureTime>.35f){ClickCommand(76,{});ClickCommand(1,{});CaptureStage=3;CaptureTime=0;}
+        else if(CaptureStage==3 && CaptureTime>.55f)Shot(TEXT("SeedSlots"));
+        else if(CaptureStage==4 && CaptureTime>.4f) FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if(M->WaveReady && FParse::Param(FCommandLine::Get(),TEXT("GardenWaveBook")))
+    {
+        if(CaptureStage==5 && CaptureTime>.3f){ClickCommand(36,{});CaptureStage=6;CaptureTime=0;}
+        else if(CaptureStage==6 && CaptureTime>.35f)Shot(TEXT("WaveBook"));
+        else if(CaptureStage==7 && CaptureTime>.35f){ClickCommand(58,{});CaptureStage=8;CaptureTime=0;}
+        else if(CaptureStage==8 && CaptureTime>.35f)Shot(TEXT("WaveBook2"));
+        else if(CaptureStage==9 && CaptureTime>.3f) FPlatformMisc::RequestExit(false);
+        return;
+    }
     if(M->WaveReady && FParse::Param(FCommandLine::Get(),TEXT("GardenReadyCheck")))
     {
         if(!bRelocating)

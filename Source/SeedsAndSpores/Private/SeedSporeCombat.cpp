@@ -197,11 +197,13 @@ void ASeedSporeTower::Cast(const FString& Id,ASeedSporeCreep* Target,int Level)
         if(Base==TEXT("AHtc")) Enemy->Slow(.5f,Stat(TEXT("adur"),3));
         const float Hit=FMath::Min(Budget,Power+(Frost && Enemy==Target?Stat(TEXT("Ufn2")):0.f));
         Budget-=Hit;
+        PetalPulse=Enemy->AreaFlash=.32f;
+        PetalHue=Enemy->AreaHue=Frost?Blue:Fork?Violet:Fan?FLinearColor(.43f,1.f,.12f):Gold;
         SpellDamage(Enemy,Hit);
     }
 }
 
-ASeedSporeTower::FStats ASeedSporeTower::CombatStats() const
+ASeedSporeTower::FStats ASeedSporeTower::CombatStats(bool SignalAura) const
 {
     FStats S;
     const auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
@@ -213,6 +215,11 @@ ASeedSporeTower::FStats ASeedSporeTower::CombatStats() const
         for(const auto& Aura:It->Auras)
         {
             if(Dist>FMath::Square(Aura.Radius)) continue;
+            if(SignalAura && (Aura.Speed>0 || Aura.Damage>0))
+            {
+                It->PetalPulse=.30f;
+                It->PetalHue=Aura.Speed>0?FLinearColor(.26f,1.f,.5f):FLinearColor(1.f,.65f,.15f);
+            }
             S.Speed=FMath::Max(S.Speed,Aura.Speed);
             S.Boost=FMath::Max(S.Boost,Aura.Damage);
         }

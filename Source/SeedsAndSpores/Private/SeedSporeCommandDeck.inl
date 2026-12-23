@@ -3,7 +3,7 @@
     const float Side=Mobile?168.f:139.f;
     const float CardShift=Mobile?FMath::Max(0.f,MapX+Side+26-Left-166):0.f;
     const float MapY=Y+91-Side,MiniLeft=MapX+10,MiniTop=MapY+10;
-    const float GardenWidth=Mobile?164.f:125.f,GardenHeight=Mobile?68.f:55.f;
+    const float GardenWidth=Mobile?188.f:159.f,GardenHeight=Mobile?79.f:64.f;
     const float GardenX=MapX+(Side+20-GardenWidth)*.5f,GardenY=MapY-GardenHeight-21;
     const float ShopY=GardenY-GardenHeight-11;
     Art(TEXT("Map"),MapX,MapY,Side+20,Side+20);
@@ -59,38 +59,24 @@
         }
         return Lines;
     };
-    if(DraftSeed)
-    {
-        const float X=W-407;
-        MenuRound(X,Y+2,395,101,22,Brass);
-        MenuRound(X+2,Y+4,391,97,20,Ink);
-        Hit(68,X,Y+2,395,101);
-        SeedTile(Selected->GetTowerId(),X+13,Y+15,75);
-        auto Effects=EffectLines(Selected->TraitText(),29);
-        Txt(Selected->GetBotanicalDisplayName(),X+103,Y+(Effects.Num()>1?6:20),278,Gold,1.32f);
-        for(int I=0;I<Effects.Num();++I)
-            Txt(Effects[I],X+103,Y+(Effects.Num()==1?57:35+I*63/Effects.Num()),278,Mint,Effects.Num()>2?.96f:1.07f);
-        if(PC->TouchDetails.Get()==Selected)
-        {
-            const float V=Y-93;
-            MenuRound(X-185,V,395,91,18,Ink);
-            Hit(68,X-185,V,395,91);
-            StatsLine(X-163,V+9,350,Stats,Selected->GetRange());
-            Txt(Stats.Target,X-173,V+55,370,Sky,1.f,true);
-        }
-    }
-    else if(Selected)
+    if(Selected)
     {
         const auto Effects=EffectLines(Selected->TraitText(),36);
         const float Extra=FMath::Max(0,Effects.Num()-1)*23;
         const float X=Left+166+CardShift,T=Y-54-Extra;
+        const auto PickColor=LuckySeeds.Contains(Selected)?Violet:Gold;
+        if(DraftSeed)
+        {
+            MenuRound(X-8,T-8,382,177+Extra,26,PickColor.CopyWithNewOpacity(.22f*DrawPulse));
+            MenuRound(X-4,T-4,374,169+Extra,23,PickColor.CopyWithNewOpacity(.64f*DrawPulse));
+        }
         Hit(-1,X,T,366,161+Extra);
-        MenuRound(X,T,366,161+Extra,19,Brass);
+        MenuRound(X,T,366,161+Extra,19,DraftSeed?PickColor:Brass);
         MenuRound(X+2,T+2,362,157+Extra,17,Ink);
         SeedTile(Selected->GetTowerId(),X+13,T+11,58);
         Txt(Selected->GetBotanicalDisplayName(),X+82,T+12,270,Gold,1.3f);
         Txt(Stats.Target,X+82,T+42,186,Sky,1.08f);
-        Txt(FString::Printf(TEXT("%d kills"),Selected->GetKills()),X+271,T+42,81,Cream,1.f,true);
+        if(!DraftSeed) Txt(FString::Printf(TEXT("%d kills"),Selected->GetKills()),X+271,T+42,81,Cream,1.f,true);
         StatsLine(X+12,T+76,342,Stats,Selected->GetRange());
         Rect(X+14,T+114,338,2,Brass);
         if(Stats.Interval>0)Rect(X+14,T+114,338*(1-Selected->Recharge()),2,Mint);

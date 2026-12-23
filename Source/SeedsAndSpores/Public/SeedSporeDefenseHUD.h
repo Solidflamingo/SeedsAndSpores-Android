@@ -13,7 +13,8 @@ public:
     virtual void DrawHUD() override;
     int32 CommandAt(FVector2D Point) const;
     FVector MapPoint(FVector2D Point) const;
-    bool GuideOpen=false;
+    bool GuideOpen=false, WaveBook=false;
+    int32 WavePage=0;
     void GuideCommand(int32 Id);
 private:
     UPROPERTY(Transient)

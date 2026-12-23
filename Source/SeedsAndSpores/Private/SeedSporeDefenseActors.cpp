@@ -58,6 +58,57 @@ ASeedSporeCreep::ASeedSporeCreep()
 
 #include "SeedSporePestMotion.inl"
 
+FSeedSporeBugStats::FSeedSporeBugStats(const FJsonObject& UnitData)
+{
+    const FString Code=UnitData.GetStringField(TEXT("id"));
+    const bool bFlying=UnitData.GetBoolField(TEXT("flies"));
+    double Number = 0.0;
+    if (UnitData.TryGetNumberField(TEXT("base_hp"), Number))
+    {
+        Health = static_cast<float>(FMath::Max(1.0, Number));
+    }
+    if (UnitData.TryGetNumberField(TEXT("flat_hp_abilities_sum"), Number))
+    {
+        Health += static_cast<float>(FMath::Max(0.0, Number));
+    }
+    // The v7.9 damage tests score starting life minus remaining life. These
+    // totals already include bonuses absent from the raw unit HP fields.
+    // See war3map.j 11928 and 13019 through 13028. IDs are case sensitive.
+    if (Code.Equals(TEXT("h02S"), ESearchCase::CaseSensitive)) Health = 7500.f;
+    else if (Code.Equals(TEXT("h02T"), ESearchCase::CaseSensitive)) Health = 150000.f;
+    else if (Code.Equals(TEXT("H036"), ESearchCase::CaseSensitive)) Health = 1000000.f;
+    else if (Code.Equals(TEXT("H04B"), ESearchCase::CaseSensitive)) Health = 2000000.f;
+
+    if (UnitData.TryGetNumberField(TEXT("speed"), Number))
+    {
+        MoveSpeed = static_cast<float>(FMath::Max(1.0, Number));
+    }
+    double MinimumSpeed = 0.0;
+    if (UnitData.TryGetNumberField(TEXT("min_speed"), MinimumSpeed))
+    {
+        MoveSpeed = FMath::Max(MoveSpeed, static_cast<float>(MinimumSpeed));
+    }
+    MoveSpeed = FMath::Min(MoveSpeed, Field(UnitData, TEXT("max_speed"), 522.f));
+    // Each missing override inherits independently. Heavy uses the map's
+    // "large" multiplier column. Difficulty bonuses are applied at damage time.
+    FString BaseId;
+    const bool Footman = UnitData.TryGetStringField(TEXT("base_id"), BaseId) &&
+        BaseId.Equals(TEXT("hfoo"), ESearchCase::CaseSensitive);
+    Armor = UnitData.HasTypedField<EJson::Number>(TEXT("armor"))
+        ? float(UnitData.GetNumberField(TEXT("armor"))) : (Footman ? 2.f : 0.f);
+    if (!UnitData.TryGetStringField(TEXT("armor_type"), ArmorType) || ArmorType.IsEmpty())
+        ArmorType = Footman ? TEXT("large") : TEXT("normal");
+    if (!UnitData.TryGetStringField(TEXT("targeted_as"), TargetedAs) || TargetedAs.IsEmpty())
+    {
+        TargetedAs = bFlying ? TEXT("air") : TEXT("ground");
+    }
+    if (UnitData.TryGetNumberField(TEXT("leak_points"), Number))
+    {
+        LeakPoints = FMath::Max(0, FMath::FloorToInt(Number));
+    }
+
+}
+
 void ASeedSporeCreep::InitializeCreep(const FJsonObject& UnitData, const TArray<FVector>& InRoute)
 {
     Route = InRoute;
@@ -89,50 +140,13 @@ void ASeedSporeCreep::InitializeCreep(const FJsonObject& UnitData, const TArray<
         SetActorLocationAndRotation(Route[0], (Route[1] - Route[0]).Rotation());
     }
 
-    double Number = 0.0;
-    if (UnitData.TryGetNumberField(TEXT("base_hp"), Number))
-    {
-        Health = static_cast<float>(FMath::Max(1.0, Number));
-    }
-    if (UnitData.TryGetNumberField(TEXT("flat_hp_abilities_sum"), Number))
-    {
-        Health += static_cast<float>(FMath::Max(0.0, Number));
-    }
-    // The v7.9 damage tests score starting life minus remaining life. These
-    // totals already include bonuses absent from the raw unit HP fields.
-    // See war3map.j 11928 and 13019 through 13028. IDs are case sensitive.
-    if (Code.Equals(TEXT("h02S"), ESearchCase::CaseSensitive)) Health = 7500.f;
-    else if (Code.Equals(TEXT("h02T"), ESearchCase::CaseSensitive)) Health = 150000.f;
-    else if (Code.Equals(TEXT("H036"), ESearchCase::CaseSensitive)) Health = 1000000.f;
-    else if (Code.Equals(TEXT("H04B"), ESearchCase::CaseSensitive)) Health = 2000000.f;
-    MaxHealth = Health;
-    if (UnitData.TryGetNumberField(TEXT("speed"), Number))
-    {
-        MoveSpeed = static_cast<float>(FMath::Max(1.0, Number));
-    }
-    double MinimumSpeed = 0.0;
-    if (UnitData.TryGetNumberField(TEXT("min_speed"), MinimumSpeed))
-    {
-        MoveSpeed = FMath::Max(MoveSpeed, static_cast<float>(MinimumSpeed));
-    }
-    MoveSpeed = FMath::Min(MoveSpeed, Field(UnitData, TEXT("max_speed"), 522.f));
-    // Each missing override inherits independently. Heavy uses the map's
-    // "large" multiplier column. Difficulty bonuses are applied at damage time.
-    FString BaseId;
-    const bool Footman = UnitData.TryGetStringField(TEXT("base_id"), BaseId) &&
-        BaseId.Equals(TEXT("hfoo"), ESearchCase::CaseSensitive);
-    Armor = UnitData.HasTypedField<EJson::Number>(TEXT("armor"))
-        ? float(UnitData.GetNumberField(TEXT("armor"))) : (Footman ? 2.f : 0.f);
-    if (!UnitData.TryGetStringField(TEXT("armor_type"), ArmorType) || ArmorType.IsEmpty())
-        ArmorType = Footman ? TEXT("large") : TEXT("normal");
-    if (!UnitData.TryGetStringField(TEXT("targeted_as"), TargetedAs) || TargetedAs.IsEmpty())
-    {
-        TargetedAs = bFlying ? TEXT("air") : TEXT("ground");
-    }
-    if (UnitData.TryGetNumberField(TEXT("leak_points"), Number))
-    {
-        LeakPoints = FMath::Max(0, FMath::FloorToInt(Number));
-    }
+    const FSeedSporeBugStats Stats(UnitData);
+    MaxHealth=Health=Stats.Health;
+    MoveSpeed=Stats.MoveSpeed;
+    Armor=Stats.Armor;
+    ArmorType=Stats.ArmorType;
+    TargetedAs=Stats.TargetedAs;
+    LeakPoints=Stats.LeakPoints;
 
     double GoldBase = 0.0;
     double GoldDice = 0.0;
@@ -249,6 +263,7 @@ void ASeedSporeCreep::ReduceArmor(float Amount,float Seconds,bool Hold)
 
 void ASeedSporeCreep::UpdateEffects(float DeltaSeconds)
 {
+    AreaFlash=FMath::Max(0.f,AreaFlash-DeltaSeconds);
     HeatFlash=FMath::Max(0.f,HeatFlash-DeltaSeconds);
     if(FlameLeft>0 && (FlameLeft-=DeltaSeconds)<=0) FlameCount=0;
     if(VenomLeft>0)
@@ -277,6 +292,8 @@ void ASeedSporeCreep::UpdateEffects(float DeltaSeconds)
         {
             if((Aura.Armor<=0 && Aura.Slow<=0) || !TargetListsOverlap(Aura.Filter,TargetedAs)) continue;
             if(FVector::DistSquared2D(GetActorLocation(),Tower->GetActorLocation())>FMath::Square(Aura.Radius)) continue;
+            Tower->PetalPulse=.23f;
+            Tower->PetalHue=Aura.Slow>0?FLinearColor(.19f,.76f,1.f):FLinearColor(.84f,.27f,1.f);
             AuraPenalty=FMath::Max(AuraPenalty,Aura.Armor);
             SpeedFactor=FMath::Min(SpeedFactor,1.f-Aura.Slow);
         }
@@ -323,7 +340,10 @@ void ASeedSporeCreep::Die(bool bLeaked)
         Caster->Mark(TEXT("Wildfire"),Here,FLinearColor(1,.27f,.07f),FlameRadius);
         for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It)
             if(It->IsAlive() && FVector::DistSquared2D(Here,It->GetActorLocation())<=FMath::Square(FlameRadius))
+            {
+                It->HeatFlash=.48f;
                 Caster->SpellDamage(*It,FlamePower);
+            }
     }
     if (ASeedSporeDefenseGameMode* GameMode = Cast<ASeedSporeDefenseGameMode>(UGameplayStatics::GetGameMode(this)))
     {
@@ -440,8 +460,8 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     BloomStage=Stages.FindRef(TowerId);
     if(bSpore)
     {
-        VisualWidth=BloomStage>=4?130.2f:116.55f;
-        VisualHeight=BloomStage>=4?24.15f:19.95f;
+        VisualWidth=(BloomStage>=4?130.2f:116.55f)*SeedSporeBoard::FootprintGrowth;
+        VisualHeight=(BloomStage>=4?24.15f:19.95f)*SeedSporeBoard::FootprintGrowth;
     }
     SeedSporeBoard::Fit(MeshComponent,VisualWidth);
     RestScale=MeshComponent->GetRelativeScale3D();
@@ -495,6 +515,7 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     Haste=Mana=MaxMana=ManaRegen=0;
     LastRank=-1;
     BurnId.Reset();
+    PetalPulse=0;
     EffectAge=1;
     Arcs.Reset();
     SlowSeconds = PoisonRate = ArmorPenalty = ArmorSeconds = 0.f;
@@ -611,6 +632,8 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
 {
     BeamTime = FMath::Max(0.f, BeamTime - DeltaSeconds);
     EffectAge+=DeltaSeconds;
+    BurningNow=FMath::Max(0.f,BurningNow-DeltaSeconds);
+    PetalPulse=FMath::Max(0.f,PetalPulse-DeltaSeconds);
     Mana=FMath::Min(MaxMana,Mana+ManaRegen*DeltaSeconds);
     Haste=FMath::Max(0.f,Haste-DeltaSeconds);
     UpdateRank();
@@ -628,6 +651,13 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
         if(PoisonRate>0) Enemy->ApplyPoison(this,PoisonRate,SlowSeconds,bStackPoison);
         if(ArmorPenalty>0) Enemy->ReduceArmor(ArmorPenalty,ArmorSeconds,false);
         if(Impact.Primary && TowerId==TEXT("n003")) Enemy->ReduceArmor(12.f,2.5f,true);
+        if(BlastRadius()>0)
+        {
+            Enemy->AreaFlash=.28f;
+            Enemy->AreaHue=PoisonRate>0?FLinearColor(.43f,1.f,.12f):Impact.Duration>0?FLinearColor(.27f,.78f,1.f):Pollen;
+            PetalPulse=.27f;
+            PetalHue=Enemy->AreaHue;
+        }
         Enemy->ReceiveHit(Impact.Power,this);
         Pending.RemoveAtSwap(I);
     }
@@ -670,19 +700,19 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
     }
 
     const FVector Here = GetActorLocation();
-    BurningNow=FMath::Max(0.f,BurningNow-DeltaSeconds);
     PulseTimer -= DeltaSeconds;
     if (BurnPerSecond > 0.f && PulseTimer <= 0.f)
     {
         PulseTimer = .25f;
-        bool NewPulse=BurningNow<=0 || AttackAge>=.52f;
+        bool NewPulse=BurningNow<=0;
         for (TActorIterator<ASeedSporeCreep> It(GetWorld()); It; ++It)
         {
             if (It->IsAlive() && FVector::DistSquared2D(Here, It->GetActorLocation()) <= FMath::Square(BurnRange))
             {
                 if(NewPulse && !bAttackEnabled)
                 {
-                    BeginBotanicalAttack(It->GetActorLocation()+FVector(0,0,25));
+                    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
+                        Audio->BotanicalSound(AttackStyle,Here,false,VoicePitch,false,FName(*TowerId));
                     NewPulse=false;
                 }
                 It->HeatFlash=.34f;
@@ -730,7 +760,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
         const int Index=Candidates.IndexOfByKey(Mark);
         if(Index>0) {Candidates.RemoveAt(Index);Candidates.Insert(Mark,0);}
     }
-    const auto Weapon=CombatStats();
+    const auto Weapon=CombatStats(true);
     const bool bHold = TowerId == TEXT("n002");
     const bool bAncient = TowerId == TEXT("n003");
     LastInterval=Weapon.Interval;

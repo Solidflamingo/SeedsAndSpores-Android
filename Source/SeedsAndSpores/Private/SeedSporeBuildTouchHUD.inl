@@ -109,7 +109,7 @@
             {
                 const float Arc=PI*(.13f+.74f*J/(Count-1));
                 const float D=(13+GradeIndexFX*3)*FMath::Sin(Age*PI);
-                Art(TEXT("Sparkle"),P.X+72*FMath::Cos(Arc)-D*.5f,P.Y-34-67*FMath::Sin(Arc)-Age*20-D*.5f,D,D,Hue);
+                Motion(EFx::Petal,{P.X+72*FMath::Cos(Arc),P.Y-34-67*FMath::Sin(Arc)-Age*20},D*1.5f,LoopFX,Hue);
             }
         }
         const int Rays=9+4*GradeIndexFX;

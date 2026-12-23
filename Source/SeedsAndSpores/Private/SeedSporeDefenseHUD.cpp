@@ -1,3 +1,4 @@
+#include "Misc/ScopeExit.h"
 #include "SeedSporeDefenseHUD.h"
 #include "SeedSporeGrades.h"
 #include "Engine/Canvas.h"
@@ -39,7 +40,9 @@ void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
         GuideLinks.Reset();
         return;
     }
-    if(Id==31) GuideOpen=!GuideOpen;
+    if(Id==36){WaveBook=GuideOpen=true;WavePage=INDEX_NONE;return;}
+    if(Id==31){GuideOpen=!GuideOpen;WaveBook=false;return;}
+    if(WaveBook){WavePage+=int(Id==58)-int(Id==39);return;}
     if(Id>=160 && Id<=170){Lesson=Id-160;Section=0;return;}
     if(Id>=32 && Id<=35)
     {
@@ -164,6 +167,35 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Buttons.Emplace(Box,Id);
         const bool Flash=Id>0 && PC->FlashCommand==Id && PC->FlashUntil>FPlatformTime::Seconds();
         return Flash || Box.IsInside(Mouse);
+    };
+    // Blender sheets are sampled in real time, independently of combat speed.
+    enum class EFx { Daisy, Leaves, Scatter, Fire, Petal, Frost, Poison, OrchidBloom, Luck, Vines, Spores, Wreath, Impact };
+    const double MotionClock=FPlatformTime::Seconds();
+    const float LoopFX=PC->ReducedMotion?.28f:float(FMath::Fmod(MotionClock*60.,32.)/32.);
+    auto Motion=[&](EFx Kind,FVector2D At,float Size,float Phase,FLinearColor Tint=FLinearColor::White)
+    {
+        if(Size<1 || Tint.A<=.01f)return;
+        const bool Wide=Kind==EFx::Luck;
+        const bool CastFX=Kind>=EFx::Vines;
+        const FString Name=Wide?TEXT("LuckyPetals"):CastFX?TEXT("GroveCasts"):TEXT("GroveMotion");
+        if(!Icons.Contains(Name))
+        {
+            const FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/GroveUI/T_%s.T_%s"),*Name,*Name);
+            Icons.Add(Name,LoadObject<UTexture2D>(nullptr,*Path));
+        }
+        auto* Tex=Icons[Name].Get();
+        if(!Tex)return;
+        const int N=Wide?8:16,Count=(Wide || CastFX)?64:32;
+        const int FrameFX=(Wide?0:CastFX?(int(Kind)-int(EFx::Vines))*64:int(Kind)*32)+FMath::Clamp(int(Phase*Count),0,Count-1);
+        const float Pad=1.f/2048.f;
+        DrawTexture(Tex,(At.X-Size*.5)*S,(At.Y-Size*.5)*S,Size*S,Size*S,
+            (FrameFX%N)/float(N)+Pad,(FrameFX/N)/float(N)+Pad,1.f/N-2*Pad,1.f/N-2*Pad,Tint,BLEND_Translucent);
+    };
+    ON_SCOPE_EXIT
+    {
+        const float AgeFX=float(MotionClock-PC->ClickAt);
+        if(!PC->ReducedMotion && AgeFX>=0 && AgeFX<.534f)
+            Motion(EFx::Scatter,(PC->MenuPoint-SafeOrigin)/S,120,AgeFX*1.875f);
     };
     auto Art=[&](FString Name,float X,float T,float A,float B,FLinearColor Tint=FLinearColor::White,bool Add=false)
     {
@@ -300,9 +332,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
     };
     auto Spark=[&](FVector2D A,float R,FLinearColor Col)
     {
-        Line(A-FVector2D(R,0),A+FVector2D(R,0),Col,1.8f);
-        Line(A-FVector2D(0,R*1.6f),A+FVector2D(0,R*1.6f),Col,1.6f);
-        Rect(A.X-1.4f,A.Y-1.4f,2.8f,2.8f,Cream);
+        const float PhaseFX=PC->ReducedMotion?.2f:FMath::Frac(LoopFX+.26f);
+        Motion(EFx::Petal,A,R*3.6f,PhaseFX,Col);
     };
     // World depth hides each arc under the models. Keep line width stable while zooming.
     TArray<FBatchedLine> GroundLines;
@@ -357,7 +388,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(Discovered)
         {
             LuckyAt=Now;
-            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Ready"));
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("LuckyBloom"));
         }
         if(!M->GetRollsLeft() && Selected && M->Draft.Contains(Selected))
         {
@@ -531,17 +562,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
                     const float U=FMath::Clamp((Time-J*.018f)/.46f,0.f,1.f);
                     const auto Q=A+(P-A)*(U*U*(3-2*U))-FVector2D(0,58*FMath::Sin(U*PI));
                     const float R=9-J*1.6f;
-                    Art(J?TEXT("Glint"):TEXT("Sparkle"),Q.X-R,Q.Y-R,2*R,2*R,Gold);
+                    Motion(EFx::Petal,Q,3*R,LoopFX,Gold);
                 }
             }
-            Ring(PC->FlourishWorld,42+78*Time,Mint.CopyWithNewOpacity(1-Time),3.f);
-            for(int I=0;I<14;++I)
-            {
-                const float A=I*2*PI/14+.5f*Time;
-                const auto Q=P+FVector2D(FMath::Cos(A)*(21+Time*61),FMath::Sin(A)*(19+Time*36)-Time*72);
-                const float Size=(I%2?17:12)*(1-Time*Time);
-                Art(I%2?TEXT("Sprig"):TEXT("Sparkle"),Q.X-Size*.5f,Q.Y-Size*.5f,Size,Size,Cream.CopyWithNewOpacity(1-Time*Time));
-            }
+            if(!PC->ReducedMotion && Time<.61f)Motion(EFx::Scatter,P-FVector2D(0,32),192,Time*1.65f);
         }
     }
     for(auto P:PC->GetOrders()) Ring(P,50,Gold,2);
@@ -572,20 +596,11 @@ void ASeedSporeDefenseHUD::DrawHUD()
             {
                 const float T=Age/.31f;
                 const auto Target=It->GetLastImpact();
-                Ring(Center,24+76*T,Hue.CopyWithNewOpacity(.76f*(1-T)),2.1f);
-                if(T>.32f)
+                if(!PC->ReducedMotion)
                 {
-                    const auto Burst=Target-FVector(0,0,27);
-                    const float Rise=(T-.32f)/.68f;
-                    Ring(Burst,10+Rise*59,Hue.CopyWithNewOpacity(1-Rise),2.6f);
-                    for(int J=0;J<8;J++)
-                    {
-                        const float A=J*2.4f+Rise;
-                        const float Radius=(38+J%3*10)*Rise;
-                        auto P=Screen(Burst+FVector(Radius*cos(A),Radius*sin(A),Rise*(72+J%3*24)));
-                        float G=10*(1-Rise);
-                        Art(TEXT("Glint"),P.X-G,P.Y-G,G*2,G*2,Hue.CopyWithNewOpacity(.7f));
-                    }
+                    const float Spread=FMath::Clamp(float((Screen(Center+FVector(SeedSporeBoard::Cell,0,0))-Screen(Center)).Size()),35.f,124.f);
+                    Motion(EFx::Spores,Screen(Center),Spread*1.6f,T,Hue);
+                    if(T>.32f)Motion(EFx::Impact,Screen(Target),Spread*.68f,(T-.32f)/.68f,Hue);
                 }
             }
             for(int J=0;J<3;++J)
@@ -617,29 +632,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
                     const bool Falling=Family==TEXT("Acorn") || Family==TEXT("Poppy");
                     const FVector2D P=Mid+FVector2D(Side*Extent*(.94+.12*sin(U*8)),Extent*(Falling?U-.68:.34-U));
                     const auto Hue=It->PollenColor().CopyWithNewOpacity(Alpha);
-                    const auto Light=Cream.CopyWithNewOpacity(Alpha);
-                    if(Falling)
-                    {
-                        const FVector2D Axis(Size*cos(U*5),Size*sin(U*5));
-                        Line(P-Axis,P+Axis,Hue,Size);
-                        Line(P,P+Axis,Light,.85f);
-                    }
-                    else if(Family==TEXT("Dew") || Family==TEXT("Chime"))
-                    {
-                        Round(P.X-Size,P.Y-Size,2*Size,2*Size,Size,Hue);
-                        Line(P+FVector2D(-Size*.54,0),P-FVector2D(0,Size*(Family==TEXT("Chime")?1.6:.58)),Light,1.1f);
-                    }
-                    else if(Family==TEXT("Fluff") || Family==TEXT("Sun"))
-                    {
-                        Spark(P,Size,Family==TEXT("Sun")?Gold.CopyWithNewOpacity(Alpha):Light);
-                        if(Family==TEXT("Fluff"))Line(P,P+FVector2D(Size,Size*1.6),Hue,.9f);
-                    }
-                    else
-                    {
-                        Art(TEXT("Glint"),P.X-Size*2,P.Y-Size*2,4*Size,4*Size,Hue);
-                        if(Family==TEXT("Cap"))Round(P.X-Size,P.Y-Size,2*Size,Size,Size*.5f,Hue);
-                        else Round(P.X-Size*.6,P.Y-Size*.6,1.2*Size,1.2*Size,Size*.6f,Light);
-                    }
+                    Motion(Falling?EFx::Leaves:Family==TEXT("Sun")?EFx::Daisy:EFx::Petal,P,Size*4.1f,LoopFX,Hue);
                 }
             }
         }
@@ -662,7 +655,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 const float G=Bright*(Bloom?12.f:5.f+Power*3.f);
                 Art(TEXT("Glint"),P.X-G,P.Y-G,2*G,2*G,Pollen.CopyWithNewOpacity(.6f*Bright));
                 if(J%2==0) Spark(P,(Bloom?3.15f:1.15f+Power*.78f)*Bright,Pollen);
-                else Rect(P.X-1,P.Y-1,2.1f,2.1f,Pollen);
+                else Motion(EFx::Petal,P,5,LoopFX,Pollen);
             }
         }
         const float Age=.31f-It->GetBeamTime();
@@ -672,6 +665,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const float Life=Landed?(Age-.15f)/.16f:Age/.15f;
         auto Glow=Screen(Landed?It->GetLastImpact():It->ShotOrigin());
         const float Radius=(Landed?23.f:14.f)*(1+It->BloomLevel()*.036f+It->GrowthTier()*.12f);
+        if(Landed && !PC->ReducedMotion)Motion(EFx::Impact,Glow,Radius*2.4f,Life,Tint);
         Art(TEXT("Glint"),Glow.X-Radius,Glow.Y-Radius,Radius*2,Radius*2,Tint.CopyWithNewOpacity(.68f*(1-Life)));
     }
 #include "SeedSporeCombatHUD.inl"
@@ -722,10 +716,12 @@ void ASeedSporeDefenseHUD::DrawHUD()
     const bool DraftSeed=Planting && Selected && M->Draft.Contains(Selected);
     const float HeaderShift=-FMath::Min(26.f,6.f+float(SafeOrigin.X/S)*.55f);
     const FString Phase=M->IsGameOver()?(M->HasWon()?TEXT("Victory"):TEXT("Grove lost")):M->PendingTest!=INDEX_NONE?TEXT("Damage test"):M->WaveReady?TEXT("Get ready"):Planting?(M->GetRollsLeft()?TEXT("Planting"):TEXT("Choose one")):TEXT("Defending");
-    Art(TEXT("Strip"),HeaderShift+20,15,252,44);Hit(-1,HeaderShift+12,9,260,54);
+    Art(TEXT("Strip"),HeaderShift+20,15,252,44);Hit(36,HeaderShift+12,9,260,54);
     Art(TEXT("Sun"),HeaderShift+9,6,61,61);
     Txt(FString::Printf(TEXT("Wave %d"),FMath::Min(M->GetCurrentWave()+int(Planting && M->PendingTest==INDEX_NONE),M->GetFinalWave())),HeaderShift+74,24,76,Gold,1.20f);
     Txt(M->IsTestWave()&&!Planting&&!M->IsGameOver()?TEXT("Damage test"):*Phase,HeaderShift+146,26,112,Mint,1.05f,true);
+    MenuRound(HeaderShift+48,38,21,21,10,Gold);
+    Txt(TEXT("i"),HeaderShift+48,38,21,Ink,.94f,true);
     const bool IsAir=M->AirWave();
     if(!M->IsGameOver())
     {
@@ -934,7 +930,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Action(26,TEXT("Back"),0,1);
         Action(27,TEXT("Previous"),0,0);
         Action(28,TEXT("Next"),1,0);
-        Action(29,FString::Printf(TEXT("Arm  %dg"),M->ChancePrice()),2,0,true);
+        Action(29,FString::Printf(TEXT("Boost  %dg"),M->ChancePrice()),2,0,true);
         if(const auto* Bonus=M->GetReferenceData()->GetExtraChanceRecord(M->GetExtraChanceLevel()))
             Hint=FString::Printf(TEXT("%s     Bonus %d in %d until hit     Requires rarity 8 before planting"),
                 *M->GetTowerDisplayName(M->ChanceTarget()),int32(Bonus->GetNumberField(TEXT("eligible_outcomes"))),
@@ -1199,6 +1195,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         PC->CheckGarden(FMath::Min(.05f,float(FApp::GetDeltaTime())));
 #endif
     auto* Data=M->GetReferenceData();
+#include "SeedSporeWaveBook.inl"
     const auto& Grades=SeedSporeGrades::Labels;
     if(Starts[0].IsEmpty())
     {
