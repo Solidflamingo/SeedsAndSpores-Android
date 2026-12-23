@@ -189,7 +189,11 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     {
         SelectRoute(I);
         FString Why;
-        Check(ActiveRoute.Num()==9 && Ground.Num()>85 && !CanPlaceTower(FString(),ActiveRoute[1],Why),FString::Printf(TEXT("Route %d"),I));
+        // Check actual traversal instead of assuming a fixed number of cells per lane.
+        int NextStop=0;
+        for(const auto& Step:Ground)
+            if(ActiveRoute.IsValidIndex(NextStop) && SeedSporeBoard::Snap(Step)==SeedSporeBoard::Snap(ActiveRoute[NextStop])) ++NextStop;
+        Check(ActiveRoute.Num()==9 && NextStop==9 && !CanPlaceTower(FString(),ActiveRoute[1],Why),FString::Printf(TEXT("Route %d"),I));
     }
     // Compare mesh type, position, orientation and scale before and after a detour.
     auto PavingSnapshot=[this]()
@@ -210,10 +214,11 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     for(int32 Lane=1;Lane<=8;++Lane)
     {
         SelectRoute(Lane);
-        if(!Ground.IsValidIndex(20)) { Check(false,TEXT("No lane to test")); continue; }
+        if(!Ground.IsValidIndex(4)) { Check(false,TEXT("No lane to test")); continue; }
         const auto Initial=Ground;
         const auto Road=PavingSnapshot();
-        const FVector SiteOnRoad=SeedSporeBoard::Snap(Initial[20]);
+        // The twentieth cell can now be a protected sunflower. Exercise the open approach.
+        const FVector SiteOnRoad=SeedSporeBoard::Snap(Initial[4]);
         FString Problem;
         Check(!Rim.IsEmpty() && CanPlaceTower(FString(),SeedSporeBoard::Snap(Initial[4]),Problem),TEXT("Open entrance lane"));
         if(Lane==1) Check(CanPlaceTower(FString(),SeedSporeBoard::Snap(Initial[0])+FVector(384,512,0),Problem),TEXT("Open soil south of gate"));
@@ -255,7 +260,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             ++Diagonals;
             Check(FVector(A.X,B.Y,10)!=SiteOnRoad && FVector(B.X,A.Y,10)!=SiteOnRoad,TEXT("Diagonal clears corner"));
         }
-        Check(Diagonals>0 && PathLength(Detour)>PathLength(Initial) && !Detour.Contains(Initial[20]) && Road==PavingSnapshot(),TEXT("Diagonal detour with fixed road"));
+        Check(Diagonals>0 && PathLength(Detour)>PathLength(Initial) && !Detour.Contains(Initial[4]) && Road==PavingSnapshot(),TEXT("Diagonal detour with fixed road"));
         MakeRock(Draft.Last().Get());
         Draft.Reset();
         RefreshPath();

@@ -6,6 +6,7 @@
 #include "Sound/SoundWave.h"
 #include "Engine/World.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/CommandLine.h"
 
 namespace
 {
@@ -98,15 +99,11 @@ void USeedSporeAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
         if(auto* Wave=LoadObject<USoundBase>(nullptr,*Path)) Sounds.Add(FName(Key),Wave);
     }
 
-    if(!MusicComponent) if(auto* Theme=Cast<USoundWave>(Sounds.FindRef(TEXT("Music")).Get()))
-    {
-        Theme->bLooping=true;
-        MusicComponent=UGameplayStatics::SpawnSound2D(&InWorld,Theme,.49f,1.f,0.f,nullptr,false,false);
-    }
+    // Prepare the forest silently. The title and gameplay own their respective fades.
     if (const TObjectPtr<USoundBase>* Ambience = Sounds.Find(TEXT("Ambience")))
     {
         if(auto* Loop=Cast<USoundWave>(Ambience->Get())) Loop->bLooping=true;
-        AmbienceComponent = UGameplayStatics::SpawnSound2D(
+        AmbienceComponent = UGameplayStatics::CreateSound2D(
             &InWorld,
             Ambience->Get(),
             3.6f,
@@ -116,23 +113,29 @@ void USeedSporeAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
             false,
             false);
     }
-    ApplyLevels();
+    if(AmbienceComponent) AmbienceComponent->bIsUISound=true;
+#if !UE_BUILD_SHIPPING
+    for(const TCHAR* Flag:{TEXT("GardenCheck"),TEXT("GardenAudit"),TEXT("GardenCast"),TEXT("GardenFilm")})
+        if(FParse::Param(FCommandLine::Get(),Flag)){ SetMenuMusic(false); break; }
+#endif
 }
 
 void USeedSporeAudioSubsystem::ApplyLevels()
 {
     if(MusicComponent) MusicComponent->SetVolumeMultiplier((TitleMusic?.32f:.71f)*MusicLevel/5.f);
-    if(AmbienceComponent) AmbienceComponent->SetVolumeMultiplier(TitleMusic?0.f:3.6f*EffectsLevel/5.f);
+    if(AmbienceComponent) AmbienceComponent->SetVolumeMultiplier((TitleMusic?.48f:3.6f)*EffectsLevel/5.f);
 }
 
 void USeedSporeAudioSubsystem::FadeMenuMusic()
 {
     if(MusicComponent) MusicComponent->FadeOut(1.65f,0.f,EAudioFaderCurve::SCurve);
+    if(AmbienceComponent) AmbienceComponent->FadeOut(4.9f,0.f,EAudioFaderCurve::SCurve);
 }
 
 void USeedSporeAudioSubsystem::SetMenuMusic(bool Title)
 {
     TitleMusic=Title;
+    OpeningFilter=false;
     if(MusicComponent) MusicComponent->Stop();
     auto* Song=LoadObject<USoundWave>(nullptr,Title?TEXT("/Game/Audio/Music/Canopy.Canopy"):TEXT("/Game/Audio/Music/BrambleWaltz.BrambleWaltz"));
     if(Song)
@@ -142,13 +145,31 @@ void USeedSporeAudioSubsystem::SetMenuMusic(bool Title)
         if(MusicComponent) MusicComponent->bIsUISound=true;
     }
     ApplyLevels();
-    if(!Title && MusicComponent)MusicComponent->Play();
+    if(!Title && MusicComponent) MusicComponent->Play();
+    if(!Title && AmbienceComponent){AmbienceComponent->bIsUISound=false;AmbienceComponent->Play();}
 }
 
 void USeedSporeAudioSubsystem::BeginTitleTrack()
 {
-    if(TitleMusic && MusicComponent)
-        MusicComponent->FadeIn(2.25f,1.f,0.f,EAudioFaderCurve::SCurve);
+    if(!TitleMusic)return;
+    if(AmbienceComponent) AmbienceComponent->FadeIn(.95f,1.f,0.f,EAudioFaderCurve::SCurve);
+    if(!MusicComponent)return;
+    OpeningFilter=true;
+    MusicComponent->SetLowPassFilterEnabled(true);
+    MusicComponent->SetLowPassFilterFrequency(520.f);
+    MusicComponent->FadeIn(4.25f,1.f,0.f,EAudioFaderCurve::SCurve);
+}
+
+void USeedSporeAudioSubsystem::UpdateTitleIntro(float Seconds)
+{
+    if(!OpeningFilter || !MusicComponent || !TitleMusic)return;
+    const float Open=FMath::SmoothStep(.4f,4.25f,Seconds);
+    MusicComponent->SetLowPassFilterFrequency(520.f*FMath::Pow(20000.f/520.f,Open));
+    if(Open>=1.f)
+    {
+        MusicComponent->SetLowPassFilterEnabled(false);
+        OpeningFilter=false;
+    }
 }
 
 void USeedSporeAudioSubsystem::LoadSounds()
@@ -306,6 +327,6 @@ void USeedSporeAudioSubsystem::GardenSound(FName Name)
         const double UiTime=FPlatformTime::Seconds();
         if(Name!=TEXT("BudClick") && NextCue.FindRef(Name)>UiTime)return;
         NextCue.Add(Name,UiTime+.075);
-        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("BudClick")?1.2f:Name==TEXT("LogoBloom")?.88f:Reveal?.43f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Epic?(Name==TEXT("PrimordialReveal")?1.22f:Name==TEXT("AncientReveal")?1.1f:.96f):Rare?1.05f:Green?1.28f:1.f):FMath::FRandRange(.95f,1.04f));
+        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("BudClick")?.88f:Name==TEXT("LogoBloom")?.38f:Reveal?.43f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Epic?(Name==TEXT("PrimordialReveal")?1.22f:Name==TEXT("AncientReveal")?1.1f:.96f):Rare?1.05f:Green?1.28f:1.f):FMath::FRandRange(.95f,1.04f));
     }
 }

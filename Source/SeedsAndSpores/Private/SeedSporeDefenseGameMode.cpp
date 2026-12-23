@@ -472,13 +472,13 @@ bool ASeedSporeDefenseGameMode::FindPath(TArray<FVector>& Out, const FVector* Ex
 
 void ASeedSporeDefenseGameMode::MakeRock(ASeedSporeTower* Plant)
 {
-    auto* Rock=GetWorld()->SpawnActor<AStaticMeshActor>(Plant->GetActorLocation(),FRotator(0,FMath::RandRange(0,359),0));
+    auto* Rock=GetWorld()->SpawnActor<AStaticMeshActor>(Plant->GetActorLocation(),FRotator(0,90*FMath::RandRange(0,3),0));
     if(!Rock) return;
     auto* Mesh=Rock->GetStaticMeshComponent();
     Mesh->SetMobility(EComponentMobility::Movable);
     Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Garden/SM_Briar.SM_Briar")));
-    SeedSporeBoard::Fit(Mesh,SeedSporeBoard::Cell*.97);
+    Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Garden/SM_MazeHedge.SM_MazeHedge")));
+    SeedSporeBoard::Fit(Mesh,SeedSporeBoard::RockWidth);
     Rocks.Add(Rock);
     Plant->Destroy();
 }
@@ -633,7 +633,7 @@ void ASeedSporeDefenseGameMode::Swap(ASeedSporeTower* Tower,FVector Where)
     for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
         if(*It!=Tower && !Draft.Contains(*It) && FVector::Dist2D(Where,It->GetActorLocation())<80) Partner=*It;
     if(!Partner || FVector::Dist2D(From,Partner->GetActorLocation())>1500)
-    { LastActionMessage=TEXT("Choose a rock or kept plant within 1500 range.");return; }
+    { LastActionMessage=TEXT("Choose a hedge or kept plant within 1500 range.");return; }
     FVector To=Partner->GetActorLocation();
     Partner->SetActorLocation(From);
     Tower->SetActorLocation(To);
@@ -756,7 +756,7 @@ bool ASeedSporeDefenseGameMode::CanPlaceTower(const FString& TowerId, const FVec
         }
     }
     for(auto R:Rocks) if(R.IsValid() && FVector::Dist2D(Location,R->GetActorLocation())<100)
-    {Reason=TEXT("Select the rock, then Remove.");return false;}
+    {Reason=TEXT("Select the hedge, then Remove.");return false;}
     for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
         if(FVector::Dist2D(Location,It->GetActorLocation())<100){Reason=TEXT("Occupied");return false;}
     TArray<FVector> Path;

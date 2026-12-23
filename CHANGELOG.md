@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.10.10
+
+Android version code 22
+
+* The menu opens on the garden with soft forest ambience. The existing soundtrack builds over 4.25 seconds, gradually bringing in the brighter sounds. Lowered the logo and controls, softened the title cue and added Quit underneath Settings.
+* Start wave now sits beside gold, lives and enemy count. The move prompt stays clear and the first wave tutorial points to the new position.
+* Selection and range circles sit on the ground so the plants hide the far edge. Removed a duplicate circle during seed selection.
+* Unkept seeds become trimmed hedges. Clear them or replace one by moving a plant onto it. Permanent boundary rocks stay in place. Updated the minimap, field guide, tutorial and controls.
+* Increased tile size 5%, seed models 10% and the maze blocker width 20% relative to 1.10.9. Zoom and combat stats are unchanged.
+
 ## 1.10.9
 
 Android version code 21

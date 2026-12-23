@@ -42,6 +42,8 @@ private:
     int32 LastFrame=INDEX_NONE;
     bool TriedMenu=false, PlayedBloom=false;
     void StreamMenu(int32 Frame);
+    UPROPERTY(Transient)
+    TObjectPtr<class ULineBatchComponent> GroundRings;
     double CheckTime=0;
     double LastReveal=-1;
     FBox2D Mini;

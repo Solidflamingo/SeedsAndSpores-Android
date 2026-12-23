@@ -27,6 +27,7 @@ public:
     void PestSound(int32 Index,FVector Location,bool Defeat);
     void FadeMenuMusic();
     void BeginTitleTrack();
+    void UpdateTitleIntro(float Seconds);
     void SetMenuMusic(bool Title);
     void ApplyLevels();
     int32 MusicLevel=4, EffectsLevel=5;
@@ -65,4 +66,5 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UAudioComponent> MusicComponent;
     bool TitleMusic=false;
+    bool OpeningFilter=false;
 };

@@ -39,8 +39,8 @@
                 Line(OriginFX+FVector2D(96,21),OriginFX+FVector2D(104,14),Gold,3);
                 for(int I=0;I<2;++I)
                 {
-                    MenuRound(X+80,TopFX+42+28*I,28,26,10,FLinearColor(.28f,.32f,.25f));
-                    MenuRound(X+83,TopFX+44+28*I,20,15,7,FLinearColor(.55f,.59f,.45f));
+                    MenuRound(X+80,TopFX+42+28*I,28,26,10,C(TEXT("29543a")));
+                    MenuRound(X+83,TopFX+44+28*I,20,15,7,C(TEXT("8aba45")));
                 }
                 Art(TEXT("Bug"),X+12,TopFX+50,34,34);
                 Art(TEXT("Sun"),X+141,TopFX+50,34,34);
@@ -55,7 +55,7 @@
             }
             Txt(TitleFX,X+InsetFX,TopFX+12,SpanFX-InsetFX-15,Gold,1.72f,true);
             const FString BodyFX=VisitShop?TEXT("Compare seed odds before buying."):FinalTip?TEXT("Tap a recipe to preview its plant."):InspectTip?TEXT("Compare stats before choosing."):
-                Decide?(Matches?TEXT("Combine to upgrade on this tile."):TEXT("Keep it here. The other four turn to rocks.")):TEXT("Plant in a row. Rocks make bugs walk farther.");
+                Decide?(Matches?TEXT("Combine to upgrade on this tile."):TEXT("Keep it here. The other four turn to hedges.")):TEXT("Plant in a row. Hedges make bugs walk farther.");
             Txt(BodyFX,X+InsetFX,TopFX+63,SpanFX-InsetFX-15,Cream,1.27f,true);
             if(!FinalTip)M->ViewedTips|=ChoosingTip?4:2;
             if(FinalTip)
@@ -67,7 +67,7 @@
         }
         if(ReadyForWave && !PC->InventoryOpen)
         {
-            GuideArrow({W*.5f,139},{0,-1});
+            GuideArrow({BankX+459,74},{0,-1});
             MenuRound(W*.5f-314,213,628,105,24,Ink);
             Txt(TEXT("Begin the game and defend your grove!"),W*.5f-297,228,594,Gold,1.6f,true);
             Txt(TEXT("Open the Field Guide for maze examples."),W*.5f-296,273,592,Cream,1.21f,true);
@@ -76,10 +76,10 @@
     }
     if(M->CanBeginDefense() && !PC->InventoryOpen && !PC->ShopOpen && !GuideOpen)
     {
-        const float X=W*.5f-107,TopFX=69;
-        const bool Over=Hit(96,X,TopFX,214,57);
-        MenuRound(X,TopFX+3,214,57,19,Ink);
-        MenuRound(X,TopFX,214,57,19,Over?Cream:Gold);
-        Art(TEXT("Sprig"),X+13,TopFX+12,33,33);
-        Txt(M->PendingTest!=INDEX_NONE?TEXT("Start test"):TEXT("Start wave"),X+49,TopFX+15,150,Ink,1.26f,true);
+        const float X=BankX+370,TopFX=12;
+        const bool Over=Hit(96,X,TopFX-3,178,54);
+        MenuRound(X,TopFX+3,178,47,17,Ink);
+        MenuRound(X,TopFX,178,47,17,Over?Cream:Gold);
+        Art(TEXT("Sprig"),X+10,TopFX+9,29,29);
+        Txt(M->PendingTest!=INDEX_NONE?TEXT("Start test"):TEXT("Start wave"),X+41,TopFX+11,128,Ink,1.18f,true);
     }

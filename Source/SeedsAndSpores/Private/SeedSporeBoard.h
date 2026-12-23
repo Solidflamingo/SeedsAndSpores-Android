@@ -12,7 +12,11 @@ namespace SeedSporeBoard
     constexpr double PlayRadius = 10800.0;
     constexpr double SoilZ = 10.0;
     constexpr double SourceCell = 128.0;
-    constexpr double TileScale = 1.323;
+    // Independent visual scales relative to the 1.10.9 board.
+    constexpr double BaseScale = 1.323;
+    constexpr double TileScale = BaseScale * 1.05;
+    constexpr double SeedScale = BaseScale * 1.10;
+    constexpr double RockWidth = SourceCell * BaseScale * .97 * 1.20;
     constexpr double Cell = SourceCell * TileScale;
     constexpr double TowerWidth = 115.0;
     constexpr double CreepWidth = 100.8;

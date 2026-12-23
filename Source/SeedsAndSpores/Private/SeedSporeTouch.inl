@@ -72,7 +72,7 @@ void ASeedSporeDefenseController::OrderRock(FVector Site)
             bRemove=false;
             return;
         }
-    Feedback=TEXT("Tap a maze rock.");
+    Feedback=TEXT("Tap a maze hedge.");
     FeedbackUntil=GetWorld()->GetTimeSeconds()+1.2;
 }
 

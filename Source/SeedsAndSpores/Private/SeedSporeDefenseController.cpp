@@ -16,6 +16,7 @@
 #include "UnrealClient.h"
 #include "Engine/GameViewportClient.h"
 #include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Paths.h"
 #include "Misc/ConfigCacheIni.h"
@@ -1110,7 +1111,24 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         CaptureTime=0;
         ++CaptureStage;
     };
-if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
+    if(M->WaveReady && FParse::Param(FCommandLine::Get(),TEXT("GardenReadyCheck")))
+    {
+        if(!bRelocating)
+        {
+            for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)if(!It->IsHidden())
+            {
+                SelectedWorldTower=*It;
+                CastChecked<ASeedSporeDefensePawn>(GetPawn())->LookAtPoint(It->GetActorLocation());
+                ClickCommand(63,{});
+                CaptureTime=0;
+                break;
+            }
+        }
+        else if(CaptureStage==5 && CaptureTime>.75f) Shot(bTouchMode?TEXT("WavePhone"):TEXT("WaveDesktop"));
+        else if(CaptureStage==6 && CaptureTime>.3f) FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
 #include "SeedSporeTouchCheck.inl"
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenBookCheck")))
     {

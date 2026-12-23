@@ -1,6 +1,7 @@
 #include "SeedSporeDefenseHUD.h"
 #include "SeedSporeGrades.h"
 #include "Engine/Canvas.h"
+#include "Components/LineBatchComponent.h"
 #include "CanvasItem.h"
 #include "CanvasTypes.h"
 #include "Framework/Application/SlateApplication.h"
@@ -70,6 +71,7 @@ FVector ASeedSporeDefenseHUD::MapPoint(FVector2D Point) const
 void ASeedSporeDefenseHUD::DrawHUD()
 {
     Super::DrawHUD();
+    if(GroundRings) GroundRings->Flush();
     Buttons.Reset();
     auto* M=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     auto* PC=Cast<ASeedSporeDefenseController>(GetOwningPlayerController());
@@ -109,7 +111,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
         const FVector2D At(Pixel(X*S+(Center?(Span*S-Extent.X)*.5:0)),Pixel(T*S+(S*18*Size-Extent.Y)*.5));
         FCanvasTextItem Item(At,FText::FromString(Str),Font,Color);
-        Item.EnableShadow(Ink,FVector2D(1,1));
+        Item.EnableShadow(Ink.CopyWithNewOpacity(Ink.A*Color.A),FVector2D(1,1));
         Canvas->DrawItem(Item);
     };
     // Draw the border and press state on the same contour at the final pixel scale.
@@ -302,6 +304,23 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Line(A-FVector2D(0,R*1.6f),A+FVector2D(0,R*1.6f),Col,1.6f);
         Rect(A.X-1.4f,A.Y-1.4f,2.8f,2.8f,Cream);
     };
+    // World depth hides each arc under the models. Keep line width stable while zooming.
+    TArray<FBatchedLine> GroundLines;
+    const float UnitPerPixel=Gardener->GetViewWidth()/FMath::Max(1.f,W);
+    auto GroundArc=[&](FVector Center,float Radius,FLinearColor Hue,float Width)
+    {
+        if(Radius<=0.f)return;
+        Center.Z=SeedSporeBoard::SoilZ+11.;
+        const int Steps=Radius>150.f?112:64;
+        FVector Prev=Center+FVector(Radius,0,0);
+        for(int J=1;J<=Steps;++J)
+        {
+            const double A=2.*PI*J/Steps;
+            const FVector Next=Center+FVector(Radius*cos(A),Radius*sin(A),0);
+            GroundLines.Emplace(Prev,Next,Hue,-1.f,Width*UnitPerPixel,SDPG_World);
+            Prev=Next;
+        }
+    };
     if(Now>=CheckTime)
     {
         const bool WasClear=Ready.IsEmpty();
@@ -321,7 +340,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         auto Base=Screen(V);
         Art(TEXT("Glint"),Base.X-30,Base.Y-14,60,36,FLinearColor(1,.52f,.05f,.28f),true);
         const float R=FMath::Max(61.f,P->CrownWidth()*.51f);
-        Ring(V,R+5*FMath::Sin(5*Now),Gold,1.55f,true);
+        GroundArc(V,R+5*FMath::Sin(5*Now),Gold,1.55f);
         for(int J=0;J<6;++J)
         {
             float A=Now*2+J*PI/3,L=FMath::Frac(Now*.77f+J*.1667f);
@@ -336,12 +355,11 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const auto Hue=IsSeed?SeedTints[Rank]:Mint;
         const auto Foot=Selected->GetActorLocation();
         const float RadiusFX=FMath::Clamp(Selected->CrownWidth()*.44f,56.f,105.f);
-        Ring(Foot,RadiusFX,Ink,6.f);
-        Ring(Foot,RadiusFX,Hue,3.6f);
+        GroundArc(Foot,RadiusFX,Hue,4.5f);
         if(IsSeed)
         {
             const float Pulse=PC->ReducedMotion?0.f:2.f*FMath::Sin(Now*4);
-            if(Rank>=2)Ring(Foot,RadiusFX+10+Pulse,Hue.CopyWithNewOpacity(.76f),1.8f);
+            if(Rank>=2)GroundArc(Foot,RadiusFX+10+Pulse,Hue.CopyWithNewOpacity(.76f),1.6f);
             for(int I=0;I<=Rank;++I)
             {
                 const float Angle=PI*.5f+(I-Rank*.5f)*.30f;
@@ -349,10 +367,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 Spark(At,4.6f,Ink);Spark(At,3.f,Hue);
             }
         }
-        Ring(Selected->GetActorLocation(),Selected->GetRange(),FLinearColor(.8f,.9f,.42f,.35f),1);
+        GroundArc(Foot,Selected->GetRange(),FLinearColor(.85f,.95f,.52f,.62f),1.75f);
     }
     else if(Enemy) Ring(Enemy->GetActorLocation(),57,Red,2);
-    else if(Stone) Ring(Stone->GetActorLocation(),67,Gold,2.5f);
+    else if(Stone) GroundArc(Stone->GetActorLocation(),float(SeedSporeBoard::RockWidth*.56),Gold,2.5f);
     else if(!Mobile && !Gardener->IsHidden()) Ring(Gardener->GetActorLocation(),65,Mint,Mobile?3.8f:1.7f);
     if(Selected && Selected->FocusedEnemy())
     {
@@ -687,6 +705,13 @@ void ASeedSporeDefenseHUD::DrawHUD()
     Button(3000,TEXT("Menu"),W-252,19,100);
     Button(31,TEXT("Field guide"),W-143,19,128);
 #include "SeedSporeShop.inl"
+    auto HedgeIcon=[&](float X,float Top,float D)
+    {
+        MenuRound(X,Top+D*.14f,D,D*.81f,D*.22f,C(TEXT("193e2a")));
+        MenuRound(X+D*.04f,Top+D*.06f,D*.92f,D*.70f,D*.21f,C(TEXT("468340")));
+        MenuRound(X+D*.09f,Top,D*.82f,D*.53f,D*.18f,C(TEXT("8aba45")));
+        Art(TEXT("Sprig"),X+D*.26f,Top-D*.03f,D*.48f,D*.48f);
+    };
 #include "SeedSporeCommandDeck.inl"
     auto Describe=[&](const FString& Id,ASeedSporeDefenseGameMode::FWeapon& Base,ASeedSporeTower::FStats& CardStats)
     {
@@ -754,6 +779,18 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Goals.StableSort([](const FSeedGoal& A,const FSeedGoal& B){return A.Missing.Num()<B.Missing.Num();});
     }
 #include "SeedSporePlantBar.inl"
+    if(!GroundLines.IsEmpty())
+    {
+        if(!GroundRings)
+        {
+            GroundRings=NewObject<ULineBatchComponent>(GetWorld());
+            GroundRings->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            GroundRings->SetCanEverAffectNavigation(false);
+            GroundRings->RegisterComponentWithWorld(GetWorld());
+        }
+        GroundRings->DrawLines(GroundLines);
+    }
+
     // A fixed command card keeps the same slots when switching selection.
     auto Slot=[&](int Col,int Row){return FVector2D(Cmd+Col*88,Y-11+Row*57);};
     const bool UseBar=Mobile || Selected || (!PC->MineOpen && !Enemy && !Stone && Planting);
@@ -853,7 +890,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
         if(!Planting){ if(!Mobile) Action(5,TEXT("Find keeper"),0,1);Action(31,TEXT("Guide"),2,1); }
         if(!M->ChanceArmed().IsEmpty()) Hint=FString(TEXT("Extra chance for "))+M->GetTowerDisplayName(M->ChanceArmed());
-        if(PC->IsRemoving()) Hint=TEXT("Select a rock to remove it. Right click to cancel.");
+        if(PC->IsRemoving()) Hint=TEXT("Select a hedge to remove it. Right click to cancel.");
         if(PC->IsBuilding()) Hint=PC->HasPreview()&&!PC->GetPreviewProblem().IsEmpty()?PC->GetPreviewProblem():TEXT("Choose a patch of soil. The keeper will plant each queued seed.");
     }
     else
@@ -938,7 +975,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
     }
     if(CommandAt(Mouse)==60) Hint=TEXT("Cycle combat speed     1x     2x     4x");
-    if(PC->SwapOpen) Hint=TEXT("Choose a kept plant or rock within 1500 range.");
+    if(PC->SwapOpen) Hint=TEXT("Choose a kept plant or hedge within 1500 range.");
     if(CommandAt(Mouse)==2 && M->GetReferenceData())
     {
         const auto* Quality=M->GetReferenceData()->GetQualityLevelRecord(M->GetQualityLevel()+1);
@@ -957,8 +994,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
         FString Outcome;
         if(M->CanMerge(Selected,CommandAt(Mouse)==7?2:4,Outcome)) Hint=TEXT("Grow ")+M->GetTowerDisplayName(Outcome);
     }
-    if(PC->bRelocating) Hint=PC->HasPreview() && !PC->GetPreviewProblem().IsEmpty()?PC->GetPreviewProblem():TEXT("Choose a tile or rock for 15 gold. Right click cancels.");
-    else if(CommandAt(Mouse)==63) Hint=TEXT("Move to open ground or a rock for 15 gold. The maze must stay connected.");
+    if(PC->bRelocating) Hint=PC->HasPreview() && !PC->GetPreviewProblem().IsEmpty()?PC->GetPreviewProblem():TEXT("Choose a tile or hedge for 15 gold. Right click cancels.");
+    else if(CommandAt(Mouse)==63) Hint=TEXT("Move to open ground or a hedge for 15 gold. The maze must stay connected.");
     else if(CommandAt(Mouse)==1) Hint=TEXT("Plant five seeds. Keep one or combine them.     B");
     else if(CommandAt(Mouse)==17 && Selected)
     {
@@ -970,11 +1007,11 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Hint=CommandHint;
     if(PC->bTouchMode)
     {
-        if(PC->IsRemoving()) Hint=TEXT("Tap a rock to remove it.");
+        if(PC->IsRemoving()) Hint=TEXT("Tap a hedge to remove it.");
         if(Selected && !PC->bTargeting && !PC->bRelocating && !PC->SwapOpen && !ShowingDetail)
             Hint.Reset();
         if(PC->bTargeting) Hint=TEXT("Tap an enemy to focus fire.");
-        if(PC->bRelocating && !PC->HasPreview()) Hint=TEXT("Tap soil or a rock to move for 15 gold.");
+        if(PC->bRelocating && !PC->HasPreview()) Hint=TEXT("Tap soil or a hedge to move for 15 gold.");
         if(PC->IsBuilding()) Hint.Reset();
         if(PC->SwapOpen) Action(67,TEXT("Cancel"),2,0,true);
         if(PC->TouchHintUntil>Now && Selected==PC->HintTower.Get()) Hint=PC->TouchHint;
@@ -987,9 +1024,9 @@ void ASeedSporeDefenseHUD::DrawHUD()
     {
         if(PC->FeedbackUntil>Now) Hint=PC->Feedback;
         if(Selected && !PC->bRelocating && !PC->bTargeting && PC->FeedbackUntil<=Now && !PC->SwapOpen) Hint.Reset();
-        if(PC->IsRemoving()) Hint=TEXT("Tap a rock to send the Keeper");
-        if(PC->bRelocating && PC->FeedbackUntil<=Now) Hint=TEXT("Move to soil or replace a rock     15 gold");
-        if(PC->RockOrder.IsValid()) Hint=TEXT("Clearing rock");
+        if(PC->IsRemoving()) Hint=TEXT("Tap a hedge to send the Keeper");
+        if(PC->bRelocating && PC->FeedbackUntil<=Now) Hint=TEXT("Move to soil or replace a hedge     15 gold");
+        if(PC->RockOrder.IsValid()) Hint=TEXT("Clearing hedge");
         if(!Hint.IsEmpty() && !ShowingDetail && !M->WaitingForGarden)
         {
             Frame(Left+382,72,516,46,Ink,Brass);
@@ -1043,7 +1080,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         MenuRound(X,Baseline,712,106,22,Gold.CopyWithNewOpacity(Opacity));
         MenuRound(X+2,Baseline+2,708,102,20,Ink.CopyWithNewOpacity(Opacity));
         Txt(TEXT("Start planting!"),X,Baseline+10,712,Gold.CopyWithNewOpacity(Opacity),1.93f,true);
-        Txt(TEXT("Plants shoot bugs. Rocks make them take the long way."),X+12,Baseline+61,688,Cream.CopyWithNewOpacity(Opacity),1.32f,true);
+        Txt(TEXT("Plants shoot bugs. Hedges make them take the long way."),X+12,Baseline+61,688,Cream.CopyWithNewOpacity(Opacity),1.32f,true);
         if(Welcome<3.65f)
         {
             const float AlphaFX=1-FMath::SmoothStep(3.f,3.65f,Welcome);

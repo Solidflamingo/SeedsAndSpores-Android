@@ -45,7 +45,7 @@
                     const float GlowFX=PC->ReducedMotion?1.f:.8f+.2f*FMath::Sin(Now*5);
                     Art(TEXT("Glint"),CX-D,CY-D,D*2,D*2,Mint.CopyWithNewOpacity(GlowFX));
                     MenuRound(CX-TileD*.5f-4,CY-Step*.5f-1,TileD+8,TileD+8,14,Mint.CopyWithNewOpacity(GlowFX));
-                    Ring(Plant->GetActorLocation(),73,Mint.CopyWithNewOpacity(GlowFX),3);
+                    GroundArc(Plant->GetActorLocation(),73,Mint.CopyWithNewOpacity(GlowFX),3);
                 }
                 SeedTile(Plant->GetTowerId(),CX-TileD*.5f,CY-Step*.5f+3,TileD,false,Chosen||Down);
                 const float TagY=CY-13,TagX=CX-TileD*.5f-39;
@@ -91,7 +91,7 @@
                     Frame(L,CY-22,207,44,Ink,Hue);
                     Txt(Plant->GetBotanicalDisplayName(),L+9,CY-11,190,Hue,1.07f,true);
                 }
-                if(Chosen || Down) Ring(Plant->GetActorLocation(),62+4*FMath::Sin(Now*5),Gold,2.5f);
+                if(Down && !Chosen) GroundArc(Plant->GetActorLocation(),62+4*FMath::Sin(Now*5),Gold,2.5f);
             }
             else Txt(FString::FromInt(I+1),CX-17,CY-11,34,Dim,1.27f,true);
         }

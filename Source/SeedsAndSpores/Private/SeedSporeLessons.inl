@@ -3,16 +3,16 @@
         struct FPageInfo {const TCHAR* Name;const TCHAR* Heading;const TCHAR* A;const TCHAR* B;const TCHAR* D;};
         const FPageInfo PagesFX[]={
             {TEXT("The goal"),TEXT("Protect the Heart Tree"),TEXT("Bugs visit the sunflowers in order, then head for the tree."),TEXT("You start with 25 lives. At zero lives, the grove falls."),TEXT("Survive 42 Classic waves. Damage tests measure your firepower.")},
-            {TEXT("Controls"),TEXT("Explore your garden"),Mobile?TEXT("Drag to look around. Pinch to zoom."):TEXT("Pan with WASD or the screen edges. Scroll to zoom."),TEXT("Moving the view won't interrupt planting."),TEXT("Select a plant, rock or bug to inspect it. Use Speed during a wave.")},
-            {TEXT("Planting"),TEXT("Five seeds, one choice"),TEXT("Choose Plant and pick open tiles. The Keeper reveals one seed at a time."),TEXT("Tap a portrait on the right for stats. After five, keep one or combine."),TEXT("Unused seeds become rocks. Press Start wave below your gold when ready.")},
-            {TEXT("Rock mazes"),TEXT("Longer paths give plants more shots"),TEXT("Ground bugs take the shortest path. Flying bugs ignore walls."),TEXT("Plant in a line. Keep one seed. The rest turn into rocks."),TEXT("Leave one end open. Switch ends on the next wall to make a zigzag.")},
-            {TEXT("Paths and gaps"),TEXT("Close shortcuts, keep an exit"),TEXT("Bugs can move diagonally when both side tiles are clear."),TEXT("One gap can cut a maze short. Check the arrows before the wave."),TEXT("Select a rock and tap Remove. Keep a route to each flower.")},
+            {TEXT("Controls"),TEXT("Explore your garden"),Mobile?TEXT("Drag to look around. Pinch to zoom."):TEXT("Pan with WASD or the screen edges. Scroll to zoom."),TEXT("Moving the view won't interrupt planting."),TEXT("Select a plant, hedge or bug to inspect it. Use Speed during a wave.")},
+            {TEXT("Planting"),TEXT("Five seeds, one choice"),TEXT("Choose Plant and pick open tiles. The Keeper reveals one seed at a time."),TEXT("Tap a portrait on the right for stats. After five, keep one or combine."),TEXT("Unused seeds become hedges. Press Start wave beside your gold when ready.")},
+            {TEXT("Hedge mazes"),TEXT("Longer paths give plants more shots"),TEXT("Ground bugs take the shortest path. Flying bugs ignore walls."),TEXT("Plant in a line. Keep one seed. The rest turn into hedges."),TEXT("Leave one end open. Switch ends on the next wall to make a zigzag.")},
+            {TEXT("Paths and gaps"),TEXT("Close shortcuts, keep an exit"),TEXT("Bugs can move diagonally when both side tiles are clear."),TEXT("One gap can cut a maze short. Check the arrows before the wave."),TEXT("Select a hedge and tap Remove. Keep a route to each flower.")},
             {TEXT("Combining"),TEXT("Match seeds to grow stronger"),TEXT("Combine two or four identical rolls when offered to raise rarity."),TEXT("Special combine uses only this draw. Garden recipes use kept plants."),TEXT("A glowing seed may finish a recipe. Keep it, then select it to combine.")},
             {TEXT("Spore traps"),TEXT("Put spores where bugs walk"),TEXT("Basic spores use ingredients from the same five rolls."),TEXT("Advanced spores use your garden. The Spores tab lists recipes."),TEXT("Bugs walk over spores. Replacing a wall with one can open a shortcut.")},
             {TEXT("Shop and gold"),TEXT("Buy better odds"),TEXT("Earn gold from kills and cleared waves. Shop even during combat."),TEXT("Seed rarity improves future rolls for this run. A life costs 10 gold."),TEXT("At rarity 8, choose a seed to boost before planting for one round.")},
             {TEXT("Combat"),TEXT("Watch the next wave"),TEXT("Flying bugs ignore walls. Check that your plants can target air."),TEXT("Select a bug to see how many lives it costs if it reaches the tree."),TEXT("Use Speed to cycle between normal, double and quadruple speed.")},
             {TEXT("Garden"),TEXT("Find the seed you need"),TEXT("Open Garden to see your plants and possible recipes."),TEXT("Dim portraits show missing seeds. Select a recipe to see their names."),TEXT("Tap a new seed on the right for stats. Keep it to add it to Garden.")},
-            {TEXT("Plant growth"),TEXT("Strengthen your defenses"),TEXT("Every 10 kills boosts a plant's power. Select a plant for its stats."),TEXT("Open Plants and tap an upgrade to see its stats and cost."),TEXT("Select a plant and tap Move (15 gold). Pick soil or a rock.")}
+            {TEXT("Plant growth"),TEXT("Strengthen your defenses"),TEXT("Every 10 kills boosts a plant's power. Select a plant for its stats."),TEXT("Open Plants and tap an upgrade to see its stats and cost."),TEXT("Select a plant and tap Move (15 gold). Pick soil or a hedge.")}
         };
         const auto& PageFX=PagesFX[Lesson];
         const float L=GX+268,T=GY+129;
@@ -42,8 +42,8 @@
                     if((J || Lesson==4) && ((C0==2 && R0>0)||(C0==6 && R0<4)) && !(J==0 && R0==2))
                     {
                         MenuRound(P.X-12,P.Y-11,24,23,9,C(TEXT("132e28")));
-                        MenuRound(P.X-10,P.Y-10,20,17,7,C(TEXT("81947b")));
-                        MenuRound(P.X-7,P.Y-8,10,5,2,C(TEXT("bdd68a")));
+                        MenuRound(P.X-10,P.Y-10,20,17,7,C(TEXT("468340")));
+                        MenuRound(P.X-7,P.Y-8,10,5,2,C(TEXT("a8d761")));
                     }
                 }
                 TArray<FVector2D> Steps={Pos(0,2),Pos(1,2)};
@@ -102,8 +102,9 @@
                 const float U=L+(Lesson==5?103:50)+119*I;
                 if(Lesson==5 && I==2){Art(TEXT("Arrow"),U+19,V0+61,54,54);continue;}
                 if(Lesson==5 && I==4)continue;
-                SeedTile(Lesson==2?Types[I]:I<2?TEXT("h002"):TEXT("h009"),U,V0+36,95,false,Lesson==2?I==2:I==3);
-                Txt(Lesson==2?(I==2?TEXT("Keep"):TEXT("Rock")):(I<2?TEXT("Common"):TEXT("Uncommon")),U-12,V0+142,119,I==2||Lesson==5?Gold:Dim,1.f,true);
+                if(Lesson==2 && I!=2) HedgeIcon(U+13,V0+55,69);
+                else SeedTile(Lesson==2?Types[I]:I<2?TEXT("h002"):TEXT("h009"),U,V0+36,95,false,Lesson==2?I==2:I==3);
+                Txt(Lesson==2?(I==2?TEXT("Keep"):TEXT("Hedge")):(I<2?TEXT("Common"):TEXT("Uncommon")),U-12,V0+142,119,I==2||Lesson==5?Gold:Dim,1.f,true);
             }
         }
         else

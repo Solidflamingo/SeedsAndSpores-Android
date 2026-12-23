@@ -430,7 +430,7 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     static const TMap<FString,float> CrownSpans={
 #include "SeedSporeGrowth.inl"
     };
-    VisualWidth=CrownSpans.FindRef(TowerId)*SeedSporeBoard::TileScale;
+    VisualWidth=CrownSpans.FindRef(TowerId)*(bHybrid?SeedSporeBoard::TileScale:SeedSporeBoard::SeedScale);
     static const TMap<FString,int32> Stages={
 #include "SeedSporeBloomTiers.inl"
     };

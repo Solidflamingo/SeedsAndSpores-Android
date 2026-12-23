@@ -27,7 +27,7 @@
     for(const auto& P:M->GetActiveRoute()){Dot(P,Ink,3);Dot(P,Gold,1.8f);}
     Dot(M->GetActiveRoute()[0],Mint,3);
     Dot(M->GetActiveRoute().Last(),Red,3);
-    for(auto R:M->Rocks) if(R.IsValid()) Dot(R->GetActorLocation(),Brass,.85f);
+    for(auto R:M->Rocks) if(R.IsValid()) Dot(R->GetActorLocation(),Mint,.85f);
     for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It) Dot(It->GetActorLocation(),It->IsSpore()?Orchid:Mint,1.35f);
     for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It) Dot(It->GetActorLocation(),It->IsFlying()?Sky:Red,2);
     auto Camera=MiniPos(Gardener->GetFocus());
@@ -100,8 +100,8 @@
         const float X=Left+167;
         Frame(X,Y+2,302,102,Ink,Brass);
         Hit(-1,X,Y+2,302,102);
-            Art(Enemy?TEXT("Bug"):TEXT("Mallet"),X+14,Y+25,55,55);
-            Txt(Enemy?(Enemy->IsFlying()?TEXT("Flying enemy"):TEXT("Ground enemy")):TEXT("Maze rock"),X+83,Y+18,212,Gold,1.2f);
+            if(Enemy)Art(TEXT("Bug"),X+14,Y+25,55,55);else HedgeIcon(X+14,Y+25,55);
+            Txt(Enemy?(Enemy->IsFlying()?TEXT("Flying enemy"):TEXT("Ground enemy")):TEXT("Maze hedge"),X+83,Y+18,212,Gold,1.2f);
             Txt(Enemy?FString::Printf(TEXT("%d HP    %g armor"),FMath::CeilToInt(Enemy->GetCurrentHealth()),Enemy->GetArmor()):FString(TEXT("Blocks ground enemies")),X+83,Y+46,212,Cream);
             Txt(Enemy?FString::Printf(TEXT("%dg reward    Costs %d lives"),Enemy->GetGoldReward(),Enemy->GetLeakPoints()):FString(TEXT("Remove to open this tile")),X+83,Y+72,212,Mint,.98f);
     }
@@ -111,7 +111,7 @@
     Hit(-1,Dock+29,Y+5,369,101);
     Art(TEXT("Medal"),Dock,Y-2,108,108);
     if(Enemy) Art(TEXT("Bug"),Dock+20,Y+16,70,70);
-    else if(Stone) Art(TEXT("Mallet"),Dock+20,Y+16,70,70);
+    else if(Stone) HedgeIcon(Dock+24,Y+23,60);
     else Icon(Selected,Dock+10,Y+8,88);
     Hit(5,Dock,Y-2,108,108);
     const float Card=Dock+115;
@@ -124,7 +124,7 @@
     }
     else if(Stone)
     {
-        Txt(TEXT("Maze rock"),Card,Y+14,252,Gold,1.3f);
+        Txt(TEXT("Maze hedge"),Card,Y+14,252,Gold,1.3f);
         Txt(TEXT("Blocks ground enemies"),Card,Y+43,258,Cream);
         Txt(Mobile?TEXT("Tap Remove to clear"):TEXT("Press X to remove"),Card,Y+69,258,Mint);
     }
