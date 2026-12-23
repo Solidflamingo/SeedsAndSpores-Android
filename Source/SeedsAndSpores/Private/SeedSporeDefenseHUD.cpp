@@ -78,12 +78,6 @@ int32 ASeedSporeDefenseHUD::CommandAt(FVector2D Point) const
         if(Buttons[I].Key.IsInside(Point)) return Buttons[I].Value;
     return 0;
 }
-FVector ASeedSporeDefenseHUD::MapPoint(FVector2D Point) const
-{
-    FVector2D D=(Point-Mini.GetCenter())*MapSize/Mini.GetSize().X;
-    return MapCenter+FVector(D.X,D.Y,0);
-}
-
 void ASeedSporeDefenseHUD::DrawHUD()
 {
     Super::DrawHUD();
@@ -775,7 +769,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     Resource(TEXT("Bug"),2,M->EnemiesLeft(),Mint);
     if(!Planting && !M->IsGameOver())
     {
-        Button(60,FString::Printf(TEXT("Speed  %dx"),M->CombatSpeed),W-442,19,95,M->CombatSpeed>1);
+        Button(60,FString::Printf(TEXT("Speed  %dx"),M->CombatSpeed),W-371,19,103,M->CombatSpeed>1);
         Art(TEXT("Toast"),23,65,193,35);
         Txt(Amount(M->RoundDamage)+TEXT(" damage"),32,72,175,Gold,1.02f,true);
     }
@@ -786,9 +780,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Art(TEXT("Toast"),BankX,66,360,39);
         Txt(Note,BankX+10,75,340,ErrorFX?Red:Cream,1.07f,true);
     }
-    Button(36,TEXT("Waves"),W-339,19,101);
-    Button(3000,TEXT("Menu"),W-230,19,79);
-    Button(31,TEXT("Field guide"),W-143,19,128);
+    Button(31,TEXT("Field guide"),W-256,19,136);
+    Button(3000,TEXT("Menu"),W-108,19,93);
 #include "SeedSporeShop.inl"
     auto HedgeIcon=[&](float X,float Top,float D)
     {

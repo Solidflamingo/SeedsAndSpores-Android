@@ -11,6 +11,7 @@ Android version code 28
 * Keeping a seed plays a distinct ElevenLabs sound for each of the six rarities. Combining matching seeds uses a separate set of five sounds based on the resulting tier.
 * Epic pairs bloom into Mythic and Mythic pairs into Ancient with their own impact, rising tail, petal effects and rarity title at the planting site.
 * Moving a plant pulls vines and soil up from the old tile and sends roots into the new one. Separate sounds mark the lift and landing.
+* Removed the minimap and freed its touch area for panning. Shop and Garden now sit in the bottom left. Menu is at the far right with Field Guide immediately beside it. The wave list has one entry point at the top left.
 * Touch controls show a pressed state immediately. The top controls have more room to tap, and tapping the ground or flying indicator opens Waves.
 
 ### Planning a garden
@@ -18,7 +19,7 @@ Android version code 28
 * Open Garden, choose a plant recipe and tap Pin recipe. The Garden button shows the plant and your progress. Needed seeds are marked on the right as you plant.
 * Only kept ingredients count toward progress. Pinning does not change the odds or the five seed rules.
 * Plant cards now show the attack type and its damage modifier against the displayed wave's armour. Incompatible targets appear in red. Ordinary single target attacks no longer take up a special ability slot.
-* Open Waves at the top right or tap the current wave. Select an enemy to see its portrait, HP, armour, speed, numbers, life cost and which attacks it resists or is weak against. Includes damage tests and portraits made with the game models.
+* Tap the wave or enemy type at the top left. Select an enemy to see its portrait, HP, armour, speed, numbers, life cost and which attacks it resists or is weak against. Includes damage tests and portraits made with the game models.
 
 ### The gardener's grove
 

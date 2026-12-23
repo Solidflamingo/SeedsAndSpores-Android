@@ -14,9 +14,9 @@
         {
             const bool Decide=ChoosingTip && !InspectTip;
             const float SpanFX=FinalTip?548:Decide?434:ChoosingTip?510:790;
-            const float X=FinalTip?GardenX+GardenWidth+85:InspectTip?W-375-SpanFX:Decide?MapX+Side+45:(W-SpanFX)*.5f;
-            const float TopFX=FinalTip?TargetY+GardenHeight*.5f-54:Decide?Y-207:75;
-            if(FinalTip)GuideArrow({X-74,TopFX+54},{-1,0});
+            const float X=FinalTip?GardenX+GardenWidth+85:InspectTip?W-375-SpanFX:Decide?GardenX+GardenWidth+45:(W-SpanFX)*.5f;
+            const float TopFX=FinalTip?FMath::Min(H-120,TargetY+GardenHeight*.5f-54):Decide?Y-207:75;
+            if(FinalTip)GuideArrow({GardenX+GardenWidth+10,TargetY+GardenHeight*.5f},{-1,0});
             if(InspectTip)GuideArrow({X+SpanFX+74,TopFX+43},{1,0});
             if(Decide)
             {
@@ -75,7 +75,7 @@
             MenuRound(W*.5f-314,213,628,105,24,Ink);
             Txt(TEXT("Start the wave to defend your grove!"),W*.5f-297,228,594,Gold,1.6f,true);
             Txt(TEXT("Open the Field Guide for maze examples."),W*.5f-296,273,592,Cream,1.21f,true);
-            GuideArrow({W-79,64},{0,-1});
+            GuideArrow({W-188,64},{0,-1});
         }
     }
     if(M->CanBeginDefense() && !PC->InventoryOpen && !PC->ShopOpen && !GuideOpen)

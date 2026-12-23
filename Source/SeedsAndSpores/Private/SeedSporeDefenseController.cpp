@@ -687,8 +687,6 @@ void ASeedSporeDefenseController::SelectTowerUnderCursor()
     FVector2D Mouse;
     if(auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());Panel && PointerAt(Mouse) && Panel->CommandAt(Mouse)!=0)
     {
-        if(Panel->CommandAt(Mouse)==19)
-            if(auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn())) Keeper->MoveTo(Panel->MapPoint(Mouse));
         return;
     }
     if(OrderAttack()) return;
@@ -726,7 +724,7 @@ void ASeedSporeDefenseController::ToggleInventory()
 
 void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
 {
-    if(Key>0 && Key!=19 && !Mouse.IsNearlyZero()){ClickAt=FPlatformTime::Seconds();MenuPoint=Mouse;}
+    if(Key>0 && !Mouse.IsNearlyZero()){ClickAt=FPlatformTime::Seconds();MenuPoint=Mouse;}
     if(TourTime>=0)
     {
         if(TourPage<2 && Key==97+TourPage)
@@ -743,7 +741,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     }
     auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());
     if(!Keeper) return;
-    if(Key==5||Key==4||Key==19) {MineOpen=false;SwapOpen=false;}
+    if(Key==5||Key==4) {MineOpen=false;SwapOpen=false;}
     if(Key>0 && Key!=96)
     {
         const bool Journal=Key==64 || Key==31 || Key==36 || Key==39 || Key==58 || Key==65 || Key==66 || Key==75 || Key==76;
@@ -851,7 +849,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
             if(ShopSuccess) if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(Key==2 || Key==3 || Key==29?TEXT("SeedPouch"):TEXT("Purse"));
             return;
         }
-        if(Key==19 || (Key>=10 && Key<=14)) ResetPlan();
+        if(Key>=10 && Key<=14) ResetPlan();
         if(InventoryOpen && Key>=80 && Key<=95){GoalPage=GoalPage==Key?0:Key;return;}
         if(Key==66) GoalPage=0;
         if(Key==72){RecipePage=RecipePage+1;TouchHintUntil=0;return;}
@@ -913,9 +911,9 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         }
         return;
     }
-    if(Key>0 && Key!=19 && Key!=60) SelectedEnemy.Reset();
+    if(Key>0 && Key!=60) SelectedEnemy.Reset();
     if(Key==63){ bRelocating=!bRelocating; bTargeting=SwapOpen=bBuilding=bRemove=false; FeedbackUntil=0;return; }
-    if(Key!=19 && Key!=60 && Key>0) bRelocating=false;
+    if(Key!=60 && Key>0) bRelocating=false;
     if(Key==60){Rules->CycleSpeed();return;}
     if(Key==61)
     {
@@ -983,7 +981,6 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         case 17:
             UpgradeSelectedTower();
             break;
-        case 19: Keeper->LookAtPoint(CastChecked<ASeedSporeDefenseHUD>(GetHUD())->MapPoint(Mouse));break;
         case 20: RestartRun();break;
         case 25: Rules->BuyLife();break;
         case 26: MineOpen=!MineOpen; bBuilding=false;break;

@@ -201,17 +201,12 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
     if(!Keeper || !Panel || Panel->GuideOpen || InventoryOpen || ShopOpen) return;
     int32 Width=0,Height=0;
     GetViewportSize(Width,Height);
-    const double Slop=FMath::Max(9.,Height*(TouchCommand>0 && TouchCommand!=19?.055:.025));
+    const double Slop=FMath::Max(9.,Height*(TouchCommand>0?.055:.025));
     if(!bGesture && FVector2D::Distance(Next,TouchStart)<Slop) return;
     // Camera gestures never change queued planting orders.
     bGesture=true;
 
     if(Front!=EFront::Playing)return;
-    if(TouchCommand==19 && !bContact[1] && Panel->CommandAt(Next)==19)
-    {
-        Keeper->LookAtPoint(Panel->MapPoint(Next));
-        return;
-    }
     if(TouchCommand>0) return;
     const FVector2D Other=Fingers[1-I];
     if(bContact[1])

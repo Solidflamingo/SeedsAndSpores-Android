@@ -13,7 +13,6 @@ public:
     virtual void DrawHUD() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     int32 CommandAt(FVector2D Point) const;
-    FVector MapPoint(FVector2D Point) const;
     bool GuideOpen=false, WaveBook=false;
     int32 WavePage=0, WaveSelection=INDEX_NONE;
     void GuideCommand(int32 Id);
@@ -54,7 +53,4 @@ private:
     int32 DrawPage=INDEX_NONE;
     TArray<TWeakObjectPtr<ASeedSporeTower>> LuckySeeds;
     TSet<FString> DrawProducts;
-    FBox2D Mini;
-    FVector MapCenter;
-    double MapSize=1;
 };

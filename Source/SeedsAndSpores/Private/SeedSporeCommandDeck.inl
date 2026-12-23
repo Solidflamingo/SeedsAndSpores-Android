@@ -1,52 +1,10 @@
-    // Map compass. The route follows detours while the checkpoint jewels stay fixed.
-    const float MapX=FMath::Max(2.f,Left-(Mobile?36.f:22.f));
-    const float Side=Mobile?168.f:139.f;
-    const float CardShift=Mobile?FMath::Max(0.f,MapX+Side+26-Left-166):0.f;
-    const float MapY=Y+91-Side,MiniLeft=MapX+10,MiniTop=MapY+10;
-    const float GardenWidth=Mobile?188.f:159.f,GardenHeight=Mobile?79.f:64.f;
-    const float GardenX=MapX+(Side+20-GardenWidth)*.5f,GardenY=MapY-GardenHeight-21;
-    const float ShopY=GardenY-GardenHeight-11;
-    Art(TEXT("Map"),MapX,MapY,Side+20,Side+20);
-    Hit(-1,MapX,MapY,Side+20,Side+20);
-    Art(TEXT("Bough"),MapX,MapY-15,62,31);
-    Mini=FBox2D(SafeOrigin+FVector2D((MiniLeft)*S,(MiniTop)*S),SafeOrigin+FVector2D((MiniLeft+Side)*S,(MiniTop+Side)*S));
-    Hit(19,MiniLeft,MiniTop,Side,Side);
-    MapCenter=M->GardenBounds.GetCenter();
-    MapSize=M->GardenBounds.GetSize().GetMax();
-    auto MiniPos=[&](FVector V){return FVector2D(MiniLeft+Side*.5f,MiniTop+Side*.5f)+FVector2D(V.X-MapCenter.X,V.Y-MapCenter.Y)*Side/MapSize;};
-    Rect(MiniLeft,MiniTop,Side,Side,C(TEXT("112e2b")));
-    for(int I=1;I<5;++I)
-    {
-        Rect(MiniLeft+I*Side/5,MiniTop,1,Side,Dim.CopyWithNewOpacity(.09f));
-        Rect(MiniLeft,MiniTop+I*Side/5,Side,1,Dim.CopyWithNewOpacity(.09f));
-    }
-    for(const auto& Tile:M->Rim)
-    {
-        auto V=MiniPos(FVector(Tile.X*SeedSporeBoard::Cell,Tile.Y*SeedSporeBoard::Cell,0));
-        Rect(V.X-1,V.Y-1,2.3f,2.3f,C(TEXT("596451")));
-    }
-    for(int I=1;I<M->Ground.Num();++I) Line(MiniPos(M->Ground[I-1]),MiniPos(M->Ground[I]),Jade,1.55f);
-    auto Dot=[&](FVector V,FLinearColor Col,float R){auto A=MiniPos(V);Rect(A.X-R,A.Y-R,2*R,2*R,Col);};
-    for(const auto& P:M->GetActiveRoute()){Dot(P,Ink,3);Dot(P,Gold,1.8f);}
-    Dot(M->GetActiveRoute()[0],Mint,3);
-    Dot(M->GetActiveRoute().Last(),Red,3);
-    for(auto R:M->Rocks) if(R.IsValid()) Dot(R->GetActorLocation(),Mint,.85f);
-    for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It) Dot(It->GetActorLocation(),It->IsSpore()?Orchid:Mint,1.35f);
-    for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It) Dot(It->GetActorLocation(),It->IsFlying()?Sky:Red,2);
-    auto Camera=MiniPos(Gardener->GetFocus());
-    float Half=Gardener->GetViewWidth()*Side*.5f/MapSize;
-    auto BoxA=FVector2D(FMath::Clamp(Camera.X-Half,double(MiniLeft),double(MiniLeft+Side)),FMath::Clamp(Camera.Y-Half*.55f,double(MiniTop),double(MiniTop+Side)));
-    auto BoxB=FVector2D(FMath::Clamp(Camera.X+Half,double(MiniLeft),double(MiniLeft+Side)),FMath::Clamp(Camera.Y+Half*.55f,double(MiniTop),double(MiniTop+Side)));
-    if(BoxB.X>BoxA.X&&BoxB.Y>BoxA.Y)
-    {
-        Rect(BoxA.X,BoxA.Y,BoxB.X-BoxA.X,BoxB.Y-BoxA.Y,Cream.CopyWithNewOpacity(.14f));
-        Rect(BoxA.X,BoxA.Y,BoxB.X-BoxA.X,1,Cream);Rect(BoxA.X,BoxB.Y,BoxB.X-BoxA.X,1,Cream);
-        Rect(BoxA.X,BoxA.Y,1,BoxB.Y-BoxA.Y,Cream);Rect(BoxB.X,BoxA.Y,1,BoxB.Y-BoxA.Y,Cream);
-    }
-    Spark(MiniPos(Gardener->GetActorLocation()),3.5f,Gold);
-
+    // Reserve only the two garden controls. All of the ground above them can be panned.
+    const float GardenWidth=Mobile?181.f:152.f,GardenHeight=Mobile?73.f:61.f;
+    const float GardenX=FMath::Max(9.f,Left-(Mobile?36.f:22.f)),GardenY=H-GardenHeight-14;
+    const float ShopY=GardenY-GardenHeight-10;
+    const float CardShift=FMath::Max(0.f,GardenX+GardenWidth+12-Left-166);
     const bool ShowUnit=!Mobile || Selected || Stone || Enemy;
-    const float Cmd=Left+901,Dock=FMath::Max(Left+137,MapX+163);
+    const float Cmd=Left+901,Dock=FMath::Max(Left+137,GardenX+GardenWidth+9);
     const auto Stats=Selected?Selected->CombatStats():ASeedSporeTower::FStats();
     auto EffectLines=[](const FString& Details,int Limit)
     {
@@ -76,7 +34,11 @@
         MenuRound(X,T,Width,25,10,C(TEXT("2e4641")));
         Txt(Type,X+4,T+3,Width-8,Hue,1.01f,true);
     };
-    if(Selected)
+    if(Teaching && M->WaitingForGarden && (M->ViewedTips&24)!=24)
+    {
+        // The first Garden and Shop callouts occupy the plant card slot.
+    }
+    else if(Selected)
     {
         TArray<FString> Effects;
         Selected->TraitText().ParseIntoArray(Effects,TEXT("    "),true);
