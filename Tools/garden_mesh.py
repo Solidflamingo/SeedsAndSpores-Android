@@ -45,7 +45,8 @@ def save(name):
         u=(c%16+.5)/16;v=1-(c//16+.5)/16
         for j,i in enumerate(face.loop_indices):
             a=j*tau/len(face.loop_indices)
-            uv.data[i].uv=(u+.007*cos(a),v+.007*sin(a))
+            reach=.025 if name=='SM_RangerCoat' and c>=40 else .007
+            uv.data[i].uv=(u+reach*cos(a),v+reach*sin(a))
     ob=bpy.data.objects.new(name,mesh)
     bpy.context.collection.objects.link(ob)
     ob.select_set(True)
@@ -97,17 +98,38 @@ for side in (-1,1):
     oval('ece1b5',(23,side*14,84),(13,9,13),(-side*.28,0,0))
     oval(cream,(34,side*19,94),(8,11,6),(side*.56,0,0))
 oval('d97847',(35,0,102),(10,9,8))
-piece(straw,(-6,0,118),[(-4,54),(0,58),(6,56),(11,36),(29,28),(36,15)],18,rot=(0,-.23,0))
-piece('ffcf69',(-6,0,118),[(-2,58),(2,59),(5,56)],18,rot=(0,-.23,0))
-piece(red,(-6,0,118),[(10,38),(20,34)],18,rot=(0,-.23,0))
+# Keeper hat. A low, warm canvas crown with a folded brim and a bottle-green band.
+hatRust='b74717'
+hatCopper='d45b1e'
+hatUmber='813318'
+hatLight='ec8038'
+piece(hatRust,(-6,0,118),[(-4,54),(0,58),(6,56),(11,36),(22,33),(29,28),(36,15)],28,rot=(0,-.23,0))
+piece(hatUmber,(-6,0,118),[(-2,58),(1,59),(4,57)],28,rot=(0,-.23,0))
+piece(hatCopper,(-6,0,118),[(3,58),(5,57),(6.6,55),(11.6,36)],28,rot=(0,-.23,0))
+piece(pine,(-6,0,118),[(10,38),(20,35)],28,rot=(0,-.23,0))
+piece(teal,(-6,0,118),[(12,38),(19,35.8)],28,rot=(0,-.23,0))
+piece(hatCopper,(-6,0,118),[(21,33.9),(28,30),(34,21),(36.6,15)],28,rot=(0,-.23,0))
+def hatpt(a,r,h):
+    return Vector((-6,0,118))+Euler((0,-.23,0)).to_matrix()@Vector((r*cos(a),r*sin(a),h))
+# Waxed linen stitches sit just above the fabric. Short dashes are legible from overhead.
+def seam(a,b,r,c):
+    rod(c,a,b,r,r*.98,5)
+for j in range(26):
+    a=tau*j/26
+    seam(hatpt(a-.068,52.8,7.5),hatpt(a+.068,52.8,7.5),1.27,cream)
+for j in range(8):
+    a=tau*j/8+.16
+    for r,h,rr,hh in [(34,22,32.1,25.15),(31.1,26.8,27.4,30.2),(25.2,31.6,21.3,34.4),(18.8,35.4,14,37.2),(11,37.2,6.4,37.2)]:
+        seam(hatpt(a,r,h),hatpt(a,rr,hh),1.45,hatUmber)
+        seam(hatpt(a+.034,r,h+.57),hatpt(a+.034,rr,hh+.57),.94,hatLight if j%2 else 'ffcf69')
 for i in range(3):oval([pine,leaf,lime][i],(-27+i*5,28,154-i*4),(8,6,27),(-.48,-.6+i*.32,0))
-for j in range(22):
-    a=j*tau/22
-    oval(cream,(-6+56*cos(a),57*sin(a),124+13*cos(a)),(1.4,3,1.1),(0,0,a),6)
-# Sewn leaf applique on the hat and a contrasting blanket stitch.
-for j in range(16):
-    a=j*tau/16
-    oval('ffcf69',(-9+36*cos(a),36*sin(a),131+8*cos(a)),(1.3,3.5,1.2),(.25,0,a),6)
+for j in range(17):
+    a=j*tau/17
+    seam(hatpt(a-.084,36.35,18.4),hatpt(a+.084,36.35,18.4),.91,'ffcf69')
+# A patch held in place by two pale crossed threads.
+oval(hatUmber,hatpt(-1.68,43,10.6),(8,6,1.4),(.19,-.23,.23))
+for flip in (-1,1):
+    seam(hatpt(-1.68-.10,43-flip*3.3,12.4),hatpt(-1.68+.10,43+flip*3.3,12.4),1.15,cream)
 oval(pine,(17,-14,147),(3,11,7),(.28,-.47,0))
 oval(lime,(19,-14,149),(2,9,5),(.28,-.47,0))
 rod(cream,(19,-21,146),(22,-8,152),.95)

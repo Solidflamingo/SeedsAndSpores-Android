@@ -24,10 +24,10 @@ body=g[g.index('piece(teal,'):g.index("save('SM_Keeper')")]
 arms=body[body.index('for k in [-1,1]:'):body.index("oval('e29855'")]
 coat=make('Coat',body.split(arms)[0])
 face=body.split(arms)[1]
-head=make('Head',face.split('piece(straw')[0].split('for k in')[0]+face[face.index('for side in (-1,1):'):face.index('piece(straw')]+'''
+head=make('Head',face.split('# Keeper hat.')[0].split('for k in')[0]+face[face.index('for side in (-1,1):'):face.index('# Keeper hat.')]+'''
 for k in [-1,1]:oval(cream,(33,k*12,94),(12,16,8),(k*.25,0,0))''',(0,0,.89))
 head.parent=coat;head.location=(0,0,.89)
-hat=make('Hat',face[face.index('piece(straw'):],(0,0,1.18))
+hat=make('Hat',face[face.index('# Keeper hat.'):],(0,0,1.18))
 hat.parent=head
 extras=[head,hat]
 def dot(parent,color):

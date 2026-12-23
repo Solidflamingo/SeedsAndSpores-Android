@@ -23,6 +23,7 @@ Android version code 29
 
 ### The gardener's grove
 
+* The keeper now wears a burnt orange canvas hat with a deep green band, cream stitches and a patch on the crown. Look for it in the landing animation and beside the gold roofs on the map.
 * Small gardener huts mark each checkpoint. The keeper starts a little farther away so the first doorway stays visible. The tutorial and Field Guide use the new hut illustration and wording.
 * The opening view looks across a new cottage garden with a smoking chimney, market stall, vegetable beds and greenhouse. Look for spinning windmills, lily ponds, clustered orchards, butterflies and flowering borders near the Heart Tree.
 * Replaced the repeated brick path with eight Blender cobblestone sections. The stones have irregular edges, rounded bevels, individual slopes, warm colour variations and small moss patches in the joints. The paving stays in place as the maze changes.
