@@ -20,6 +20,10 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         Front=EFront::Playing;
         Audio->SetMenuMusic(false);
         UGameplayStatics::SetGamePaused(this,false);
+        bool FinishedGuide=false;
+        GConfig->GetBool(TEXT("Garden"),TEXT("QuickGuideComplete"),FinishedGuide,GGameUserSettingsIni);
+        Rules->QuickGuide=!FinishedGuide;
+        Rules->ViewedTips=0;
         PlantPromptAt=FPlatformTime::Seconds();
         Audio->GardenSound(TEXT("GroveStart"));
         return;

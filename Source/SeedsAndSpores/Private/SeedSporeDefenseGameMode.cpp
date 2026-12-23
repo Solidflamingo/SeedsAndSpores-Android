@@ -505,6 +505,25 @@ void ASeedSporeDefenseGameMode::Keep(ASeedSporeTower* Choice)
     for(auto Other:Draft) if(Other.IsValid() && Other.Get()!=Choice) MakeRock(Other.Get());
     Draft.Reset();
     RefreshPath();
+    if(QuickGuide && CurrentWaveNumber==0)
+    {
+        WaitingForGarden=true;
+        LastActionMessage.Reset();
+        return;
+    }
+    StartNextWave();
+}
+
+void ASeedSporeDefenseGameMode::BeginFirstDefense()
+{
+    if(!WaitingForGarden || !InBuildPhase() || CurrentWaveNumber!=0 || !(ViewedTips&8))return;
+    WaitingForGarden=false;
+    if(ViewedTips==15)
+    {
+        GConfig->SetBool(TEXT("Garden"),TEXT("QuickGuideComplete"),true,GGameUserSettingsIni);
+        GConfig->Flush(false,GGameUserSettingsIni);
+    }
+    QuickGuide=false;
     StartNextWave();
 }
 
@@ -1261,6 +1280,8 @@ void ASeedSporeDefenseGameMode::RestartGrove()
 
 void ASeedSporeDefenseGameMode::ResetRun()
 {
+    WaitingForGarden=false;
+    ViewedTips=0;
     for (TActorIterator<ASeedSporeTower> It(GetWorld()); It; ++It)
     {
         It->Destroy();

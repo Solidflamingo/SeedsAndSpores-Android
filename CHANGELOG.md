@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.10.1
+
+Android version code 13
+
+* Added a first-run guide for planting, choosing and checking recipes in Garden before starting wave one. Completion is saved on this device after all tips. Enlarged Keep and Combine controls.
 
 * Added a custom Heart Tree with a faceted crimson heart, gold trim, lanterns and flowering branches at the end of each lane.
 

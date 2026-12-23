@@ -46,14 +46,14 @@
             }
             if(Complete)
             {
-                const bool Hot=Hit(9,X+309,T+6,133,108);
+                const bool Hot=Hit(9,X+304,T+2,142,116);
                 const float Glow=.5f+.5f*FMath::Sin(Now*4);
-                Round(X+310,T+8,130,104,16,Gold.CopyWithNewOpacity(.13f+.27f*Glow));
-                Frame(X+314,T+12,122,96,Hot?C(TEXT("946142")):C(TEXT("59345d")),Gold);
+                Round(X+303,T+1,145,118,16,Gold.CopyWithNewOpacity(.13f+.27f*Glow));
+                Frame(X+306,T+4,139,112,Hot?C(TEXT("946142")):C(TEXT("753e86")),Gold);
                 Art(TEXT("Petal"),X+359,T+18,32,32);
                 Art(TEXT("Sparkle"),X+392,T+21,11+Glow*4,11+Glow*4);
-                Txt(TEXT("Special"),X+318,T+52,114,Cream,1.12f,true);
-                Txt(TEXT("combine"),X+318,T+75,114,Gold,1.11f,true);
+                Txt(TEXT("Special"),X+318,T+52,114,Cream,1.28f,true);
+                Txt(TEXT("combine"),X+318,T+75,114,Gold,1.28f,true);
             }
             else
             {

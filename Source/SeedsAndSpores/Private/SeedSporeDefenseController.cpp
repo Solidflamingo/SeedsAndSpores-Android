@@ -561,6 +561,11 @@ void ASeedSporeDefenseController::StartNextWave()
 {
     if (ASeedSporeDefenseGameMode* GameMode = GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())
     {
+        if(GameMode->WaitingForGarden)
+        {
+            if(Front==EFront::Playing && !InventoryOpen && !ShopOpen && !GetWorld()->IsPaused())GameMode->BeginFirstDefense();
+            return;
+        }
         GameMode->Keep(SelectedWorldTower.Get());
     }
 }
@@ -664,6 +669,15 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         Audio->GardenSound(((Key>=10 && Key<=14) || Key==72 || (Key>=80 && Key<=95) || Key==64 || Key==66 || Key==65)?TEXT("Choose"):TEXT("Tap"));
     auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if(!Rules)return;
+    if(Key==96)
+    {
+        if(Rules->WaitingForGarden && (Rules->ViewedTips&8))
+        {
+            InventoryOpen=false;
+            Rules->BeginFirstDefense();
+        }
+        return;
+    }
     if(!bTouchMode && ((Key>=10 && Key<=14) || (Key>=200 && Key<1000))) RecipePage=0;
     if(!bTouchMode && Key>0){FlashCommand=Key;FlashUntil=FPlatformTime::Seconds()+.16;}
     if(bTouchMode || Key==75 || ShopOpen || (Key>=80 && Key<=95) || Key==66 || Key==72 || Key>=1000)

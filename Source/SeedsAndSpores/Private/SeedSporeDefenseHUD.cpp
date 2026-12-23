@@ -488,6 +488,9 @@ void ASeedSporeDefenseHUD::DrawHUD()
 #endif
     const float Left=(W-1280)*.5f;
     const bool Planting=M->InBuildPhase();
+    const bool Teaching=M->QuickGuide && Planting && M->GetCurrentWave()==0;
+    const bool TipVisible=Teaching && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen;
+    const bool ChoiceDock=Planting && !M->GetRollsLeft() && Selected && M->Draft.Contains(Selected);
     const FString Phase=M->IsGameOver()?(M->HasWon()?TEXT("Victory"):TEXT("Grove lost")):Planting?(M->GetRollsLeft()?TEXT("Planting"):TEXT("Choose one")):TEXT("Defending");
     Art(TEXT("Strip"),20,15,252,44);Hit(-1,12,9,260,54);
     Art(TEXT("Sun"),9,6,61,61);
@@ -521,7 +524,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Art(TEXT("Toast"),23,65,193,35);
         Txt(Amount(M->RoundDamage)+TEXT(" damage"),32,72,175,Gold,1.02f,true);
     }
-    else if(Planting && (M->GetRollsLeft()==0 || (Mobile && PC->IsBuilding())))
+    else if(Planting && !Teaching && (M->GetRollsLeft()==0 || (Mobile && PC->IsBuilding())))
     {
         const bool Choosing=M->GetRollsLeft()==0;
         const bool ErrorFX=!Choosing && PC->SiteErrorUntil>Now;
@@ -602,7 +605,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
 #include "SeedSporePlantBar.inl"
     // A fixed command card keeps the same slots when switching selection.
     auto Slot=[&](int Col,int Row){return FVector2D(Cmd+Col*88,Y-11+Row*57);};
-    if(!Mobile)
+    if(!Mobile && !ChoiceDock)
     {
     Art(TEXT("Dock"),Cmd-14,Y-22,379,136);
     Hit(-1,Cmd-14,Y-22,379,136);
@@ -620,7 +623,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     {
         const auto P=Slot(Col,Row);
         const float X=P.X,T=P.Y;
-        const bool Hot=!Mobile && Hit(Key,X,T,84,54);
+        const bool Hot=!Mobile && !ChoiceDock && Hit(Key,X,T,84,54);
         const TCHAR* Pic=TEXT("Seed");
         FString Shortcut;
         switch(Key)
@@ -643,7 +646,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             case 62:Pic=TEXT("Bug");break;
             default:Pic=TEXT("Arrow");break;
         }
-        if(Mobile)
+        if(Mobile || (ChoiceDock && Key>=6 && Key<=8))
         {
             if(Key==63) Pic=TEXT("Arrow");
             Bright|=(Key==62 && PC->bTargeting) || (Key==63 && PC->bRelocating) || (Key==4 && PC->IsRemoving());
@@ -710,7 +713,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     }
     else
     {
-        if(!Mobile) Action(5,TEXT("Keeper"),0,1);
+        if(!Mobile && !ChoiceDock) Action(5,TEXT("Keeper"),0,1);
         else if(Planting && M->GetRollsLeft()) Action(1,TEXT("Plant"),0,1,true);
         if(M->CanSwap(Selected)) Action(30,TEXT("Swap 200g"),2,0);
         const bool Fresh=M->Draft.Contains(Selected);
@@ -852,7 +855,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(PC->IsRemoving()) Hint=TEXT("Tap a rock to send the Keeper");
         if(PC->bRelocating && PC->FeedbackUntil<=Now) Hint=TEXT("Move to soil or replace a rock     15 gold");
         if(PC->RockOrder.IsValid()) Hint=TEXT("Clearing rock");
-        if(!Hint.IsEmpty() && !ShowingDetail)
+        if(!Hint.IsEmpty() && !ShowingDetail && !M->WaitingForGarden)
         {
             Frame(Left+382,72,516,46,Ink,Brass);
             Txt(Hint,Left+394,85,492,Cream,1.06f,true);
@@ -868,8 +871,9 @@ void ASeedSporeDefenseHUD::DrawHUD()
     }
     const float Welcome=float(FPlatformTime::Seconds()-PC->PlantPromptAt);
     if(Welcome<.52f)Rect(-150,-150,W+300,H+300,Ink.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.52f,Welcome)));
-    if(Welcome<6.f && !PC->IsBuilding() && M->Draft.IsEmpty() && PC->WaveAt<PC->PlantPromptAt && !GuideOpen && !PC->InventoryOpen && !PC->ShopOpen)
+    if(TipVisible && !M->WaitingForGarden && Welcome<6.f && !PC->IsBuilding() && M->Draft.IsEmpty() && PC->WaveAt<PC->PlantPromptAt && !GuideOpen && !PC->InventoryOpen && !PC->ShopOpen)
     {
+        if(Welcome>.15f)M->ViewedTips|=1;
         const float Opacity=1-FMath::SmoothStep(5.4f,6.f,Welcome);
         if(const auto* TargetButton=Buttons.FindByPredicate([](const auto& Pair){return Pair.Value==1;}))
         {
@@ -918,6 +922,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
     }
 #include "SeedSporeInventory.inl"
+#include "SeedSporeQuickGuide.inl"
     if(!GuideOpen || !M->GetReferenceData())return;
 #if !UE_BUILD_SHIPPING
     // The guide pauses the world. Drive the visual check using display time while open.

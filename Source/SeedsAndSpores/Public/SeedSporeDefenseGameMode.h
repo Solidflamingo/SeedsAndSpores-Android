@@ -67,6 +67,9 @@ public:
     void RequestNextWave();
     void RestartGrove();
     bool InBuildPhase() const { return bIntermission && !bGameOver; }
+    bool QuickGuide=false, WaitingForGarden=false;
+    uint8 ViewedTips=0;
+    void BeginFirstDefense();
     int32 GetRollsLeft() const { return RollsLeft; }
     const TArray<FVector>& GetActiveRoute() const { return ActiveRoute; }
     float GetTowerRange(const FString& TowerId) const;
