@@ -10,41 +10,46 @@
             PC->MenuChanged=PC->MenuEpoch=FPlatformTime::Seconds();
         }
         const double Clock=FPlatformTime::Seconds();
-        if(PC->Front==EPage::Entering)
+        const bool Entering=PC->Front==EPage::Entering;
+        const float TimeIn=float(Clock-PC->MenuChanged);
+        if(Entering)
+        {
+            if(!BeforeLanding){BeforeLanding=MenuFrame;MenuFrame=nullptr;}
+            StreamMenu(256+(PC->ReducedMotion?89:FMath::Min(107,int32(TimeIn*24))));
+            if(!KeeperLanded && TimeIn>=1.58f){KeeperLanded=true;Audio->GardenSound(TEXT("SoilThump"));}
+            if(!SpadeOut && TimeIn>=2.91f){SpadeOut=true;Audio->GardenSound(TEXT("SpadeTwang"));}
+        }
+        auto DrawLanding=[&](){
+            const float Fade=FMath::SmoothStep(0.f,.82f,TimeIn);
+            const float WidthFX=FMath::Max(W,H*16/9.f);
+            const float HeightFX=WidthFX*9/16;
+            if(MenuFrame)DrawTexture(MenuFrame,(W-WidthFX)*.5f*S,(H-HeightFX)*.5f*S,WidthFX*S,HeightFX*S,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(Fade),BLEND_Translucent);
+            Rect(-150,-150,W+300,H+300,Ink.CopyWithNewOpacity(FMath::SmoothStep(3.72f,4.48f,TimeIn)));
+            if(TimeIn>=4.48f)PC->ClickCommand(3020,{});
+        };
+        if(Entering && TimeIn>=.82f)
         {
             Hit(-1,-150,-150,W+300,H+300);
-            const float T=float(Clock-PC->MenuChanged);
-            const float Alpha=1-FMath::SmoothStep(.88f,1.32f,T);
-            const float X=PC->ReducedMotion?W*.5f:-110+(W+220)*T/1.2f;
-            const float Baseline=H*.54f;
-            if(MenuFrame && T<.38f)
-            {
-                const float Width=FMath::Max(W,H*16/9.f);
-                DrawTexture(MenuFrame,(W-Width)*S*.5f,(H-Width*9/16)*S*.5f,Width*S,Width*S*9/16,0,0,1,1,FLinearColor::White,BLEND_Opaque);
-            }
-            Rect(-150,-150,W+300,H+300,Ink.CopyWithNewOpacity(Alpha*(.3f+.7f*FMath::SmoothStep(0.f,.36f,T))));
-            Round(X-70,Baseline+82,140,15,7,FLinearColor::Black.CopyWithNewOpacity(.36f*Alpha));
-            if(!PC->ReducedMotion)for(int J=0;J<14;++J)
-            {
-                const float U=FMath::Frac(T*2.6f+J/14.f);
-                const float D=(1-U)*25;
-                Art(J%3?TEXT("Sparkle"):TEXT("Sprig"),X-37-U*340,Baseline+73-U*(52+J%5*27),D,D,Cream.CopyWithNewOpacity(Alpha*(1-U)));
-            }
-            const int32 K=PC->ReducedMotion?0:int32(T*40)%16;
-            if(KeeperRun)DrawTexture(KeeperRun,(X-102)*S,(Baseline-107)*S,204*S,204*S,(K%4)*.25f,(K/4)*.25f,.25f,.25f,FLinearColor::White.CopyWithNewOpacity(Alpha),BLEND_Translucent);
-            if(T>=1.32f)PC->ClickCommand(3020,{});
+            Rect(-150,-150,W+300,H+300,Ink);
+            DrawLanding();
             return;
         }
         const float Age=PC->FromRun?10.f:float(Clock-PC->MenuEpoch);
-        const bool Intro=PC->Front==EPage::Title && Age<1.55f && !PC->ReducedMotion;
-        if(!PlayedBloom && !PC->FromRun && Age>=.23f)
+        const bool Intro=PC->Front==EPage::Title && Age<3.4f && !PC->ReducedMotion;
+        if(!PlayedBloom && !PC->FromRun && Age>=(PC->ReducedMotion?0.f:.69f))
         {
             PlayedBloom=true;
             Audio->GardenSound(TEXT("LogoBloom"));
         }
-        const float Beat=PC->ReducedMotion?0.f:float(FMath::Fmod((Clock-PC->MenuEpoch)*123./60.,32.));
+        if(!Entering && !PC->FromRun && TrackAt==0 && (Age>=2.48f || PC->ReducedMotion))
+        {
+            TrackAt=Clock;
+            Audio->BeginTitleTrack();
+        }
+        const float TrackAge=TrackAt?float(Clock-TrackAt):0.f;
+        const float Beat=PC->ReducedMotion?0.f:float(FMath::Fmod(TrackAge*123./60.,32.));
         const float Pulse=PC->ReducedMotion?0.f:FMath::Square(FMath::Max(0.f,FMath::Cos(Beat*2*PI)));
-        const float Ease=PC->ReducedMotion?1.f:FMath::Clamp(float(Clock-PC->MenuChanged)*6.f,0.f,1.f);
+        const float Ease=Entering || PC->ReducedMotion?1.f:FMath::Clamp(float(Clock-PC->MenuChanged)*6.f,0.f,1.f);
         const float Shift=14*FMath::Square(1-Ease);
         const bool Title=PC->Front==EPage::Title;
         const bool Multi=PC->Front==EPage::Multi;
@@ -53,17 +58,19 @@
         Hit(-1,-100,-100,W+200,H+200);
         if(!PC->FromRun)
         {
-            StreamMenu(int32(Beat*8)%256);
+            if(!Entering)StreamMenu(int32(Beat*8)%256);
+            auto* Backdrop=Entering?BeforeLanding.Get():MenuFrame.Get();
             Rect(-150,-150,W+300,H+300,Ink);
             const float Wide=FMath::Max(W,H*16/9.f),Tall=Wide*9/16.f;
             const float LeftEdge=(W-Wide)*.5f,Upper=(H-Tall)*.5f;
-            if(MenuFrame)DrawTexture(MenuFrame,LeftEdge*S,Upper*S,Wide*S,Tall*S,0,0,1,1,FLinearColor::White,BLEND_Opaque);
+            const float GardenFade=PC->ReducedMotion?1.f:FMath::SmoothStep(0.f,3.2f,TrackAge);
+            if(Backdrop && GardenFade>0)DrawTexture(Backdrop,LeftEdge*S,Upper*S,Wide*S,Tall*S,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(GardenFade),BLEND_Translucent);
             for(int J=0;J<96;++J)
             {
                 const float Pitch=W*.63f/96;
                 Rect(Pitch*J,0,Pitch+.3f,H,C(TEXT("061f21")).CopyWithNewOpacity(.85f*(1-FMath::SmoothStep(.1f,1.f,J/96.f))));
             }
-            const float Rise=Intro?FMath::Clamp((Age-.21f)/.44f,0.f,1.f):1.f;
+            const float Rise=Intro?FMath::Clamp((Age-.45f)/1.28f,0.f,1.f):1.f;
             const float Pop=1+2.75f*FMath::Pow(Rise-1,3.f)+1.75f*FMath::Square(Rise-1);
             const float LW=(D+77+4*Pulse)*FMath::Max(.001f,Pop);
             if(Rise>0)
@@ -74,13 +81,13 @@
             Art(TEXT("Sprig"),L+350,Top+28-3*Pulse,53,53);
             Art(TEXT("Sparkle"),L+12,Top+52,21+Pulse*6,21+Pulse*6);
             Art(TEXT("Sparkle"),L+382,Top+139,21,21);
-            Round(L+335,Top+173,60,37,17,Ink);
-            Round(L+338,Top+176,54,31,15,Gold);
+            MenuRound(L+335,Top+173,60,37,17,Ink);
+            MenuRound(L+338,Top+176,54,31,15,Gold);
             Txt(TEXT("TD"),L+338,Top+180,54,Ink,1.22f,true);
             }
-            if(Intro && Age>.32f)
+            if(Intro && Age>.91f)
             {
-                const float U=FMath::Clamp((Age-.32f)/.83f,0.f,1.f);
+                const float U=FMath::Clamp((Age-.91f)/1.08f,0.f,1.f);
                 for(int I=0;I<18;++I)
                 {
                     const float A=I*2*PI/18;
@@ -97,32 +104,34 @@
         const float B=StartY+Shift;
         auto MenuButton=[&](int Id,int Row,const TCHAR* Label,const TCHAR* Pic,bool Highlight=false,const FString& Sub=FString())
         {
-            const float Arrival=Intro?FMath::Clamp((Age-.52f-Row*.095f)/.24f,0.f,1.f):1.f;
+            const float Arrival=Intro?FMath::Clamp((Age-1.82f-Row*.32f)/.59f,0.f,1.f):1.f;
             if(Arrival<=0)return;
-            const float T=B+Row*91+23*FMath::Square(1-Arrival)-4*FMath::Sin(PI*Arrival);
+            const float T=B+Row*91+42*FMath::Square(1-Arrival)-9*FMath::Sin(PI*Arrival);
+            const float Inset=38*FMath::Square(1-Arrival)-6*FMath::Sin(PI*Arrival);
             const bool Over=Hit(Id,CX,T,D,80);
             const bool Held=Mobile?(PC->bContact[0] && PC->TouchCommand==Id && !PC->bGesture):Over && PC->IsInputKeyDown(EKeys::LeftMouseButton);
             const float V=T+(Held?4:Over?-2:0);
             const auto Rim=Highlight?C(TEXT("ffdb79")):Over?Mint:C(TEXT("ba8951"));
             const auto Fill=Highlight?C(Over?TEXT("ffcf58"):TEXT("eaa337")):C(Over?TEXT("296554"):TEXT("123d36"));
             const auto Letter=Highlight?C(TEXT("352617")):Cream;
-            Round(CX,V+6,D,78,26,C(TEXT("071d1c")));
-            Round(CX,V,D,78,26,Rim);
-            Round(CX+2,V+2,D-4,74,24,Highlight?C(TEXT("ab562c")):C(TEXT("092b2c")));
-            Round(CX+3,V+3,D-6,66,23,Fill);
-            Rect(CX+24,V+5,D-48,2,Cream.CopyWithNewOpacity(.3f));
-            Round(CX+14,V+10,55,55,27,Ink.CopyWithNewOpacity(Highlight?.9f:.55f));
-            Art(Pic,CX+23,V+18,37,37);
+            MenuRound(CX+Inset,V+6,D-2*Inset,78,26,C(TEXT("071d1c")));
+            MenuRound(CX+Inset,V,D-2*Inset,78,26,Rim);
+            MenuRound(CX+Inset+2,V+2,D-2*Inset-4,74,24,Highlight?C(TEXT("ab562c")):C(TEXT("092b2c")));
+            MenuRound(CX+Inset+3,V+3,D-2*Inset-6,66,23,Fill);
+            Rect(CX+24+Inset,V+5,D-48-2*Inset,2,Cream.CopyWithNewOpacity(.3f));
+            if(Arrival<.23f)return;
+            MenuRound(CX+14+Inset,V+10,55,55,27,Ink.CopyWithNewOpacity(Highlight?.9f:.55f));
+            Art(Pic,CX+23+Inset,V+18,37,37);
             Txt(Label,CX+85,V+(Sub.IsEmpty()?22:12),D-140,Letter,1.58f);
             if(!Sub.IsEmpty())Txt(Sub,CX+86,V+43,D-125,Highlight?Ink:Mint,1.0f);
-            const float End=CX+D-33+(Over?4:0);
+            const float End=CX+D-33-Inset+(Over?4:0);
             Line({End-6,V+28},{End+3,V+37},Letter,3);
             Line({End+3,V+37},{End-6,V+46},Letter,3);
         };
         auto Header=[&](const TCHAR* Label){Txt(Label,CX,B-4,D,Gold,1.55f,true);};
         auto Back=[&](){
             const bool Over=Hit(3004,CX+105,B+277,D-210,53);
-            Round(CX+105,B+277,D-210,51,22,Over?C(TEXT("2b6d54")):Ink);
+            MenuRound(CX+105,B+277,D-210,51,22,Over?C(TEXT("2b6d54")):Ink);
             Txt(TEXT("Back"),CX+105,B+291,D-210,Cream,1.2f,true);
         };
         switch(PC->Front)
@@ -132,6 +141,7 @@
             MenuButton(3002,1,TEXT("Multiplayer"),TEXT("Petal"));
             MenuButton(3003,2,TEXT("Settings"),TEXT("Sun"));
             break;
+        case EPage::Entering:
         case EPage::Solo:
         case EPage::Multi:
             Header(Multi?TEXT("Multiplayer"):TEXT("Single Player"));
@@ -149,7 +159,7 @@
                 if(J==2)
                 {
                     const bool Over=Hit(3014,CX,T,D,66);
-                    Round(CX+250,T+9,134,48,21,Over?C(TEXT("39795c")):C(TEXT("235647")));
+                    MenuRound(CX+250,T+9,134,48,21,Over?C(TEXT("39795c")):C(TEXT("235647")));
                     Txt(PC->ReducedMotion?TEXT("Off"):TEXT("On"),CX+250,T+22,134,Gold,1.18f,true);
                     continue;
                 }
@@ -157,10 +167,10 @@
                 {
                     const float U=CX+155+K*178;
                     const bool Over=Hit(3010+J*2+K,U-5,T,66,66);
-                    Round(U,T+7,54,52,22,Over?C(TEXT("39795c")):C(TEXT("235647")));
+                    MenuRound(U,T+7,54,52,22,Over?C(TEXT("39795c")):C(TEXT("235647")));
                     Txt(K?TEXT("+"):TEXT("−"),U,T+16,54,Cream,1.65f,true);
                 }
-                for(int K=0;K<5;++K)Round(CX+219+K*22,T+20,16,26,7,K<(J?Audio->EffectsLevel:Audio->MusicLevel)?Gold:C(TEXT("42564a")));
+                for(int K=0;K<5;++K)MenuRound(CX+219+K*22,T+20,16,26,7,K<(J?Audio->EffectsLevel:Audio->MusicLevel)?Gold:C(TEXT("42564a")));
             }
             Back();break;
         case EPage::Pause:
@@ -182,7 +192,7 @@
             static int32 CheckStep=0;
             static double NextCheck=0;
             const int32 Steps[]={3003,3004,3002,3005,3004,3001,3005};
-            if(Age>1.7 && Clock>NextCheck && CheckStep<UE_ARRAY_COUNT(Steps))
+            if(Age>5.8 && Clock>NextCheck && CheckStep<UE_ARRAY_COUNT(Steps))
             {
                 const int32 Id=Steps[CheckStep];
                 const auto* Found=Buttons.FindByPredicate([Id](const auto& Pair){return Pair.Value==Id;});
@@ -207,7 +217,7 @@
                 NextCheck=Clock+.42;
                 ++CheckStep;
             }
-            if(Age>9) FPlatformMisc::RequestExit(false);
+            if(Age>15) FPlatformMisc::RequestExit(false);
         }
 #endif
         const float Burst=float(Clock-PC->ClickAt)*4;
@@ -220,16 +230,27 @@
                 Art(TEXT("Sparkle"),P.X+R*FMath::Cos(A)-GlintSize*.5f,P.Y+R*FMath::Sin(A)-GlintSize*.5f,GlintSize,GlintSize,Gold.CopyWithNewOpacity(1-Burst));
             }
         }
+        if(Entering){DrawLanding();return;}
         Txt(TEXT("1.9"),W-78,H-42,56,Cream,.91f,true);
-        if(Age<.4f)
-            Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.4f,Age)));
+        if(Age<.64f)
+            Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.64f,Age)));
         return;
     }
 #if WITH_EDITOR
-    if(TriedMenu && FParse::Param(FCommandLine::Get(),TEXT("GardenMenuCheck")))
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenMenuCheck")))
     {
+        const double Elapsed=FPlatformTime::Seconds()-PC->PlantPromptAt;
+        static bool CapturedPlant=false;
+        if(!CapturedPlant && Elapsed>.6)
+        {
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/(Mobile?TEXT("PlantPhone.png"):TEXT("PlantPC.png"))),true,false);
+            CapturedPlant=true;
+        }
+        if(Elapsed>1.1)
+        {
         UE_LOG(LogTemp,Display,TEXT("GardenMenuCheck reached gameplay frame=%d"),LastFrame);
         FPlatformMisc::RequestExit(false);
+        }
     }
 #endif
-    if(TriedMenu){MenuBytes.Empty();FrameOffsets.Empty();MenuFrame=nullptr;Wordmark=nullptr;KeeperRun=nullptr;LastFrame=INDEX_NONE;TriedMenu=false;}
+    if(TriedMenu){MenuBytes.Empty();FrameOffsets.Empty();MenuFrame=nullptr;Wordmark=nullptr;BeforeLanding=nullptr;LastFrame=INDEX_NONE;TriedMenu=false;}

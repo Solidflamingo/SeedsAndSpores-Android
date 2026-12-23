@@ -114,6 +114,31 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Rect(X+In,T+B-(J+1)*R/8,A-2*In,R/8,Color);
         }
     };
+    if(!MenuMask)
+    {
+        TArray64<uint8> Mask;
+        Mask.Init(255,128*128*4);
+        for(int J=0;J<128;++J)for(int I=0;I<128;++I)
+        {
+            const float Dx=FMath::Max(0.f,FMath::Abs(I-63.5f)-4);
+            const float Dy=FMath::Max(0.f,FMath::Abs(J-63.5f)-4);
+            Mask[(128*J+I)*4+3]=uint8(255*FMath::SmoothStep(0.f,3.f,60-FMath::Sqrt(Dx*Dx+Dy*Dy)));
+        }
+        MenuMask=UTexture2D::CreateTransient(128,128,PF_B8G8R8A8,NAME_None,Mask);
+        MenuMask->Filter=TF_Bilinear;
+        MenuMask->AddressX=TA_Clamp;
+        MenuMask->AddressY=TA_Clamp;
+        MenuMask->UpdateResource();
+    }
+    auto MenuRound=[&](float X,float T,float A,float B,float R,FLinearColor Tint)
+    {
+        R=FMath::Min(R,FMath::Min(A,B)*.5f);
+        const float U[]={0,60/128.f,68/128.f,1};
+        const float XS[]={Pixel(X*S),Pixel((X+R)*S),Pixel((X+A-R)*S),Pixel((X+A)*S)};
+        const float YS[]={Pixel(T*S),Pixel((T+R)*S),Pixel((T+B-R)*S),Pixel((T+B)*S)};
+        for(int J=0;J<3;++J)for(int I=0;I<3;++I)
+            DrawTexture(MenuMask,XS[I],YS[J],XS[I+1]-XS[I],YS[J+1]-YS[J],U[I],U[J],U[I+1]-U[I],U[J+1]-U[J],Tint,BLEND_Translucent);
+    };
     auto Frame=[&](float X,float T,float A,float B,FLinearColor Fill,FLinearColor Edge)
     {
         Round(X,T+3,A,B,14,C(TEXT("142421")));
@@ -824,12 +849,42 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Txt(TEXT("Menu"),Left+46,PauseY+14,77,Cream,1.08f,true);
     }
     const float Welcome=float(FPlatformTime::Seconds()-PC->PlantPromptAt);
-    if(Welcome<2.75f && PC->WaveAt<PC->PlantPromptAt && !GuideOpen && !PC->InventoryOpen && !PC->ShopOpen)
+    if(Welcome<.52f)Rect(-150,-150,W+300,H+300,Ink.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.52f,Welcome)));
+    if(Welcome<6.f && !PC->IsBuilding() && M->Draft.IsEmpty() && PC->WaveAt<PC->PlantPromptAt && !GuideOpen && !PC->InventoryOpen && !PC->ShopOpen)
     {
-        const float Opacity=1-FMath::SmoothStep(2.25f,2.75f,Welcome);
+        const float Opacity=1-FMath::SmoothStep(5.4f,6.f,Welcome);
+        if(const auto* TargetButton=Buttons.FindByPredicate([](const auto& Pair){return Pair.Value==1;}))
+        {
+            const auto Corner=(TargetButton->Key.Min-SafeOrigin)/S;
+            const auto Bounds=TargetButton->Key.GetSize()/S;
+            const float BeatFX=PC->ReducedMotion?.55f:.5f+.5f*FMath::Sin(Welcome*6.f);
+            const auto GlowFX=Gold.CopyWithNewOpacity(Opacity*(.17f+.16f*BeatFX));
+            const float RadiusFX=Mobile?14:2;
+            MenuRound(Corner.X,Corner.Y,Bounds.X,Bounds.Y,RadiusFX,GlowFX);
+            for(int J=0;J<2;++J)
+            {
+                const float Pad=J?3:6+BeatFX*3;
+                const auto RimFX=(J?Gold:C(TEXT("ffae18"))).CopyWithNewOpacity(Opacity*(J?1.f:.38f));
+                const float ThickFX=J?4:7;
+                const float LFX=Corner.X-Pad,RFX=Corner.X+Bounds.X+Pad,TFX=Corner.Y-Pad,BFX=Corner.Y+Bounds.Y+Pad;
+                Line({LFX,TFX},{RFX,TFX},RimFX,ThickFX);
+                Line({LFX,BFX},{RFX,BFX},RimFX,ThickFX);
+                Line({LFX,TFX},{LFX,BFX},RimFX,ThickFX);
+                Line({RFX,TFX},{RFX,BFX},RimFX,ThickFX);
+            }
+            const float MidFX=Corner.X+Bounds.X*.35f-13*BeatFX, TipFX=Corner.Y-20-17*BeatFX;
+            for(int J=0;J<2;++J)
+            {
+                const float StrokeFX=J?13.f:20.f;
+                const auto HueFX=(J?Gold:Ink).CopyWithNewOpacity(Opacity);
+                Line({MidFX-60,TipFX-60},{MidFX,TipFX},HueFX,StrokeFX);
+                Line({MidFX-41,TipFX},{MidFX,TipFX},HueFX,StrokeFX);
+                Line({MidFX,TipFX-41},{MidFX,TipFX},HueFX,StrokeFX);
+            }
+        }
         const float X=W*.5f-245,Baseline=92-(PC->ReducedMotion?0:20*(1-FMath::SmoothStep(0.f,.22f,Welcome)));
-        Round(X,Baseline,490,80,22,Gold.CopyWithNewOpacity(Opacity));
-        Round(X+2,Baseline+2,486,76,20,Ink.CopyWithNewOpacity(Opacity));
+        MenuRound(X,Baseline,490,80,22,Gold.CopyWithNewOpacity(Opacity));
+        MenuRound(X+2,Baseline+2,486,76,20,Ink.CopyWithNewOpacity(Opacity));
         Txt(TEXT("Start planting!"),X,Baseline+10,490,Gold.CopyWithNewOpacity(Opacity),1.48f,true);
         Txt(TEXT("Keep the bugs away from the Heart of the Grove!"),X+10,Baseline+46,470,Cream.CopyWithNewOpacity(Opacity),1.f,true);
     }

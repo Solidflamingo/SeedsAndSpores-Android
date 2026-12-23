@@ -40,7 +40,7 @@ s.render.engine='BLENDER_WORKBENCH'
 sh=s.display.shading
 sh.light='STUDIO';sh.studio_light='paint.sl';sh.color_type='MATERIAL';sh.show_cavity=True
 s.view_settings.view_transform='Standard'
-s.render.resolution_x=s.render.resolution_y=256
+s.render.resolution_x=s.render.resolution_y=512
 s.render.resolution_percentage=100
 s.render.film_transparent=True
 s.render.image_settings.file_format='PNG'

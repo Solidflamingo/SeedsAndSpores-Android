@@ -24,6 +24,7 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
     void PlayBuildSpore();
     void FadeMenuMusic();
+    void BeginTitleTrack();
     void SetMenuMusic(bool Title);
     void ApplyLevels();
     int32 MusicLevel=4, EffectsLevel=5;

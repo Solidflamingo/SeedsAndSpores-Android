@@ -4,6 +4,9 @@
 
 Android version code 10
 
+* The Keeper drops into the dancing crowd, startles the plants and draws his shovel. Added a wider opening view and a diagonal pulsing Plant hint.
+* Menu clicks repeat while paused. Rounded controls use filtered corners. The title and buttons arrive first, then music and garden fade in together over 3.2 seconds.
+
 * Added distinct taps, seed selection, sprout pops, tiered reveals, shop feedback, wave rewards, bug particles and softer grouped leak feedback.
 
 ## 1.8

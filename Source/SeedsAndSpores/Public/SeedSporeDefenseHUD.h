@@ -30,7 +30,11 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<class UTexture2D> Wordmark;
     UPROPERTY(Transient)
-    TObjectPtr<class UTexture2D> KeeperRun;
+    TObjectPtr<class UTexture2D> BeforeLanding;
+    bool KeeperLanded=false, SpadeOut=false;
+    UPROPERTY(Transient)
+    TObjectPtr<class UTexture2D> MenuMask;
+    double TrackAt=0;
     TArray<uint8> MenuBytes;
     TArray<int32> FrameOffsets;
     int32 LastFrame=INDEX_NONE;

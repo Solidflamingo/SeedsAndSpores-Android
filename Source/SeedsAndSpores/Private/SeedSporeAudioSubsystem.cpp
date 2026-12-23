@@ -19,7 +19,9 @@ namespace
     {
         {TEXT("Music"), TEXT("/Game/Audio/Music/BrambleWaltz.BrambleWaltz")},
         {TEXT("LogoBloom"), TEXT("/Game/Audio/SFX/LogoBloom.LogoBloom")},
-        {TEXT("KeeperDash"), TEXT("/Game/Audio/SFX/KeeperDash.KeeperDash")},
+        {TEXT("GardenStart"), TEXT("/Game/Audio/SFX/GardenStart.GardenStart")},
+        {TEXT("SoilThump"), TEXT("/Game/Audio/SFX/SoilThump.SoilThump")},
+        {TEXT("SpadeTwang"), TEXT("/Game/Audio/SFX/SpadeTwang.SpadeTwang")},
         {TEXT("GroveStart"), TEXT("/Game/Audio/SFX/GroveStart.GroveStart")},
         {TEXT("LeafPress"), TEXT("/Game/Audio/SFX/LeafPress.LeafPress")},
         {TEXT("DewSelect"), TEXT("/Game/Audio/SFX/DewSelect.DewSelect")},
@@ -109,7 +111,7 @@ void USeedSporeAudioSubsystem::ApplyLevels()
 
 void USeedSporeAudioSubsystem::FadeMenuMusic()
 {
-    if(MusicComponent) MusicComponent->FadeOut(.85f,0.f,EAudioFaderCurve::SCurve);
+    if(MusicComponent) MusicComponent->FadeOut(1.65f,0.f,EAudioFaderCurve::SCurve);
 }
 
 void USeedSporeAudioSubsystem::SetMenuMusic(bool Title)
@@ -120,12 +122,17 @@ void USeedSporeAudioSubsystem::SetMenuMusic(bool Title)
     if(Song)
     {
         Song->bLooping=true;
-        MusicComponent=UGameplayStatics::SpawnSound2D(GetWorld(),Song,1.f,1.f,0.f,nullptr,false,false);
+        MusicComponent=UGameplayStatics::CreateSound2D(GetWorld(),Song,1.f,1.f,0.f,nullptr,false,false);
         if(MusicComponent) MusicComponent->bIsUISound=true;
     }
     ApplyLevels();
-    if(Title && MusicComponent && MusicLevel>0)
-        MusicComponent->FadeIn(1.75f,1.f,0.f,EAudioFaderCurve::SCurve);
+    if(!Title && MusicComponent)MusicComponent->Play();
+}
+
+void USeedSporeAudioSubsystem::BeginTitleTrack()
+{
+    if(TitleMusic && MusicComponent)
+        MusicComponent->FadeIn(3.2f,1.f,0.f,EAudioFaderCurve::SCurve);
 }
 
 void USeedSporeAudioSubsystem::LoadSounds()
@@ -259,8 +266,10 @@ void USeedSporeAudioSubsystem::GardenSound(FName Name)
     if(auto* Entry=Sounds.Find(Epic?FName(TEXT("SunSeed")):Reveal?FName(TEXT("DewSelect")):Name))
     {
         auto* World=GetWorld();
-        if(!World || NextCue.FindRef(Name)>World->GetTimeSeconds()) return;
-        NextCue.Add(Name,World->GetTimeSeconds()+.1);
+        if(!World)return;
+        const double UiTime=FPlatformTime::Seconds();
+        if(Name!=TEXT("BudClick") && NextCue.FindRef(Name)>UiTime)return;
+        NextCue.Add(Name,UiTime+.075);
         UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("BudClick")?1.2f:Name==TEXT("LogoBloom")?.88f:Reveal?.43f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Epic?(Name==TEXT("PrimordialReveal")?1.5f:Name==TEXT("AncientReveal")?1.25f:1.f):Rare?1.55f:Green?1.28f:1.f):FMath::FRandRange(.95f,1.04f));
     }
 }

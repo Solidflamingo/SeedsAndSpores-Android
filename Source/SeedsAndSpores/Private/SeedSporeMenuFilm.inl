@@ -8,11 +8,12 @@ void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
         TArray<uint8> Logo;
         if(FFileHelper::LoadFileToArray(Logo,*(Folder/TEXT("Wordmark.png"))))
             Wordmark=FImageUtils::ImportBufferAsTexture2D(Logo);
-        if(FFileHelper::LoadFileToArray(Logo,*(Folder/TEXT("KeeperRun.png"))))
-            KeeperRun=FImageUtils::ImportBufferAsTexture2D(Logo);
+
         FFileHelper::LoadFileToArray(MenuBytes,*(Folder/TEXT("Dewdrop.frames")));
+        TArray<uint8> Landing;
+        if(FFileHelper::LoadFileToArray(Landing,*(Folder/TEXT("Landing.frames"))))MenuBytes.Append(Landing);
         int32 At=0;
-        while(At<=MenuBytes.Num()-4 && FrameOffsets.Num()<256)
+        while(At<=MenuBytes.Num()-4 && FrameOffsets.Num()<364)
         {
             int32 Bytes=0;
             FMemory::Memcpy(&Bytes,MenuBytes.GetData()+At,4);

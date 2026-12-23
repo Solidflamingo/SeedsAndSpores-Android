@@ -51,7 +51,7 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
             CenterLane();
             Front=EFront::Entering;
             Audio->FadeMenuMusic();
-            Audio->GardenSound(TEXT("KeeperDash"));
+            Audio->GardenSound(TEXT("GardenStart"));
         }
         else
         {
@@ -74,6 +74,6 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
     }
     else return;
     if(Prev!=Front) MenuChanged=FPlatformTime::Seconds();
-    Audio->GardenSound(TEXT("BudClick"));
+    if(Front!=EFront::Entering)Audio->GardenSound(TEXT("BudClick"));
     UE_LOG(LogTemp,Display,TEXT("GardenMenu page=%d mode=%s paused=%d"),int32(Front),*Rules->GetModeName(),UGameplayStatics::IsGamePaused(this));
 }

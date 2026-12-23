@@ -47,7 +47,7 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
     const FRotator View(-51.0, -90.0, 0.0);
     CameraComponent->SetRelativeLocationAndRotation(-View.Vector() * 10000.0, View);
     CameraComponent->SetProjectionMode(ECameraProjectionMode::Orthographic);
-    CameraComponent->SetOrthoWidth(1450.0f);
+    CameraComponent->SetOrthoWidth(1650.0f);
     CameraComponent->SetAbsolute(true,true,false);
     CameraComponent->bConstrainAspectRatio = false;
 
@@ -91,7 +91,7 @@ void ASeedSporeDefensePawn::FocusRoute(const TArray<FVector>& Route)
     Keeper->SetRelativeRotation(FRotator(0,68,0));
     bWalking = false;
     SetActorLocationAndRotation(Center, FRotator::ZeroRotator);
-    CameraComponent->SetOrthoWidth(1450.0f);
+    CameraComponent->SetOrthoWidth(1650.0f);
     LookAtPoint(Center-FVector(125,0,0));
 }
 
