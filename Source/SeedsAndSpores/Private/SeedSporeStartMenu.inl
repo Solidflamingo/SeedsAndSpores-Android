@@ -15,17 +15,17 @@
         if(Entering)
         {
             if(!BeforeLanding){BeforeLanding=MenuFrame;MenuFrame=nullptr;}
-            StreamMenu(256+(PC->ReducedMotion?89:FMath::Min(107,int32(TimeIn*24))));
+            StreamMenu(256+(PC->ReducedMotion?139:FMath::Min(175,int32(TimeIn*32))));
             if(!KeeperLanded && TimeIn>=1.58f){KeeperLanded=true;Audio->GardenSound(TEXT("SoilThump"));}
-            if(!SpadeOut && TimeIn>=2.91f){SpadeOut=true;Audio->GardenSound(TEXT("SpadeTwang"));}
+            if(!SpadeOut && TimeIn>=3.34f){SpadeOut=true;Audio->GardenSound(TEXT("SpadeTwang"));}
         }
         auto DrawLanding=[&](){
             const float Fade=FMath::SmoothStep(0.f,.82f,TimeIn);
             const float WidthFX=FMath::Max(W,H*16/9.f);
             const float HeightFX=WidthFX*9/16;
             if(MenuFrame)DrawTexture(MenuFrame,(W-WidthFX)*.5f*S,(H-HeightFX)*.5f*S,WidthFX*S,HeightFX*S,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(Fade),BLEND_Translucent);
-            Rect(-150,-150,W+300,H+300,Ink.CopyWithNewOpacity(FMath::SmoothStep(3.72f,4.48f,TimeIn)));
-            if(TimeIn>=4.48f)PC->ClickCommand(3020,{});
+            Rect(-150,-150,W+300,H+300,Ink.CopyWithNewOpacity(FMath::SmoothStep(4.66f,5.48f,TimeIn)));
+            if(TimeIn>=5.48f)PC->ClickCommand(3020,{});
         };
         if(Entering && TimeIn>=.82f)
         {
