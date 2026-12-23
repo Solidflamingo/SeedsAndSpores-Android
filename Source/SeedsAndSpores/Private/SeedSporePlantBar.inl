@@ -4,13 +4,6 @@
         const float Size=Step-12;
         const float X=W-57,Top=72.f;
         const int N=M->Draft.Num();
-        TArray<ASeedSporeTower*> Linked;
-        if(N==5 && Selected && M->Draft.Contains(Selected))
-        {
-            const auto Matches=M->MatchingRecipes(Selected);
-            FString Product;
-            if(Matches.IsValidIndex(PC->RecipePage)) M->MatchRecipe(Selected,Matches[PC->RecipePage],Linked,Product);
-        }
         const float Age=Now-PC->SproutAt;
         const bool NewSeed=N>0 && Age<1.35f && M->Draft.Last().IsValid();
         // A vertical stem holds the five choices in planting order.
@@ -40,7 +33,12 @@
                 const auto Hue=SeedTints[RankIndex];
                 if(RankIndex>=2) Art(TEXT("Glint"),CX-D*.72f,CY-D*.79f,D*1.44f,D*1.44f,Hue.CopyWithNewOpacity(.52f+Pulse*.4f));
                 const float TileD=Step-9+Pulse*3;
-                if(Finishers.Contains(Plant->GetTowerId()))
+                if(LuckySeeds.Contains(Plant))
+                {
+                    Art(TEXT("Glint"),CX-D,CY-D,D*2,D*2,Violet.CopyWithNewOpacity(DrawPulse));
+                    MenuRound(CX-TileD*.5f-4,CY-Step*.5f-1,TileD+8,TileD+8,14,Violet);
+                }
+                else if(Finishers.Contains(Plant->GetTowerId()))
                 {
                     const float GlowFX=PC->ReducedMotion?1.f:.8f+.2f*FMath::Sin(Now*5);
                     Art(TEXT("Glint"),CX-D,CY-D,D*2,D*2,Mint.CopyWithNewOpacity(GlowFX));
@@ -57,10 +55,11 @@
                     MenuRound(TagX-46,TagY+28,92,20,9,Gold);
                     Txt(TEXT("Selected"),TagX-45,TagY+29,90,Ink,.88f,true);
                 }
-                if(Linked.Contains(Plant))
+                if(LuckySeeds.Contains(Plant))
                 {
-                    const float Bloom=23+3*FMath::Sin(Now*5);
-                    Art(TEXT("Petal"),CX+D*.28f,CY-D*.53f,Bloom,Bloom);
+                    const float Bloom=24+3*DrawPulse;
+                    MenuRound(CX+D*.22f,CY-D*.54f,Bloom,Bloom,Bloom*.5f,C(TEXT("682396")));
+                    Spark({CX+D*.22f+Bloom*.5f,CY-D*.54f+Bloom*.5f},9,Lavender);
                 }
                 else if(Ready.Contains(Plant)) Art(TEXT("Sparkle"),CX+D*.22f,CY-D*.51f,23,23);
                 MenuRound(CX-D*.61f,CY-Step*.5f+1,21,21,10,Gold);

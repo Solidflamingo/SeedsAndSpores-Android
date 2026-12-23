@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.10.12
+
+Android version code 24
+
+* One-shot recipes now trigger a brief Lucky!!! reveal as soon as the required seeds appear in the current draw. Finish planting all five before combining.
+* The Special combine button, ingredient icons and matching seeds in the garden share a violet glow. Switching recipes updates the highlighted ingredients.
+* Rare and higher seed pulls, plant upgrades and wave clears have smaller celebrations using the title lettering. Reduced motion keeps the reveals still.
+* Improved single hedge and horizontal wall coverage. Planted soil reaches the tile edges and meets neighboring hedges.
+* Enlarged the mobile minimap, Shop and Garden buttons and adjusted their touch areas and tutorial arrows.
+* Shortened the planting lesson and added a diagram showing one seed, four hedges and the route ground bugs take around them.
+
 ## 1.10.11
 
 Android version code 23

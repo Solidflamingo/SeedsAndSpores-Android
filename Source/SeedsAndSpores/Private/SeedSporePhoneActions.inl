@@ -11,11 +11,24 @@
             const bool Hot=Hit(A.Id,X,Y+5,Width,96);
             const bool Held=PC->bContact[0] && !PC->bGesture && PC->TouchCommand==A.Id;
             const float T=Y+5+(Held?4:Hot?-2:0);
-            const auto Tone=Keep?C(TEXT("ffca56")):Special?C(TEXT("853e94")):Merge?C(TEXT("186359")):C(TEXT("174435"));
+            const auto Tone=Keep?C(TEXT("ffca56")):Special?C(TEXT("652499")):Merge?C(TEXT("186359")):C(TEXT("174435"));
+            if(Special)
+            {
+                MenuRound(X-7,T-6,Width+14,110,28,Violet.CopyWithNewOpacity(.34f*DrawPulse));
+                MenuRound(X-4,T-3,Width+8,104,26,Violet);
+            }
             MenuRound(X-2,T+3,Width+4,98,24,Ink);
-            MenuRound(X,T,Width,96,22,Hot?Cream:Keep||Special?Gold:Mint);
+            MenuRound(X,T,Width,96,22,Special?Lavender:Hot?Cream:Keep?Gold:Mint);
             MenuRound(X+3,T+3,Width-6,90,19,Hot?Tone*1.22f:Tone);
-            const float D=FMath::Min(51.f,Width*.26f);
+            if(Special)
+            {
+                MenuRound(X+6,T+6,Width-12,40,16,Violet.CopyWithNewOpacity(.28f));
+                MenuRound(X+6,T+14,Width-12,68,17,C(TEXT("852fc3")).CopyWithNewOpacity(.52f));
+                Art(TEXT("Glint"),X-6,T+5,85,85,Lavender.CopyWithNewOpacity(.48f*DrawPulse));
+                Spark({X+Width-13,T+9},11*DrawPulse,Cream);
+                Spark({X+13,T+86},7*DrawPulse,Lavender);
+            }
+            const float D=FMath::Min(Special?59.f:51.f,Width*.26f);
             if(Keep) Portrait(Selected->GetTowerId(),X+10,T+48-D*.5f,D);
             else if(Special || Merge) Portrait(A.Picture,X+10,T+48-D*.5f,D);
             else Art(*A.Picture,X+10,T+48-D*.5f,D,D);
@@ -29,8 +42,8 @@
                     const int GradeFX=EntryFX?SeedSporeGrades::Keys.IndexOfByKey(EntryFX->GetStringField(TEXT("grade"))):INDEX_NONE;
                     if(GradeFX>=0)Result=SeedSporeGrades::Labels[GradeFX];
                 }
-                Txt(Special?FString(TEXT("Special combine")):A.Name,LabelX,T+22,SpanFX,Cream,1.15f,true);
-                Txt(Result,LabelX,T+52,SpanFX,Gold,1.1f,true);
+                Txt(Special?FString(TEXT("Special combine")):A.Name,LabelX,T+22,SpanFX,Special?Lavender:Cream,Special?1.08f:1.15f,true);
+                Txt(Result,LabelX,T+52,SpanFX,Special?Cream:Gold,1.1f,true);
             }
             else if(Keep)
             {
@@ -47,8 +60,8 @@
         auto Span=[](int Id){return Id==9 || Id==1?217.f:Id==17?164.f:128.f;};
         float Total=0;
         for(auto& A:PhoneActions)Total+=Span(A.Id)+10;
-        const float Factor=FMath::Min(1.f,(W-Left-554)/Total);
-        float X=Selected?Left+546:W-Total*Factor-12;
+        const float Factor=FMath::Min(1.f,(W-Left-554-CardShift)/Total);
+        float X=Selected?Left+546+CardShift:W-Total*Factor-12;
         for(auto& A:PhoneActions)
         {
             const bool Big=A.Id==1 || A.Id==9;

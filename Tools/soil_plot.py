@@ -21,7 +21,7 @@ def soil_radius(t):
 verts.append(Vector((0,0,.073)))
 for i in range(64):
     t=i*tau/64
-    r=soil_radius(t)*random.uniform(55,61)
+    r=64/max(abs(cos(t)),abs(sin(t)))
     verts.append(Vector((r*cos(t),r*sin(t),7.3))*.01)
     faces.append((0,1+i,1+(i+1)%64))
     inks.append(palette.index('5c5342'))
@@ -50,7 +50,7 @@ for start,length in [(.3,1.48),(2.35,1.18),(4.22,1.02)]:
                 for tri in [(0,1,3),(1,2,3)]:
                     faces.append(tuple(at+i for i in (tri if sign<0 else tri[::-1])))
                     inks.append(palette.index('6b9732' if sign<0 else lime))
-for v in verts:
+for v in verts[65:]:
     v.x=max(-.63,min(.63,v.x))
     v.y=max(-.63,min(.63,v.y))
 assert len(palette)==len((out/'palette.txt').read_text().split())

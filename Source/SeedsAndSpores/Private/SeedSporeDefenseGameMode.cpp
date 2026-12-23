@@ -391,22 +391,24 @@ void ASeedSporeDefenseGameMode::RefreshPath()
     auto Tile=[](const FVector& P){return FIntPoint(FMath::RoundToInt32(P.X/SeedSporeBoard::Cell),FMath::RoundToInt32(P.Y/SeedSporeBoard::Cell));};
     TSet<FIntPoint> Wall;
     for(auto R:Rocks) if(R.IsValid()) Wall.Add(Tile(R->GetActorLocation()));
+    TSet<FIntPoint> Beds;
+    for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+        if(!It->IsSpore()) Beds.Add(Tile(It->GetActorLocation()));
     for(auto Weak:HedgeLeaves)
     {
         auto* Leaves=Weak.Get();
         if(!Leaves || !Leaves->GetStaticMesh() || !IsValid(Leaves->GetOwner())) continue;
         const auto P=Tile(Leaves->GetOwner()->GetActorLocation());
-        const double Left=Wall.Contains(P-FIntPoint(1,0))?.075*Step:0.;
-        const double Right=Wall.Contains(P+FIntPoint(1,0))?.075*Step:0.;
+        const double Left=Wall.Contains(P-FIntPoint(1,0))?.075*Step:Beds.Contains(P-FIntPoint(1,0))?.035*Step:0.;
+        const double Right=Wall.Contains(P+FIntPoint(1,0))?.075*Step:Beds.Contains(P+FIntPoint(1,0))?.035*Step:0.;
         const double Height=SeedSporeBoard::HedgeHeight;
         const double Rise=Height/FMath::Tan(FMath::DegreesToRadians(SeedSporeBoard::CameraDownAngle));
         // At a shared edge, fill the depth reserved for the exposed front face.
         // Overlap the irregular leaf tips so the crowns meet even as they sway.
-        // The tallest tips and widest branches are at different depths. For a
-        // crosswise run, fill the unused space at the top and foot of the tile.
-        const bool Crosswise=Left>0 || Right>0;
-        const double Back=Wall.Contains(P-FIntPoint(0,1))?Rise+.09*Step:(Crosswise?.145*Step:0.);
-        const double Front=Wall.Contains(P+FIntPoint(0,1))?.09*Step:(Crosswise?.055*Step:0.);
+        // Fit the leafy silhouette to the grid even for a lone hedge. The
+        // highest leaf tips sit inboard of the outermost side branches.
+        const double Back=Wall.Contains(P-FIntPoint(0,1))?Rise+.09*Step:(Beds.Contains(P-FIntPoint(0,1))?.19:.145)*Step;
+        const double Front=Wall.Contains(P+FIntPoint(0,1))?.09*Step:(Beds.Contains(P+FIntPoint(0,1))?.10:.055)*Step;
         const int Turn=FMath::RoundToInt32(Leaves->GetRelativeRotation().Yaw/90.);
         const FRotator Rotation(0,90*Turn,0);
         const auto Bounds=Leaves->GetStaticMesh()->GetBounds();
@@ -604,12 +606,12 @@ bool ASeedSporeDefenseGameMode::CanMerge(ASeedSporeTower* Plant,int32 Count,FStr
     return N>=Count && DataSubsystem->TryResolveEqualMerge(Plant->GetTowerId(),Count,Output);
 }
 
-bool ASeedSporeDefenseGameMode::MatchRecipe(ASeedSporeTower* Plant,int32 Index,TArray<ASeedSporeTower*>& Used,FString& Output) const
+bool ASeedSporeDefenseGameMode::MatchRecipe(ASeedSporeTower* Plant,int32 Index,TArray<ASeedSporeTower*>& Used,FString& Output,bool PreviewDraft) const
 {
     Used.Reset();
     if(bGameOver || !IsValid(Plant) || !DataSubsystem.IsValid()) return false;
     bool bNew=Draft.Contains(Plant);
-    if(bNew && RollsLeft) return false;
+    if(bNew && RollsLeft && !PreviewDraft) return false;
     const auto* Record=DataSubsystem->GetRecipeRecord(Index);
     TArray<FString> Need, Alt;
     if(!Record || !Record->TryGetStringField(TEXT("id"),Output) ||

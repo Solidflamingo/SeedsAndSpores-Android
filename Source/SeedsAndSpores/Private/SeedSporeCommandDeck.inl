@@ -1,8 +1,11 @@
     // Map compass. The route follows detours while the checkpoint jewels stay fixed.
-    const float MapX=FMath::Max(2.f,Left-22.f);
-    const float Side=139.f;
+    const float MapX=FMath::Max(2.f,Left-(Mobile?36.f:22.f));
+    const float Side=Mobile?168.f:139.f;
+    const float CardShift=Mobile?FMath::Max(0.f,MapX+Side+26-Left-166):0.f;
     const float MapY=Y+91-Side,MiniLeft=MapX+10,MiniTop=MapY+10;
-    const float GardenX=MapX+(Side-105)*.5f,GardenY=MapY-76;
+    const float GardenWidth=Mobile?164.f:125.f,GardenHeight=Mobile?68.f:55.f;
+    const float GardenX=MapX+(Side+20-GardenWidth)*.5f,GardenY=MapY-GardenHeight-21;
+    const float ShopY=GardenY-GardenHeight-11;
     Art(TEXT("Map"),MapX,MapY,Side+20,Side+20);
     Hit(-1,MapX,MapY,Side+20,Side+20);
     Art(TEXT("Bough"),MapX,MapY-15,62,31);
@@ -80,7 +83,7 @@
     {
         const auto Effects=EffectLines(Selected->TraitText(),36);
         const float Extra=FMath::Max(0,Effects.Num()-1)*23;
-        const float X=Left+166,T=Y-54-Extra;
+        const float X=Left+166+CardShift,T=Y-54-Extra;
         Hit(-1,X,T,366,161+Extra);
         MenuRound(X,T,366,161+Extra,19,Brass);
         MenuRound(X+2,T+2,362,157+Extra,17,Ink);
@@ -97,7 +100,7 @@
     }
     else if(Mobile && ShowUnit)
     {
-        const float X=Left+167;
+        const float X=Left+167+CardShift;
         Frame(X,Y+2,302,102,Ink,Brass);
         Hit(-1,X,Y+2,302,102);
             if(Enemy)Art(TEXT("Bug"),X+14,Y+25,55,55);else HedgeIcon(X+14,Y+25,55);

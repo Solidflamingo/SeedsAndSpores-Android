@@ -233,7 +233,6 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
                             const auto Matches=Mode->MatchingRecipes(Mode->Draft[Index].Get());
                             if(Matches.IsEmpty()) continue;
                             Choice=Index;
-                            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Ready"));
                             break;
                         }
                         RecipePage=0;
@@ -1275,7 +1274,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             if(Completed==0 && FParse::Param(FCommandLine::Get(),TEXT("GardenHedgeCheck")))
             {
                 // One open lane immediately above a hedge wall, then a forced turn.
-                for(FIntPoint Site:{FIntPoint(3,2),FIntPoint(5,2),FIntPoint(6,2),FIntPoint(6,1),FIntPoint(6,0)})
+                for(FIntPoint Site:{FIntPoint(4,2),FIntPoint(5,2),FIntPoint(6,1),FIntPoint(6,0),FIntPoint(6,-1)})
                     Orders.Add(Frame(Site.X,Site.Y));
             }
             if(Completed<8)

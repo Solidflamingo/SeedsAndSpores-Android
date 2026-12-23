@@ -321,6 +321,50 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Prev=Next;
         }
     };
+    const auto Violet=C(TEXT("bf72ff")),Lavender=C(TEXT("efd6ff"));
+    const float DrawPulse=PC->ReducedMotion?1.f:.76f+.24f*FMath::Sin(Now*5);
+    if(M->Draft.IsEmpty())
+    {
+        LastDrawSeed.Reset(); DrawSelection.Reset(); LuckySeeds.Reset();
+        DrawProducts.Reset(); DrawPage=INDEX_NONE; LuckyAt=-10;
+    }
+    else if(LastDrawSeed!=M->Draft.Last() || DrawSelection.Get()!=Selected || DrawPage!=PC->RecipePage)
+    {
+        const bool Added=LastDrawSeed!=M->Draft.Last();
+        LastDrawSeed=M->Draft.Last(); DrawSelection=Selected; DrawPage=PC->RecipePage;
+        LuckySeeds.Reset();
+        TArray<ASeedSporeTower*> Used;
+        FString Product;
+        auto Highlight=[&]()
+        {
+            LuckySeeds.Reset();
+            for(auto* Seed:Used) LuckySeeds.Add(Seed);
+        };
+        // Preview only. The combine command still requires all five placements.
+        bool Discovered=false;
+        auto* Book=M->GetReferenceData();
+        for(int R=0;Book && R<Book->GetRecipeCount();++R)
+        {
+            for(auto Seed:M->Draft)
+            {
+                if(!M->MatchRecipe(Seed.Get(),R,Used,Product,true)) continue;
+                const bool First=Added && !DrawProducts.Contains(Product);
+                if(LuckySeeds.IsEmpty() || (First && !Discovered)) Highlight();
+                if(First){DrawProducts.Add(Product);Discovered=true;}
+                break;
+            }
+        }
+        if(Discovered)
+        {
+            LuckyAt=Now;
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Ready"));
+        }
+        if(!M->GetRollsLeft() && Selected && M->Draft.Contains(Selected))
+        {
+            const auto Choices=M->MatchingRecipes(Selected);
+            if(Choices.Num() && M->MatchRecipe(Selected,Choices[PC->RecipePage%Choices.Num()],Used,Product)) Highlight();
+        }
+    }
     if(Now>=CheckTime)
     {
         const bool WasClear=Ready.IsEmpty();
@@ -331,10 +375,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 FString Out;
                 if(M->CanMerge(*It,2,Out)||M->CanMerge(*It,4,Out)||M->MatchingRecipes(*It).Num()) Ready.Add(*It);
             }
-        if(WasClear && Ready.Num())
+        if(WasClear && Ready.Num() && LuckySeeds.IsEmpty())
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Ready"));
     }
-    if(!M->IsGameOver() && !Gardener->IsHidden()) for(auto P:Ready) if(P.IsValid())
+    if(!M->IsGameOver() && !Gardener->IsHidden()) for(auto P:Ready) if(P.IsValid() && !LuckySeeds.Contains(P))
     {
         auto V=P->GetActorLocation();
         auto Base=Screen(V);
@@ -347,12 +391,26 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Spark(Screen(V+FVector(R*cos(A),R*sin(A),16+L*P->CrownHeight()*.94f)),3*FMath::Sin(L*PI),Gold);
         }
     }
+    if(!GuideOpen && !Gardener->IsHidden()) for(auto P:LuckySeeds) if(P.IsValid())
+    {
+        const FVector Foot=P->GetActorLocation();
+        const float Radius=FMath::Clamp(P->CrownWidth()*.54f,61.f,87.f);
+        GroundArc(Foot,Radius+4,Violet,5);
+        GroundArc(Foot,Radius+7,Lavender.CopyWithNewOpacity(DrawPulse),1.7f);
+        const auto Center=Screen(Foot);
+        Art(TEXT("Glint"),Center.X-40,Center.Y-27,80,50,Violet.CopyWithNewOpacity(.38f*DrawPulse));
+        for(int I=0;I<4;++I)
+        {
+            const float A=I*PI*.5f+(PC->ReducedMotion?0.f:Now*1.6f);
+            Spark(Screen(Foot+FVector(Radius*cos(A),Radius*sin(A),19)),4*DrawPulse,Lavender);
+        }
+    }
     const FLinearColor SeedTints[]={C(TEXT("e4e4ce")),C(TEXT("8dee81")),C(TEXT("ffcf57")),C(TEXT("e7a2ff")),C(TEXT("ff9135")),C(TEXT("ff5273"))};
     if(Selected)
     {
         const bool IsSeed=!Selected->IsSpore() && !Selected->IsHybrid();
         const int Rank=FMath::Clamp(Selected->GrowthTier(),0,5);
-        const auto Hue=IsSeed?SeedTints[Rank]:Mint;
+        const auto Hue=LuckySeeds.Contains(Selected)?Violet:IsSeed?SeedTints[Rank]:Mint;
         const auto Foot=Selected->GetActorLocation();
         const float RadiusFX=FMath::Clamp(Selected->CrownWidth()*.44f,56.f,105.f);
         GroundArc(Foot,RadiusFX,Hue,4.5f);
@@ -402,7 +460,6 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Round(X+D*.5f+(K-(RankId-1)*.5f)*5-1.7f,T+D-7,3.4f,3.4f,1.7f,Rim);
     };
 #include "SeedSporeBuildTouchHUD.inl"
-#include "SeedSporeFeedback.inl"
     if(!GuideOpen && !PC->ShopOpen && !PC->InventoryOpen && !M->IsGameOver())
     {
         const auto& RouteFX=M->GetActiveRoute();
@@ -657,6 +714,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         return;
     }
 #endif
+#include "SeedSporeFeedback.inl"
     const float Left=(W-1280)*.5f;
     const bool Planting=M->InBuildPhase();
     const bool Teaching=M->QuickGuide && Planting && M->GetCurrentWave()==0;

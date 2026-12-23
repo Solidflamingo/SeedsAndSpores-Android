@@ -16,7 +16,7 @@ class SEEDSANDSPORES_API ASeedSporeDefenseGameMode : public AGameModeBase
 
 public:
     bool CanMerge(ASeedSporeTower* Plant,int32 Count,FString& Output) const;
-    bool MatchRecipe(ASeedSporeTower* Plant,int32 Index,TArray<ASeedSporeTower*>& Used,FString& Output) const;
+    bool MatchRecipe(ASeedSporeTower* Plant,int32 Index,TArray<ASeedSporeTower*>& Used,FString& Output,bool PreviewDraft=false) const;
     TArray<int32> MatchingRecipes(ASeedSporeTower* Plant) const;
     void Keep(ASeedSporeTower* Choice);
     bool Combine(ASeedSporeTower* Choice);

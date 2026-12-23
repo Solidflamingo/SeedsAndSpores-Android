@@ -4,18 +4,18 @@
         if(Mobile)
         {
             const float BX=GardenX,BY=GardenY;
-            const bool Hot=Hit(64,BX,BY,125,57);
-            Frame(BX,BY,125,57,Hot?C(TEXT("946737")):PC->InventoryOpen?C(TEXT("276344")):Ink,Gold);
-            Art(TEXT("Sprig"),BX+10,BY+14,28,28);
-            Txt(PC->InventoryOpen?TEXT("Close"):TEXT("Garden"),BX+41,BY+18,74,Cream,1.08f,true);
+            const bool Hot=Hit(64,BX,BY,GardenWidth,GardenHeight);
+            Frame(BX,BY,GardenWidth,GardenHeight,Hot?C(TEXT("946737")):PC->InventoryOpen?C(TEXT("276344")):Ink,Gold);
+            Art(TEXT("Sprig"),BX+12,BY+15,38,38);
+            Txt(PC->InventoryOpen?TEXT("Close"):TEXT("Garden"),BX+49,BY+20,104,Cream,1.32f,true);
         }
         else Button(64,PC->InventoryOpen?TEXT("Close    K"):TEXT("Garden    K"),IX,IY,133,PC->InventoryOpen);
         const bool CanAfford=M->GetQualityUpgradeCost()>0 && M->GetGold()>=M->GetQualityUpgradeCost();
-        const bool ShopHover=Hit(75,GardenX,GardenY-66,125,55);
-        Frame(GardenX,GardenY-66,125,55,ShopHover?C(TEXT("a7692a")):C(TEXT("653c24")),CanAfford?Gold:Brass);
-        Art(TEXT("Gold"),GardenX+10,GardenY-53,29,29);
-        Txt(TEXT("Shop"),GardenX+42,GardenY-50,69,Cream,1.11f,true);
-        if(CanAfford) Spark(FVector2D(GardenX+114,GardenY-59),9,Gold);
+        const bool ShopHover=Hit(75,GardenX,ShopY,GardenWidth,GardenHeight);
+        Frame(GardenX,ShopY,GardenWidth,GardenHeight,ShopHover?C(TEXT("a7692a")):C(TEXT("653c24")),CanAfford?Gold:Brass);
+        Art(TEXT("Gold"),GardenX+12,ShopY+(GardenHeight-(Mobile?38:29))*.5f,Mobile?38:29,Mobile?38:29);
+        Txt(TEXT("Shop"),GardenX+(Mobile?49:42),ShopY+(Mobile?20:16),Mobile?104:69,Cream,Mobile?1.32f:1.11f,true);
+        if(CanAfford) Spark(FVector2D(GardenX+GardenWidth-11,ShopY+7),9,Gold);
         if(PC->InventoryOpen)
         {
             if(M->WaitingForGarden) M->ViewedTips|=8;

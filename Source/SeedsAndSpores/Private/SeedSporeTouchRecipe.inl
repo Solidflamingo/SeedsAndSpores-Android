@@ -7,7 +7,7 @@
             const auto Product=Row->GetStringField(TEXT("id"));
             const bool Basic=Row->GetStringField(TEXT("category"))==TEXT("Basic slate");
             const bool Complete=Page<Available;
-            const float X=Mobile?Left+541:Left+710,T=Mobile?Y-8:Y-168;
+            const float X=Mobile?Left+541+CardShift:Left+710,T=Mobile?Y-8:Y-168;
             Hit(-1,X,T,448,120);
             Frame(X,T,448,120,C(TEXT("102e2b")),Complete?Gold:Brass);
             ASeedSporeDefenseGameMode::FWeapon Weapon{};

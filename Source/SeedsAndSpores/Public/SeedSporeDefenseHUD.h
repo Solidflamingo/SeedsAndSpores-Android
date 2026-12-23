@@ -46,6 +46,12 @@ private:
     TObjectPtr<class ULineBatchComponent> GroundRings;
     double CheckTime=0;
     double LastReveal=-1;
+    double LuckyAt=-10;
+    TWeakObjectPtr<ASeedSporeTower> LastDrawSeed;
+    TWeakObjectPtr<ASeedSporeTower> DrawSelection;
+    int32 DrawPage=INDEX_NONE;
+    TArray<TWeakObjectPtr<ASeedSporeTower>> LuckySeeds;
+    TSet<FString> DrawProducts;
     FBox2D Mini;
     FVector MapCenter;
     double MapSize=1;
