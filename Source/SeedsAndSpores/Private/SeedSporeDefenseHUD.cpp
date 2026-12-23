@@ -323,10 +323,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             const auto P=Screen(TreeFX+FVector(0,0,358));
             if(P.X>0 && P.X<W && P.Y>68 && P.Y<Y)
             {
-                const float GlowFX=PC->ReducedMotion?0.f:FMath::Sin(Now*3);
-                const float D=44+GlowFX*3;
-                Art(TEXT("Glint"),P.X-58,P.Y-58,116,116,Gold);
-                Art(TEXT("Heart"),P.X-D*.5,P.Y-D*.5,D,D);
+                // The heart is part of the sculpted canopy. Only fireflies are screen effects.
                 if(!PC->ReducedMotion)for(int J=0;J<9;++J)
                 {
                     const float A=J*2.4f+Now*.45f;

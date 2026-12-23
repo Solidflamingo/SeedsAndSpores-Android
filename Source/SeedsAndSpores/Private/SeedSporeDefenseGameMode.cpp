@@ -302,7 +302,19 @@ void ASeedSporeDefenseGameMode::DressLane()
     const FVector Across(-LastStep.Y,LastStep.X,0);
     for(double Sign:{-1.,1.})
         SceneryBounds+=ExitTile+LastStep*Unit*6+Across*(Sign*Unit*5);
-    Scenery[10]->AddInstance(FTransform(FRotator(0,24,0),HeartBase,FVector(1.32,1.32,1.53)),true);
+    if(auto* TreeMesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/HeartTree/SM_HeartTree.SM_HeartTree")))
+    {
+        if(auto* HeartTree=GetWorld()->SpawnActor<AStaticMeshActor>(HeartBase,FRotator::ZeroRotator))
+        {
+            Flags.Add(HeartTree);
+            auto* Crown=HeartTree->GetStaticMeshComponent();
+            Crown->SetMobility(EComponentMobility::Movable);
+            Crown->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Crown->SetStaticMesh(TreeMesh);
+            SeedSporeBoard::Fit(Crown,552);
+        }
+    }
+    else Scenery[10]->AddInstance(FTransform(FRotator(0,24,0),HeartBase,FVector(1.32,1.32,1.53)),true);
     SetActorHiddenInGame(false);
     FRandomStream Random(300+ActiveRoutePlayer);
     auto Wall=[&](FVector A,FVector B)

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+* Added a custom Heart Tree with a faceted crimson heart, gold trim, lanterns and flowering branches at the end of each lane.
+
 ## 1.10
 
 Android version code 12
