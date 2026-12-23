@@ -5,6 +5,8 @@
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
+#include "Misc/FileHelper.h"
+#include "Serialization/MemoryReader.h"
 #include "Kismet/GameplayStatics.h"
 #include "SeedSporeBoard.h"
 #include "SeedSporeDataSubsystem.h"
@@ -53,6 +55,8 @@ ASeedSporeCreep::ASeedSporeCreep()
     }
 }
 
+#include "SeedSporePestMotion.inl"
+
 void ASeedSporeCreep::InitializeCreep(const FJsonObject& UnitData, const TArray<FVector>& InRoute)
 {
     Route = InRoute;
@@ -66,9 +70,12 @@ void ASeedSporeCreep::InitializeCreep(const FJsonObject& UnitData, const TArray<
             if(const auto* R=D->FindTowerRawOverride(Code)) Acquisition=Field(*R,TEXT("uacq"),500);
     const int32 Kind=bFlying?1:(Code==TEXT("h00D")?0:((GetTypeHash(Code)%2)?0:2));
     PestKind=Kind;
+    if(!BuildPest(PestForUnit(Code)))
+    {
     FString Model=FString::Printf(TEXT("/Game/Art/Gameplay/Sprouts/SM_Pest%d.SM_Pest%d"),Kind,Kind);
     if(auto* Pest=LoadObject<UStaticMesh>(nullptr,*Model)) MeshComponent->SetStaticMesh(Pest);
     SeedSporeBoard::Fit(MeshComponent,SeedSporeBoard::CreepWidth);
+    }
     if (bFlying)
     {
         for (FVector& Point : Route)
@@ -144,7 +151,17 @@ void ASeedSporeCreep::InitializeCreep(const FJsonObject& UnitData, const TArray<
 void ASeedSporeCreep::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    // Combat movement is stepped in lockstep with tower attacks by the game mode.
+    if(PestIndex && bAlive)
+    {
+        const auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+        PestTime+=DeltaSeconds*SpeedFactor*(Mode?FMath::Sqrt(float(Mode->CombatSpeed)):1.f);
+        PosePest();
+        if(PestTime>=NextChirp)
+        {
+            NextChirp=PestTime+4.5f;
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->PestSound(PestIndex,GetActorLocation(),false);
+        }
+    }
 }
 
 void ASeedSporeCreep::AdvanceCombat(float DeltaSeconds)
@@ -189,7 +206,7 @@ void ASeedSporeCreep::AdvanceCombat(float DeltaSeconds)
     {
         auto Facing=Step.Rotation();
         const float Clock=GetWorld()->GetTimeSeconds();
-        Facing.Roll=FMath::Sin(Clock*(bFlying?15.f:18.f))*6;
+        Facing.Roll=FMath::Sin(Clock*(bFlying?15.f:18.f))*(PestIndex?1.f:6.f);
         CurrentLocation.Z=Route[0].Z+(bFlying?FMath::Sin(Clock*6)*11:4*FMath::Abs(FMath::Sin(Clock*18)));
         SetActorLocationAndRotation(CurrentLocation,Facing);
     }
@@ -317,7 +334,8 @@ void ASeedSporeCreep::Die(bool bLeaked)
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
             {
                 const FName Voice=PestKind==1?TEXT("FadeWing"):PestKind==2?TEXT("FadeGrub"):TEXT("FadeBug");
-                Audio->BotanicalSound(Voice,GetActorLocation(),false,.98f,true);
+                if(PestIndex)Audio->PestSound(PestIndex,GetActorLocation(),true);
+                else Audio->BotanicalSound(Voice,GetActorLocation(),false,.98f,true);
             }
             GameMode->NotifyCreepDefeated(this);
         }

@@ -220,6 +220,20 @@ void USeedSporeAudioSubsystem::PlayBuildSeed()
     GardenSound(TEXT("RootPop"));
 }
 
+void USeedSporeAudioSubsystem::PestSound(int32 Index,FVector Location,bool Defeat)
+{
+    auto* World=GetWorld();
+    if(!World || !EffectsLevel || !Index)return;
+    const double Now=FPlatformTime::Seconds();
+    const FName Gate(Defeat?TEXT("PestPop"):TEXT("PestMove"));
+    if(NextCue.FindRef(Gate)>Now)return;
+    NextCue.Add(Gate,Now+(Defeat?.34:1.95));
+    const FString Id=FString::Printf(TEXT("SFX_Pest%02d%s"),Index,Defeat?TEXT("Pop"):TEXT("Move"));
+    auto& Sound=Sounds.FindOrAdd(FName(*Id));
+    if(!Sound)Sound=LoadObject<USoundWave>(nullptr,*FString::Printf(TEXT("/Game/Art/Gameplay/GrovePests/%s.%s"),*Id,*Id));
+    if(Sound)UGameplayStatics::PlaySoundAtLocation(World,Sound.Get(),Location,(Defeat?.28f:.145f)*EffectsLevel/5.f,FMath::FRandRange(.96f,1.04f));
+}
+
 void USeedSporeAudioSubsystem::PlayBuildSpore()
 {
     Play2D(TEXT("BuildSpore"));

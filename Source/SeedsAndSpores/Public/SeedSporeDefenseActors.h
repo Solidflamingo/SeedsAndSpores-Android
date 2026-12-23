@@ -70,6 +70,12 @@ private:
     int FlameCount=0;
     bool bFlying = false;
     int32 PestKind=0;
+    int32 PestIndex=0;
+    float PestTime=0, NextChirp=0;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UStaticMeshComponent>> PestPieces;
+    bool BuildPest(int32 Index);
+    void PosePest();
     float MoveSpeed = 200.0f;
     float Armor = 0.0f;
     int32 GoldReward = 0;

@@ -23,6 +23,7 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
     void PlayBuildSpore();
+    void PestSound(int32 Index,FVector Location,bool Defeat);
     void FadeMenuMusic();
     void BeginTitleTrack();
     void SetMenuMusic(bool Title);

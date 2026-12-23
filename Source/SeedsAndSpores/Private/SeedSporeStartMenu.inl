@@ -98,7 +98,13 @@
             }
             }
         }
-        else Rect(0,0,W,H,Ink.CopyWithNewOpacity(.82f));
+        else
+        {
+            int32 FullX=0,FullY=0;
+            PC->GetViewportSize(FullX,FullY);
+            DrawRect(Ink.CopyWithNewOpacity(.82f),-SafeOrigin.X-2,-SafeOrigin.Y-2,
+                FMath::Max(FullX,Canvas->SizeX)+4,FMath::Max(FullY,Canvas->SizeY)+4);
+        }
         const float CX=PC->FromRun?(W-D)*.5f:L;
         const float StartY=PC->FromRun?(H-320)*.5f:Top+221;
         const float B=StartY+Shift;
@@ -231,7 +237,7 @@
             }
         }
         if(Entering){DrawLanding();return;}
-        Txt(TEXT("1.9.1"),W-78,H-42,56,Cream,.91f,true);
+        Txt(TEXT("1.10"),W-78,H-42,56,Cream,.91f,true);
         if(Age<.64f)
             Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.64f,Age)));
         return;

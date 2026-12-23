@@ -505,40 +505,34 @@ void ASeedSporeDefenseHUD::DrawHUD()
     }
     Rect(76,48,166,2,Ink);
     Rect(76,48,166.f*M->GetCurrentWave()/FMath::Max(1,M->GetFinalWave()),2,Gold);
-    if(Planting && M->GetRollsLeft()==0)
+    const float BankX=W*.5f-180;
+    Art(TEXT("Strip"),BankX,14,360,46);
+    Hit(-1,BankX,12,360,50);
+    auto Resource=[&](const TCHAR* Pic,int SlotIndex,int Count,FLinearColor Tint)
     {
-        Art(TEXT("Toast"),W*.5f-176,14,352,45);
-        Txt(TEXT("Choose a seed to keep or combine"),W*.5f-170,25,340,Cream,1.08f,true);
-    }
-    else if(Mobile && PC->IsBuilding())
-    {
-        Art(TEXT("Toast"),W*.5f-144,13,288,49);
-        Txt(PC->SiteErrorUntil>Now?PC->SiteError:PC->GetOrders().Num()?FString(TEXT("Tap again to cancel")):FString(TEXT("Tap soil to plant")),W*.5f-134,25,268,PC->SiteErrorUntil>Now?Red:Mint,1.18f,true);
-    }
-    else if(Planting)
-    {
-    Button(21,M->GetModeName(),W*.5f-173,17,109);
-    Button(22,M->GetDifficultyName(),W*.5f-55,17,109);
-    Button(23,FString::Printf(TEXT("Grove %d"),M->GetActiveRoutePlayer()),W*.5f+63,17,109);
-    }
-    else
-    {
-        const float Start=W*.5f-212;
-        Art(TEXT("Strip"),Start,14,321,45);
-        Hit(-1,Start,14,321,45);
-        Txt(FString::Printf(TEXT("%d remaining"),M->EnemiesLeft()),Start+16,26,127,Mint,1.05f,true);
-        Rect(Start+151,24,1,24,Brass);
-        Txt(Amount(M->RoundDamage)+TEXT(" damage"),Start+158,25,146,Gold,1.08f,true);
-        if(!M->IsGameOver()) Button(60,FString::Printf(TEXT("Speed  %dx"),M->CombatSpeed),Start+326,19,108,M->CombatSpeed>1);
-    }
-    Art(TEXT("Strip"),W-405,15,253,44);Hit(-1,W-405,15,253,44);
-    auto Resource=[&](FString Pic,float X,int Count)
-    {
-        Art(Pic,X,24,25,25);Txt(FString::FromInt(Count),X+30,25,47,Cream,1.16f);
+        const float X=BankX+SlotIndex*120;
+        if(SlotIndex)Rect(X,25,1,24,Brass);
+        Art(Pic,X+17,23,27,27);
+        Txt(FString::FromInt(Count),X+46,24,63,Tint,1.21f,true);
     };
-    Resource(TEXT("Gold"),W-391,M->GetGold());
-    Resource(TEXT("Heart"),W-299,M->GetLives());
-    Resource(TEXT("Bug"),W-219,M->GetActiveCreepCount());
+    Resource(TEXT("Gold"),0,M->GetGold(),Gold);
+    Resource(TEXT("Heart"),1,M->GetLives(),Cream);
+    Resource(TEXT("Bug"),2,M->EnemiesLeft(),Mint);
+    if(!Planting && !M->IsGameOver())
+    {
+        Button(60,FString::Printf(TEXT("Speed  %dx"),M->CombatSpeed),W-368,19,107,M->CombatSpeed>1);
+        Art(TEXT("Toast"),23,65,193,35);
+        Txt(Amount(M->RoundDamage)+TEXT(" damage"),32,72,175,Gold,1.02f,true);
+    }
+    else if(Planting && (M->GetRollsLeft()==0 || (Mobile && PC->IsBuilding())))
+    {
+        const bool Choosing=M->GetRollsLeft()==0;
+        const bool ErrorFX=!Choosing && PC->SiteErrorUntil>Now;
+        const FString Note=Choosing?FString(TEXT("Choose a seed to keep or combine")):ErrorFX?PC->SiteError:PC->GetOrders().Num()?FString(TEXT("Tap again to cancel")):FString(TEXT("Tap soil to plant"));
+        Art(TEXT("Toast"),BankX,66,360,39);
+        Txt(Note,BankX+10,75,340,ErrorFX?Red:Cream,1.07f,true);
+    }
+    Button(3000,TEXT("Menu"),W-252,19,100);
     Button(31,TEXT("Field guide"),W-143,19,128);
 #include "SeedSporeShop.inl"
 #include "SeedSporeCommandDeck.inl"
@@ -874,15 +868,6 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const float Span=FMath::Clamp(A+46,205.f,690.f);
         Art(TEXT("Toast"),Left+535-Span*.5f,Y-33,Span,33);
         Txt(Hint,Left+535-Span*.5f+8,Y-26,Span-16,Cream,1,true);
-    }
-    if(!GuideOpen && !PC->InventoryOpen)
-    {
-        const float PauseY=Y-(Mobile?159:121);
-        const bool Over=Hit(3000,Left+9,PauseY,125,48);
-        Frame(Left+9,PauseY,125,48,Over?C(TEXT("36664c")):Ink,Brass);
-        Rect(Left+24,PauseY+14,5,19,Gold);
-        Rect(Left+33,PauseY+14,5,19,Gold);
-        Txt(TEXT("Menu"),Left+46,PauseY+14,77,Cream,1.08f,true);
     }
     const float Welcome=float(FPlatformTime::Seconds()-PC->PlantPromptAt);
     if(Welcome<.52f)Rect(-150,-150,W+300,H+300,Ink.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.52f,Welcome)));

@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.10
 
+Android version code 12
+
+* Added 45 animated garden pests and 90 movement and defeat sounds. Centered gold, lives and enemies. Menu now sits beside Field guide and the pause shade fills the screen.
 * Ground enemies take diagonal shortcuts where both corners are clear. Route arrows separate on shared paths and stay clear of each other at crossings.
 * Selecting a kept plant leaves Garden open on the current page. Expanded the scenery around the Heart Tree without extending the maze or changing enemy routes.
 
