@@ -25,6 +25,7 @@ public:
     double RewardAt=-10;
     FVector RewardSite=FVector::ZeroVector;
     FString RewardId, RewardName;
+    bool FiveSeedBloom=false;
     bool SpecialBloom=false;
     TArray<FVector> BloomSources;
     void CelebrateTower(ASeedSporeTower* Tower,bool Special,const TArray<ASeedSporeTower*>& Ingredients);

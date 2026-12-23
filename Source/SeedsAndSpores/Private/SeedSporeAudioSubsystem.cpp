@@ -19,6 +19,8 @@ namespace
     {
         {TEXT("Music"), TEXT("/Game/Audio/Music/BrambleWaltz.BrambleWaltz")},
         {TEXT("LogoBloom"), TEXT("/Game/Audio/SFX/LogoBloom.LogoBloom")},
+        {TEXT("RareBud"), TEXT("/Game/Audio/SFX/RareBud.RareBud")},
+        {TEXT("WildFusion"), TEXT("/Game/Audio/SFX/WildFusion.WildFusion")},
         {TEXT("RoyalBloom"), TEXT("/Game/Audio/SFX/RoyalBloom.RoyalBloom")},
         {TEXT("LeafRise"), TEXT("/Game/Audio/SFX/LeafRise.LeafRise")},
         {TEXT("GardenStart"), TEXT("/Game/Audio/SFX/GardenStart.GardenStart")},
@@ -279,13 +281,13 @@ void USeedSporeAudioSubsystem::GardenSound(FName Name)
     if(Rare)
         if(auto* Accent=Sounds.Find(TEXT("Ready")))
             UGameplayStatics::PlaySound2D(GetWorld(),Accent->Get(),.32f*EffectsLevel/5.f,1.31f);
-    if(auto* Entry=Sounds.Find(Epic?FName(TEXT("SunSeed")):Reveal?FName(TEXT("DewSelect")):Name))
+    if(auto* Entry=Sounds.Find(Epic?FName(TEXT("RoyalBloom")):Rare?FName(TEXT("RareBud")):Reveal?FName(TEXT("DewSelect")):Name))
     {
         auto* World=GetWorld();
         if(!World)return;
         const double UiTime=FPlatformTime::Seconds();
         if(Name!=TEXT("BudClick") && NextCue.FindRef(Name)>UiTime)return;
         NextCue.Add(Name,UiTime+.075);
-        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("BudClick")?1.2f:Name==TEXT("LogoBloom")?.88f:Reveal?.43f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Epic?(Name==TEXT("PrimordialReveal")?1.5f:Name==TEXT("AncientReveal")?1.25f:1.f):Rare?1.55f:Green?1.28f:1.f):FMath::FRandRange(.95f,1.04f));
+        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("BudClick")?1.2f:Name==TEXT("LogoBloom")?.88f:Reveal?.43f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Epic?(Name==TEXT("PrimordialReveal")?1.22f:Name==TEXT("AncientReveal")?1.1f:.96f):Rare?1.05f:Green?1.28f:1.f):FMath::FRandRange(.95f,1.04f));
     }
 }

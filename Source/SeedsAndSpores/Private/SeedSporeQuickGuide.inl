@@ -30,6 +30,11 @@
                 Art(TEXT("Sparkle"),GX+110,GY-10,26+ShineFX,26+ShineFX);
             }
         }
+        if(FinalTip && !PC->InventoryOpen)
+        {
+            MenuRound(GardenX+144,GardenY-65,480,48,15,Ink);
+            Txt(TEXT("Shop tip    Upgrade rarity for stronger seeds"),GardenX+155,GardenY-53,457,Gold,1.06f,true);
+        }
         if(FinalTip && (M->ViewedTips&8))
         {
             const float X=PC->InventoryOpen?W*.5f-72:GardenX+616,TopFX=PC->InventoryOpen?69:GardenY;

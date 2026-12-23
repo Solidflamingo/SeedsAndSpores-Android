@@ -32,7 +32,7 @@ void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
     if(Id>=32 && Id<=36)
     {
         if(Section>=2 || Id>33) Sheet=FocusEntry=0;
-        Section=Id-32;
+        Section=FMath::Max(1,Id-32);
     }
     if(Id>=52 && Id<58) GradeIndex=Id-52;
     if(Id==37 || Id==38)
@@ -703,7 +703,6 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
         if(M->InBuildPhase())
         {
-            Action(75,TEXT("Shop"),2,0,true);
             Action(4,TEXT("Remove rock"),1,0);
             Action(31,TEXT("Guide"),0,1);
         }
@@ -849,19 +848,17 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(Inspected && !GuideOpen && !PC->InventoryOpen)
     {
         const auto CardStats=Inspected->CombatStats();
-        float X=Left+(ShowingDetail||HoverCard||HoverPortrait?148:320), T=Y-156;
+        float X=Planting?W-506:Left+173, T=Y-(DraftSeed && Finishers.Contains(Inspected->GetTowerId())?218:161);
         if(ShowingDetail) Hit(68,X,T,370,153);
         Art(TEXT("Inset"),X,T,370,153);
         SeedTile(Inspected->GetTowerId(),X+12,T+13,54);
         Txt(Inspected->GetBotanicalDisplayName(),X+74,T+15,276,Gold,1.21f);
-        Txt(CardStats.Type+TEXT("    ")+CardStats.Target+FString::Printf(TEXT("    %d kills"),Inspected->GetKills()),X+75,T+40,273,Sky,.98f);
+        Txt(DraftSeed?CardStats.Target:FString::Printf(TEXT("%d kills    Power +10%% every 10 kills"),Inspected->GetKills()),X+75,T+40,273,Sky,.98f);
         StatsLine(X+19,T+70,332,CardStats,Inspected->GetRange());
         Rect(X+19,T+108,332,1,Brass);
-        Txt(Inspected->TraitText(),X+16,T+117,338,Mint,1.02f,true);
+        Txt(DraftSeed?TEXT("Every 10 kills boosts attack power"):Inspected->TraitText(),X+16,T+117,338,Mint,1.02f,true);
         Hint.Reset();
     }
-    if(Mobile && Planting && !M->IsGameOver() && !Enemy && !Stone && (!Selected || M->GetRollsLeft()) && !PC->IsRemoving())
-        Action(75,TEXT("Shop"),0,0);
 #include "SeedSporeTowerTools.inl"
 #include "SeedSporePhoneActions.inl"
     if(Mobile && !GuideOpen && !M->IsGameOver())
@@ -964,14 +961,14 @@ void ASeedSporeDefenseHUD::DrawHUD()
     const auto& List=Section<2?Starts[GradeIndex]:Catalog[Section];
     float GX=W*.5f-494,GY=H*.5f-296;
     Hit(-1,0,0,W,H);
-    Rect(0,0,W,H,FLinearColor(.003f,.012f,.017f,.67f));
+    Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S,FLinearColor(.003f,.012f,.017f,.8f));
     Art(TEXT("Journal"),GX,GY,988,592);
     Art(TEXT("Book"),GX+28,GY+20,39,39);
     Txt(TEXT("Field guide"),GX+81,GY+19,256,Cream,1.75f);
     Txt(FString::Printf(TEXT("%d varieties"),List.Num()),GX+612,GY+27,202,Dim,1.03f,true);
     Button(31,TEXT("Close"),GX+841,GY+22,118);
-    const TCHAR* Tabs[]={TEXT("Dormant"),TEXT("Awake"),TEXT("Hybrids"),TEXT("Spores"),TEXT("Upgrades")};
-    for(int I=0;I<5;I++)Button(32+I,Tabs[I],GX+29+I*120,GY+76,113,I==Section);
+    const TCHAR* Tabs[]={TEXT("Seeds"),TEXT("Plants"),TEXT("Spores"),TEXT("Upgrades")};
+    for(int I=0;I<4;I++)Button(33+I,Tabs[I],GX+29+I*150,GY+76,141,I+1==Section);
     const int32 Pages=(List.Num()+11)/12;
     if(Section<2)
     {
@@ -1015,8 +1012,6 @@ void ASeedSporeDefenseHUD::DrawHUD()
     Txt(Section==3?TEXT("Ground cover    Enemies walk over it"):Latin,X+14,T+44,291,Dim,.91f,true);
     Art(TEXT("Glint"),X+86,T+57,148,145,FLinearColor(.3f,.85f,.6f,.35f));
     Portrait(Id,X+89,T+59,141);
-    Art(TEXT("Socket"),X+28,T+130,63,63);
-    Portrait(Id,X+33,T+135,53,true);
     ASeedSporeDefenseGameMode::FWeapon Base;
     if(!M->ReadWeapon(Id,Base)) return;
     auto CardStats=ASeedSporeTower::FStats();
@@ -1098,8 +1093,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
         else
         {
-            Txt(Section<2?TEXT("Dormant form"):TEXT("Bud"),X+12,T+317,295,Mint,1,true);
-            Portrait(Id,X+107,T+345,105,true);
+            Txt(TEXT("No further upgrades"),X+12,T+317,295,Mint,1,true);
+
         }
     }
 }

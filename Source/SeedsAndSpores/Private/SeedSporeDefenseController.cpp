@@ -118,7 +118,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
 #if !UE_BUILD_SHIPPING
     if (FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")) && !UGameplayStatics::IsGamePaused(this)) CheckGarden(DeltaSeconds);
 #endif
-    if (!Mode->InBuildPhase()){ShopOpen=false;Orders.Reset();bBuilding=false;MineOpen=false;SwapOpen=false;}
+    if (!Mode->InBuildPhase()){Orders.Reset();bBuilding=false;MineOpen=false;SwapOpen=false;}
     if(!SelectedWorldTower.IsValid() || Mode->InBuildPhase()) bTargeting=false;
     if(!Mode->GetRollsLeft()) bBuilding=false;
     if(bTouchMode && !bBuilding && Orders.Num()) ResetPlan();
@@ -161,6 +161,25 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
                 {
                     KeeperPawn->PlantSeed();
                     {SproutAt=GetWorld()->GetTimeSeconds();SproutSite=Site;}
+                    if(Orders.Num()==1)
+                    {
+                        const FVector Here=KeeperPawn->GetActorLocation();
+                        FVector Best=Here;
+                        double Score=-1.e9;
+                        for(int I=0;I<12;++I)
+                        {
+                            const FVector P=Here+FRotator(0,I*30,0).Vector()*96;
+                            const auto Tile=SeedSporeBoard::Snap(P)/SeedSporeBoard::Cell;
+                            if(!Mode->GardenBounds.ExpandBy(-90).IsInsideXY(P) || Mode->Rim.Contains(FIntPoint(FMath::RoundToInt32(Tile.X),FMath::RoundToInt32(Tile.Y))))continue;
+                            double GapToPlant=FVector::Dist2D(P,Site);
+                            for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+                                GapToPlant=FMath::Min(GapToPlant,FVector::Dist2D(P,It->GetActorLocation()));
+                            for(auto R:Mode->Rocks)if(R.IsValid())GapToPlant=FMath::Min(GapToPlant,FVector::Dist2D(P,R->GetActorLocation()));
+                            const double Value=GapToPlant+0.24*(P.Y-Here.Y);
+                            if(GapToPlant>112 && Value>Score){Best=P;Score=Value;}
+                        }
+                        KeeperPawn->MoveTo(Best);
+                    }
                 }
                 else if(bTouchMode)
                 {
@@ -209,7 +228,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         if(!bTouchMode && HasCursor && FApp::HasFocus() && !FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")))
             Pan+=EdgeDirection(Mouse,Width,Height);
         // Scrolling only moves the view. Walking, selection and pending orders are independent.
-        if(!ShopOpen && (!Panel || !Panel->GuideOpen)) KeeperPawn->PanCamera(Pan,DeltaSeconds);
+        if(!InventoryOpen && !ShopOpen && (!Panel || !Panel->GuideOpen)) KeeperPawn->PanCamera(Pan,DeltaSeconds);
         KeeperPawn->MoveKeeper(DeltaSeconds);
         const float Jolt=ReducedMotion?1.f:FMath::Clamp(float(FPlatformTime::Seconds()-LeakAt)/.17f,0.f,1.f);
         if(Jolt<1 || !KeeperPawn->ShakeOffset.IsZero())
@@ -432,6 +451,7 @@ void ASeedSporeDefenseController::CelebrateTower(ASeedSporeTower* Tower,bool Spe
     RewardId=Tower->GetTowerId();
     RewardName=Tower->GetBotanicalDisplayName();
     SpecialBloom=Special;
+    FiveSeedBloom=Special && GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>()->Draft.Contains(Tower);
     BloomSources.Reset();
     for(auto* Ingredient:Ingredients)
         if(IsValid(Ingredient) && Ingredient!=Tower)BloomSources.Add(Ingredient->GetActorLocation());
@@ -683,7 +703,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     if(bTouchMode || Key==75 || ShopOpen || (Key>=80 && Key<=95) || Key==66 || Key==72 || Key>=1000)
     {
         if(Key==77){bRelocating=bTargeting=SwapOpen=false;FeedbackUntil=0;return;}
-        if(Key==75 && Rules->InBuildPhase())
+        if(Key==75 && !Rules->IsGameOver())
         {
             ResetPlan();
             InventoryOpen=false;
@@ -708,7 +728,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
             if(ShopSuccess) if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Purse"));
             return;
         }
-        if(Key==64 || Key==19 || (Key>=10 && Key<=14)) ResetPlan();
+        if(Key==19 || (Key>=10 && Key<=14)) ResetPlan();
         if(InventoryOpen && Key>=80 && Key<=95){GoalPage=GoalPage==Key?0:Key;return;}
         if(Key==66) GoalPage=0;
         if(Key==72){RecipePage=RecipePage+1;TouchHintUntil=0;return;}
@@ -756,6 +776,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         {
             SelectedRock.Reset();SelectedEnemy.Reset();
             SelectedWorldTower=InventorySlots[Index];
+            GoalPage=0;
             // Inspect in place. Keep the same Garden page and any active planting order.
             TouchDetails.Reset();
             ViewedRecipe=INDEX_NONE; UpgradeBranch=0;
@@ -1266,9 +1287,17 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         Shot(TEXT("Combat"));
         CaptureStage=70;
     }
+    else if(CaptureStage==710 && CaptureTime>.6f) FPlatformMisc::RequestExit(false);
     else if(CaptureStage==70 && CaptureTime>.6f)
     {
         InventoryOpen=false;
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenShopCheck")))
+        {
+            ClickCommand(75,FVector2D::ZeroVector);
+            Shot(TEXT("WaveShop"));
+            CaptureStage=710;
+            return;
+        }
         if(M->Rocks.Num() && M->Rocks[0].IsValid())
         {
             FVector2D At;

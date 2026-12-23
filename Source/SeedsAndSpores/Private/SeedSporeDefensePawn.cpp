@@ -113,7 +113,7 @@ void ASeedSporeDefensePawn::FacePlant(const FVector& Site)
 void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
 {
     const FVector Here = GetActorLocation();
-    const double Step = 522.0 * DeltaSeconds;
+    const double Step = 626.4 * DeltaSeconds;
     FVector Next=Here;
     if(bWalking)
     {

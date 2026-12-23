@@ -40,6 +40,13 @@
                 const auto Hue=SeedTints[RankIndex];
                 if(RankIndex>=2) Art(TEXT("Glint"),CX-D*.72f,CY-D*.79f,D*1.44f,D*1.44f,Hue.CopyWithNewOpacity(.52f+Pulse*.4f));
                 const float TileD=Step-23+Pulse*4;
+                if(Finishers.Contains(Plant->GetTowerId()))
+                {
+                    const float GlowFX=PC->ReducedMotion?1.f:.8f+.2f*FMath::Sin(Now*5);
+                    Art(TEXT("Glint"),CX-D,CY-D,D*2,D*2,Mint.CopyWithNewOpacity(GlowFX));
+                    MenuRound(CX-TileD*.5f-4,CY-Step*.5f-1,TileD+8,TileD+8,14,Mint.CopyWithNewOpacity(GlowFX));
+                    Ring(Plant->GetActorLocation(),73,Mint.CopyWithNewOpacity(GlowFX),3);
+                }
                 SeedTile(Plant->GetTowerId(),CX-TileD*.5f,CY-Step*.5f+3,TileD,false,Chosen||Down);
                 const float TagY=CY+Step*.5f-26;
                 Round(CX-45,TagY,90,24,9,Hue);
@@ -56,12 +63,12 @@
                 {
                     const float Badge=Fresh?32+Pulse*10:29;
                     Art(TEXT("Sprig"),CX-D*.6f,CY-D*.1f,Badge,Badge);
-                    if(Fresh && !Selected && !Teaching && !PC->InventoryOpen && !Linked.Contains(Plant))
+                    if(Chosen && !PC->InventoryOpen && !GuideOpen)
                     {
-                        Frame(CX-270,CY-26,215,52,Ink,Mint);
-                        Portrait(*Finish,CX-264,CY-22,44);
-                        Txt(TEXT("Ready if kept"),CX-215,CY-21,152,Mint,.88f);
-                        Txt(M->GetTowerDisplayName(*Finish),CX-215,CY,152,Gold,1.f);
+                        Frame(W-403,Y-57,279,52,Ink,Mint);
+                        Portrait(*Finish,W-396,Y-53,44);
+                        Txt(TEXT("Keep to unlock"),W-343,Y-52,206,Mint,.88f);
+                        Txt(M->GetTowerDisplayName(*Finish),W-343,Y-31,206,Gold,1.f);
                     }
                 }
                 if(Fresh && LastReveal!=PC->SproutAt)

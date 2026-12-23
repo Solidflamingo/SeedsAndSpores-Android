@@ -147,7 +147,7 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
     if (!bContact[0] || Previous==Next) return;
     auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());
     const auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());
-    if(!Keeper || !Panel || Panel->GuideOpen || ShopOpen) return;
+    if(!Keeper || !Panel || Panel->GuideOpen || InventoryOpen || ShopOpen) return;
     int32 Width=0,Height=0;
     GetViewportSize(Width,Height);
     const double Slop=FMath::Max(9.,Height*(TouchCommand>0 && TouchCommand!=19?.055:.025));

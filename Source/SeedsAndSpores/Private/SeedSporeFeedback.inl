@@ -72,7 +72,7 @@
                     MenuRound(L,TopFX,272,61,18,Hue.CopyWithNewOpacity(Fade));
                     MenuRound(L+2,TopFX+2,268,57,16,Ink.CopyWithNewOpacity(Fade));
                     if(Fade>.25f)Portrait(PC->RewardId,L+7,TopFX+5,51);
-                    Txt(Special?TEXT("Special combine"):TEXT("Upgraded"),L+63,TopFX+7,197,Hue.CopyWithNewOpacity(Fade),.98f);
+                    Txt(PC->FiveSeedBloom?TEXT("Perfect draw!"):Special?TEXT("Special combine"):TEXT("Upgraded"),L+63,TopFX+7,197,Hue.CopyWithNewOpacity(Fade),.98f);
                     Txt(PC->RewardName,L+63,TopFX+28,197,Cream.CopyWithNewOpacity(Fade),1.19f);
                 }
             }

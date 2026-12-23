@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.10.3
+
+Android version code 15
+
+* The Keeper moves 20% faster, steps aside after planting when space allows, and is easier to see alongside larger enemies and flower checkpoints.
+* Open Shop during combat. Rarity is highlighted in the tutorial and seed focus unlocks at rarity level 8.
+* Garden shows all partial tower recipes together. Select a plant or recipe for details. The Field Guide opens on seeds.
+* Seeds that complete a recipe glow. Selection shows what keeping them unlocks. Inspect towers to see how kills boost power.
+* New ElevenLabs reveal sounds and a Perfect draw celebration for special combinations from one set of five.
+
 ## 1.10.2
 
 Android version code 14

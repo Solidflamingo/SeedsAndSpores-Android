@@ -15,8 +15,8 @@ namespace SeedSporeBoard
     constexpr double TileScale = 1.20;
     constexpr double Cell = SourceCell * TileScale;
     constexpr double TowerWidth = 115.0;
-    constexpr double CreepWidth = 86.0;
-    constexpr double BuilderWidth = 122.0;
+    constexpr double CreepWidth = 96.0;
+    constexpr double BuilderWidth = 136.0;
     constexpr double PreviewWidth = 104.0;
     constexpr const TCHAR* MarkerPath = TEXT("/Game/Art/Gameplay/SM_Builder_Placement.SM_Builder_Placement");
 

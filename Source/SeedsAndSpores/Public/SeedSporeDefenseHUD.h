@@ -18,7 +18,7 @@ public:
 private:
     UPROPERTY(Transient)
     TObjectPtr<class UFont> Face;
-    int32 Section=0, Sheet=0, FocusEntry=0, GradeIndex=0;
+    int32 Section=1, Sheet=0, FocusEntry=0, GradeIndex=0;
     TArray<FString> Starts[6];
     TArray<FString> Catalog[5];
     TArray<TPair<FBox2D,int32>> Buttons;

@@ -1,7 +1,7 @@
-    if(PC->ShopOpen && Planting && !GuideOpen && !M->IsGameOver())
+    if(PC->ShopOpen && !GuideOpen && !M->IsGameOver())
     {
         const float X=W*.5f-410,T=H*.5f-231;
-        Rect(0,0,W,H,Ink.CopyWithNewOpacity(.66f));
+        Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S,Ink.CopyWithNewOpacity(.78f));
         Hit(76,0,0,W,H);
         Hit(-1,X,T,820,462);
         Frame(X,T,820,462,C(TEXT("123533")),Gold);
@@ -12,7 +12,7 @@
         Txt(FString::Printf(TEXT("%d gold"),M->GetGold()),X+464,T+35,175,Mint,1.38f,true);
         auto KeyButton=[&](int Key,float BX,float BY,float Width,FString Name,bool Active)
         {
-            const bool Pressed=Hit(Key,BX,BY,Width,54);
+            const bool Pressed=Hit(Active?Key:-1,BX,BY,Width,54);
             Frame(BX,BY,Width,54,Pressed?C(TEXT("966433")):Active?C(TEXT("22614b")):Ink,Active?Gold:Brass);
             Txt(Name,BX+6,BY+16,Width-12,Active?Cream:Dim,1.1f,true);
         };
@@ -21,7 +21,14 @@
         auto Card=[&](int Key,int I,FString Pic,FString Name,FString Rank,FString Desc,FString More,int Price)
         {
             const float L=X+30+I*255;
-            Frame(L,T+85,246,209,C(TEXT("1a433a")),Brass);
+            Frame(L,T+85,246,209,I==0?C(TEXT("255642")):C(TEXT("193e37")),I==0?Gold:Brass);
+            if(I==2 && M->GetQualityLevel()<8)
+            {
+                Art(TEXT("Sparkle"),L+100,T+112,46,46,Dim);
+                Txt(TEXT("Seed boost"),L+10,T+170,226,Dim,1.25f,true);
+                Txt(TEXT("Unlock at rarity 8"),L+10,T+210,226,Dim,1.f,true);
+                return;
+            }
             Art(Pic,L+15,T+97,45,45);
             Txt(Name,L+69,T+99,157,Gold,1.3f);
             Txt(Rank,L+69,T+124,157,Mint,1.f);
@@ -29,23 +36,32 @@
             Txt(More,L+12,T+184,222,Dim,.99f,true);
             KeyButton(Key,L+16,T+222,214,Price?FString::Printf(TEXT("%d gold"),Price):FString(TEXT("Max level")),Price>0 && M->GetGold()>=Price);
         };
-        Card(25,0,TEXT("Heart"),TEXT("Life"),FString::Printf(TEXT("%d of 50"),M->GetLives()),TEXT("Restore one life."),TEXT("Survive an extra leak."),M->GetLives()<50?10:0);
-        Card(2,1,TEXT("Sprig"),TEXT("Rarity"),FString::Printf(TEXT("Level %d of 8"),M->GetQualityLevel()),TEXT("Grow higher grade seeds."),TEXT("Applies to future rolls."),M->GetQualityUpgradeCost());
+        Card(25,1,TEXT("Heart"),TEXT("Life"),FString::Printf(TEXT("%d of 50"),M->GetLives()),TEXT("Restore one life"),TEXT(""),M->GetLives()<50?10:0);
+        Card(2,0,TEXT("Sprig"),TEXT("Seed rarity"),FString::Printf(TEXT("Level %d of 8"),M->GetQualityLevel()),TEXT("Roll stronger seeds"),TEXT("Improves every future roll"),M->GetQualityUpgradeCost());
         FString OddsText=TEXT("For the seed chosen below.");
         if(auto* Data=M->GetReferenceData())
             if(const auto* Odds=Data->GetExtraChanceRecord(M->GetExtraChanceLevel()))
                 OddsText=FString::Printf(TEXT("Bonus chance %.1f%%"),100.*Odds->GetNumberField(TEXT("eligible_outcomes"))/FMath::Max(1.,Odds->GetNumberField(TEXT("roll_count"))));
-        Card(3,2,TEXT("Sparkle"),TEXT("Chance"),FString::Printf(TEXT("Level %d of 5"),M->GetExtraChanceLevel()),TEXT("Boost the mine bonus."),OddsText,M->GetExtraChanceUpgradeCost());
-        const bool Allowed=M->GetQualityLevel()==8 && M->GetRollsLeft()==5 && !M->ChanceUsed();
+        Card(3,2,TEXT("Sparkle"),TEXT("Seed boost"),FString::Printf(TEXT("Level %d of 5"),M->GetExtraChanceLevel()),TEXT("Improve your chosen seed odds"),OddsText,M->GetExtraChanceUpgradeCost());
+        if(M->GetQualityLevel()==8)
+        {
+        const bool Allowed=Planting && M->GetRollsLeft()==5 && !M->ChanceUsed();
         Art(TEXT("Cap"),X+35,T+311,49,49);
-        Txt(TEXT("Seed mine"),X+94,T+317,174,Gold,1.25f);
+        Txt(TEXT("Focus"),X+94,T+317,174,Gold,1.25f);
         KeyButton(27,X+224,T+308,70,TEXT("Prev"),true);
         SeedTile(M->ChanceTarget(),X+300,T+311,48);
         Txt(M->GetTowerDisplayName(M->ChanceTarget()),X+350,T+323,178,Cream,1.f,true);
         KeyButton(28,X+533,T+308,70,TEXT("Next"),true);
         KeyButton(29,X+615,T+308,167,FString::Printf(TEXT("Arm   %dg"),M->ChancePrice()),Allowed && M->GetGold()>=M->ChancePrice());
-        Txt(TEXT("Extra chance for one seed this round. Requires rarity 8 before the first planting."),X+24,T+372,772,Dim,1.f,true);
-        Txt(Show?PC->ShopNote:M->ChanceUsed()?FString(TEXT("Mine used this round")):FString(TEXT("Rarity and chance upgrades last for this game.")),X+45,T+407,730,Show?(PC->ShopSuccess?Mint:Red):Cream,1.13f,true);
+        Txt(TEXT("Choose a seed before planting to boost its odds for one round."),X+24,T+372,772,Dim,1.f,true);
+        }
+        else
+        {
+            Txt(TEXT("Seed rarity"),X+36,T+321,177,Gold,1.3f);
+            for(int J=0;J<8;++J) MenuRound(X+210+J*72,T+325,63,16,7,J<M->GetQualityLevel()?Mint:C(TEXT("38524d")));
+            Txt(TEXT("At level 8, choose a seed to boost for one round."),X+32,T+366,756,Dim,1.f,true);
+        }
+        Txt(Show?PC->ShopNote:M->ChanceUsed()?FString(TEXT("Seed focus used this round")):FString(TEXT("Upgrades last for this game.")),X+45,T+407,730,Show?(PC->ShopSuccess?Mint:Red):Cream,1.13f,true);
         if(Show)
         {
             const float U=FMath::Clamp(float((Now+2.4-PC->ShopNoteUntil)/.52),0.f,1.f);

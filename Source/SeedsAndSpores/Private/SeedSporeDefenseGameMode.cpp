@@ -247,7 +247,7 @@ void ASeedSporeDefenseGameMode::SelectRoute(int32 PlayerNumber)
         Flags.Reset();
         for (int32 I=0; I<ActiveRoute.Num(); ++I)
         {
-            const FString Shape=I==0?TEXT("Gate"):I==ActiveRoute.Num()-1?TEXT("End"):TEXT("Post");
+            const FString Shape=I==0?TEXT("FloraBell"):I==ActiveRoute.Num()-1?TEXT("FloraOak"):TEXT("FloraSun");
             const FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/Garden/SM_%s.SM_%s"),*Shape,*Shape);
             auto* Flag=GetWorld()->SpawnActor<AStaticMeshActor>(SeedSporeBoard::Snap(ActiveRoute[I]),FRotator::ZeroRotator);
             if (!Flag) continue;
@@ -601,7 +601,7 @@ bool ASeedSporeDefenseGameMode::Combine(ASeedSporeTower* Choice)
         }
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
         {
-            Audio->GardenSound(TEXT("RoyalBloom"));
+            Audio->GardenSound(Draft.Contains(Choice)?TEXT("WildFusion"):TEXT("RoyalBloom"));
         }
         if(Draft.Contains(Choice)) Keep(Choice);
         else RefreshPath();
@@ -657,7 +657,7 @@ bool ASeedSporeDefenseGameMode::MovePlant(ASeedSporeTower* Tower,FVector To,FStr
     const FIntPoint Tile(FMath::RoundToInt32(To.X/SeedSporeBoard::Cell),FMath::RoundToInt32(To.Y/SeedSporeBoard::Cell));
     if(!GardenBounds.ExpandBy(-85).IsInsideXY(To) || Rim.Contains(Tile))
         return Fail(TEXT("Choose open ground within the ridge."));
-    for(auto P:MineLocations) if(FVector::Dist2D(P,To)<315) return Fail(TEXT("Keep the mine clear."));
+    for(auto P:MineLocations) if(FVector::Dist2D(P,To)<315) return Fail(TEXT("Keep the nursery clear."));
     for(auto P:ActiveRoute) if(SeedSporeBoard::Snap(P)==To) return Fail(TEXT("Keep checkpoints clear."));
     const int RockIndex=Rocks.IndexOfByPredicate([&](const auto& R){
         return R.IsValid() && SeedSporeBoard::Snap(R->GetActorLocation())==To;
@@ -748,7 +748,7 @@ bool ASeedSporeDefenseGameMode::CanPlaceTower(const FString& TowerId, const FVec
     {
         if (FVector::DistSquared2D(Location, Mine) < FMath::Square(315.0))
         {
-            Reason = TEXT("Keep the mine clear.");
+            Reason = TEXT("Keep the nursery clear.");
             return false;
         }
     }
@@ -1125,11 +1125,7 @@ bool ASeedSporeDefenseGameMode::RollTowerId(FString& OutTowerId, bool& bBonusHit
 
 bool ASeedSporeDefenseGameMode::UpgradeGemQuality()
 {
-    if (!InBuildPhase())
-    {
-        LastActionMessage = TEXT("Wait for the build phase.");
-        return false;
-    }
+    if (bGameOver) return false;
     const int32 Cost = GetQualityUpgradeCost();
     if (Cost <= 0)
     {
@@ -1150,11 +1146,7 @@ bool ASeedSporeDefenseGameMode::UpgradeGemQuality()
 
 bool ASeedSporeDefenseGameMode::UpgradeExtraChance()
 {
-    if (!InBuildPhase())
-    {
-        LastActionMessage = TEXT("Wait for the build phase.");
-        return false;
-    }
+    if (bGameOver) return false;
     const USeedSporeDataSubsystem* Data = DataSubsystem.Get();
     const int32 Cost = GetExtraChanceUpgradeCost();
     if (Data == nullptr || ExtraChanceLevel + 1 >= Data->GetExtraChanceLevelCount() || Cost <= 0)
@@ -1176,11 +1168,7 @@ bool ASeedSporeDefenseGameMode::UpgradeExtraChance()
 
 bool ASeedSporeDefenseGameMode::TryMergePlacedTowers(ASeedSporeTower* SelectedTower, int32 TowerCount)
 {
-    if (!InBuildPhase())
-    {
-        LastActionMessage = TEXT("Wait for the build phase.");
-        return false;
-    }
+    if (bGameOver) return false;
     USeedSporeDataSubsystem* Data = DataSubsystem.Get();
     FString TargetId;
     if (bGameOver || SelectedTower == nullptr ||
