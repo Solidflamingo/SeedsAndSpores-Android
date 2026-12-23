@@ -294,7 +294,14 @@ void ASeedSporeDefenseGameMode::DressLane()
     }
     // The Heart is scenery only. Leave the final path cell and the entrance to the tree clear.
     const auto LastStep=(ActiveRoute.Last()-ActiveRoute[ActiveRoute.Num()-2]).GetSafeNormal2D();
-    const FVector HeartBase=SeedSporeBoard::Snap(ActiveRoute.Last())+LastStep*102;
+    const FVector ExitTile=SeedSporeBoard::Snap(ActiveRoute.Last());
+    HeartBase=ExitTile+LastStep*Unit*1.45;
+    // Extend the hedge beyond the goal, including the side edge on mirrored lanes.
+    // The pathfinder and placement checks still use the original GardenBounds.
+    SceneryBounds=GardenBounds;
+    const FVector Across(-LastStep.Y,LastStep.X,0);
+    for(double Sign:{-1.,1.})
+        SceneryBounds+=ExitTile+LastStep*Unit*6+Across*(Sign*Unit*5);
     Scenery[10]->AddInstance(FTransform(FRotator(0,24,0),HeartBase,FVector(1.32,1.32,1.53)),true);
     SetActorHiddenInGame(false);
     FRandomStream Random(300+ActiveRoutePlayer);
@@ -306,7 +313,7 @@ void ASeedSporeDefenseGameMode::DressLane()
         for(int32 I=0;I<Count;++I)
             Scenery[3]->AddInstance(FTransform(D.Rotation(),A+D*((I+.5)/Count),FVector(Stretch,1,1)),true);
     };
-    auto A=GardenBounds.Min,B=GardenBounds.Max;
+    auto A=SceneryBounds.Min,B=SceneryBounds.Max;
     A.Z=B.Z=SeedSporeBoard::SoilZ;
     FVector C(A.X,B.Y,A.Z),D(B.X,A.Y,A.Z);
     Wall(A,C);Wall(A,D);Wall(B,C);Wall(B,D);
@@ -314,7 +321,7 @@ void ASeedSporeDefenseGameMode::DressLane()
     {
         const FVector Start=Edge<2?A:B;
         const FVector Along=(Edge%2?D:C)-Start;
-        const FVector Outward=(Start+Along*.5-GardenBounds.GetCenter()).GetSafeNormal2D();
+        const FVector Outward=(Start+Along*.5-SceneryBounds.GetCenter()).GetSafeNormal2D();
         for(int I=0;I<45;++I)
         {
             const auto Base=Start+Along*Random.FRand();
@@ -347,6 +354,7 @@ void ASeedSporeDefenseGameMode::DressLane()
     for(const FIntPoint& Tile:Rim)
     {
         FVector At(Tile.X*Unit,Tile.Y*Unit,A.Z);
+        if(FVector::Dist2D(At,HeartBase)<Unit*3.5)continue;
         bool Edge=false;
         for(const auto Offset:{FIntPoint(1,0),FIntPoint(0,1),FIntPoint(-1,0),FIntPoint(0,-1)})
             if(!Rim.Contains(Tile+Offset) && GardenBounds.IsInsideXY(At+FVector(Offset.X*Unit,Offset.Y*Unit,0))) Edge=true;
@@ -399,18 +407,45 @@ bool ASeedSporeDefenseGameMode::FindPath(TArray<FVector>& Out, const FVector* Ex
     {
         FIntPoint Start=Cell(Out.Last()), End=Cell(ActiveRoute[I]);
         if(Walls.Contains(Start)||Walls.Contains(End)) return false;
-        TArray<FIntPoint> Queue{Start};
-        TMap<FIntPoint,FIntPoint> Prev;
-        Prev.Add(Start,Start);
-        for(int32 Head=0; Head<Queue.Num() && !Prev.Contains(End); ++Head)
+        // Octile A*: compare physical travel distance, independent of the paving.
+        constexpr double Diagonal=1.4142135623730951;
+        const auto Limits=GardenBounds.ExpandBy(-85);
+        auto Estimate=[&](FIntPoint P)
         {
-            const FIntPoint P=Queue[Head];
-            for(auto D:{FIntPoint(1,0),FIntPoint(-1,0),FIntPoint(0,1),FIntPoint(0,-1)})
+            const int32 X=FMath::Abs(P.X-End.X),Y=FMath::Abs(P.Y-End.Y);
+            return FMath::Max(X,Y)+(Diagonal-1.)*FMath::Min(X,Y);
+        };
+        struct FStep { FIntPoint Tile; double Cost,Total; };
+        auto Earlier=[](const FStep& L,const FStep& R)
+        {
+            return L.Total==R.Total?L.Cost>R.Cost:L.Total<R.Total;
+        };
+        TArray<FStep> Open;
+        TMap<FIntPoint,double> Best;
+        TMap<FIntPoint,FIntPoint> Prev;
+        Open.Add(FStep{Start,0,Estimate(Start)});
+        Best.Add(Start,0);
+        Prev.Add(Start,Start);
+        while(!Open.IsEmpty())
+        {
+            FStep Current;
+            Open.HeapPop(Current,Earlier,EAllowShrinking::No);
+            const FIntPoint P=Current.Tile;
+            if(Current.Cost>Best.FindChecked(P))continue;
+            if(P==End)break;
+            for(int32 DX=-1;DX<=1;++DX)for(int32 DY=-1;DY<=1;++DY)
             {
-                const auto N=P+D;
-                if(Prev.Contains(N)||Walls.Contains(N)||!GardenBounds.ExpandBy(-85).IsInsideXY(Point(N))) continue;
+                if(!DX && !DY)continue;
+                const FIntPoint N=P+FIntPoint(DX,DY);
+                if(Walls.Contains(N) || !Limits.IsInsideXY(Point(N)))continue;
+                // Both adjacent cells must be open for a creep's footprint to clear the corner.
+                if(DX && DY && (Walls.Contains(FIntPoint(P.X,N.Y)) || Walls.Contains(FIntPoint(N.X,P.Y))))continue;
+                const double Cost=Current.Cost+(DX && DY?Diagonal:1.);
+                const double* Old=Best.Find(N);
+                if(Old && *Old<=Cost+1.e-9)continue;
                 Prev.Add(N,P);
-                Queue.Add(N);
+                Best.Add(N,Cost);
+                Open.HeapPush(FStep{N,Cost,Cost+Estimate(N)},Earlier);
             }
         }
         if(!Prev.Contains(End)) return false;
@@ -603,7 +638,8 @@ bool ASeedSporeDefenseGameMode::MovePlant(ASeedSporeTower* Tower,FVector To,FStr
         for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It)
         {
             if(It->IsFlying() || !It->IsAlive() || !It->Route.IsValidIndex(It->NextWaypoint)) continue;
-            if(FVector::Dist2D(It->GetActorLocation(),To)<105 || !FindPath(Path,&To,*It,Tower))
+            const auto Closest=FMath::ClosestPointOnSegment(To,It->GetActorLocation(),It->Route[It->NextWaypoint]);
+            if(FVector::Dist2D(Closest,To)<105 || !FindPath(Path,&To,*It,Tower))
                 return Fail(TEXT("Wait for the enemies to pass."));
         }
     }

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+* Ground enemies take diagonal shortcuts where both corners are clear. Route arrows separate on shared paths and stay clear of each other at crossings.
+* Selecting a kept plant leaves Garden open on the current page. Expanded the scenery around the Heart Tree without extending the maze or changing enemy routes.
+
 ## 1.9.1
 
 Android version code 11

@@ -742,8 +742,8 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         {
             SelectedRock.Reset();SelectedEnemy.Reset();
             SelectedWorldTower=InventorySlots[Index];
-            InventoryOpen=false;
-            if(bTouchMode) ResetPlan();
+            // Inspect in place. Keep the same Garden page and any active planting order.
+            TouchDetails.Reset();
             ViewedRecipe=INDEX_NONE; UpgradeBranch=0;
             bSteer=bTargeting=bRelocating=SwapOpen=MineOpen=bBuilding=bRemove=false;
         }

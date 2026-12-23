@@ -290,6 +290,9 @@ void ASeedSporeDefenseHUD::DrawHUD()
             const auto& Course=FlyingFX?RouteFX:M->Ground;
             const auto ColorFX=FlyingFX?C(TEXT("adebff")):Cream;
             constexpr double Spacing=66.;
+            TArray<FVector2D,TInlineAllocator<64>> DrawnArrows;
+            TSet<TPair<FVector,FVector>> Segments;
+            for(int I=1;I<Course.Num();++I)Segments.Add(TPair<FVector,FVector>(Course[I-1],Course[I]));
             double DistanceFX=PC->ReducedMotion?33.:FMath::Fmod(double(Now)*34.,Spacing);
             for(int I=1;I<Course.Num();++I)
             {
@@ -297,10 +300,13 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 const double LengthFX=(B-A).Size();
                 const auto D=(B-A).GetSafeNormal();
                 const FVector2D N(-D.Y,D.X);
+                const double ShiftFX=Segments.Contains(TPair<FVector,FVector>(Course[I],Course[I-1]))?10.:0.;
                 for(;DistanceFX<LengthFX;DistanceFX+=Spacing)
                 {
-                    const auto Q=A+D*DistanceFX;
+                    const auto Q=A+D*DistanceFX+N*ShiftFX;
                     if(Q.X<9 || Q.X>W-9 || Q.Y<75 || Q.Y>Y-18)continue;
+                    if(DrawnArrows.ContainsByPredicate([&](const FVector2D& Other){return (Other-Q).SizeSquared()<18*18;}))continue;
+                    DrawnArrows.Add(Q);
                     for(int Sign:{-1,1})
                     {
                         const auto Tail=Q-D*5+N*Sign*5;
@@ -313,7 +319,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
         if(RouteFX.Num()>1)
         {
-            const auto TreeFX=RouteFX.Last()+(RouteFX.Last()-RouteFX[RouteFX.Num()-2]).GetSafeNormal2D()*102;
+            const auto TreeFX=M->HeartBase;
             const auto P=Screen(TreeFX+FVector(0,0,358));
             if(P.X>0 && P.X<W && P.Y>68 && P.Y<Y)
             {

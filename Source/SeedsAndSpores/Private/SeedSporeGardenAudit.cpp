@@ -241,7 +241,21 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         Check(InitializeTowerFromRecord(OnPath,TEXT("h002")),TEXT("Restore seed"));
         RefreshPath();
         Check(Ground==Detour,TEXT("Restored seed blocks again"));
-        Check(Detour.Num()>Initial.Num() && !Detour.Contains(Initial[20]) && Road==PavingSnapshot(),TEXT("Plant detour with fixed road"));
+        auto PathLength=[](const TArray<FVector>& Path)
+        {
+            double Length=0;
+            for(int K=1;K<Path.Num();++K)Length+=FVector::Dist2D(Path[K-1],Path[K]);
+            return Length;
+        };
+        int Diagonals=0;
+        for(int K=1;K<Detour.Num();++K)
+        {
+            const auto A=SeedSporeBoard::Snap(Detour[K-1]),B=SeedSporeBoard::Snap(Detour[K]);
+            if(A.X==B.X || A.Y==B.Y)continue;
+            ++Diagonals;
+            Check(FVector(A.X,B.Y,10)!=SiteOnRoad && FVector(B.X,A.Y,10)!=SiteOnRoad,TEXT("Diagonal clears corner"));
+        }
+        Check(Diagonals>0 && PathLength(Detour)>PathLength(Initial) && !Detour.Contains(Initial[20]) && Road==PavingSnapshot(),TEXT("Diagonal detour with fixed road"));
         MakeRock(Draft.Last().Get());
         Draft.Reset();
         RefreshPath();

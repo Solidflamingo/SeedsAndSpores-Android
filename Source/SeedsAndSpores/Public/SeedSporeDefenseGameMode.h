@@ -27,6 +27,8 @@ public:
     int32 CombatSpeed=1;
     void CycleSpeed() { if(!bIntermission && !bGameOver) CombatSpeed=CombatSpeed==4?1:CombatSpeed*2; }
     FBox GardenBounds=FBox(ForceInit);
+    FBox SceneryBounds=FBox(ForceInit);
+    FVector HeartBase=FVector::ZeroVector;
     UPROPERTY(Transient)
     TArray<TObjectPtr<class UInstancedStaticMeshComponent>> Scenery;
     void MakeRock(ASeedSporeTower* Plant);

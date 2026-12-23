@@ -157,7 +157,7 @@ void ASeedSporeDefensePawn::LookAtPoint(FVector P)
 {
     Focus=P.GetClampedToMaxSize2D(SeedSporeBoard::PlayRadius);
     if(auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())
-        Focus=Mode->GardenBounds.GetClosestPointTo(Focus);
+        Focus=(Mode->SceneryBounds.IsValid?Mode->SceneryBounds:Mode->GardenBounds).GetClosestPointTo(Focus);
     Focus.Z=SeedSporeBoard::SoilZ;
     CameraComponent->SetWorldLocation(Focus+ShakeOffset+FVector(0,GetViewWidth()*.042,0)-CameraComponent->GetForwardVector()*10000);
     if(MapCamera.IsValid())
