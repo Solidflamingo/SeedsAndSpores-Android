@@ -562,6 +562,17 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     Check(CombatSpeed==4,TEXT("Speed persists between waves"));
     ResetRun();
     Check(CombatSpeed==1,TEXT("Normal speed reset"));
+    // A seed moved from open ground into a crowded bed keeps its rarity silhouette.
+    {
+        auto* Mythic=Spawn(TEXT("h03V"),0);
+        auto* Nearby=Spawn(TEXT("h000"),1);
+        Nearby->SetActorLocation(SiteA+FVector(SeedSporeBoard::Cell,0,0));
+        Gold=100;
+        const float Before=Mythic->CrownWidth();
+        Check(Mythic->GrowthTier()==4 && MovePlant(Mythic,SiteA,Problem,true),TEXT("Mythic move"));
+        Check(Mythic->DesiredFit==1.f && FMath::IsNearlyEqual(Before,Mythic->CrownWidth()),TEXT("Mythic retains full size"));
+        ResetRun();
+    }
     // Silver Ragwort uses three distinct seeds. Neither side can pull from the other.
     auto* FreshSeed=Spawn(TEXT("e000"),0);
     auto* WhiteSeed=Spawn(TEXT("h000"),1);

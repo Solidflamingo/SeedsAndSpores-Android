@@ -5,8 +5,14 @@
             const float BX=GardenX,BY=GardenY;
             const bool Hot=Hit(64,BX,BY,GardenWidth,GardenHeight);
             Frame(BX,BY,GardenWidth,GardenHeight,Hot?C(TEXT("946737")):PC->InventoryOpen?C(TEXT("276344")):Ink,Gold);
-            Art(TEXT("Sprig"),BX+12,BY+(GardenHeight-44)*.5f,44,44);
-            Txt(PC->InventoryOpen?TEXT("Close"):TEXT("Garden"),BX+53,BY+GardenHeight*.5f-16,GardenWidth-60,Cream,Mobile?1.47f:1.18f,true);
+            if(PC->TrackedRecipe>=0 && !PC->InventoryOpen && GoalTotal>0)
+            {
+                Portrait(GoalProduct,BX+6,BY+(GardenHeight-53)*.5f,53);
+                for(int J=0;J<GoalTotal;++J)
+                    MenuRound(BX+GardenWidth*.64f+(J-GoalTotal*.5f)*20,BY+GardenHeight-17,16,6,3,J<GoalTotal-Wanted.Num()?Mint:C(TEXT("466660")));
+            }
+            else Art(TEXT("Sprig"),BX+12,BY+(GardenHeight-44)*.5f,44,44);
+            Txt(PC->InventoryOpen?TEXT("Close"):TEXT("Garden"),BX+53,BY+GardenHeight*.5f-16-(PC->TrackedRecipe>=0&&!PC->InventoryOpen?6:0),GardenWidth-60,Cream,Mobile?1.47f:1.18f,true);
         }
 
         const int PriceFX=M->GetQualityLevel()<8?M->GetQualityUpgradeCost():M->GetExtraChanceUpgradeCost();
@@ -46,6 +52,7 @@
             MenuRound(X,T,1122,568,28,Brass);
             MenuRound(X+3,T+3,1116,562,26,C(TEXT("102e2b")));
             const bool Previewing=Goals.IsValidIndex(PC->GoalPage-80);
+            PC->PreviewRecipe=Previewing?Goals[PC->GoalPage-80].Recipe:INDEX_NONE;
             const int Cols=Stock.Num()<=20?5:6;
             const int PerPage=Cols*5;
             const int Pages=FMath::Max(1,FMath::DivideAndRoundUp(Stock.Num(),PerPage));
@@ -71,7 +78,7 @@
                 Txt(FString::Printf(TEXT("%d of %d"),PC->InventoryPage+1,Pages),X+300,T+28,63,Cream,1.f,true);
             }
             Rect(X+437,T+23,1,424,Brass);
-            if(!Stock.Num())Txt(TEXT("Keep a seed to start your garden"),X+24,T+230,389,Mint,1.13f,true);
+            if(!Stock.Num() && !Previewing)Txt(TEXT("Keep a seed to start your garden"),X+24,T+230,389,Mint,1.13f,true);
             if(!Goals.Num())Txt(TEXT("Keep recipe ingredients to see matches here."),X+467,T+230,611,Dim,1.12f,true);
             if(!Previewing)for(int N=0;N<PerPage;++N)
             {
@@ -106,8 +113,9 @@
                 const bool Down=Hit(80+J,U,Visible,CardW,FMath::Min(V+RowH,LastY)-Visible);
                 const bool Active=Down||PC->GoalPage==80+J;
                 const bool Complete=Goal.Missing.IsEmpty();
+                const bool Tracked=Goal.Recipe==PC->TrackedRecipe;
                 const bool Related=!Previewing && Selected && !M->Draft.Contains(Selected) && Goal.Parts.Contains(Selected->GetTowerId());
-                if(Active||Related)MenuRound(U,V,CardW,RowH-5,14,Active?Gold:Mint);
+                if(Active||Related||Tracked)MenuRound(U,V,CardW,RowH-5,14,Active?Gold:Mint);
                 MenuRound(U+2,V+2,CardW-4,RowH-9,12,Active?C(TEXT("36624b")):Complete?C(TEXT("1d4938")):C(TEXT("182f2f")));
                 const float D=FMath::Min(RowH-15,322.f/Goal.Parts.Num()-7);
                 const float TileY=V+(RowH-5-D)*.5f;
@@ -129,7 +137,7 @@
                 SeedTile(Goal.Product,ResultX,TileY,D,false,Active);
                 {
                     Txt(M->GetTowerDisplayName(Goal.Product),U+412,V+RowH*.5f-28,190,Cream,1.11f,true);
-                    Txt(Complete?FString(TEXT("Ready")):FString::Printf(TEXT("Need %d more"),Goal.Missing.Num()),U+412,V+RowH*.5f+2,190,Complete?Mint:Gold,1.02f,true);
+                    Txt(Complete?FString(TEXT("Ready")):Tracked?FString::Printf(TEXT("Pinned   %d left"),Goal.Missing.Num()):FString::Printf(TEXT("Need %d more"),Goal.Missing.Num()),U+412,V+RowH*.5f+2,190,Complete||Tracked?Mint:Gold,1.02f,true);
                 }
             }
             // Mask only the scrolling column. The preview and Close stay fixed.
@@ -143,9 +151,11 @@
             };
             GardenButton(64,X+954,T+12,144,TEXT("Close"));
             Txt(StarterRecipes?TEXT("Starter recipes"):TEXT("Plant recipes"),X+459,T+18,232,Gold,1.45f);
+            const bool CanPin=Previewing && !Goals[PC->GoalPage-80].Missing.IsEmpty();
+            if(CanPin)GardenButton(187,X+724,T+12,202,PC->TrackedRecipe==PC->PreviewRecipe?TEXT("Unpin recipe"):TEXT("Pin recipe"));
             if(Overflow)
             {
-                Txt(Mobile?TEXT("Drag to scroll"):TEXT("Scroll for more"),X+718,T+21,201,Mint,1.03f,true);
+                if(!CanPin)Txt(Mobile?TEXT("Drag to scroll"):TEXT("Scroll for more"),X+718,T+21,201,Mint,1.03f,true);
                 const float Grip=ViewH*ViewH/(ViewH+PC->RecipeLimit);
                 MenuRound(X+1082,FirstY,9,ViewH,4,Ink);
                 MenuRound(X+1081,FirstY+(ViewH-Grip)*PC->RecipeOffset/PC->RecipeLimit,11,Grip,5,Gold);
@@ -169,7 +179,8 @@
                 Art(TEXT("Glint"),X+99,T+67,236,208,Mint.CopyWithNewOpacity(.32f));
                 Portrait(Goal.Product,X+126,T+69,183);
                 Txt(M->GetTowerDisplayName(Goal.Product),X+27,T+259,386,Gold,1.5f,true);
-                Txt(!PreviewWeapon.Enabled?TEXT("Passive"):AirFX==GroundFX?TEXT("Attacks ground + air"):AirFX?TEXT("Attacks air"):TEXT("Attacks ground"),X+28,T+301,384,Sky,1.09f,true);
+                Txt(!PreviewWeapon.Enabled?TEXT("Passive"):AirFX==GroundFX?TEXT("Attacks ground + air"):AirFX?TEXT("Attacks air"):TEXT("Attacks ground"),X+28,T+301,PreviewWeapon.Enabled?289:384,Sky,1.09f,true);
+                if(PreviewWeapon.Enabled)AttackBadge(PreviewWeapon.Type,X+313,T+299,89);
                 StatsLine(X+43,T+348,351,ResultStats,PreviewWeapon.Range);
                 const auto Summary=EffectLines(AbilityFX,39);
                 for(int I=0;I<Summary.Num();++I)
@@ -210,6 +221,7 @@
                 SeedTile(Selected->GetTowerId(),X+33,T+479,62);
                 Txt(Selected->GetBotanicalDisplayName(),X+110,T+482,346,Gold,1.21f);
                 const auto LinesFX=EffectLines(Selected->TraitText(),78);
+                AttackBadge(Selected->CombatStats().Type,X+471,T+480,92);
                 for(int I=0;I<LinesFX.Num();++I)
                     Txt(LinesFX[I],X+110,T+507+I*19,825,Mint,.99f);
                 PlantProgress(Selected,X+959,T+486,120);

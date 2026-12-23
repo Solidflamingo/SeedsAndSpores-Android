@@ -648,9 +648,9 @@ void ASeedSporeTower::Tick(float DeltaSeconds)
         if(LandingDue && Age>=.44f)
         {
             LandingDue=false;
-            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("RootSet"));
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("VineLand"));
         }
-        if(Age>=.98f)TransplantAt=-10;
+        if(Age>=1.06f)TransplantAt=-10;
     }
 }
 

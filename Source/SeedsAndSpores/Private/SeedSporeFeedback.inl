@@ -80,6 +80,37 @@
                 const float Span=1.39f*(Screen(Bud.Site+FVector(SeedSporeBoard::Cell,0,0))-Anchor).Size();
                 Motion(EFx::Vines,Anchor-FVector2D(0,Span*.22f),Span,U,FLinearColor::White.CopyWithNewOpacity(FadeBud));
             }
+            // Reward the actual choice at its tile, leaving the maze and commands usable.
+            const float KeptAge=float(ClockFX-PC->SeedRewardAt);
+            if(KeptAge>=0 && KeptAge<1.4f)
+            {
+                const int Tier=FMath::Clamp(PC->SeedRewardRank,0,5);
+                const auto Tint=SeedTints[Tier];
+                const auto Base=Screen(PC->SeedRewardSite);
+                const float Tile=(Screen(PC->SeedRewardSite+FVector(SeedSporeBoard::Cell,0,0))-Base).Size();
+                const float Phase=KeptAge/(PC->SeedFused?1.06f:.55f+.068f*Tier);
+                if(!PC->ReducedMotion && Phase<1.f)
+                {
+                    const float Size=Tile*((PC->SeedFused?2.32f:1.48f)+Tier*.21f);
+                    const float Fade=1-FMath::SmoothStep(.64f,1.f,Phase);
+                    if(PC->SeedFused || Tier>=3)
+                        Motion(EFx::Wreath,Base-FVector2D(0,Tile*.31),Size*.86f,Phase,FLinearColor::White.CopyWithNewOpacity(.8f*Fade));
+                    const int Bursts=PC->SeedFused?6+Tier:2+Tier;
+                    for(int J=0;J<Bursts;++J)
+                    {
+                        const float Angle=(2.f*PI*J)/Bursts+Phase*1.12f;
+                        const float Spread=Size*(.26f+.24f*Phase);
+                        const auto Offset=FVector2D(FMath::Cos(Angle)*Spread,FMath::Sin(Angle)*Spread*.57f-Tile*(.14f+Phase*.97f));
+                        Motion(EFx::Petal,Base+Offset,Size*.18f,Phase,Tint.CopyWithNewOpacity(Fade));
+                    }
+                }
+                if(Tier>=2 && PC->SeedFused)
+                {
+                    const TCHAR* Ranks[]={TEXT("Rare"),TEXT("Epic"),TEXT("Mythic"),TEXT("Ancient")};
+                    const FVector2D Spot(Base.X,FMath::Max(105.,Base.Y-Tile*1.55-(PC->ReducedMotion?0.:22.*KeptAge)));
+                    Word(Ranks[Tier-2],Spot,(112+17*Tier)*RewardPop(KeptAge),1-FMath::SmoothStep(.75f,1.4f,KeptAge));
+                }
+            }
             const float RewardAge=float(ClockFX-PC->RewardAt);
             const bool Special=PC->SpecialBloom;
             const float DurationFX=Special?1.85f:1.48f;

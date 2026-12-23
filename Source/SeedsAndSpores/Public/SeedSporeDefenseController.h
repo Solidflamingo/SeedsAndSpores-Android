@@ -22,6 +22,10 @@ public:
         if(Petals.Num()>=12)Petals.RemoveAtSwap(0);
         Petals.Add(FPetalBurst{P,FPlatformTime::Seconds()});
     }
+    double SeedRewardAt=-100;
+    FVector SeedRewardSite=FVector::ZeroVector;
+    int32 SeedRewardRank=0;
+    bool SeedFused=false;
     double RewardAt=-10;
     FVector RewardSite=FVector::ZeroVector;
     FString RewardId, RewardName;
@@ -157,6 +161,8 @@ private:
     bool GardenInspect=false;
     TArray<TWeakObjectPtr<ASeedSporeTower>> RecipeSites;
     int32 SiteRecipe=INDEX_NONE;
+    int32 TrackedRecipe=INDEX_NONE, PreviewRecipe=INDEX_NONE, GardenPinAtOpen=INDEX_NONE;
+
     FBox2D RecipeWindow=FBox2D(ForceInit);
     bool RecipeMouse=false;
     float RecipeOffset=0,RecipeLimit=0,RecipeScale=1,DragOrigin=0;

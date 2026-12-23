@@ -1,0 +1,53 @@
+"""Original nonmusical seed and transplant foley from ElevenLabs."""
+from attack_foley import request, folder, project
+from concurrent.futures import ThreadPoolExecutor
+import wave
+import numpy as np
+prompts={
+'KeepCommon':'A single tiny seed clicks into a soft seed pouch, light dry woody pip',
+'KeepUncommon':'A sprouting bean cracks and pops with a tiny bright dewdrop flick at the end',
+'KeepRare':'Silky snap of a bud opening, quickly lifting into a glassy dewdrop sparkle, a rewarding little punch',
+'KeepEpic':'A large magical flower springs open with an immediate round deep pop, upward rush of leaves and a crisp glittering crest',
+'KeepMythic':'Powerful magical seed awakening, thick woody bass impact into a rising spiral of rushing vines that ends in a brilliant crystalline burst, very rewarding',
+'KeepAncient':'Huge rich bloom of ancient forest magic, a booming resonant root crack followed by an accelerating upward gust of golden leaves, cascading glass sparks',
+'MergeUncommon':'Two hollow acorns knocking together then a tiny crunchy leaf burst',
+'MergeRare':'Two elastic bud snaps merging into a larger bright bubbly sprout pop and a shimmering dew drop',
+'MergeEpic':'Two thick magical seed impacts in rapid succession fuse in a swirl of living leaves, brilliant bloom with satisfying bass',
+'MergeMythic':'Two powerful seed cores slam together, deep resonant wood clack, a vine whip surges upwards into a big crystal flower shatter, punchy fantasy reward',
+'MergeAncient':'Two mythic seeds collide with a huge majestic low double boom, towering twisting forest growth surges upwards with a rush of leaves exploding in sunlit crystalline particles',
+'VineLift':'A knotted root ball being pulled out of damp loose earth, tension, sharp stringy tearing pop with a whip of vines rising',
+'VineLand':'A heavy plant landing into a soft garden bed, rich earthy pumph followed by fast crunchy little tendrils burrowing down and leaves settling'}
+dest=project.parent/'Exports/BotanicalFX'
+def source(name,duration=None):
+    take=name+('Bloom' if duration else '')
+    request((take,prompts[name]),duration)
+    with wave.open(str(folder/(take+'.wav')),'rb') as f:
+        rate=f.getframerate()
+        x=np.frombuffer(f.readframes(f.getnframes()),dtype='<i2').reshape(-1,f.getnchannels()).astype(float).mean(axis=1)
+    x-=x.mean()
+    peak=np.abs(x).max()
+    assert peak>0
+    x=x[max(0,np.flatnonzero(np.abs(x)>peak*.058)[0]-100):]
+    return rate, x/peak
+def make(name):
+    rate,x=source(name)
+    tails={'KeepEpic':1.12,'KeepMythic':1.48,'KeepAncient':1.95,
+           'MergeEpic':1.32,'MergeMythic':1.75,'MergeAncient':2.18}
+    if name in tails:
+        sr,y=source(name,tails[name])
+        assert sr==rate
+        delay=int((.12 if name.startswith('Merge') else .054)*rate)
+        result=np.zeros(max(delay+len(y),len(x)))
+        result[:len(x)]+=.70*x
+        result[delay:delay+len(y)]+=y
+        x=result
+    if name=='VineLift':
+        x=x[:int(.43*rate)]
+    x[-500:]*=np.linspace(1,0,500)
+    x[:25]*=np.linspace(0,1,25)
+    x*=min(.86/np.max(np.abs(x)),.15/np.sqrt((x*x).mean()))
+    with wave.open(str(dest/(name+'.wav')),'wb') as f:
+        f.setparams((1,2,rate,0,'NONE','not compressed'))
+        f.writeframes((x*32767).astype('<i2').tobytes())
+if __name__=='__main__':
+    with ThreadPoolExecutor(max_workers=2) as pool:list(pool.map(make,prompts))

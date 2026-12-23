@@ -69,6 +69,7 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         {
             if((Rules->GetModeName()==TEXT("Race"))!=(Key==3006)) Rules->CycleMode();
             CenterLane();
+            TrackedRecipe=PreviewRecipe=INDEX_NONE;
             Front=EFront::Entering;
             Audio->FadeMenuMusic();
             Audio->GardenSound(TEXT("GardenStart"));

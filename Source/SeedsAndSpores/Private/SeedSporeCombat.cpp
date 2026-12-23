@@ -246,6 +246,7 @@ ASeedSporeTower::FStats ASeedSporeTower::CombatStats(bool SignalAura) const
         S.Speed=S.Boost=0;
         S.Interval=0;
         S.Low=S.High=BurnPerSecond;
+        S.Type.Reset();
         S.Target=BurnPerSecond>0?TEXT("Area burn"):TEXT("Support");
     }
     return S;
@@ -298,7 +299,7 @@ FString ASeedSporeTower::TraitText() const
     if(SpeedAura) Parts.Add(FString::Printf(TEXT("Allies +%.0f%% attack speed"),100*SpeedAura));
     if(ArmorAura) Parts.Add(FString::Printf(TEXT("Nearby bugs lose %g armor"),ArmorAura));
     if(SlowAura) Parts.Add(FString::Printf(TEXT("Slows nearby bugs by %.0f%%"),100*SlowAura));
-    if(!Parts.Num()) return bSpore?TEXT("Walkable ground cover"):AttackType==TEXT("pierce")?TEXT("Piercing shots"):TEXT("Hits one bug");
+    if(!Parts.Num()) return bSpore?TEXT("Walkable ground cover"):TEXT("");
     return FString::Join(Parts,TEXT("    "));
 }
 

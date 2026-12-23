@@ -34,7 +34,7 @@ public:
     int32 MusicLevel=4, EffectsLevel=5;
 
     UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
-    void PlaySeedMerge();
+    void PlaySeedReward(int32 Tier,bool Combined);
 
     UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
     void PlaySeedAttack(FVector Location);

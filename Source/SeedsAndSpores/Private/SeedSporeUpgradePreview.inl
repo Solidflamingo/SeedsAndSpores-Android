@@ -33,7 +33,8 @@
             const bool Air=Weapon.Targets.Contains(TEXT("air")),Ground=Weapon.Targets.Contains(TEXT("ground"));
             const FString Target=!Weapon.Enabled?TEXT("Passive"):Air==Ground?TEXT("Attacks ground + air"):Air?TEXT("Attacks air"):TEXT("Attacks ground");
             const auto Lines=EffectLines(Describe(Product,Weapon,PreviewStats),46);
-            Txt(Target,X+199,T+126,383,Sky,1.23f,true);
+            Txt(Target,X+199,T+126,Weapon.Enabled?284:383,Sky,1.23f,true);
+            if(Weapon.Enabled)AttackBadge(Weapon.Type,X+487,T+124,90);
             StatsLine(X+198,T+171,386,PreviewStats,Weapon.Range);
             const float Step=FMath::Min(27.f,98.f/FMath::Max(1,Lines.Num()));
             for(int I=0;I<Lines.Num();++I)

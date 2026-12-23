@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.10.15
+
+Android version code 27
+
+* Fixed a size change that could shrink a Mythic seed after moving it beside another plant. Seeds now keep their tier size when nearby tiles change.
+
+### Planting and rewards
+
+* Keeping a seed plays a distinct ElevenLabs sound for each of the six rarities. Combining matching seeds uses a separate set of five sounds based on the resulting tier.
+* Epic pairs bloom into Mythic and Mythic pairs into Ancient with their own impact, rising tail, petal effects and rarity title at the planting site.
+* Moving a plant pulls vines and soil up from the old tile and sends roots into the new one. Separate sounds mark the lift and landing.
+* Touch controls show a pressed state immediately. The top controls have more room to tap, and tapping the ground or flying indicator opens Waves.
+
+### Planning a garden
+
+* Open Garden, choose a plant recipe and tap Pin recipe. The Garden button shows the plant and your progress. Needed seeds are marked on the right as you plant.
+* Only kept ingredients count toward progress. Pinning does not change the odds or the five seed rules.
+* Plant cards now show the attack type and its damage modifier against the displayed wave's armour. Incompatible targets appear in red. Ordinary single target attacks no longer take up a special ability slot.
+* Open Waves at the top right or tap the current wave. Select an enemy to see its portrait, HP, armour, speed, numbers, life cost and which attacks it resists or is weak against. Includes damage tests and portraits made with the game models.
+
+### The gardener's grove
+
+* The opening view looks across a new cottage garden with a smoking chimney, market stall, vegetable beds and greenhouse. Look for spinning windmills, lily ponds, clustered orchards, butterflies and flowering borders near the Heart Tree.
+* Reworked the ground with a new grass and soil material, scattered clover and little blooms. The decorative changes leave buildable tiles, enemy routes and zoom limits intact.
+* Reduced motion disables the new ambient movement and moving reward effects.
+
 ## 1.10.14
 
 Android version code 26

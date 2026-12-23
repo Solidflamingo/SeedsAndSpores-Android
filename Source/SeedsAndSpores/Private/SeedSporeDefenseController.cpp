@@ -375,6 +375,7 @@ void ASeedSporeDefenseController::RestartRun()
         if (Mode->IsGameOver())
         {
             Mode->RestartGrove();
+            TrackedRecipe=PreviewRecipe=INDEX_NONE;
             SelectedWorldTower.Reset();
             UpgradeBranch=0;
             CenterLane();
@@ -718,6 +719,7 @@ void ASeedSporeDefenseController::BuildHere()
 void ASeedSporeDefenseController::ToggleInventory()
 {
     InventoryOpen=!InventoryOpen;
+    GardenPinAtOpen=TrackedRecipe;PreviewRecipe=INDEX_NONE;
     InventoryPage=-1;GoalPage=0;GardenInspect=false;RecipeOffset=RecipeLimit=0;
     bSteer=false;
 }
@@ -787,6 +789,11 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
             PendingPlant=SelectedWorldTower;
             PendingRecipe=ViewedRecipe;
         }
+        return;
+    }
+    if(InventoryOpen && Key==187 && PreviewRecipe>=0)
+    {
+        TrackedRecipe=TrackedRecipe==PreviewRecipe?INDEX_NONE:PreviewRecipe;
         return;
     }
     if(InventoryOpen && Key>=2200 && RecipeSites.IsValidIndex(Key-2200))
@@ -880,7 +887,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     if(Key==67){TouchCancel();return;}
     if(Key==64){ToggleInventory();return;}
     if(InventoryOpen && (Key==65 || Key==66)){GoalPage=0;InventoryPage=FMath::Max(0,InventoryPage+(Key==65?-1:1));return;}
-    if((Key>=160 && Key<=170) || (Key>=180 && Key<=183))
+    if((Key>=160 && Key<=170) || (Key>=180 && Key<=183) || (Key>=190 && Key<=195))
     {
         if(auto* Guide=Cast<ASeedSporeDefenseHUD>(GetHUD());Guide && Guide->GuideOpen)Guide->GuideCommand(Key);
         return;
@@ -1162,6 +1169,112 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         CaptureTime=0;
         ++CaptureStage;
     };
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenPickReview")))
+    {
+        const FVector Gate=SeedSporeBoard::Snap(M->GetActiveRoute()[0]);
+        auto Stage=[&](int N){CaptureStage=N;CaptureTime=0;};
+        if(CaptureTime<.43f)return;
+        if(CaptureStage==0){ClickCommand(64,{});Stage(1);}
+        else if(CaptureStage==1){ClickCommand(80,{});Stage(2);}
+        else if(CaptureStage==2){ClickCommand(187,{});Stage(3);}
+        else if(CaptureStage==3)Shot(TEXT("PinRecipe"));
+        else if(CaptureStage==4)
+        {
+            ClickCommand(64,{});
+            TArray<FString> Parts;
+            if(TrackedRecipe>=0)M->GetReferenceData()->GetRecipeRecord(TrackedRecipe)->TryGetStringArrayField(TEXT("required"),Parts);
+            const FString Grade=FParse::Param(FCommandLine::Get(),TEXT("GardenMythicPair"))?TEXT("h03V"):TEXT("h03U");
+            for(int I=0;I<5;++I)
+            {
+                if(!M->TryPlaceTower({},Gate+FVector(5+I,2,0)*SeedSporeBoard::Cell))
+                {UE_LOG(LogTemp,Error,TEXT("Test site unavailable"));FPlatformMisc::RequestExit(false);return;}
+                M->SetReviewPlant(M->Draft.Last().Get(),I<2?Grade:I==2 && Parts.Num()?Parts[0]:I==3?FString(TEXT("h005")):FString(TEXT("h000")));
+            }
+            SelectTowerSlot(2);Stage(5);
+        }
+        else if(CaptureStage==5)Shot(TEXT("PinRoll"));
+        else if(CaptureStage==6){ClickCommand(10,{});Stage(7);}
+        else if(CaptureStage==7)Shot(TEXT("PinPair"));
+        else if(CaptureStage==8){ClickCommand(7,{});Stage(9);}
+        else if(CaptureStage==9)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Review pin=%d fused=%d rank=%d ready=%d"),TrackedRecipe,SeedFused,SeedRewardRank,M->WaveReady);
+            Shot(SeedRewardRank==5?TEXT("AncientReward"):TEXT("MythicReward"));
+        }
+        else if(CaptureStage==10 && CaptureTime>1.6f)FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenTransplantReview")))
+    {
+        auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+        const auto Gate=SeedSporeBoard::Snap(M->GetActiveRoute()[0]);
+        auto At=[&](int X,int Y){return Gate+FVector(X,Y,0)*SeedSporeBoard::Cell;};
+        if(CaptureStage==0 && CaptureTime>1.)
+        {
+            Cam->Zoom(1630.f/Cam->GetViewWidth());Cam->LookAtPoint(At(5,2));
+            M->AwardCombatGold(100);
+            for(const auto& Site:{At(3,2),At(7,2)})
+            {
+                auto* Plant=GetWorld()->SpawnActor<ASeedSporeTower>(Site,FRotator::ZeroRotator);
+                M->SetReviewPlant(Plant,Site==At(3,2)?TEXT("h03V"):TEXT("h000"));
+                if(Site==At(3,2))SelectedWorldTower=Plant;
+            }
+            M->RefreshPath();CaptureStage=1;CaptureTime=0;
+        }
+        else if(CaptureStage==1 && CaptureTime>1.4f)Shot(TEXT("MythicBefore"));
+        else if(CaptureStage==2 && CaptureTime>.32f)
+        {
+            FString Why;
+            auto* Plant=SelectedWorldTower.Get();
+            const float Width=Plant->CrownWidth();
+            const bool Ok=M->MovePlant(Plant,At(6,2),Why,true);
+            UE_LOG(LogTemp,Display,TEXT("Transplant check moved=%d tier=%d width=%.1f %s"),Ok,Plant->GrowthTier(),Width,*Why);
+            CaptureTime=0;CaptureStage=3;
+        }
+        else if(CaptureStage==3 && CaptureTime>.17f)Shot(TEXT("MythicLift"));
+        else if(CaptureStage==4 && CaptureTime>.52f)Shot(TEXT("MythicLand"));
+        else if(CaptureStage==5 && CaptureTime>.83f)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Transplant check settled width=%.1f"),SelectedWorldTower->CrownWidth());
+            Shot(TEXT("MythicAfter"));
+        }
+        else if(CaptureStage==6 && CaptureTime>.4f)FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenVillageReview")))
+    {
+        auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+        const FVector Gate=SeedSporeBoard::Snap(M->GetActiveRoute()[0]);
+        auto FrameVillage=[&](int NextStage,FVector P){
+            Cam->Zoom(2905/Cam->GetViewWidth());
+            Cam->LookAtPoint(P);
+            CaptureStage=NextStage;CaptureTime=0;
+        };
+        if(CaptureTime<.53f)return;
+        switch(CaptureStage)
+        {
+            case 0: Shot(TEXT("VillageStart"));break;
+            case 1: FrameVillage(2,Gate+FVector(7.4,-1.55,0)*SeedSporeBoard::Cell);break;
+            case 2: Shot(TEXT("VillageHut"));break;
+            case 3: FrameVillage(4,Gate+FVector(22,3,0)*SeedSporeBoard::Cell);break;
+            case 4: Shot(TEXT("VillageMill"));break;
+            case 5: FrameVillage(6,M->HeartBase);break;
+            case 6: Shot(TEXT("VillageTree"));break;
+            case 7: FrameVillage(8,Gate+FVector(13,6.4,0)*SeedSporeBoard::Cell);break;
+            case 8: Shot(TEXT("VillageMeadow"));break;
+            case 9: FrameVillage(10,Gate+FVector(1,9,0)*SeedSporeBoard::Cell);break;
+            case 10: Shot(TEXT("VillagePond"));break;
+            case 11: ClickCommand(36,{});CaptureStage=12;CaptureTime=0;break;
+            case 12: Shot(TEXT("VillageWaves"));break;
+            case 13: ClickCommand(193,{});CaptureStage=14;CaptureTime=0;break;
+            case 14: Shot(TEXT("VillageFlyer"));break;
+            case 15: ClickCommand(58,{});ClickCommand(58,{});CaptureStage=16;CaptureTime=0;break;
+            case 16: ClickCommand(192,{});CaptureStage=17;CaptureTime=0;break;
+            case 17: Shot(TEXT("VillageBoss"));break;
+            default: FPlatformMisc::RequestExit(false);break;
+        }
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenDense")))
     {
         const bool AudioTest=FParse::Param(FCommandLine::Get(),TEXT("GardenMixDense"));

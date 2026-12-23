@@ -154,7 +154,7 @@ void ASeedSporeDefenseGameMode::FitArenaBoard()
         }
         Board->SetMobility(EComponentMobility::Movable);
         Board->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        auto* Meadow=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Gameplay/Garden/M_Earth.M_Earth"));
+        auto* Meadow=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Gameplay/Garden/M_GroveLawn.M_GroveLawn"));
         Board->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane")));
         Board->SetMaterial(0,Meadow);
         Board->SetWorldLocationAndRotation(FVector(0,0,SeedSporeBoard::SoilZ),FRotator::ZeroRotator);
@@ -282,7 +282,8 @@ void ASeedSporeDefenseGameMode::DressLane()
     for(auto Name:{TEXT("Sett0"),TEXT("Sett1"),TEXT("Sett2"),TEXT("Hedge"),TEXT("Grass0"),TEXT("Grass1"),TEXT("Grass2"),
                    TEXT("GroveTree0"),TEXT("GroveTree1"),TEXT("GroveTree2"),TEXT("GroveTree3"),TEXT("Wild0"),TEXT("Wild1"),TEXT("Wild2"),TEXT("Wild3"),TEXT("Rimrock"),
                    TEXT("Meadow0"),TEXT("Meadow1"),TEXT("Meadow2"),TEXT("GeraniumPots"),TEXT("Apiary"),TEXT("BirdBath"),
-                   TEXT("Toadstools"),TEXT("Lavender"),TEXT("StonePosy")})
+                   TEXT("Toadstools"),TEXT("Lavender"),TEXT("StonePosy"),
+                   TEXT("KeeperCottage"),TEXT("Windmill"),TEXT("MillSails"),TEXT("Glasshouse"),TEXT("FarmStand"),TEXT("LilyPool"),TEXT("Allotment0"),TEXT("Allotment1"),TEXT("Allotment2"),TEXT("Pickets"),TEXT("Drift0"),TEXT("Drift1"),TEXT("Drift2"),TEXT("ChimneyPuff"),TEXT("Skipper")})
     {
         const int32 Index=Scenery.Num();
         FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/SM_%s.SM_%s"),Index<3||Index==15?TEXT("Trails"):Index>=7 && Index<15?TEXT("Edging"):TEXT("Garden"),Name,Name);
@@ -290,7 +291,7 @@ void ASeedSporeDefenseGameMode::DressLane()
         Part->SetMobility(EComponentMobility::Movable);
         Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Part->SetCastShadow(Index==3 || Index==15 || (Index>=19 && Index<=23) || (Index>=7 && Index<11));
+        Part->SetCastShadow(Index==3 || Index==15 || (Index>=25 && Index<=34) || (Index>=19 && Index<=23) || (Index>=7 && Index<11));
         Part->RegisterComponent();
         Part->SetVisibility(true);
         Part->SetHiddenInGame(false);
@@ -339,6 +340,7 @@ void ASeedSporeDefenseGameMode::DressLane()
     {
         Scenery[Type]->AddInstance(FTransform(FRotator(0,Yaw,0),At,FVector(Scale)),true);
     };
+#include "SeedSporeVillage.inl"
     for(int Edge=0;Edge<4;++Edge)
     {
         const FVector Start=Edge<2?A:B;
@@ -354,16 +356,16 @@ void ASeedSporeDefenseGameMode::DressLane()
             for(int J=-1;J<=1;++J)
             {
                 auto Place=Center+Tangent*(J*Unit*.62)-Outward*Orchard.FRandRange(27,65);
-                Detail(J==0?19+Palette:22+(I+Edge)%2,Place,J==0?1.21:.83,Orchard.FRandRange(-25,25));
+                if(!InClearing(Place,1.33))Detail(J==0?19+Palette:22+(I+Edge)%2,Place,J==0?1.21:.83,Orchard.FRandRange(-25,25));
             }
         }
         for(int I=0;I<45;++I)
         {
             const auto Base=Start+Along*Random.FRand();
             auto Tree=Base+Outward*Random.FRandRange(208,550);
-            Scenery[Random.RandRange(7,10)]->AddInstance(FTransform(FRotator(0,Random.FRandRange(0,360),0),Tree,FVector(Random.FRandRange(.7,1.33))),true);
+            if(!InClearing(Tree,2.18))Scenery[Random.RandRange(7,10)]->AddInstance(FTransform(FRotator(0,Random.FRandRange(0,360),0),Tree,FVector(Random.FRandRange(.7,1.33))),true);
             const auto Flowers=Base-Outward*Random.FRandRange(38,110);
-            Scenery[Random.RandRange(11,14)]->AddInstance(FTransform(FRotator(0,Random.FRandRange(0,360),0),Flowers,FVector(Random.FRandRange(.72,1.35))),true);
+            if(!InClearing(Flowers,1.43))Scenery[Random.RandRange(11,14)]->AddInstance(FTransform(FRotator(0,Random.FRandRange(0,360),0),Flowers,FVector(Random.FRandRange(.72,1.35))),true);
         }
     }
     RefreshPath();
@@ -372,11 +374,23 @@ void ASeedSporeDefenseGameMode::DressLane()
     for(int32 I=0;I<380;++I)
     {
         FVector P(Random.FRandRange(A.X,B.X),Random.FRandRange(A.Y,B.Y),A.Z);
-        if(RoadTiles.Contains(SeedSporeBoard::Snap(P))) continue;
+        if(RoadTiles.Contains(SeedSporeBoard::Snap(P)) || InClearing(P,1.24)) continue;
         const double Scale=Random.FRandRange(.55,1.4);
         Scenery[Random.RandRange(4,6)]->AddInstance(FTransform(FRotator(0,Random.FRandRange(0,360),0),P,FVector(Scale)),true);
     }
 
+    // Low sweeps of clover break up bare soil without covering a tile or a cobble.
+    for(int J=0;J<21;++J)
+    {
+        FVector P=VillageAt(Orchard.FRandRange(.5,24.),Orchard.FRandRange(1.,17.));
+        const double Yaw=Orchard.FRandRange(0,360);
+        for(int K=0;K<11;++K)
+        {
+            const FVector Spot=P+FRotator(0,Yaw,0).RotateVector(FVector(77.*K,91*FMath::Sin(.61*K)+Orchard.FRandRange(-43,43),0));
+            if(!Outside(Spot) && !RoadTiles.Contains(SeedSporeBoard::Snap(Spot)))
+                Detail(16+J%3,Spot,Orchard.FRandRange(.85,1.63),K*69.);
+        }
+    }
     // Leave the playable cells open. Low ground cover follows the edges of the fixed path.
     for(int K=0;K<104;++K)
     {
@@ -413,6 +427,16 @@ void ASeedSporeDefenseGameMode::DressLane()
     {
         FVector At(Tile.X*Unit,Tile.Y*Unit,A.Z);
         if(FVector::Dist2D(At,HeartBase)<Unit*3.5)continue;
+        if(InClearing(At,1.24))
+        {
+            // Keep a visible boundary at every protected cell, including the cottage threshold.
+            if(!InClearing(At,.73))
+            {
+                Detail(34,At+South*Unit*.29,.87,East.Rotation().Yaw);
+                Detail(35+FMath::Abs(Tile.X/3)%3,At+South*Unit*.18,.76,East.Rotation().Yaw);
+            }
+            continue;
+        }
         bool Edge=false;
         for(const auto Offset:{FIntPoint(1,0),FIntPoint(0,1),FIntPoint(-1,0),FIntPoint(0,-1)})
             if(!Rim.Contains(Tile+Offset) && GardenBounds.IsInsideXY(At+FVector(Offset.X*Unit,Offset.Y*Unit,0))) Edge=true;
@@ -446,15 +470,15 @@ void ASeedSporeDefenseGameMode::RefreshPath()
     TSet<FIntPoint> Beds;
     for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
         if(!It->IsSpore()) Beds.Add(Tile(It->GetActorLocation()));
-    // Tighten only touching canopies. Root positions, combat and open ground stay unchanged.
+    // Only spreading flower crowns adjust to neighbours. Seed size always reflects its tier.
     for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
     {
         const auto At=Tile(It->GetActorLocation());
         const bool Crowded=Beds.Contains(At+FIntPoint(1,0)) || Beds.Contains(At-FIntPoint(1,0)) ||
                            Beds.Contains(At+FIntPoint(0,1)) || Beds.Contains(At-FIntPoint(0,1));
-        const float Limit=Step*(It->IsHybrid()?1.33f:1.12f);
+        const float Limit=static_cast<float>(Step*1.33);
         const float Span=It->VisualWidth;
-        It->DesiredFit=Crowded && Span>Limit && !It->IsSpore()?(Limit+.18f*(Span-Limit))/Span:1.f;
+        It->DesiredFit=It->IsHybrid() && Crowded && Span>Limit && !It->IsSpore()?(Limit+.18f*(Span-Limit))/Span:1.f;
     }
     for(auto Weak:HedgeLeaves)
     {
@@ -634,13 +658,23 @@ void ASeedSporeDefenseGameMode::RemoveRock(FVector Location)
         }
 }
 
-void ASeedSporeDefenseGameMode::Keep(ASeedSporeTower* Choice)
+void ASeedSporeDefenseGameMode::Keep(ASeedSporeTower* Choice,bool Combined)
 {
     if(!InBuildPhase()||RollsLeft||!Choice||!Draft.Contains(Choice))
     {
         LastActionMessage=TEXT("Build five, then select one of the five to keep.");
         return;
     }
+    if(!Choice->IsHybrid() && !Choice->IsSpore())
+        if(auto* PC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
+        {
+            PC->SeedRewardAt=FPlatformTime::Seconds();
+            PC->SeedRewardSite=Choice->GetActorLocation();
+            PC->SeedRewardRank=Choice->GrowthTier();
+            PC->SeedFused=Combined;
+        }
+    if(!Combined && !Choice->IsHybrid() && !Choice->IsSpore())
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->PlaySeedReward(Choice->GrowthTier(),false);
     const int FirstNew=HedgeLeaves.Num();
     for(auto Other:Draft) if(Other.IsValid() && Other.Get()!=Choice) MakeRock(Other.Get());
     Draft.Reset();
@@ -757,7 +791,7 @@ bool ASeedSporeDefenseGameMode::Combine(ASeedSporeTower* Choice)
         {
             Audio->GardenSound(Draft.Contains(Choice)?TEXT("WildFusion"):TEXT("VineFusion"));
         }
-        if(Draft.Contains(Choice)) Keep(Choice);
+        if(Draft.Contains(Choice)) Keep(Choice,true);
         else RefreshPath();
         return true;
     }
@@ -844,7 +878,7 @@ bool ASeedSporeDefenseGameMode::MovePlant(ASeedSporeTower* Tower,FVector To,FStr
         Tower->TransplantFrom=OldSite;
         Tower->TransplantAt=GetWorld()->GetTimeSeconds();
         Tower->LandingDue=true;
-        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("RootLift"));
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("VineLift"));
     }
     return true;
 }
@@ -1372,8 +1406,8 @@ bool ASeedSporeDefenseGameMode::TryMergePlacedTowers(ASeedSporeTower* SelectedTo
         return false;
     }
 
-    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->PlaySeedMerge();
-    Keep(SelectedTower);
+    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->PlaySeedReward(SelectedTower->GrowthTier(),true);
+    Keep(SelectedTower,true);
     return true;
 }
 
@@ -1585,17 +1619,24 @@ float ASeedSporeDefenseGameMode::CalculateTowerDamage(
     return FMath::Max(0.0f, BaseDamage * TypeMultiplier * ArmorMultiplier);
 }
 
-bool ASeedSporeDefenseGameMode::AirWave() const
+const FJsonObject* ASeedSporeDefenseGameMode::DisplayWaveUnit() const
 {
-    if(PendingTest!=INDEX_NONE) return DataSubsystem->GetTestRecord(PendingTest)->GetObjectField(TEXT("unit"))->GetBoolField(TEXT("flies"));
-    if(!InBuildPhase()) return CurrentUnitData.IsValid() && CurrentUnitData->GetBoolField(TEXT("flies"));
-    if(!DataSubsystem.IsValid() || CurrentWaveIndex+1>=FinalWave) return false;
+    if(!DataSubsystem.IsValid())return nullptr;
+    if(PendingTest!=INDEX_NONE)return DataSubsystem->GetTestRecord(PendingTest)->GetObjectField(TEXT("unit")).Get();
+    if(!InBuildPhase())return CurrentUnitData.Get();
+    if(CurrentWaveIndex+1>=FinalWave)return nullptr;
     auto* Wave=DataSubsystem->GetWaveRecord(CurrentWaveIndex+1);
     const TSharedPtr<FJsonObject>* Unit=nullptr;
-    if(!Wave) return false;
+    if(!Wave) return nullptr;
     if(DifficultyName!=TEXT("Extreme") || !Wave->TryGetObjectField(TEXT("extreme_override"),Unit))
         Wave->TryGetObjectField(TEXT("standard"),Unit);
-    return Unit && Unit->IsValid() && (*Unit)->GetBoolField(TEXT("flies"));
+    return Unit?Unit->Get():nullptr;
+}
+
+bool ASeedSporeDefenseGameMode::AirWave() const
+{
+    const auto* Unit=DisplayWaveUnit();
+    return Unit && Unit->GetBoolField(TEXT("flies"));
 }
 
 void ASeedSporeDefenseGameMode::BeginWaveIntro()
@@ -1816,6 +1857,36 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
     if(!bGameOver && Viewer && !Viewer->UsesReducedMotion())
     {
         const double Time=GetWorld()->GetTimeSeconds();
+        if(Scenery.Num()>=40 && ActiveRoute.Num()>=3)
+        {
+            // Move only the small instanced details. The village never participates in navigation.
+            for(int K=0;K<Scenery[27]->GetInstanceCount();++K)
+            {
+                FTransform Hub;
+                if(Scenery[27]->GetInstanceTransform(K,Hub,true))
+                {
+                    Hub.SetRotation(FRotator(Time*18.+K*28,0,0).Quaternion());
+                    Scenery[27]->UpdateInstanceTransform(K,Hub,true,K+1==Scenery[27]->GetInstanceCount(),true);
+                }
+            }
+            const FVector Gate=SeedSporeBoard::Snap(ActiveRoute[0]);
+            const auto East=(SeedSporeBoard::Snap(ActiveRoute[1])-Gate).GetSafeNormal2D();
+            const auto South=(SeedSporeBoard::Snap(ActiveRoute[2])-SeedSporeBoard::Snap(ActiveRoute[1])).GetSafeNormal2D();
+            const auto Stack=Gate+SeedSporeBoard::Cell*(7.35*East-2.94*South)+FRotator(0,-9,0).RotateVector(FVector(108,-48,399)*1.08);
+            for(int K=0;K<Scenery[38]->GetInstanceCount();++K)
+            {
+                const double T=FMath::Frac(Time*.255+K/3.);
+                const FVector P=Stack+FVector(110*T*T+9*FMath::Sin(Time+K),0,190*T);
+                Scenery[38]->UpdateInstanceTransform(K,FTransform(FRotator(0,T*90,0),P,FVector(.04+1.65*FMath::Sin(PI*T))),true,K==2,true);
+            }
+            for(int K=0;K<Scenery[39]->GetInstanceCount();++K)
+            {
+                const double T=Time*.83+K*3.7;
+                const FVector Bed=K<3?HeartBase:Gate+(East*(K*4.1-11.)-South*1.64)*SeedSporeBoard::Cell;
+                const FVector P=Bed+FVector(252*FMath::Cos(T*.77),148*FMath::Sin(T),125+34*FMath::Sin(T*2.4));
+                Scenery[39]->UpdateInstanceTransform(K,FTransform(FRotator(14*FMath::Sin(6*T),T*54,23*FMath::Cos(17*T)),P,FVector(.83+.13*FMath::Sin(T*17),.88,.91)),true,K==7,true);
+            }
+        }
         for(int32 I=HedgeLeaves.Num()-1;I>=0;--I)
         {
             auto* Leaves=HedgeLeaves[I].Get();

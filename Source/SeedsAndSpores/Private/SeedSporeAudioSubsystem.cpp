@@ -46,9 +46,19 @@ namespace
         {TEXT("Purse"), TEXT("/Game/Audio/SFX/Purse.Purse")},
         {TEXT("VineFusion"), TEXT("/Game/Audio/SFX/VineFusion.VineFusion")},
         {TEXT("SproutAscend"), TEXT("/Game/Audio/SFX/SproutAscend.SproutAscend")},
-        {TEXT("SeedPair"), TEXT("/Game/Audio/SFX/SeedPair.SeedPair")},
-        {TEXT("RootLift"), TEXT("/Game/Audio/SFX/RootLift.RootLift")},
-        {TEXT("RootSet"), TEXT("/Game/Audio/SFX/RootSet.RootSet")},
+        {TEXT("KeepCommon"), TEXT("/Game/Audio/SFX/KeepCommon.KeepCommon")},
+        {TEXT("KeepUncommon"), TEXT("/Game/Audio/SFX/KeepUncommon.KeepUncommon")},
+        {TEXT("KeepRare"), TEXT("/Game/Audio/SFX/KeepRare.KeepRare")},
+        {TEXT("KeepEpic"), TEXT("/Game/Audio/SFX/KeepEpic.KeepEpic")},
+        {TEXT("KeepMythic"), TEXT("/Game/Audio/SFX/KeepMythic.KeepMythic")},
+        {TEXT("KeepAncient"), TEXT("/Game/Audio/SFX/KeepAncient.KeepAncient")},
+        {TEXT("MergeUncommon"), TEXT("/Game/Audio/SFX/MergeUncommon.MergeUncommon")},
+        {TEXT("MergeRare"), TEXT("/Game/Audio/SFX/MergeRare.MergeRare")},
+        {TEXT("MergeEpic"), TEXT("/Game/Audio/SFX/MergeEpic.MergeEpic")},
+        {TEXT("MergeMythic"), TEXT("/Game/Audio/SFX/MergeMythic.MergeMythic")},
+        {TEXT("MergeAncient"), TEXT("/Game/Audio/SFX/MergeAncient.MergeAncient")},
+        {TEXT("VineLift"), TEXT("/Game/Audio/SFX/VineLift.VineLift")},
+        {TEXT("VineLand"), TEXT("/Game/Audio/SFX/VineLand.VineLand")},
         {TEXT("RootPop"), TEXT("/Game/Audio/SFX/RootPop.RootPop")},
         {TEXT("SunSeed"), TEXT("/Game/Audio/SFX/SunSeed.SunSeed")},
         {TEXT("WaveClear"), TEXT("/Game/Audio/SFX/WaveClear.WaveClear")},
@@ -319,9 +329,18 @@ void USeedSporeAudioSubsystem::PlayBuildSpore()
     Play2D(TEXT("BuildSpore"));
 }
 
-void USeedSporeAudioSubsystem::PlaySeedMerge()
+void USeedSporeAudioSubsystem::PlaySeedReward(int32 Tier,bool Combined)
 {
-    GardenSound(TEXT("SeedPair"));
+    static const FName Keep[]={TEXT("KeepCommon"),TEXT("KeepUncommon"),TEXT("KeepRare"),TEXT("KeepEpic"),TEXT("KeepMythic"),TEXT("KeepAncient")};
+    static const FName Merge[]={TEXT("MergeUncommon"),TEXT("MergeRare"),TEXT("MergeEpic"),TEXT("MergeMythic"),TEXT("MergeAncient")};
+    const int Rank=FMath::Clamp(Tier,Combined?1:0,5);
+    const FName Cue=Combined?Merge[Rank-1]:Keep[Rank];
+    if(auto* Sound=Sounds.Find(Cue);Sound && Sound->Get())
+    {
+        const float Gain=(Combined?.65f:.46f)+.093f*Rank;
+        UGameplayStatics::PlaySound2D(GetWorld(),Sound->Get(),Gain*EffectsLevel/5.f,.95f+.025f*Rank);
+        UE_LOG(LogTemp,Verbose,TEXT("Seed reward %s"),*Cue.ToString());
+    }
 }
 
 void USeedSporeAudioSubsystem::PlaySeedAttack(FVector Location)
@@ -376,6 +395,6 @@ void USeedSporeAudioSubsystem::GardenSound(FName Name)
         if(Highest)
             if(auto* Shimmer=Sounds.Find(TEXT("EpicSprout")))
                 UGameplayStatics::PlaySound2D(World,Shimmer->Get(),.32f*EffectsLevel/5.f,1.12f);
-        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("HedgeRise")?.28f:Name==TEXT("LuckyBloom")?.82f:Name==TEXT("VineFusion")?.81f:Name==TEXT("SproutAscend")?.76f:Name==TEXT("PlantSurge")?.78f:Name==TEXT("GrowthDew")?.58f:Name==TEXT("RecipeBud")?.68f:Name==TEXT("LeafJournal")?1.08f:Name==TEXT("SeedPouch")?1.25f:Name==TEXT("WavePress")?.84f:Name==TEXT("BudClick")?.88f:Name==TEXT("LogoBloom")?.38f:Highest?.76f:Mythic?.51f:Epic?.91f:Rare?.41f:Reveal?.38f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Rare?1.05f:Green?1.28f:1.f):FMath::FRandRange(.95f,1.04f));
+        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("HedgeRise")?.22f:Name==TEXT("VineLift")?.91f:Name==TEXT("VineLand")?.97f:Name==TEXT("LuckyBloom")?.82f:Name==TEXT("VineFusion")?.81f:Name==TEXT("SproutAscend")?.76f:Name==TEXT("PlantSurge")?.78f:Name==TEXT("GrowthDew")?.58f:Name==TEXT("RecipeBud")?.68f:Name==TEXT("LeafJournal")?1.08f:Name==TEXT("SeedPouch")?1.25f:Name==TEXT("WavePress")?.84f:Name==TEXT("BudClick")?.88f:Name==TEXT("LogoBloom")?.38f:Highest?.76f:Mythic?.51f:Epic?.91f:Rare?.41f:Reveal?.38f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Rare?1.05f:Green?1.28f:1.f):FMath::FRandRange(.95f,1.04f));
     }
 }

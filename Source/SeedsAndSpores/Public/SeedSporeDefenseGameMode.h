@@ -18,7 +18,7 @@ public:
     bool CanMerge(ASeedSporeTower* Plant,int32 Count,FString& Output) const;
     bool MatchRecipe(ASeedSporeTower* Plant,int32 Index,TArray<ASeedSporeTower*>& Used,FString& Output,bool PreviewDraft=false) const;
     TArray<int32> MatchingRecipes(ASeedSporeTower* Plant) const;
-    void Keep(ASeedSporeTower* Choice);
+    void Keep(ASeedSporeTower* Choice,bool Combined=false);
     bool Combine(ASeedSporeTower* Choice);
     TArray<TWeakObjectPtr<class AStaticMeshActor>> Flags;
     void DressLane();
@@ -105,6 +105,7 @@ public:
     FString IntroTip;
     void BeginWaveIntro();
     int32 EnemiesLeft() const { return ActiveCreeps+CreepsToSpawn; }
+    const FJsonObject* DisplayWaveUnit() const;
     bool AirWave() const;
     int32 GetGoldEarnedTotal() const { return GoldEarnedTotal; }
     int32 GetActiveCreepCount() const { return ActiveCreeps; }
@@ -134,6 +135,9 @@ public:
     int32 CastSheet=-1;
     FVector CastCenter=FVector::ZeroVector;
     TArray<TWeakObjectPtr<ASeedSporeTower>> CastPlants;
+#endif
+#if !UE_BUILD_SHIPPING
+    bool SetReviewPlant(ASeedSporeTower* Plant,const FString& Id){return InitializeTowerFromRecord(Plant,Id);}
 #endif
 private:
     void AuditGarden();

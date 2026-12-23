@@ -17,9 +17,10 @@
             const bool Fresh=NewSeed && I==N-1;
 
             const bool Chosen=Plant && Plant==Selected;
+            const bool Needed=Plant && PC->TrackedRecipe>=0 && Wanted.Contains(Plant->GetTowerId());
             const bool Down=Hit(Plant?10+I:-1,X-(Chosen?218:145),Top+I*Step,Chosen?277:204,Step);
-            const float Pulse=Fresh?FMath::Sin(FMath::Clamp(Age/.45f,0.f,1.f)*PI):0.f;
-            const float CX=X-(Chosen?68.f:0.f)-Pulse*9-(Down?5.f:0.f);
+            const float Pulse=Fresh && !PC->ReducedMotion?FMath::Sin(FMath::Clamp(Age/.45f,0.f,1.f)*PI):0.f;
+            const float CX=X-(Chosen?68.f:0.f)-Pulse*9-(Down&&!PC->ReducedMotion?5.f:0.f);
             const float D=Size+(Chosen?7.f:0.f)+Pulse*5;
             if(Chosen || (Down && Plant))
             {
@@ -62,7 +63,12 @@
                 Round(TagX-46,TagY,92,28,11,Hue);
                 Round(TagX-44,TagY+2,88,24,9,Ink);
                 Txt(SeedSporeGrades::Labels[RankIndex],TagX-43,TagY+4,86,Hue,1.f,true);
-                if(Chosen)
+                if(Needed && !LuckySeeds.Contains(Plant))
+                {
+                    MenuRound(TagX-46,TagY+27,92,23,10,Mint);
+                    Txt(TEXT("Pinned"),TagX-45,TagY+28,90,Ink,.94f,true);
+                }
+                else if(Chosen)
                 {
                     MenuRound(TagX-46,TagY+28,92,20,9,LuckySeeds.Contains(Plant)?Lavender:Gold);
                     Txt(TEXT("Selected"),TagX-45,TagY+29,90,Ink,.88f,true);
@@ -75,7 +81,7 @@
                 }
                 else if(Ready.Contains(Plant)) Motion(EFx::Daisy,{CX+D*.38f,CY-D*.35f},33,LoopFX);
 
-                const FString* Finish=Finishers.Find(Plant->GetTowerId());
+                const FString* Finish=Needed && Wanted.Num()==1?&GoalProduct:Finishers.Find(Plant->GetTowerId());
                 if(Finish)
                 {
                     // Anchor the reward to its seed so it follows the selection.
@@ -103,7 +109,14 @@
                     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
                         Audio->GardenSound(RankIndex==5?TEXT("PrimordialReveal"):RankIndex==4?TEXT("AncientReveal"):RankIndex==3?TEXT("EpicReveal"):Finish?TEXT("Ready"):RankIndex==2?TEXT("RareReveal"):RankIndex==1?TEXT("GreenReveal"):TEXT("Reveal"));
                 }
-                if(!Finish && Fresh && !Selected && !PC->InventoryOpen)
+                if(Needed && !Finish && (Fresh||Chosen) && !M->QuickGuide)
+                {
+                    const float U=TagX-274;
+                    MenuRound(U,CY-26,223,52,14,Ink);
+                    Portrait(GoalProduct,U+3,CY-25,50);
+                    Txt(M->GetTowerDisplayName(GoalProduct),U+55,CY-11,159,Mint,1.02f);
+                }
+                else if(!Finish && Fresh && !Selected && !PC->InventoryOpen)
                 {
                     const float L=CX-D*.5f-303;
                     Frame(L,CY-22,207,44,Ink,Hue);
@@ -118,7 +131,7 @@
                 MenuRound(CX-D*.5f+3,CY-D*.5f+3,D-6,D-6,D*.5f-3,Ink);
                 Art(TEXT("Sprig"),CX-19,CY-19,38,38);
                 MenuRound(CX-141,CY-16,102,32,12,Ink);
-                Txt(FString::Printf(TEXT("%d of 5"),N),CX-140,CY-12,100,Mint,1.06f,true);
+                Txt(FString::Printf(TEXT("%d of 5"),N+1),CX-140,CY-12,100,Mint,1.06f,true);
             }
             else Txt(FString::FromInt(I+1),CX-17,CY-11,34,Dim,1.27f,true);
         }

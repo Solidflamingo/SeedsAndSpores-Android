@@ -67,6 +67,15 @@
         const FString XP=Full?TEXT("Max level"):FString::Printf(TEXT("%d of %d XP"),Unit->GetKills(),Level*ASeedSporeTower::XPPerLevel);
         Txt(XP,L+3,Top+24,Width-6,Mint,.88f,true);
     };
+    auto AttackBadge=[&](FString Type,float X,float T,float Width=78.f)
+    {
+        if(Type.IsEmpty())return;
+        Type[0]=FChar::ToUpper(Type[0]);
+        const auto Hue=Type==TEXT("Magic")?Lavender:Type==TEXT("Chaos")?C(TEXT("ffab93")):
+            Type==TEXT("Pierce")?Sky:Type==TEXT("Siege")?Gold:Type==TEXT("Hero")?Mint:Cream;
+        MenuRound(X,T,Width,25,10,C(TEXT("2e4641")));
+        Txt(Type,X+4,T+3,Width-8,Hue,1.01f,true);
+    };
     if(Selected)
     {
         TArray<FString> Effects;
@@ -74,7 +83,7 @@
         auto Pair=[&](int I){return Effects.IsValidIndex(I+1) && Effects[I].Len()<=19 && Effects[I+1].Len()<=19;};
         int Rows=0;
         for(int I=0;I<Effects.Num();I+=Pair(I)?2:1)++Rows;
-        const float Extra=FMath::Max(0,Rows-1)*30.f;
+        const float Extra=(Rows-1)*30.f;
         const float X=Left+166+CardShift,T=Y-54-Extra;
         const auto PickColor=LuckySeeds.Contains(Selected)?Violet:Gold;
         if(DraftSeed)
@@ -86,10 +95,28 @@
         MenuRound(X,T,366,161+Extra,19,DraftSeed?PickColor:Brass);
         MenuRound(X+2,T+2,362,157+Extra,17,Ink);
         SeedTile(Selected->GetTowerId(),X+13,T+11,58);
-        const float HeaderWidth=DraftSeed?270.f:179.f;
-        Txt(Selected->GetBotanicalDisplayName(),X+82,T+11,HeaderWidth,Gold,1.26f);
-        Txt(Stats.Target,X+82,T+40,HeaderWidth,Sky,1.03f);
-        if(!DraftSeed)PlantProgress(Selected,X+266,T+15,89);
+        const float HeaderWidth=DraftSeed?270.f:176.f;
+        FString ShownName=Selected->GetBotanicalDisplayName();
+        if(!DraftSeed)ShownName.RemoveFromEnd(TEXT(" Seed"));
+        Txt(ShownName,X+82,T+11,HeaderWidth,Gold,1.26f);
+        Txt(Stats.Target,X+82,T+40,Stats.Type.IsEmpty()?264.f:168.f,(!Stats.Type.IsEmpty() && !Stats.Target.Contains(IsAir?TEXT("air"):TEXT("ground")))?Red:Sky,1.03f);
+        const auto* WaveUnit=M->DisplayWaveUnit();
+        if(!Stats.Type.IsEmpty() && WaveUnit && M->GetReferenceData())
+        {
+            const FSeedSporeBugStats Bug(*WaveUnit);
+            float Mult=1;
+            M->GetReferenceData()->TryGetDamageMultiplier(Stats.Type.ToLower(),Bug.ArmorType,Mult);
+            const bool CanHit=Stats.Target.Contains(IsAir?TEXT("air"):TEXT("ground"));
+            const int Bonus=FMath::RoundToInt((Mult-1)*100);
+            const FString Badge=CanHit && Bonus?FString::Printf(TEXT("%s %+d%%"),*Stats.Type,Bonus):Stats.Type;
+            MenuRound(X+255,T+38,102,25,10,C(TEXT("2e4641")));
+            Txt(Badge,X+258,T+41,96,CanHit && Bonus?(Bonus>0?Mint:Red):Cream,1.f,true);
+        }
+        if(!DraftSeed){
+            MenuRound(X+255,T+8,102,27,10,C(TEXT("203d36")));
+            const FString Rank=Selected->PlantLevel()>=ASeedSporeTower::MaxPlantLevel?TEXT("Max level"):FString::Printf(TEXT("Lv %d   %d/%d XP"),Selected->PlantLevel(),Selected->GetKills(),Selected->PlantLevel()*ASeedSporeTower::XPPerLevel);
+            Txt(Rank,X+258,T+12,96,Mint,.94f,true);
+        }
         StatsLine(X+12,T+75,342,Stats,Selected->GetRange());
         int Row=0;
         for(int I=0;I<Effects.Num();++Row)

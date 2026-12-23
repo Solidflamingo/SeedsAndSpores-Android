@@ -15,7 +15,7 @@ public:
     int32 CommandAt(FVector2D Point) const;
     FVector MapPoint(FVector2D Point) const;
     bool GuideOpen=false, WaveBook=false;
-    int32 WavePage=0;
+    int32 WavePage=0, WaveSelection=INDEX_NONE;
     void GuideCommand(int32 Id);
 private:
     UPROPERTY(Transient)

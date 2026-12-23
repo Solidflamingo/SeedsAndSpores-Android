@@ -27,12 +27,14 @@ takes={
 'FadeGrub':('Tiny soft jellybean gives a muted plup into damp soil','A little round pea falling into soft mud, low quiet squop'),
 'FadeWing':('Little insect wings fold and settle with a single papery flutter','A tiny tuft of down vanishes with a small soft feathery puff')}
 assert set(groups)==set(takes)-{'FadeBug','FadeWing','FadeGrub'}
-def request(item):
+def request(item, duration=None):
     name,text=item
     path=folder/(name+'.wav')
     if path.exists():return
     key=next((v.partition('=')[2].strip().strip(chr(34)+chr(39)) for v in (project/'.env').read_text(encoding='utf-8-sig').splitlines() if v.partition('=')[0].strip()=='ELEVENLABS_API_KEY'),os.getenv('ELEVENLABS_API_KEY'))
     body=dict(text=text+'. One immediate isolated miniature garden game sound effect. Dry close foley, gentle, short. No voice, weapon, arrow, music or ambience.',duration_seconds=.6 if name.startswith('Fade') else .75,model_id='eleven_text_to_sound_v3',prompt_influence=.65,loop=False)
+    if duration is not None:
+        body.update(text=text+". Single isolated fantasy game reward sound with an immediate strong onset and a clean resonant tail. No music, speech, weapon or ambience.",duration_seconds=duration)
     r=urllib.request.Request('https://api.elevenlabs.io/v1/sound-generation?output_format=wav_22050',headers={'xi-api-key':key,'Content-Type':'application/json'},data=json.dumps(body).encode())
     try:
         with urllib.request.urlopen(r,timeout=50) as src:data=src.read()
@@ -47,4 +49,3 @@ if __name__=='__main__':
     request(tasks[0])
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(request,tasks[1:]))
-

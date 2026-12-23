@@ -50,7 +50,12 @@ void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
     }
     if(Id==36){WaveBook=GuideOpen=true;WavePage=INDEX_NONE;return;}
     if(Id==31){GuideOpen=!GuideOpen;WaveBook=false;return;}
-    if(WaveBook){WavePage+=int(Id==58)-int(Id==39);return;}
+    if(WaveBook)
+    {
+        if(Id>=190 && Id<=195)WaveSelection=WavePage*6+Id-190;
+        if(Id==39 || Id==58){WavePage+=Id==58?1:-1;WaveSelection=WavePage*6;}
+        return;
+    }
     if(Id>=160 && Id<=170){Lesson=Id-160;Section=0;return;}
     if(Id>=32 && Id<=35)
     {
@@ -167,11 +172,14 @@ void ASeedSporeDefenseHUD::DrawHUD()
         FBox2D Box(SafeOrigin+FVector2D(X*S,T*S),SafeOrigin+FVector2D((X+A)*S,(T+B)*S));
         Buttons.Emplace(Box,Id);
         const bool Flash=Id>0 && PC->FlashCommand==Id && PC->FlashUntil>FPlatformTime::Seconds();
-        return Flash || Box.IsInside(Mouse);
+        const bool Pressed=Id>0 && Mobile && PC->bContact[0] && !PC->bGesture && PC->TouchCommand==Id;
+        return Pressed || Flash || (!Mobile && Box.IsInside(Mouse));
     };
     // Blender sheets are sampled in real time, independently of combat speed.
     enum class EFx { Daisy, Leaves, Scatter, Fire, Petal, Frost, Poison, OrchidBloom, Luck, Vines, Spores, Wreath, Impact, Roots, Growth };
     const double MotionClock=FPlatformTime::Seconds();
+    if(!Icons.Contains(TEXT("RootMotion")))
+        Icons.Add(TEXT("RootMotion"),LoadObject<UTexture2D>(nullptr,TEXT("/Game/Art/Gameplay/GroveUI/T_RootMotion.T_RootMotion")));
     if(!Icons.Contains(TEXT("DewGrowth")))
         Icons.Add(TEXT("DewGrowth"),LoadObject<UTexture2D>(nullptr,TEXT("/Game/Art/Gameplay/GroveUI/T_DewGrowth.T_DewGrowth")));
     const float LoopFX=PC->ReducedMotion?.28f:float(FMath::Fmod(MotionClock*60.,32.)/32.);
@@ -303,7 +311,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     };
     auto Button=[&](int32 Key,FString Label,float X,float T,float Width,bool Active=false)
     {
-        const bool Hover=Hit(Key,X,T-(Mobile?6:0),Width,Mobile?47:35);
+        const bool Hover=Hit(Key,X,T-(Mobile?13:0),Width,Mobile?61:35);
         const float Pad=Mobile?2.f:0.f;
         MenuRound(X,T-Pad,Width,35+2*Pad,14,Hover?Cream:Active?Mint:Brass);
         MenuRound(X+2,T+2-Pad,Width-4,31+2*Pad,12,Hover?C(TEXT("87552a")):Active?C(TEXT("285f46")):C(TEXT("13372f")));
@@ -318,6 +326,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             case 6:case 7:case 8:case 9:Pic=TEXT("Petal");break;
             case 25:Pic=TEXT("Heart");break;
             case 26:Pic=TEXT("Cap");break;
+            case 36:Pic=TEXT("Bug");break;
             case 31:if(Label!=TEXT("Close"))Pic=TEXT("Book");break;
         }
         if(!Pic.IsEmpty()){ Art(Pic,X+7,T+7,21,21);X+=24;Width-=24; }
@@ -597,14 +606,14 @@ void ASeedSporeDefenseHUD::DrawHUD()
         {
             const float AgeFX=Now-It->TransplantAt;
             const auto Dest=It->GetActorLocation();
-            const float D=1.27f*(Screen(Dest+FVector(SeedSporeBoard::Cell,0,0))-Screen(Dest)).Size();
-            if(AgeFX<.44f)
+            const float D=2.08f*(Screen(Dest+FVector(SeedSporeBoard::Cell,0,0))-Screen(Dest)).Size();
+            if(AgeFX<.52f)
             {
                 const auto Start=Screen(It->TransplantFrom);
-                Motion(EFx::Roots,Start,D,AgeFX/.88f,FLinearColor::White.CopyWithNewOpacity(1-FMath::SmoothStep(.09f,.24f,AgeFX)));
+                Motion(EFx::Roots,Start,D,AgeFX/1.04f);
             }
-            if(AgeFX>=.27f && AgeFX<.8f)
-                Motion(EFx::Roots,Screen(Dest),D,.5f+(AgeFX-.27f)*.9375f);
+            if(AgeFX>=.43f && AgeFX<.96f)
+                Motion(EFx::Roots,Screen(Dest),D,.5f+(AgeFX-.43f)*.94f);
         }
         if(It->IsSpore())
         {
@@ -744,6 +753,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     const bool IsAir=M->AirWave();
     if(!M->IsGameOver())
     {
+        Hit(36,HeaderShift+275,6,148,58);
         Art(TEXT("Toast"),HeaderShift+278,20,142,34);
         Art(IsAir?TEXT("Sparkle"):TEXT("Bug"),HeaderShift+288,26,21,21);
         Txt(IsAir?TEXT("Flying"):TEXT("Ground"),HeaderShift+312,27,93,IsAir?Sky:Mint,1.04f,true);
@@ -765,7 +775,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     Resource(TEXT("Bug"),2,M->EnemiesLeft(),Mint);
     if(!Planting && !M->IsGameOver())
     {
-        Button(60,FString::Printf(TEXT("Speed  %dx"),M->CombatSpeed),W-368,19,107,M->CombatSpeed>1);
+        Button(60,FString::Printf(TEXT("Speed  %dx"),M->CombatSpeed),W-442,19,95,M->CombatSpeed>1);
         Art(TEXT("Toast"),23,65,193,35);
         Txt(Amount(M->RoundDamage)+TEXT(" damage"),32,72,175,Gold,1.02f,true);
     }
@@ -776,7 +786,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Art(TEXT("Toast"),BankX,66,360,39);
         Txt(Note,BankX+10,75,340,ErrorFX?Red:Cream,1.07f,true);
     }
-    Button(3000,TEXT("Menu"),W-252,19,100);
+    Button(36,TEXT("Waves"),W-339,19,101);
+    Button(3000,TEXT("Menu"),W-230,19,79);
     Button(31,TEXT("Field guide"),W-143,19,128);
 #include "SeedSporeShop.inl"
     auto HedgeIcon=[&](float X,float Top,float D)
@@ -820,7 +831,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             if(!Base.Enabled) { CardStats.Low=CardStats.High=Burn; Base.Range=Num(TEXT("aare"),265); }
         }
     }
-    if(Ability.IsEmpty()) Ability=TraitTags.IsEmpty()?FString(TEXT("Hits one bug")):FString::Join(TraitTags,TEXT("    "));
+    if(Ability.IsEmpty()) Ability=FString::Join(TraitTags,TEXT("    "));
 
         return Ability;
     };
@@ -831,7 +842,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
     TArray<FSeedGoal> Goals;
     bool StarterRecipes=false;
     TMap<FString,FString> Finishers;
-    if(PC->InventoryOpen || DraftVisible)
+    TArray<FString> Wanted;
+    FString GoalProduct;
+    int GoalTotal=0;
+    if(PC->InventoryOpen || DraftVisible || PC->TrackedRecipe>=0)
     {
         TArray<FString> Owned;
         for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
@@ -841,6 +855,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         for(int J=0;GoalData && J<GoalData->GetRecipeCount();++J)
         {
             const auto* Entry=GoalData->GetRecipeRecord(J);
+            if(!PC->InventoryOpen && !DraftVisible && PC->TrackedRecipe!=J)continue;
             if(Entry->GetStringField(TEXT("category"))!=TEXT("Special gem")) continue;
             TArray<FString> Parts;
             Entry->TryGetStringArrayField(TEXT("required"),Parts);
@@ -848,7 +863,14 @@ void ASeedSporeDefenseHUD::DrawHUD()
             FSeedGoal Goal{Entry->GetStringField(TEXT("id")),{},Parts,J};
             for(const auto& Part:Parts)
                 if(!Remaining.RemoveSingle(Part)) Goal.Missing.Add(Part);
-            if(Goal.Missing.Num()==Parts.Num())
+            if(PC->TrackedRecipe==J)
+            {
+                Wanted=Goal.Missing;
+                GoalProduct=Goal.Product;
+                GoalTotal=Parts.Num();
+                if(Wanted.IsEmpty())PC->TrackedRecipe=INDEX_NONE;
+            }
+            if(Goal.Missing.Num()==Parts.Num() && (PC->InventoryOpen?PC->GardenPinAtOpen:PC->TrackedRecipe)!=J)
             {
                 // A first-round special leaves nothing to match. Offer real, unowned recipes.
                 if(PC->InventoryOpen && Parts.Num()>0 && Goals.IsEmpty())
@@ -879,6 +901,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Goals.StableSort([&](const FSeedGoal& A,const FSeedGoal& B)
         {
             if(!Focus.IsEmpty() && A.Parts.Contains(Focus)!=B.Parts.Contains(Focus))return A.Parts.Contains(Focus);
+            if(A.Missing.IsEmpty()!=B.Missing.IsEmpty())return A.Missing.IsEmpty();
+            if((A.Recipe==PC->GardenPinAtOpen)!=(B.Recipe==PC->GardenPinAtOpen))return A.Recipe==PC->GardenPinAtOpen;
             return A.Missing.Num()<B.Missing.Num();
         });
     }
@@ -1208,6 +1232,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             ASeedSporeDefenseGameMode::FWeapon ResultWeapon{};
             ASeedSporeTower::FStats ResultStats{};
             M->ReadWeapon(Product,ResultWeapon);
+            if(ResultWeapon.Enabled)AttackBadge(ResultWeapon.Type,X+372,T+151,94);
             Txt(Describe(Product,ResultWeapon,ResultStats),X+22,T+242,506,Cream,1.27f,true);
             for(int I=0;I<Used.Num();++I)
             {
@@ -1329,7 +1354,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
     const FString Target=!Base.Enabled?TEXT("Passive"):Air==Ground?TEXT("Attacks ground + air"):Air?TEXT("Attacks air"):TEXT("Attacks ground");
     if(!Base.Type.IsEmpty()) Base.Type[0]=FChar::ToUpper(Base.Type[0]);
     FString Ability=Describe(Id,Base,CardStats);
-    Txt(Target,X+16,T+200,287,Sky,.97f,true);
+    Txt(Target,X+16,T+200,Base.Enabled?203:287,Sky,.97f,true);
+    if(Base.Enabled)AttackBadge(Base.Type,X+220,T+196,84);
     StatsLine(X+18,T+224,283,CardStats,Base.Range);
     const auto GuideEffects=EffectLines(Ability,32);
     for(int I=0;I<GuideEffects.Num();++I)

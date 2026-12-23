@@ -94,7 +94,7 @@ void ASeedSporeDefensePawn::FocusRoute(const TArray<FVector>& Route)
     bWalking = false;
     SetActorLocationAndRotation(Center, FRotator::ZeroRotator);
     CameraComponent->SetOrthoWidth(2020.0f);
-    LookAtPoint(Center+Ahead*175-Inward*36);
+    LookAtPoint(Center-Ahead*235-Inward*365);
 }
 
 void ASeedSporeDefensePawn::MoveTo(const FVector& Destination)
