@@ -4,6 +4,9 @@
 
 Android version code 21
 
+* Common seeds now start smaller. Mythic models are 3.4 times as wide as Common and Ancient reaches 4.1 times. Tile spacing is unchanged.
+* Rendered the dance at 61.5 fps and the Keeper at 60 fps, removed camera pulses and requested 60 fps on supported Android displays. Actual playback depends on hardware.
+* Burning plants without projectile attacks now trigger their own sound and hit effect.
 * Added 119 distinct ElevenLabs attack recordings. All 48 seeds have individual clips with a shared sound per family. Each of the 59 other plant entries and 12 spore patches has its own recording. Existing material impact sounds and limits on simultaneous attacks remain in place.
 * Rare seeds gain paired projectile fins. Epic seeds spin them. Mythic and Ancient seeds launch three and five orbiting fragments. Higher tiers leave richer trails and bursts.
 * Plants and spores have individual impact patterns including closing vines, frost shards, rising flares and water fountains. Damage, range, cooldowns and odds stay the same.
