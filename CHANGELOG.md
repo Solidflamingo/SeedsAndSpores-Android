@@ -36,7 +36,7 @@ Android version code 16
 
 ### Shop and controls
 
-* Compare current odds with the next rarity level for Tiny, Fertile, Verdant, Exalted and Ancient. The first upgrade raises Fertile from 0% to 30%. The Shop shows the gold still needed.
+* Compare current odds with the next rarity level for Tiny, Fertile, Verdant, Exalted and Ancient. The first upgrade raises Fertile from 0% to 30%. The wider Shop highlights affordable purchases and shows only the rarities available now or at the next level.
 * Removed the Attack command. Move now sits in the bottom controls and costs 15 gold. Plant stays available when selecting a tower during planting if rolls remain.
 * Build tiles, plants, rocks, spores, the Keeper and bugs are 5% larger. The camera can zoom 40% further in and out. The initial zoom is unchanged.
 
