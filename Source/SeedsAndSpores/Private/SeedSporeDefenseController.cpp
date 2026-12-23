@@ -15,6 +15,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Paths.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/App.h"
 #include "SeedSporeDefensePawn.h"
 #include "Engine/StaticMesh.h"
@@ -43,6 +44,7 @@ ASeedSporeDefenseController::ASeedSporeDefenseController()
     PrimaryActorTick.bCanEverTick = true;
 }
 
+#include "SeedSporeFront.inl"
 void ASeedSporeDefenseController::BeginPlay()
 {
     Super::BeginPlay();
@@ -56,6 +58,18 @@ void ASeedSporeDefenseController::BeginPlay()
     InputMode.SetHideCursorDuringCapture(false);
     InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
     SetInputMode(InputMode);
+    GConfig->GetBool(TEXT("Garden"),TEXT("ReducedMotion"),ReducedMotion,GGameUserSettingsIni);
+    bool ShowTitle=true;
+#if !UE_BUILD_SHIPPING
+    for(auto Flag:{TEXT("GardenCheck"),TEXT("GardenAudit"),TEXT("GardenCast"),TEXT("GardenFilm")})
+        if(FParse::Param(FCommandLine::Get(),Flag)) ShowTitle=false;
+#endif
+    if(ShowTitle)
+    {
+        Front=EFront::Title;
+        MenuChanged=MenuEpoch=0;
+        UGameplayStatics::SetGamePaused(this,true);
+    }
 
     PlacementMarker = GetWorld()->SpawnActor<AStaticMeshActor>();
     if (PlacementMarker == nullptr)
@@ -88,6 +102,7 @@ void ASeedSporeDefenseController::BeginPlay()
 void ASeedSporeDefenseController::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if(Front!=EFront::Playing) return;
     auto* Mode = GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     auto* KeeperPawn = Cast<ASeedSporeDefensePawn>(GetPawn());
     if (!IsLocalController() || !Mode || !KeeperPawn)
@@ -196,6 +211,12 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         // Scrolling only moves the view. Walking, selection and pending orders are independent.
         if(!ShopOpen && (!Panel || !Panel->GuideOpen)) KeeperPawn->PanCamera(Pan,DeltaSeconds);
         KeeperPawn->MoveKeeper(DeltaSeconds);
+        const float Jolt=ReducedMotion?1.f:FMath::Clamp(float(FPlatformTime::Seconds()-LeakAt)/.17f,0.f,1.f);
+        if(Jolt<1 || !KeeperPawn->ShakeOffset.IsZero())
+        {
+            KeeperPawn->ShakeOffset=FVector(5*FMath::Cos(17*Jolt),3*FMath::Sin(22*Jolt),0)*(1-Jolt);
+            KeeperPawn->LookAtPoint(KeeperPawn->GetFocus());
+        }
     }
 
     FVector Cursor;
@@ -320,6 +341,7 @@ void ASeedSporeDefenseController::SetupInputComponent()
         return;
     }
 
+    InputComponent->BindKey(EKeys::Escape,IE_Pressed,this,&ASeedSporeDefenseController::MenuBack).bExecuteWhenPaused=true;
     InputComponent->BindKey(EKeys::MouseScrollUp, IE_Pressed, this, &ASeedSporeDefenseController::ZoomIn);
     InputComponent->BindKey(EKeys::MouseScrollDown, IE_Pressed, this, &ASeedSporeDefenseController::ZoomOut);
     InputComponent->BindKey(EKeys::K,IE_Pressed,this,&ASeedSporeDefenseController::ToggleInventory);
@@ -334,7 +356,7 @@ void ASeedSporeDefenseController::SetupInputComponent()
     InputComponent->BindKey(EKeys::Five, IE_Pressed, this, &ASeedSporeDefenseController::FifthPlant);
     InputComponent->BindKey(EKeys::Tab, IE_Pressed, this, &ASeedSporeDefenseController::CycleTowerSelection);
 #if PLATFORM_ANDROID
-    InputComponent->BindKey(EKeys::Android_Back,IE_Pressed,this,&ASeedSporeDefenseController::TouchCancel).bExecuteWhenPaused=true;
+    InputComponent->BindKey(EKeys::Android_Back,IE_Pressed,this,&ASeedSporeDefenseController::MenuBack).bExecuteWhenPaused=true;
 #else
     InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &ASeedSporeDefenseController::PlaceSelectedTower).bExecuteWhenPaused=true;
     InputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &ASeedSporeDefenseController::SelectTowerUnderCursor).bExecuteWhenPaused=true;
@@ -572,6 +594,7 @@ bool ASeedSporeDefenseController::OrderAttack()
 
 void ASeedSporeDefenseController::SelectTowerUnderCursor()
 {
+    if(Front!=EFront::Playing){MenuBack();return;}
     bSteer=false;
     if(auto* HUDPanel=Cast<ASeedSporeDefenseHUD>(GetHUD()); HUDPanel && HUDPanel->GuideOpen)
     { ClickCommand(31,FVector2D::ZeroVector);return; }
@@ -618,6 +641,10 @@ void ASeedSporeDefenseController::ToggleInventory()
 
 void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
 {
+    if(Key>=3000 || Front!=EFront::Playing){
+        if(Key>=3000 && Key<3020){ClickAt=FPlatformTime::Seconds();MenuPoint=Mouse;}
+        FrontCommand(Key);return;
+    }
     auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());
     if(!Keeper) return;
     if(Key==5||Key==4||Key==19) {MineOpen=false;SwapOpen=false;}
@@ -814,6 +841,7 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
     {
         const int32 Key=Panel->CommandAt(Mouse);
         if(Key!=0){ ClickCommand(Key,Mouse);return; }
+        if(Front!=EFront::Playing)return;
     }
     auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());

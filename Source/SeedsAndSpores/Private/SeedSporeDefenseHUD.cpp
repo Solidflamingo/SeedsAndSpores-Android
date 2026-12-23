@@ -21,6 +21,10 @@
 #include "SeedSporeAudioSubsystem.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
+#include "ImageUtils.h"
+#include "ImageCore.h"
+#include "Misc/FileHelper.h"
+#include "SeedSporeMenuFilm.inl"
 
 void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
 {
@@ -132,6 +136,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
         if(auto* Tex=Icons[Name].Get()) DrawTexture(Tex,Pixel(X*S),Pixel(T*S),Pixel((X+A)*S)-Pixel(X*S),Pixel((T+B)*S)-Pixel(T*S),0,0,1,1,Tint,BLEND_Translucent);
     };
+#include "SeedSporeStartMenu.inl"
     auto Portrait=[&](FString Id,float X,float T,float Size,bool Seed=false)
     {
         FString Name=Id.IsEmpty()?FString(TEXT("Keeper")):FString(Seed?TEXT("Kernel"):TEXT("Crown"))+Id;
@@ -807,6 +812,25 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const float Span=FMath::Clamp(A+46,205.f,690.f);
         Art(TEXT("Toast"),Left+535-Span*.5f,Y-33,Span,33);
         Txt(Hint,Left+535-Span*.5f+8,Y-26,Span-16,Cream,1,true);
+    }
+    if(!GuideOpen && !PC->InventoryOpen)
+    {
+        const float PauseY=Y-(Mobile?159:121);
+        const bool Over=Hit(3000,Left+9,PauseY,125,48);
+        Frame(Left+9,PauseY,125,48,Over?C(TEXT("36664c")):Ink,Brass);
+        Rect(Left+24,PauseY+14,5,19,Gold);
+        Rect(Left+33,PauseY+14,5,19,Gold);
+        Txt(TEXT("Menu"),Left+46,PauseY+14,77,Cream,1.08f,true);
+    }
+    const float Welcome=float(FPlatformTime::Seconds()-PC->PlantPromptAt);
+    if(Welcome<2.75f && !GuideOpen && !PC->InventoryOpen && !PC->ShopOpen)
+    {
+        const float Opacity=1-FMath::SmoothStep(2.25f,2.75f,Welcome);
+        const float X=W*.5f-245,Baseline=92-(PC->ReducedMotion?0:20*(1-FMath::SmoothStep(0.f,.22f,Welcome)));
+        Round(X,Baseline,490,80,22,Gold.CopyWithNewOpacity(Opacity));
+        Round(X+2,Baseline+2,486,76,20,Ink.CopyWithNewOpacity(Opacity));
+        Txt(TEXT("Start planting!"),X,Baseline+10,490,Gold.CopyWithNewOpacity(Opacity),1.48f,true);
+        Txt(TEXT("Keep the bugs away from the Heart of the Grove!"),X+10,Baseline+46,470,Cream.CopyWithNewOpacity(Opacity),1.f,true);
     }
 #include "SeedSporeInventory.inl"
     if(!GuideOpen || !M->GetReferenceData())return;

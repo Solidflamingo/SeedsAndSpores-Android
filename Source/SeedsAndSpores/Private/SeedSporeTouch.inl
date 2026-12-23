@@ -155,6 +155,7 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
     // Camera gestures never change queued planting orders.
     bGesture=true;
 
+    if(Front!=EFront::Playing)return;
     if(TouchCommand==19 && !bContact[1] && Panel->CommandAt(Next)==19)
     {
         Keeper->LookAtPoint(Panel->MapPoint(Next));
@@ -180,7 +181,7 @@ void ASeedSporeDefenseController::TouchEndAt(ETouchIndex::Type Finger,FVector Po
     if(I==0 && !bGesture)
     {
         const auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());
-        if(Panel && TouchCommand>0)
+        if(Panel && TouchCommand>0 && (Front==EFront::Playing || Panel->CommandAt(Fingers[0])==TouchCommand))
         {
             FlashCommand=TouchCommand; FlashUntil=FPlatformTime::Seconds()+.19;
             ClickCommand(TouchCommand,TouchStart);

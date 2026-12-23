@@ -5,6 +5,7 @@
 #include "Sound/SoundBase.h"
 #include "Sound/SoundWave.h"
 #include "Engine/World.h"
+#include "Misc/ConfigCacheIni.h"
 
 namespace
 {
@@ -17,6 +18,10 @@ namespace
     const FAudioCueAsset AudioCueAssets[] =
     {
         {TEXT("Music"), TEXT("/Game/Audio/Music/BrambleWaltz.BrambleWaltz")},
+        {TEXT("LogoBloom"), TEXT("/Game/Audio/SFX/LogoBloom.LogoBloom")},
+        {TEXT("KeeperDash"), TEXT("/Game/Audio/SFX/KeeperDash.KeeperDash")},
+        {TEXT("GroveStart"), TEXT("/Game/Audio/SFX/GroveStart.GroveStart")},
+        {TEXT("BudClick"), TEXT("/Game/Audio/SFX/BudClick.BudClick")},
         {TEXT("Ambience"), TEXT("/Game/Audio/Ambience/AMB_Forest_Spores.AMB_Forest_Spores")},
         {TEXT("BuildSeed"), TEXT("/Game/Audio/SFX/SFX_Build_Seed.SFX_Build_Seed")},
         {TEXT("BuildSpore"), TEXT("/Game/Audio/SFX/SFX_Build_Spore.SFX_Build_Spore")},
@@ -40,6 +45,10 @@ void USeedSporeAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
     }
 
     LoadSounds();
+    GConfig->GetInt(TEXT("Garden"),TEXT("Music"),MusicLevel,GGameUserSettingsIni);
+    GConfig->GetInt(TEXT("Garden"),TEXT("Effects"),EffectsLevel,GGameUserSettingsIni);
+    MusicLevel=FMath::Clamp(MusicLevel,0,5);
+    EffectsLevel=FMath::Clamp(EffectsLevel,0,5);
     const TCHAR* Styles[]={
 #define BOTANICAL_STYLE(Name) TEXT(#Name),
 #define BOTANICAL_CAST(Key,Name,Head,Part,Index)
@@ -65,10 +74,10 @@ void USeedSporeAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
         if(auto* Wave=LoadObject<USoundBase>(nullptr,*Path)) Sounds.Add(FName(Key),Wave);
     }
 
-    if(auto* Theme=Cast<USoundWave>(Sounds.FindRef(TEXT("Music")).Get()))
+    if(!MusicComponent) if(auto* Theme=Cast<USoundWave>(Sounds.FindRef(TEXT("Music")).Get()))
     {
         Theme->bLooping=true;
-        UGameplayStatics::SpawnSound2D(&InWorld,Theme,.49f,1.f,0.f,nullptr,false,true);
+        MusicComponent=UGameplayStatics::SpawnSound2D(&InWorld,Theme,.49f,1.f,0.f,nullptr,false,false);
     }
     if (const TObjectPtr<USoundBase>* Ambience = Sounds.Find(TEXT("Ambience")))
     {
@@ -83,6 +92,34 @@ void USeedSporeAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
             false,
             false);
     }
+    ApplyLevels();
+}
+
+void USeedSporeAudioSubsystem::ApplyLevels()
+{
+    if(MusicComponent) MusicComponent->SetVolumeMultiplier((TitleMusic?.32f:.71f)*MusicLevel/5.f);
+    if(AmbienceComponent) AmbienceComponent->SetVolumeMultiplier(TitleMusic?0.f:3.6f*EffectsLevel/5.f);
+}
+
+void USeedSporeAudioSubsystem::FadeMenuMusic()
+{
+    if(MusicComponent) MusicComponent->FadeOut(.85f,0.f,EAudioFaderCurve::SCurve);
+}
+
+void USeedSporeAudioSubsystem::SetMenuMusic(bool Title)
+{
+    TitleMusic=Title;
+    if(MusicComponent) MusicComponent->Stop();
+    auto* Song=LoadObject<USoundWave>(nullptr,Title?TEXT("/Game/Audio/Music/Canopy.Canopy"):TEXT("/Game/Audio/Music/BrambleWaltz.BrambleWaltz"));
+    if(Song)
+    {
+        Song->bLooping=true;
+        MusicComponent=UGameplayStatics::SpawnSound2D(GetWorld(),Song,1.f,1.f,0.f,nullptr,false,false);
+        if(MusicComponent) MusicComponent->bIsUISound=true;
+    }
+    ApplyLevels();
+    if(Title && MusicComponent && MusicLevel>0)
+        MusicComponent->FadeIn(1.75f,1.f,0.f,EAudioFaderCurve::SCurve);
 }
 
 void USeedSporeAudioSubsystem::LoadSounds()
@@ -111,7 +148,7 @@ void USeedSporeAudioSubsystem::Play2D(FName CueName)
 
     if (UWorld* World = GetWorld())
     {
-        UGameplayStatics::PlaySound2D(World, Sound->Get(),.95f,FMath::FRandRange(.97f,1.03f));
+        UGameplayStatics::PlaySound2D(World, Sound->Get(),.95f*EffectsLevel/5.f,FMath::FRandRange(.97f,1.03f));
     }
 }
 
@@ -130,7 +167,7 @@ void USeedSporeAudioSubsystem::PlayAtLocation(FName CueName, const FVector& Loca
         const bool Leak=CueName==TEXT("CreepLeak");
         if(!Leak && NextCue.FindRef(CueName)>Now) return;
         NextCue.Add(CueName,Now+.13);
-        UGameplayStatics::PlaySoundAtLocation(World, Sound->Get(), Location,Leak?1.15f:.28f,FMath::FRandRange(.91f,1.1f));
+        UGameplayStatics::PlaySoundAtLocation(World, Sound->Get(), Location,(Leak?1.15f:.28f)*EffectsLevel/5.f,FMath::FRandRange(.91f,1.1f));
     }
 }
 
@@ -160,7 +197,7 @@ void USeedSporeAudioSubsystem::BotanicalSound(FName Style, FVector Location, boo
     Budget=Now+(Defeat?.42:Impact?.115:.075);
     NextCue.Add(Bank,Now+(Defeat?.52:Bed?.46:.26));
     const float Gain=Defeat?.115f:Weight*(Impact?.215f:.36f);
-    UGameplayStatics::PlaySoundAtLocation(World,Clip->Get(),Location,Gain,Pitch*FMath::FRandRange(.955f,1.045f));
+    UGameplayStatics::PlaySoundAtLocation(World,Clip->Get(),Location,Gain*EffectsLevel/5.f,Pitch*FMath::FRandRange(.955f,1.045f));
 }
 
 void USeedSporeAudioSubsystem::PlayBuildSeed()
@@ -210,12 +247,12 @@ void USeedSporeAudioSubsystem::GardenSound(FName Name)
     const bool Reveal=Name==TEXT("Reveal") || Green || Epic || Rare;
     if(Epic || Rare)
         if(auto* Accent=Sounds.Find(Epic?TEXT("Ready"):TEXT("Choose")))
-            UGameplayStatics::PlaySound2D(GetWorld(),Accent->Get(),Epic?.75f:.58f,Epic?1.18f:1.31f);
+            UGameplayStatics::PlaySound2D(GetWorld(),Accent->Get(),(Epic?.75f:.58f)*EffectsLevel/5.f,Epic?1.18f:1.31f);
     if(auto* Entry=Sounds.Find(Reveal?FName(TEXT("Tap")):Name))
     {
         auto* World=GetWorld();
         if(!World || NextCue.FindRef(Name)>World->GetTimeSeconds()) return;
         NextCue.Add(Name,World->GetTimeSeconds()+.1);
-        UGameplayStatics::PlaySound2D(World,Entry->Get(),Reveal?.43f:Name==TEXT("Step")?.39f:.62f,Reveal?(Epic?1.95f:Rare?1.67f:Green?1.5f:1.24f):FMath::FRandRange(.95f,1.04f));
+        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("BudClick")?1.2f:Name==TEXT("LogoBloom")?.88f:Reveal?.43f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Epic?1.95f:Rare?1.67f:Green?1.5f:1.24f):FMath::FRandRange(.95f,1.04f));
     }
 }

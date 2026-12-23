@@ -1569,6 +1569,8 @@ void ASeedSporeDefenseGameMode::NotifyCreepLeaked(ASeedSporeCreep* Creep)
         return;
     }
     Lives = FMath::Max(0, Lives - Creep->GetLeakPoints());
+    if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
+        LocalPC->OnGardenLeak();
     if (USeedSporeAudioSubsystem* Audio = GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
     {
         Audio->PlayCreepLeak(Creep->GetActorLocation());

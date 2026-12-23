@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8
+
+Android version code 9
+
+* The Keeper runs across the screen as the menu track fades. Footsteps, leaf sparks and a chime lead into the planting prompt. Menu presses sparkle.
+* Raised gameplay music volume. Leaks give a brief camera shake. Reduced motion disables the shake and moving transition.
+
+* The title pops in over the dancing garden, followed by staggered buttons, a seed chime and tactile clicks. The new Canopy music fades in at 123 BPM.
+
+* Added the animated start menu on Windows and Android, single player Classic and Race, a multiplayer preview, and saved music, effects and menu motion controls.
+
 ## 1.7
 
 Android version code 8

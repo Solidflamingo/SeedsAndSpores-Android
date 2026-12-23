@@ -23,6 +23,10 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
     void PlayBuildSpore();
+    void FadeMenuMusic();
+    void SetMenuMusic(bool Title);
+    void ApplyLevels();
+    int32 MusicLevel=4, EffectsLevel=5;
 
     UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
     void PlaySeedMerge();
@@ -55,4 +59,7 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UAudioComponent> AmbienceComponent;
+    UPROPERTY(Transient)
+    TObjectPtr<UAudioComponent> MusicComponent;
+    bool TitleMusic=false;
 };

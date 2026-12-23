@@ -14,6 +14,7 @@ class SEEDSANDSPORES_API ASeedSporeDefenseController : public APlayerController
     GENERATED_BODY()
 
 public:
+    void OnGardenLeak(){LeakAt=FPlatformTime::Seconds();}
     ASeedSporeDefenseController();
 
     virtual void BeginPlay() override;
@@ -34,6 +35,15 @@ public:
     int32 GetUpgradeBranch() const { return UpgradeBranch; }
 
 private:
+    enum class EFront : uint8 { Playing, Title, Solo, Multi, Options, Pause, Leave, Entering };
+    EFront Front=EFront::Playing;
+    bool FromRun=false, ReducedMotion=false;
+    int32 MultiChoice=0;
+    double PlantPromptAt=-10, LeakAt=-10, ClickAt=-10;
+    FVector2D MenuPoint=FVector2D::ZeroVector;
+    double MenuEpoch=0, MenuChanged=0;
+    void MenuBack();
+    void FrontCommand(int32 Key);
     bool bTouchMode=false;
     FVector PlantStand=FVector::ZeroVector;
     float PlantTime=0;

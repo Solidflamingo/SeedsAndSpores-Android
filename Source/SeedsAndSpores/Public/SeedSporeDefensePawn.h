@@ -21,6 +21,7 @@ public:
     void MoveKeeper(float DeltaSeconds);
     void PanCamera(FVector Direction, float DeltaSeconds);
     void MoveTo(const FVector& Destination);
+    FVector ShakeOffset=FVector::ZeroVector;
     void LookAtPoint(FVector P);
     FVector GetFocus() const {return Focus;}
     float GetViewWidth() const;

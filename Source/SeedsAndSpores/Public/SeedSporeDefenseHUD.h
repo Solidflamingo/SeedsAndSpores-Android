@@ -25,6 +25,17 @@ private:
     UPROPERTY(Transient)
     TMap<FString,TObjectPtr<class UTexture2D>> Icons;
     TArray<TWeakObjectPtr<class ASeedSporeTower>> Ready;
+    UPROPERTY(Transient)
+    TObjectPtr<class UTexture2D> MenuFrame;
+    UPROPERTY(Transient)
+    TObjectPtr<class UTexture2D> Wordmark;
+    UPROPERTY(Transient)
+    TObjectPtr<class UTexture2D> KeeperRun;
+    TArray<uint8> MenuBytes;
+    TArray<int32> FrameOffsets;
+    int32 LastFrame=INDEX_NONE;
+    bool TriedMenu=false, PlayedBloom=false;
+    void StreamMenu(int32 Frame);
     double CheckTime=0;
     double LastReveal=-1;
     FBox2D Mini;

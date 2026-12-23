@@ -11,6 +11,7 @@ public class SeedsAndSpores : ModuleRules
             "Core",
             "CoreUObject",
             "Engine",
+            "ImageCore",
             "Json"
         });
 
