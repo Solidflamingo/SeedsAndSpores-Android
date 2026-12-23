@@ -333,6 +333,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     FString Stats=TEXT("id|plant|base|dice|sides|enabled|cooldown|range|attack|targets|poison|slow|duration|maxTargets|extraDamage|crit|critScale|auras|burn|armorHit\n");
     TMap<FString,TArray<FVector2D>> GradeSizes;
     TMap<FString,FVector2D> CombinationSizes;
+    TMap<FString,FVector2D> SeedSizes;
     for(const TPair<FString, TSharedPtr<FJsonValue>> Row:Json->GetObjectField(TEXT("towers"))->Values)
     {
         auto Key=Row.Key;
@@ -354,6 +355,11 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             int32(Model->bAttackEnabled),Model->Cooldown,Model->Range,*Model->AttackType,*Model->Targets,
             Model->PoisonRate,1.f-Model->SlowFactor,Model->SlowSeconds,Model->MaxTargets,Model->ExtraPower,
             *FString::Join(Chances,TEXT(" + ")),*FString::Join(Multipliers,TEXT(" + ")),Model->Auras.Num(),Model->BurnPerSecond,Model->ArmorPenalty);
+        if(!Model->bHybrid && !Model->bSpore)
+        {
+            const FString Species=Data->FindTowerRecord(Key)->GetStringField(TEXT("family"));
+            SeedSizes.Add(Species+FString::FromInt(Model->Tier),FVector2D(Model->VisualWidth,Model->VisualHeight));
+        }
         Check(Model->HasAttackArt(),TEXT("Attack meshes ")+Key);
         Check(Model->IsSpore() || Model->RestScale.Equals(FVector(Model->RestScale.X),.00001),TEXT("Uniform model scale ")+Key);
         if(Model->bHybrid || Model->bSpore)
@@ -398,6 +404,14 @@ void ASeedSporeDefenseGameMode::AuditGarden()
                 Sizes[Model->GrowthTier()]=Dimensions;
             }
         }
+    }
+    Check(SeedSizes.Num()==48,TEXT("All seed scales"));
+    for(const auto& Entry:SeedSizes)
+    {
+        const int Rank=FCString::Atoi(*Entry.Key.Right(1));
+        if(Rank==0)continue;
+        const auto Prior=SeedSizes.FindRef(Entry.Key.LeftChop(1)+FString::FromInt(Rank-1));
+        Check(Prior.X>0 && Entry.Value.X>Prior.X*1.10 && Entry.Value.Y>Prior.Y*1.10,TEXT("Seed growth ")+Entry.Key);
     }
     Check(CombinationSizes.Num()==71,TEXT("Combination models"));
     int32 ProgressionChecks=0;

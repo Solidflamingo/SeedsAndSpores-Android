@@ -520,7 +520,54 @@ void ASeedSporeDefenseHUD::DrawHUD()
             }
             continue;
         }
-        if(It->IsHybrid() || It->GrowthTier()>=4 || It->BloomRemaining()>.1f)
+        if(!It->IsHybrid() && It->GrowthTier()>=3 && It->BloomRemaining()<=.1f && !PC->ReducedMotion)
+        {
+            // Tiny family details drift beside the shell, never across the eyes.
+            const FName Family=It->BotanicalStyle();
+            const FVector Base=It->GetActorLocation();
+            const auto Mid=Screen(Base+FVector(0,0,It->CrownHeight()*.5));
+            const float Extent=FMath::Abs(Screen(Base+FVector(It->CrownWidth()*.48,0,0)).X-Mid.X);
+            if(Mid.X>-Extent && Mid.X<W+Extent && Mid.Y>-Extent && Mid.Y<H+Extent)
+            {
+                const float Size=FMath::Clamp(Extent*.078f,1.4f,3.6f);
+                const double Phase=Now*.33+Base.X*.0031+Base.Y*.0057;
+                for(int J=0;J<It->GrowthTier()-2;++J)
+                {
+                    const double Cycle=Phase+J*.414;
+                    const float U=Cycle-FMath::FloorToDouble(Cycle);
+                    const float Alpha=.63f*FMath::Square(FMath::Sin(PI*U));
+                    if(Alpha<.07f)continue;
+                    const double Side=(FMath::FloorToInt(Cycle)+J)%2?1.:-1.;
+                    const bool Falling=Family==TEXT("Acorn") || Family==TEXT("Poppy");
+                    const FVector2D P=Mid+FVector2D(Side*Extent*(.94+.12*sin(U*8)),Extent*(Falling?U-.68:.34-U));
+                    const auto Hue=It->PollenColor().CopyWithNewOpacity(Alpha);
+                    const auto Light=Cream.CopyWithNewOpacity(Alpha);
+                    if(Falling)
+                    {
+                        const FVector2D Axis(Size*cos(U*5),Size*sin(U*5));
+                        Line(P-Axis,P+Axis,Hue,Size);
+                        Line(P,P+Axis,Light,.85f);
+                    }
+                    else if(Family==TEXT("Dew") || Family==TEXT("Chime"))
+                    {
+                        Round(P.X-Size,P.Y-Size,2*Size,2*Size,Size,Hue);
+                        Line(P+FVector2D(-Size*.54,0),P-FVector2D(0,Size*(Family==TEXT("Chime")?1.6:.58)),Light,1.1f);
+                    }
+                    else if(Family==TEXT("Fluff") || Family==TEXT("Sun"))
+                    {
+                        Spark(P,Size,Family==TEXT("Sun")?Gold.CopyWithNewOpacity(Alpha):Light);
+                        if(Family==TEXT("Fluff"))Line(P,P+FVector2D(Size,Size*1.6),Hue,.9f);
+                    }
+                    else
+                    {
+                        Art(TEXT("Glint"),P.X-Size*2,P.Y-Size*2,4*Size,4*Size,Hue);
+                        if(Family==TEXT("Cap"))Round(P.X-Size,P.Y-Size,2*Size,Size,Size*.5f,Hue);
+                        else Round(P.X-Size*.6,P.Y-Size*.6,1.2*Size,1.2*Size,Size*.6f,Light);
+                    }
+                }
+            }
+        }
+        if(It->IsHybrid() || It->BloomRemaining()>.1f)
         {
             const bool Bloom=It->BloomRemaining()>.1f;
             const float Power=It->IsHybrid() || It->BloomLevel()>0 ? .35f+It->BloomLevel()*.115f : It->GrowthTier()*.2f;

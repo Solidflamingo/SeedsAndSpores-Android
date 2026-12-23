@@ -4,10 +4,11 @@
 
 Android version code 21
 
-* Common seeds now start smaller. Seed and plant models grow uniformly in all dimensions to retain their sculpted proportions. Exact widths depend on species. Increased tile size by another 5% with the camera zoom unchanged.
+* Common seeds start smaller. Each of the eight seed families grows through six stages measured from the seed body. Every step increases both model width and height by at least 10%. Seed and plant models grow uniformly in all dimensions to retain their sculpted proportions. Exact widths depend on species. Increased tile size by another 5% with the camera zoom unchanged.
 * Rendered the dance at 61.5 fps and the Keeper at 60 fps, removed camera pulses and requested 60 fps on supported Android displays. Actual playback depends on hardware.
 * Burning plants without projectile attacks now trigger their own sound and hit effect.
 * Added 119 distinct ElevenLabs attack recordings. All 48 seeds have individual clips with a shared sound per family. Each of the 59 other plant entries and 12 spore patches has its own recording. Existing material impact sounds and limits on simultaneous attacks remain in place.
+* Epic through Ancient seeds show subtle family details such as leaves, petals, bubbles and pollen. Reduced motion disables the idle effects.
 * Rare seeds gain paired projectile fins. Epic seeds spin them. Mythic and Ancient seeds launch three and five orbiting fragments. Higher tiers leave richer trails and bursts.
 * Plants and spores have individual impact patterns including closing vines, frost shards, rising flares and water fountains. Damage, range, cooldowns and odds stay the same.
 * The menu cast dances in time with different gestures. Poppy spins, Edelweiss skips, Bluebell sways and Oak bows. The larger blooms bend above rooted leaves and react when the Keeper lands.

@@ -426,9 +426,11 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     MeshComponent->SetCastShadow(!bSpore);
     Tier=FMath::Max(0,SeedSporeGrades::Keys.IndexOfByKey(Grade));
     // The root remains in the build cell. Only the canopy overhangs.
-    // Equal visual area per tier across shapes. Never stretch a face to hit a height.
-    static constexpr float SeedSizes[]={60,92,130,162,215,263};
-    VisualWidth=VisualHeight=SeedSizes[Tier]*SeedSporeBoard::TileScale;
+    // Fit by the seed body. Petals and crests extend past it without shrinking the face.
+    static const TMap<FString,float> CrownSpans={
+#include "SeedSporeGrowth.inl"
+    };
+    VisualWidth=CrownSpans.FindRef(TowerId)*SeedSporeBoard::TileScale;
     static const TMap<FString,int32> Stages={
 #include "SeedSporeBloomTiers.inl"
     };
@@ -437,14 +439,6 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     {
         VisualWidth=BloomStage>=4?130.2f:116.55f;
         VisualHeight=BloomStage>=4?24.15f:19.95f;
-    }
-    else if(bHybrid)
-    {
-        // The stage belongs to the map record. A botanical name can have multiple forms.
-        static constexpr float Spans[]={149,163,181,202,222,246,267,287,309,333,358,385};
-        static constexpr float Statures[]={183,203,228,259,289,323,352,383,416,453,490,529};
-        VisualWidth=Spans[BloomStage]*SeedSporeBoard::TileScale;
-        VisualHeight=Statures[BloomStage]*SeedSporeBoard::TileScale;
     }
     SeedSporeBoard::Fit(MeshComponent,VisualWidth);
     RestScale=MeshComponent->GetRelativeScale3D();
@@ -456,13 +450,7 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
             const float Natural=Height*RestScale.Z;
             if(bSpore)
                 RestScale.Z=VisualHeight/Height;
-            else
-            {
-                const float Factor=FMath::Sqrt(VisualHeight/Natural);
-                RestScale*=Factor;
-                VisualWidth*=Factor;
-                VisualHeight=Natural*Factor;
-            }
+            else VisualHeight=Natural;
             MuzzleHeight=VisualHeight*(Family==TEXT("Emerald")?.57f:.69f);
         }
     }
