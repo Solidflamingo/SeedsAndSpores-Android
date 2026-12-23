@@ -70,6 +70,8 @@ def anim(f):
   side=-1 if p.y<1 else 1
   delay=(i%3)*.048
   watch=ease(.64+delay,1.11+delay,t)
+  if i in bends:
+   bends[i].value=bends[i].value*(1-watch)+side*.55*sin(15*hit)*math.exp(-4*hit)+.23*kick
   recoil=max(0,d-delay)
   shock=sin(pi*min(1,recoil/.44))**2
   settle=sin(16*recoil)*math.exp(-5*recoil)
@@ -180,6 +182,7 @@ s.render.filepath=str(out/'land_')
 s.frame_start=1;s.frame_end=176;s.frame_step=1
 for f in range(1,177):
  anim(f)
+ key_bends(f)
  for ob in [cam,coat,spade,shadow]+extras+limbs+dirt+[o for pair in marks for o in pair]+[o[0] for o in roots+shadows+motes]:
   for attr in ('location','scale','rotation_euler'):ob.keyframe_insert(data_path=attr,frame=f)
  cam.data.keyframe_insert(data_path='ortho_scale',frame=f)

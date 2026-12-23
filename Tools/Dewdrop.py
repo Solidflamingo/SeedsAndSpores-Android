@@ -87,6 +87,22 @@ for i in range(42):
  x=rng.uniform(-2.6,2.3);y=rng.uniform(-4.7,4.7);z=rng.uniform(.42,3.85)
  o=ball('ffe892',(x,y,z),(.03,)*3)
  motes.append((o,x,y,z,rng.uniform(0,tau),rng.uniform(.014,.039)))
+# Bend the flower heads on a curved stem, leaving the lower leaves planted.
+bends={}
+for i in (4,5,6):
+ o=roots[i][0]
+ o.shape_key_add(name='Rest')
+ key=o.shape_key_add(name='Stem sway')
+ key.slider_min=-1
+ h=max(v.co.z for v in o.data.vertices)
+ for v in key.data:
+  y,z=v.co.y,v.co.z
+  a=.145*max(0,min(1,(z/h-.14)/.46))
+  v.co.y=y*cos(a)-(z-.14*h)*sin(a)
+  v.co.z=.14*h+y*sin(a)+(z-.14*h)*cos(a)
+ bends[i]=key
+def key_bends(f):
+ for key in bends.values():key.keyframe_insert(data_path='value',frame=f)
 def pose(scene):
  b=(scene.frame_current-1)/16
  t=b*tau/32
@@ -96,12 +112,53 @@ def pose(scene):
   # Ballistic hops with an eight percent contact hold; every footfall is on a kick.
   u=b%1;v=min(1,max(0,(u-.08)/.92));jump=4*v*(1-v)
   accent=1 if (int(b)+i)%4==0 else .38
-  height=(.38 if i<4 else .072)*accent
-  shade,w=shadows[i];w*=1-height*jump*.68;shade.scale=(w*.87,w,.046)
+  rise=.38*accent*jump
+  lean=.09*sin(pi*b+i*pi)*(.35+jump)
+  nod=.025*sin(tau*b)
+  turn=-.063*p.y+.17*cos(pi*b*.5+i)
+  drift=0
   squash=.107*max(0,cos(tau*u))**5-.041*sin(pi*v)
-  o.location=p+Vector((0,0,height*jump))
+  if i==0: # Poppy spins on the fourth bar, then sticks the landing.
+   phase=b%16
+   if 14<=phase<15:
+    rise=.54*jump
+    turn+=tau*v*v*(3-2*v)
+   lean+=.105*sin(pi*b)
+  elif i==1: # Edelweiss answers with two quick skips.
+   if int(b)%4==1:
+    q=(2*u)%1
+    rise=.205*4*q*(1-q)
+    squash=.085*cos(tau*q)
+   drift=-.115*sin(pi*b)*jump
+   turn+=.25*sin(pi*b/2)
+  elif i==2: # Bluebell dips left and right like a pendulum.
+   rise*=.43
+   lean=.23*sin(pi*b/2)
+   nod+=.12*sin(pi*b)*jump
+  elif i==3: # Oak rocks on its heels and bows.
+   rise*=.26
+   nod+=.22*(.5-.5*cos(pi*b/2))
+   turn+=.2*sin(pi*b/4)
+  elif i in bends:
+   rise=0
+   lean=0
+   squash*=.32
+   speed=(.5,1,.5)[i-4]
+   bends[i].value=.77*sin(pi*b*speed+i*2)+.17*sin(tau*b-.8)
+   nod+=.065*sin(pi*b+i)
+   turn+=.12*cos(pi*b/2+i)
+  else:
+   # A travelling wave around the outside of the group.
+   lead=(b-(i-7)*.5)%4
+   wave=sin(pi*min(1,lead))**2
+   rise=.055*jump+.21*wave
+   lean+=.17*wave*(1 if i==8 else -1)
+   turn+=.24*sin(pi*b/2+i)
+  shade,w=shadows[i];w*=1-rise*.68;shade.scale=(w*.87,w,.046)
+  shade.location.y=p.y+drift
+  o.location=p+Vector((0,drift,rise))
   o.scale=(sc*(1+squash*.55),sc*(1+squash*.55),sc*(1-squash))
-  o.rotation_euler=(.09*sin(pi*b+i*pi)*(.35+jump),.025*sin(tau*b),-.063*p.y+.17*cos(pi*b*.5+i))
+  o.rotation_euler=(lean,nod,turn)
  for o,x,y,z,a,r in motes:
   o.location=(x+.22*sin(2*t+a),y+.32*cos(t+a),z+.26*sin(3*t+a))
   d=r*(.8+.38*sin(4*t+a)+.22*cos(tau*b));o.scale=(d,)*3
@@ -113,6 +170,7 @@ else:
  for f in range(1,514):
   from types import SimpleNamespace
   pose(SimpleNamespace(frame_current=f))
+  key_bends(f)
   for obj in [cam]+[o[0] for o in roots+shadows+motes]:
    for attr in ['location','scale','rotation_euler']:obj.keyframe_insert(data_path=attr,frame=f)
   cam.data.keyframe_insert(data_path='ortho_scale',frame=f)

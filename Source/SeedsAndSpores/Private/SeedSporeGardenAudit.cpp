@@ -355,8 +355,17 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             Model->PoisonRate,1.f-Model->SlowFactor,Model->SlowSeconds,Model->MaxTargets,Model->ExtraPower,
             *FString::Join(Chances,TEXT(" + ")),*FString::Join(Multipliers,TEXT(" + ")),Model->Auras.Num(),Model->BurnPerSecond,Model->ArmorPenalty);
         Check(Model->HasAttackArt(),TEXT("Attack meshes ")+Key);
+        if(Model->bHybrid || Model->bSpore)
+            Check(!Model->BurstForm.IsNone() && Model->BurstCount>=4,TEXT("Impact profile ")+Key);
+        Model->BeginBotanicalAttack(Model->GetActorLocation()+FVector(310,150,40));
+        Model->AnimateBotanicalAttack(.08f);
+        Model->AnimateBotanicalAttack(.17f);
+        Check(Model->AttackParts.ContainsByPredicate([](const auto& Part){return Part && Part->IsVisible();}),TEXT("Visible hit ")+Key);
+        Model->AnimateBotanicalAttack(.4f);
+        Check(!Model->AttackParts.ContainsByPredicate([](const auto& Part){return Part && Part->IsVisible();}),TEXT("Hit cleaned up ")+Key);
         if(auto* Bank=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
         {
+            Check(Bank->HasSpeciesCall(FName(*Model->GetTowerId())),TEXT("Species voice ")+Key);
             Check(Bank->HasBotanicalSounds(Model->BotanicalStyle()),TEXT("Attack voice ")+Key);
             Check(Bank->HasBotanicalSounds(Model->ImpactVoice),TEXT("Impact voice ")+Key);
         }

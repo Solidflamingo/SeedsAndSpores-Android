@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.10.9
+
+Android version code 21
+
+* Added 119 distinct ElevenLabs attack recordings. All 48 seeds have individual clips with a shared sound per family. Each of the 59 other plant entries and 12 spore patches has its own recording. Existing material impact sounds and limits on simultaneous attacks remain in place.
+* Rare seeds gain paired projectile fins. Epic seeds spin them. Mythic and Ancient seeds launch three and five orbiting fragments. Higher tiers leave richer trails and bursts.
+* Plants and spores have individual impact patterns including closing vines, frost shards, rising flares and water fountains. Damage, range, cooldowns and odds stay the same.
+* The menu cast dances in time with different gestures. Poppy spins, Edelweiss skips, Bluebell sways and Oak bows. The larger blooms bend above rooted leaves and react when the Keeper lands.
+
 ## 1.10.8
 
 Android version code 20

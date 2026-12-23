@@ -175,6 +175,8 @@ private:
     FName AttackStyle;
     float AttackAge=1.f, VoicePitch=1.f;
     int32 Pattern=0;
+    FName BurstForm;
+    int32 BurstCount=0;
     void SetBotanicalAttack(const FString& Family);
     void AnimateBotanicalAttack(float Delta);
 public:

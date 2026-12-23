@@ -18,7 +18,8 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
     void PlayBuildSeed();
     void GardenSound(FName Name);
-    void BotanicalSound(FName Style, FVector Location, bool Impact, float Pitch, bool Defeat=false);
+    void BotanicalSound(FName Style, FVector Location, bool Impact, float Pitch, bool Defeat=false, FName Species=NAME_None);
+    bool HasSpeciesCall(FName Species) const;
     bool HasBotanicalSounds(FName Style) const;
 
     UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")

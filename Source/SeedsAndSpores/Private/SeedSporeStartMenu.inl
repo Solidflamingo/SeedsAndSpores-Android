@@ -252,7 +252,7 @@
             }
         }
         if(Entering){DrawLanding();return;}
-        Txt(TEXT("1.10.8"),W-78,H-42,56,Cream,.91f,true);
+        Txt(TEXT("1.10.9"),W-78,H-42,56,Cream,.91f,true);
         if(Age<.64f)
             Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.64f,Age)));
         return;

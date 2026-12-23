@@ -61,6 +61,18 @@ void USeedSporeAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
     GConfig->GetInt(TEXT("Garden"),TEXT("Effects"),EffectsLevel,GGameUserSettingsIni);
     MusicLevel=FMath::Clamp(MusicLevel,0,5);
     EffectsLevel=FMath::Clamp(EffectsLevel,0,5);
+    const TCHAR* SpeciesIds[]={
+#define GROVE_CALL(Id) TEXT(#Id),
+#include "SeedSporeCalls.inl"
+#undef GROVE_CALL
+    };
+    for(const TCHAR* Id:SpeciesIds)
+    {
+        const FString Key=FString(TEXT("Call_"))+Id;
+        const FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/SpeciesCalls/SFX_%s.SFX_%s"),*Key,*Key);
+        if(auto* Sound=LoadObject<USoundWave>(nullptr,*Path)) Sounds.Add(FName(*Key),Sound);
+        else UE_LOG(LogTemp,Error,TEXT("Missing species call %s"),Id);
+    }
     const TCHAR* Styles[]={
 #define BOTANICAL_STYLE(Name) TEXT(#Name),
 #define BOTANICAL_CAST(Key,Name,Head,Part,Index)
@@ -195,7 +207,12 @@ bool USeedSporeAudioSubsystem::HasBotanicalSounds(FName Style) const
     return true;
 }
 
-void USeedSporeAudioSubsystem::BotanicalSound(FName Style, FVector Location, bool Impact, float Pitch, bool Defeat)
+bool USeedSporeAudioSubsystem::HasSpeciesCall(FName Species) const
+{
+    return Sounds.Contains(FName(*(TEXT("Call_")+Species.ToString())));
+}
+
+void USeedSporeAudioSubsystem::BotanicalSound(FName Style, FVector Location, bool Impact, float Pitch, bool Defeat, FName Species)
 {
     UWorld* World=GetWorld();
     if(!World)return;
@@ -203,10 +220,11 @@ void USeedSporeAudioSubsystem::BotanicalSound(FName Style, FVector Location, boo
     double& Budget=Defeat?NextDefeat:Impact?NextImpact:NextCast;
     if(Now<Budget)return;
     const FString Part=Style.ToString()+(Impact?TEXT("Hit"):TEXT("Cast"));
-    const FName Bank(*Part);
+    const FName Bank=Species.IsNone()?FName(*Part):FName(*(TEXT("Call_")+Species.ToString()));
     if(NextCue.FindRef(Bank)>Now)return;
     const int32 Take=Alternates.FindOrAdd(Bank)++%2;
-    auto* Clip=Sounds.Find(FName(*(Part+FString::FromInt(Take))));
+    auto* Clip=Species.IsNone()?nullptr:Sounds.Find(Bank);
+    if(!Clip)Clip=Sounds.Find(FName(*(Part+FString::FromInt(Take))));
     if(!Clip || !Clip->Get())return;
     // A whole pack disappearing gets a single soft punctuation.
     const bool Bed=Style==TEXT("Puff") || Style==TEXT("Ring");

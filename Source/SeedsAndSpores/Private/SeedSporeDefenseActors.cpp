@@ -791,5 +791,5 @@ void ASeedSporeTower::BeginBotanicalAttack(FVector Contact)
     AttackAge=0.f;
     AnimateBotanicalAttack(0.f);
     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
-        Audio->BotanicalSound(AttackStyle,GetActorLocation(),false,VoicePitch);
+        Audio->BotanicalSound(AttackStyle,GetActorLocation(),false,VoicePitch,false,FName(*TowerId));
 }
