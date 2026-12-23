@@ -47,7 +47,7 @@
                 MenuRound(X+107,TopFX+50,23,25,7,Ink);
                 Art(TEXT("Sprig"),X+107,TopFX+49,23,25);
                 Art(TEXT("Bug"),X+10,TopFX+50,31,31);
-                Art(TEXT("Sun"),X+194,TopFX+50,32,32);
+                Art(TEXT("Wayhouse"),X+190,TopFX+44,43,43);
 #if WITH_EDITOR
                 static bool ShotPlant=false;
                 if(!ShotPlant && FParse::Param(FCommandLine::Get(),TEXT("GardenLessonCheck")))

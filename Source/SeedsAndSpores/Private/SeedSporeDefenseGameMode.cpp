@@ -247,7 +247,7 @@ void ASeedSporeDefenseGameMode::SelectRoute(int32 PlayerNumber)
         Flags.Reset();
         for (int32 I=0; I<ActiveRoute.Num(); ++I)
         {
-            const FString Shape=I==0?TEXT("FloraBell"):I==ActiveRoute.Num()-1?TEXT("FloraOak"):TEXT("FloraSun");
+            const FString Shape=I==0?TEXT("FloraBell"):I==ActiveRoute.Num()-1?TEXT("FloraOak"):TEXT("GroveWayhouse");
             const FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/Garden/SM_%s.SM_%s"),*Shape,*Shape);
             auto* Flag=GetWorld()->SpawnActor<AStaticMeshActor>(SeedSporeBoard::Snap(ActiveRoute[I]),FRotator::ZeroRotator);
             if (!Flag) continue;
@@ -256,7 +256,9 @@ void ASeedSporeDefenseGameMode::SelectRoute(int32 PlayerNumber)
             Piece->SetMobility(EComponentMobility::Movable);
             Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             Piece->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
-            SeedSporeBoard::Fit(Piece,I==0||I==ActiveRoute.Num()-1?115:84*1.4);
+            const bool Hut=I>0 && I+1<ActiveRoute.Num();
+            SeedSporeBoard::Fit(Piece,Hut?SeedSporeBoard::Cell*.84:115.);
+            if(Hut)Piece->SetWorldRotation(FRotator(0,I%2?-14:15,0));
         }
         DressLane();
     }
@@ -958,7 +960,7 @@ bool ASeedSporeDefenseGameMode::CanPlaceTower(const FString& TowerId, const FVec
         if(FVector::Dist2D(Location,It->GetActorLocation())<100){Reason=TEXT("Occupied");return false;}
     TArray<FVector> Path;
     if(Planned.Contains(Snapped)){Reason=TEXT("Already marked.");return false;}
-    if(!FindPath(Path,&Location,nullptr,nullptr,Planned)){Reason=TEXT("Keep a path through every checkpoint.");return false;}
+    if(!FindPath(Path,&Location,nullptr,nullptr,Planned)){Reason=TEXT("Keep a path through every hut.");return false;}
     Reason.Reset();
     return true;
 }

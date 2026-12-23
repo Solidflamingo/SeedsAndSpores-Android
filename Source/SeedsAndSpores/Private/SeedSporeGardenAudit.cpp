@@ -250,7 +250,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         if(!Ground.IsValidIndex(4)) { Check(false,TEXT("No lane to test")); continue; }
         const auto Initial=Ground;
         const auto Road=PavingSnapshot();
-        // The twentieth cell can now be a protected sunflower. Exercise the open approach.
+        // The twentieth cell can now be a protected hut. Exercise the open approach.
         const FVector SiteOnRoad=SeedSporeBoard::Snap(Initial[4]);
         FString Problem;
         Check(!Rim.IsEmpty() && CanPlaceTower(FString(),SeedSporeBoard::Snap(Initial[4]),Problem),TEXT("Open entrance lane"));

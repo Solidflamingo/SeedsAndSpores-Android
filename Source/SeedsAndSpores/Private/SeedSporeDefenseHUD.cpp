@@ -244,14 +244,14 @@ void ASeedSporeDefenseHUD::DrawHUD()
         else
         {
             PinFX(SeedSporeBoard::Snap(Stops[0]),TEXT("Bugs enter here"));
-            PinFX(SeedSporeBoard::Snap(Stops[1]),TEXT("First sunflower"));
+            PinFX(SeedSporeBoard::Snap(Stops[1]),TEXT("First hut"));
         }
         const float L=W*.5f-585,V=H-179;
         MenuRound(L,V,1170,151,28,Gold);
         MenuRound(L+3,V+3,1164,145,25,Ink);
         Art(TreeFX?TEXT("Heart"):TEXT("Bug"),L+32,V+38,74,74);
         Txt(TreeFX?TEXT("Zero lives means game over"):TEXT("Defend your grove with plants"),L+114,V+19,832,Gold,2.15f,true);
-        Txt(TreeFX?TEXT("Each bug that reaches your tree costs lives. You start with 25."):TEXT("Bugs visit each sunflower in order, then attack your tree."),L+114,V+86,832,Cream,1.58f,true);
+        Txt(TreeFX?TEXT("Each bug that reaches your tree costs lives. You start with 25."):TEXT("Bugs visit the huts in order, then attack your tree."),L+114,V+86,832,Cream,1.58f,true);
         const float BX=L+966,BY=V+33;
         Hit(-1,0,0,W,H);
         const bool OverNext=Hit(97+int(TreeFX),BX,BY,180,85);
