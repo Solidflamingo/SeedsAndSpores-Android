@@ -355,6 +355,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             Model->PoisonRate,1.f-Model->SlowFactor,Model->SlowSeconds,Model->MaxTargets,Model->ExtraPower,
             *FString::Join(Chances,TEXT(" + ")),*FString::Join(Multipliers,TEXT(" + ")),Model->Auras.Num(),Model->BurnPerSecond,Model->ArmorPenalty);
         Check(Model->HasAttackArt(),TEXT("Attack meshes ")+Key);
+        Check(Model->IsSpore() || Model->RestScale.Equals(FVector(Model->RestScale.X),.00001),TEXT("Uniform model scale ")+Key);
         if(Model->bHybrid || Model->bSpore)
             Check(!Model->BurstForm.IsNone() && Model->BurstCount>=4,TEXT("Impact profile ")+Key);
         Model->BeginBotanicalAttack(Model->GetActorLocation()+FVector(310,150,40));

@@ -426,10 +426,9 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     MeshComponent->SetCastShadow(!bSpore);
     Tier=FMath::Max(0,SeedSporeGrades::Keys.IndexOfByKey(Grade));
     // The root remains in the build cell. Only the canopy overhangs.
-    static constexpr float Widths[]={60,93,130,166,205,247};
-    static constexpr float Heights[]={67,110,162,223,295,370};
-    VisualWidth=Widths[Tier]*SeedSporeBoard::TileScale;
-    VisualHeight=Heights[Tier]*SeedSporeBoard::TileScale;
+    // Equal visual area per tier across shapes. Never stretch a face to hit a height.
+    static constexpr float SeedSizes[]={60,92,130,162,215,263};
+    VisualWidth=VisualHeight=SeedSizes[Tier]*SeedSporeBoard::TileScale;
     static const TMap<FString,int32> Stages={
 #include "SeedSporeBloomTiers.inl"
     };
@@ -455,9 +454,15 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
         if(Height>0)
         {
             const float Natural=Height*RestScale.Z;
-            const float Tolerance=Family.IsEmpty()?.025f:.06f;
-            VisualHeight=FMath::Clamp(Natural,VisualHeight*(1-Tolerance),VisualHeight*(1+Tolerance));
-            RestScale.Z=VisualHeight/Height;
+            if(bSpore)
+                RestScale.Z=VisualHeight/Height;
+            else
+            {
+                const float Factor=FMath::Sqrt(VisualHeight/Natural);
+                RestScale*=Factor;
+                VisualWidth*=Factor;
+                VisualHeight=Natural*Factor;
+            }
             MuzzleHeight=VisualHeight*(Family==TEXT("Emerald")?.57f:.69f);
         }
     }
@@ -658,7 +663,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
         float T=FMath::Min(1.f,BloomTime/.51f);
         float Recoil=bSpore?.046f*Swing:.105f*Swing+Bounce*FMath::Cos(Phase*1.35);
         float Grow=1.f-.88f*T*T+.26f*FMath::Sin(PI*T);
-        MeshComponent->SetRelativeScale3D(RestScale*FVector(Grow+Recoil*.5,Grow+Recoil*.5,FMath::Max(.04f,Grow-Recoil)));
+        MeshComponent->SetRelativeScale3D(RestScale*FMath::Max(.04f,Grow-Recoil*.42f));
     }
     auto* Mode = GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if (!Mode || Mode->IsGameOver() || Mode->InBuildPhase() || !Mode->GetActiveCreepCount())

@@ -4,7 +4,7 @@
 
 Android version code 21
 
-* Common seeds now start smaller. Mythic models are 3.4 times as wide as Common and Ancient reaches 4.1 times. Increased tile size by another 5% with the camera zoom unchanged.
+* Common seeds now start smaller. Seed and plant models grow uniformly in all dimensions to retain their sculpted proportions. Exact widths depend on species. Increased tile size by another 5% with the camera zoom unchanged.
 * Rendered the dance at 61.5 fps and the Keeper at 60 fps, removed camera pulses and requested 60 fps on supported Android displays. Actual playback depends on hardware.
 * Burning plants without projectile attacks now trigger their own sound and hit effect.
 * Added 119 distinct ElevenLabs attack recordings. All 48 seeds have individual clips with a shared sound per family. Each of the 59 other plant entries and 12 spore patches has its own recording. Existing material impact sounds and limits on simultaneous attacks remain in place.
