@@ -21,6 +21,12 @@ namespace
         {TEXT("LogoBloom"), TEXT("/Game/Audio/SFX/LogoBloom.LogoBloom")},
         {TEXT("KeeperDash"), TEXT("/Game/Audio/SFX/KeeperDash.KeeperDash")},
         {TEXT("GroveStart"), TEXT("/Game/Audio/SFX/GroveStart.GroveStart")},
+        {TEXT("LeafPress"), TEXT("/Game/Audio/SFX/LeafPress.LeafPress")},
+        {TEXT("DewSelect"), TEXT("/Game/Audio/SFX/DewSelect.DewSelect")},
+        {TEXT("Purse"), TEXT("/Game/Audio/SFX/Purse.Purse")},
+        {TEXT("RootPop"), TEXT("/Game/Audio/SFX/RootPop.RootPop")},
+        {TEXT("SunSeed"), TEXT("/Game/Audio/SFX/SunSeed.SunSeed")},
+        {TEXT("WaveClear"), TEXT("/Game/Audio/SFX/WaveClear.WaveClear")},
         {TEXT("BudClick"), TEXT("/Game/Audio/SFX/BudClick.BudClick")},
         {TEXT("Ambience"), TEXT("/Game/Audio/Ambience/AMB_Forest_Spores.AMB_Forest_Spores")},
         {TEXT("BuildSeed"), TEXT("/Game/Audio/SFX/SFX_Build_Seed.SFX_Build_Seed")},
@@ -165,8 +171,8 @@ void USeedSporeAudioSubsystem::PlayAtLocation(FName CueName, const FVector& Loca
     {
         const double Now=World->GetTimeSeconds();
         const bool Leak=CueName==TEXT("CreepLeak");
-        if(!Leak && NextCue.FindRef(CueName)>Now) return;
-        NextCue.Add(CueName,Now+.13);
+        if(NextCue.FindRef(CueName)>Now) return;
+        NextCue.Add(CueName,Now+(Leak?.28:.13));
         UGameplayStatics::PlaySoundAtLocation(World, Sound->Get(), Location,(Leak?1.15f:.28f)*EffectsLevel/5.f,FMath::FRandRange(.91f,1.1f));
     }
 }
@@ -196,13 +202,13 @@ void USeedSporeAudioSubsystem::BotanicalSound(FName Style, FVector Location, boo
     const float Weight=Bed?.49f:Style==TEXT("Dew")?.63f:Style==TEXT("Silver")?.71f:1.f;
     Budget=Now+(Defeat?.42:Impact?.115:.075);
     NextCue.Add(Bank,Now+(Defeat?.52:Bed?.46:.26));
-    const float Gain=Defeat?.115f:Weight*(Impact?.215f:.36f);
+    const float Gain=Defeat?.16f:Weight*(Impact?.215f:.36f);
     UGameplayStatics::PlaySoundAtLocation(World,Clip->Get(),Location,Gain*EffectsLevel/5.f,Pitch*FMath::FRandRange(.955f,1.045f));
 }
 
 void USeedSporeAudioSubsystem::PlayBuildSeed()
 {
-    Play2D(TEXT("BuildSeed"));
+    GardenSound(TEXT("RootPop"));
 }
 
 void USeedSporeAudioSubsystem::PlayBuildSpore()
@@ -242,17 +248,19 @@ void USeedSporeAudioSubsystem::PlayCreepLeak(FVector Location)
 
 void USeedSporeAudioSubsystem::GardenSound(FName Name)
 {
-    const bool Epic=Name==TEXT("EpicReveal"),Rare=Name==TEXT("RareReveal");
+    if(Name==TEXT("Tap"))Name=TEXT("LeafPress");
+    if(Name==TEXT("Choose"))Name=TEXT("DewSelect");
+    const bool Epic=Name==TEXT("EpicReveal") || Name==TEXT("AncientReveal") || Name==TEXT("PrimordialReveal"),Rare=Name==TEXT("RareReveal");
     const bool Green=Name==TEXT("GreenReveal");
     const bool Reveal=Name==TEXT("Reveal") || Green || Epic || Rare;
-    if(Epic || Rare)
-        if(auto* Accent=Sounds.Find(Epic?TEXT("Ready"):TEXT("Choose")))
-            UGameplayStatics::PlaySound2D(GetWorld(),Accent->Get(),(Epic?.75f:.58f)*EffectsLevel/5.f,Epic?1.18f:1.31f);
-    if(auto* Entry=Sounds.Find(Reveal?FName(TEXT("Tap")):Name))
+    if(Rare)
+        if(auto* Accent=Sounds.Find(TEXT("Ready")))
+            UGameplayStatics::PlaySound2D(GetWorld(),Accent->Get(),.32f*EffectsLevel/5.f,1.31f);
+    if(auto* Entry=Sounds.Find(Epic?FName(TEXT("SunSeed")):Reveal?FName(TEXT("DewSelect")):Name))
     {
         auto* World=GetWorld();
         if(!World || NextCue.FindRef(Name)>World->GetTimeSeconds()) return;
         NextCue.Add(Name,World->GetTimeSeconds()+.1);
-        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("BudClick")?1.2f:Name==TEXT("LogoBloom")?.88f:Reveal?.43f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Epic?1.95f:Rare?1.67f:Green?1.5f:1.24f):FMath::FRandRange(.95f,1.04f));
+        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("BudClick")?1.2f:Name==TEXT("LogoBloom")?.88f:Reveal?.43f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Epic?(Name==TEXT("PrimordialReveal")?1.5f:Name==TEXT("AncientReveal")?1.25f:1.f):Rare?1.55f:Green?1.28f:1.f):FMath::FRandRange(.95f,1.04f));
     }
 }

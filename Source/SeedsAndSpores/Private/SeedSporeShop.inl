@@ -46,6 +46,13 @@
         KeyButton(29,X+615,T+308,167,FString::Printf(TEXT("Arm   %dg"),M->ChancePrice()),Allowed && M->GetGold()>=M->ChancePrice());
         Txt(TEXT("Extra chance for one seed this round. Requires rarity 8 before the first planting."),X+24,T+372,772,Dim,1.f,true);
         Txt(Show?PC->ShopNote:M->ChanceUsed()?FString(TEXT("Mine used this round")):FString(TEXT("Rarity and chance upgrades last for this game.")),X+45,T+407,730,Show?(PC->ShopSuccess?Mint:Red):Cream,1.13f,true);
-        if(Show && PC->ShopSuccess) Spark(FVector2D(X+177,T+418),5+FMath::Sin(Now*8)*2,Gold);
+        if(Show)
+        {
+            const float U=FMath::Clamp(float((Now+2.4-PC->ShopNoteUntil)/.52),0.f,1.f);
+            const auto Tint=PC->ShopSuccess?Gold:Red;
+            Round(X+225,T+436,370,3,1,Tint.CopyWithNewOpacity(1-U));
+            if(PC->ShopSuccess && !PC->ReducedMotion && U<1)
+                for(int J=0;J<6;++J)Spark(FVector2D(X+(J%2?772:48)+(J%2?-1:1)*J*7,T+423-U*(25+J*4)),8*(1-U),Gold);
+        }
         return;
     }

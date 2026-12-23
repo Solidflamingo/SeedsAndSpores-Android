@@ -255,6 +255,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Round(X+D*.5f+(K-(RankId-1)*.5f)*5-1.7f,T+D-7,3.4f,3.4f,1.7f,Rim);
     };
 #include "SeedSporeBuildTouchHUD.inl"
+#include "SeedSporeFeedback.inl"
     // Show the actual ground route during maze edits. The cobbles never move.
     if(!GuideOpen && !PC->ShopOpen && !PC->InventoryOpen &&
        (PC->IsBuilding() || PC->IsRemoving() || Stone || PC->bRelocating || PC->RockOrder.IsValid()))
@@ -823,7 +824,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Txt(TEXT("Menu"),Left+46,PauseY+14,77,Cream,1.08f,true);
     }
     const float Welcome=float(FPlatformTime::Seconds()-PC->PlantPromptAt);
-    if(Welcome<2.75f && !GuideOpen && !PC->InventoryOpen && !PC->ShopOpen)
+    if(Welcome<2.75f && PC->WaveAt<PC->PlantPromptAt && !GuideOpen && !PC->InventoryOpen && !PC->ShopOpen)
     {
         const float Opacity=1-FMath::SmoothStep(2.25f,2.75f,Welcome);
         const float X=W*.5f-245,Baseline=92-(PC->ReducedMotion?0:20*(1-FMath::SmoothStep(0.f,.22f,Welcome)));

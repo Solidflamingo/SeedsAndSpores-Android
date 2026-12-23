@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9
+
+Android version code 10
+
+* Added distinct taps, seed selection, sprout pops, tiered reveals, shop feedback, wave rewards, bug particles and softer grouped leak feedback.
+
 ## 1.8
 
 Android version code 9

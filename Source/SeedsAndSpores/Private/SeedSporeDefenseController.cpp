@@ -649,7 +649,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     if(!Keeper) return;
     if(Key==5||Key==4||Key==19) {MineOpen=false;SwapOpen=false;}
     if(Key>0) if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
-        Audio->GardenSound((Key==72 || (Key>=80 && Key<=95) || Key==64 || Key==66 || Key==65)?TEXT("Choose"):TEXT("Tap"));
+        Audio->GardenSound(((Key>=10 && Key<=14) || Key==72 || (Key>=80 && Key<=95) || Key==64 || Key==66 || Key==65)?TEXT("Choose"):TEXT("Tap"));
     auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if(!Rules)return;
     if(!bTouchMode && ((Key>=10 && Key<=14) || (Key>=200 && Key<1000))) RecipePage=0;
@@ -679,7 +679,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
             ShopSuccess=Gold>Rules->GetGold();
             ShopNote=Rules->GetLastActionMessage();
             ShopNoteUntil=GetWorld()->GetTimeSeconds()+2.4;
-            if(ShopSuccess) if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Ready"));
+            if(ShopSuccess) if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Purse"));
             return;
         }
         if(Key==64 || Key==19 || (Key>=10 && Key<=14)) ResetPlan();

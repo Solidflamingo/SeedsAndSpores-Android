@@ -61,13 +61,15 @@
             Rect(Point.X-31,Point.Y+20,62*PC->PlantTime/PC->PlantDuration,5,Mint);
             if(PC->PlantTime>0)
             {
-                const float D=13+13*PC->PlantTime/PC->PlantDuration;
+                const float Growth=PC->PlantTime/PC->PlantDuration;
+                const float D=PC->ReducedMotion?22.f:13+13*Growth+9*FMath::Sin(Growth*PI);
+                if(!PC->ReducedMotion)Ring(Site,60-28*Growth,Mint.CopyWithNewOpacity(Growth),2);
                 Art(TEXT("Sprig"),Point.X-D*.5,Point.Y-D-12,D,D);
             }
         }
         if(PC->SiteErrorUntil>Now) Tile(PC->BadSite,Red,TEXT("!"));
     }
-    if(!GuideOpen && Now-PC->SproutAt<.8 && M->Draft.Num())
+    if(!GuideOpen && !PC->ReducedMotion && Now-PC->SproutAt<.8 && M->Draft.Num())
     {
         const float Age=(Now-PC->SproutAt)/.8f;
         const auto P=Screen(PC->SproutSite);
@@ -80,6 +82,16 @@
             const float Burst=95+GradeIndexFX*24+Age*85;
             Art(TEXT("Glint"),P.X-Burst*.5f,P.Y-Burst*.5f-36,Burst,Burst,Hue.CopyWithNewOpacity(Fade));
             Ring(PC->SproutSite,33+Age*50,Gold.CopyWithNewOpacity(Fade),2);
+        }
+        if(GradeIndexFX>=3)
+        {
+            const int Count=GradeIndexFX+1;
+            for(int J=0;J<Count;++J)
+            {
+                const float Arc=PI*(.13f+.74f*J/(Count-1));
+                const float D=(13+GradeIndexFX*3)*FMath::Sin(Age*PI);
+                Art(TEXT("Sparkle"),P.X+72*FMath::Cos(Arc)-D*.5f,P.Y-34-67*FMath::Sin(Arc)-Age*20-D*.5f,D,D,Hue);
+            }
         }
         const int Rays=9+4*GradeIndexFX;
         for(int I=0;I<Rays;++I)

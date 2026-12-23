@@ -14,6 +14,17 @@ class SEEDSANDSPORES_API ASeedSporeDefenseController : public APlayerController
     GENERATED_BODY()
 
 public:
+    struct FPetalBurst { FVector Position; double At; };
+    TArray<FPetalBurst> Petals;
+    void OnBugPop(FVector P)
+    {
+        if(ReducedMotion)return;
+        if(Petals.Num()>=12)Petals.RemoveAtSwap(0);
+        Petals.Add(FPetalBurst{P,FPlatformTime::Seconds()});
+    }
+    double WaveAt=-10;
+    FString WaveCaption;
+    void WaveNotice(FString Caption){WaveAt=FPlatformTime::Seconds();WaveCaption=MoveTemp(Caption);}
     void OnGardenLeak(){LeakAt=FPlatformTime::Seconds();}
     ASeedSporeDefenseController();
 

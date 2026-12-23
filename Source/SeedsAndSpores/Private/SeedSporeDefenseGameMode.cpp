@@ -1404,6 +1404,8 @@ void ASeedSporeDefenseGameMode::StartNextWave()
     if (USeedSporeAudioSubsystem* Audio = GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
     {
         Audio->PlayWaveStart();
+        if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
+            LocalPC->WaveNotice(FString::Printf(TEXT("Wave %d"),CurrentWaveNumber));
     }
     UE_LOG(LogTemp, Log, TEXT("Starting %s wave %d: %d creeps, %s."),
         *ModeName, CurrentWaveNumber, CreepsToSpawn, *CurrentUnitData->GetStringField(TEXT("name")));
@@ -1480,6 +1482,9 @@ void ASeedSporeDefenseGameMode::FinishWaveIfReady()
         const int32 Bonus = 5 + CurrentWaveNumber * 2;
         Gold += Bonus;
         GoldEarnedTotal += Bonus;
+        if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
+            LocalPC->WaveNotice(FString::Printf(TEXT("Wave %d clear   +%d gold"),CurrentWaveNumber,Bonus));
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("WaveClear"));
     }
 
     for (int32 TestIndex = CurrentTestIndex + 1; TestIndex < Data->GetTestCount(); ++TestIndex)
@@ -1500,6 +1505,9 @@ void ASeedSporeDefenseGameMode::FinishWaveIfReady()
 
     if (CurrentWaveNumber >= FinalWave)
     {
+        if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
+            LocalPC->WaveNotice(TEXT("The grove is safe!"));
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("LogoBloom"));
         bWon = true;
         bGameOver = true;
         LastActionMessage = TEXT("The grove is safe. Enter to play again.");
@@ -1547,6 +1555,8 @@ void ASeedSporeDefenseGameMode::NotifyCreepDefeated(ASeedSporeCreep* Creep)
         return;
     }
     ActiveCreeps = FMath::Max(0, ActiveCreeps - 1);
+    if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
+        LocalPC->OnBugPop(Creep->GetActorLocation());
     int32 Reward = Creep->GetGoldReward();
     if (bTestWave && ModeName == TEXT("Classic"))
     {

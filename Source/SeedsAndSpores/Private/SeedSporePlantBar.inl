@@ -68,7 +68,7 @@
                 {
                     LastReveal=PC->SproutAt;
                     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
-                        Audio->GardenSound(Finish?TEXT("Ready"):RankIndex>=3?TEXT("EpicReveal"):RankIndex==2?TEXT("RareReveal"):RankIndex==1?TEXT("GreenReveal"):TEXT("Reveal"));
+                        Audio->GardenSound(RankIndex==5?TEXT("PrimordialReveal"):RankIndex==4?TEXT("AncientReveal"):RankIndex==3?TEXT("EpicReveal"):Finish?TEXT("Ready"):RankIndex==2?TEXT("RareReveal"):RankIndex==1?TEXT("GreenReveal"):TEXT("Reveal"));
                 }
                 if(!Finish && Fresh && !Selected && !PC->InventoryOpen)
                 {

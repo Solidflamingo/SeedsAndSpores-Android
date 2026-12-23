@@ -220,7 +220,7 @@
                 Art(TEXT("Sparkle"),P.X+R*FMath::Cos(A)-GlintSize*.5f,P.Y+R*FMath::Sin(A)-GlintSize*.5f,GlintSize,GlintSize,Gold.CopyWithNewOpacity(1-Burst));
             }
         }
-        Txt(TEXT("1.8"),W-78,H-42,56,Cream,.91f,true);
+        Txt(TEXT("1.9"),W-78,H-42,56,Cream,.91f,true);
         if(Age<.4f)
             Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.4f,Age)));
         return;

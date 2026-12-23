@@ -1,7 +1,7 @@
 import unreal as u
 from pathlib import Path
 import os
-for name in os.environ.get('GARDEN_CUES','Canopy LogoBloom BudClick KeeperDash GroveStart').split():
+for name in os.environ.get('GARDEN_CUES','Canopy LogoBloom BudClick KeeperDash GroveStart LeafPress DewSelect Purse RootPop SunSeed WaveClear').split():
     t=u.AssetImportTask()
     t.filename=str(Path(u.Paths.project_dir()).resolve().parent/'Exports'/'Menu18'/(name+'.wav'))
     t.destination_path='/Game/Audio/Music' if name=='Canopy' else '/Game/Audio/SFX'
