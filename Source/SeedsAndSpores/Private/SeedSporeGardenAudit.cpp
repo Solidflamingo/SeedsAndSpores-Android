@@ -339,6 +339,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         Check(InitializeTowerFromRecord(Model,Key),Key);
         if (!Data->FindTowerRecord(Key)->GetStringField(TEXT("family")).IsEmpty())
         {
+            Check(!Model->LocalLip.IsZero() && Model->LocalLip.Z>0,TEXT("Seed mouth ")+Key);
             const TCHAR* Labels[]={TEXT("Common "),TEXT("Uncommon "),TEXT("Rare "),TEXT("Epic "),TEXT("Mythic "),TEXT("Ancient ")};
             Check(Model->GetBotanicalDisplayName().StartsWith(Labels[Model->GrowthTier()]),TEXT("Grade ")+Key);
         }
@@ -355,7 +356,10 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             *FString::Join(Chances,TEXT(" + ")),*FString::Join(Multipliers,TEXT(" + ")),Model->Auras.Num(),Model->BurnPerSecond,Model->ArmorPenalty);
         Check(Model->HasAttackArt(),TEXT("Attack meshes ")+Key);
         if(auto* Bank=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
+        {
             Check(Bank->HasBotanicalSounds(Model->BotanicalStyle()),TEXT("Attack voice ")+Key);
+            Check(Bank->HasBotanicalSounds(Model->ImpactVoice),TEXT("Impact voice ")+Key);
+        }
         auto* Body=Cast<UStaticMeshComponent>(Model->GetRootComponent());
         Check(Body && Body->GetStaticMesh() && Body->GetStaticMesh()->GetName()==(TEXT("SM_Crown")+Key),TEXT("Model ")+Key);
         if(Data->FindTowerRecord(Key)->GetStringField(TEXT("family")).IsEmpty() && Body && Body->GetStaticMesh())

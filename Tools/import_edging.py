@@ -5,13 +5,14 @@ dest='/Game/Art/Gameplay/Edging'
 tools=u.AssetToolsHelpers.get_asset_tools()
 lib=u.EditorAssetLibrary
 ed=u.MaterialEditingLibrary
-def asset(path):
+def asset(path,replace=False):
     name=dest+'/'+path.stem
-    if not lib.does_asset_exist(name):
+    if replace or not lib.does_asset_exist(name):
         t=u.AssetImportTask()
         t.filename=str(path)
         t.destination_path=dest
         t.automated=True
+        t.replace_existing=replace
         t.save=True
         if path.suffix=='.fbx':
             o=u.FbxImportUI()

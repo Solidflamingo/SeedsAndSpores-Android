@@ -19,11 +19,14 @@
             if(!KeeperLanded && TimeIn>=1.58f){KeeperLanded=true;Audio->GardenSound(TEXT("SoilThump"));}
             if(!SpadeOut && TimeIn>=3.34f){SpadeOut=true;Audio->GardenSound(TEXT("SpadeTwang"));}
         }
+        int32 MenuX=0,MenuY=0;
+        PC->GetViewportSize(MenuX,MenuY);
+        const float FullW=FMath::Max(MenuX,Canvas->SizeX)+2.f,FullH=FMath::Max(MenuY,Canvas->SizeY)+2.f;
+        const float Left=-SafeOrigin.X-1.f,Up=-SafeOrigin.Y-1.f;
+        const float CoverW=FMath::Max(FullW,FullH*16/9.f),CoverH=CoverW*9/16.f;
         auto DrawLanding=[&](){
             const float Fade=FMath::SmoothStep(0.f,.82f,TimeIn);
-            const float WidthFX=FMath::Max(W,H*16/9.f);
-            const float HeightFX=WidthFX*9/16;
-            if(MenuFrame)DrawTexture(MenuFrame,(W-WidthFX)*.5f*S,(H-HeightFX)*.5f*S,WidthFX*S,HeightFX*S,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(Fade),BLEND_Translucent);
+            if(MenuFrame)DrawTexture(MenuFrame,Left+(FullW-CoverW)*.5f,Up+(FullH-CoverH)*.5f,CoverW,CoverH,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(Fade),BLEND_Translucent);
             Rect(-150,-150,W+300,H+300,Ink.CopyWithNewOpacity(FMath::SmoothStep(4.66f,5.48f,TimeIn)));
             if(TimeIn>=5.48f)PC->ClickCommand(3020,{});
         };
@@ -61,15 +64,27 @@
             if(!Entering)StreamMenu(int32(Beat*8)%256);
             auto* Backdrop=Entering?BeforeLanding.Get():MenuFrame.Get();
             Rect(-150,-150,W+300,H+300,Ink);
-            const float Wide=FMath::Max(W,H*16/9.f),Tall=Wide*9/16.f;
-            const float LeftEdge=(W-Wide)*.5f,Upper=(H-Tall)*.5f;
             const float GardenFade=PC->ReducedMotion?1.f:FMath::SmoothStep(0.f,2.25f,TrackAge);
-            if(Backdrop && GardenFade>0)DrawTexture(Backdrop,LeftEdge*S,Upper*S,Wide*S,Tall*S,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(GardenFade),BLEND_Translucent);
-            for(int J=0;J<96;++J)
+            if(Backdrop && GardenFade>0)DrawTexture(Backdrop,Left+(FullW-CoverW)*.5f,Up+(FullH-CoverH)*.5f,CoverW,CoverH,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(GardenFade),BLEND_Translucent);
+            // Joined triangles interpolate opacity without overlapping translucent strips.
+            TArray<FCanvasUVTri> Shade;
+            Shade.Reserve(24);
+            auto TintAt=[&](float U){return C(TEXT("061f21")).CopyWithNewOpacity(.85f*(1-FMath::SmoothStep(.1f,1.f,U)));};
+            for(int J=0;J<12;++J)
             {
-                const float Pitch=W*.63f/96;
-                Rect(Pitch*J,0,Pitch+.3f,H,C(TEXT("061f21")).CopyWithNewOpacity(.85f*(1-FMath::SmoothStep(.1f,1.f,J/96.f))));
+                const float U=J/12.f,V=(J+1)/12.f;
+                const float X0=Left+FullW*.63f*U,X1=Left+FullW*.63f*V;
+                FCanvasUVTri A{},B{};
+                A.V0_Pos={X0,Up}; A.V1_Pos={X1,Up}; A.V2_Pos={X0,Up+FullH};
+                B.V0_Pos=A.V2_Pos; B.V1_Pos=A.V1_Pos; B.V2_Pos={X1,Up+FullH};
+                A.V0_Color=A.V2_Color=B.V0_Color=TintAt(U);
+                A.V1_Color=B.V1_Color=B.V2_Color=TintAt(V);
+                Shade.Add(A); Shade.Add(B);
             }
+            FCanvasTileItem WhiteTile(FVector2D::ZeroVector,FVector2D(1,1),FLinearColor::White);
+            FCanvasTriangleItem Gradient(Shade,WhiteTile.Texture);
+            Gradient.BlendMode=SE_BLEND_Translucent;
+            Canvas->DrawItem(Gradient);
             const float Rise=Intro?FMath::Clamp((Age-.45f)/1.28f,0.f,1.f):1.f;
             const float Pop=1+2.75f*FMath::Pow(Rise-1,3.f)+1.75f*FMath::Square(Rise-1);
             const float LW=(D+77+4*Pulse)*FMath::Max(.001f,Pop);
@@ -237,7 +252,7 @@
             }
         }
         if(Entering){DrawLanding();return;}
-        Txt(TEXT("1.10.7"),W-78,H-42,56,Cream,.91f,true);
+        Txt(TEXT("1.10.8"),W-78,H-42,56,Cream,.91f,true);
         if(Age<.64f)
             Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.64f,Age)));
         return;

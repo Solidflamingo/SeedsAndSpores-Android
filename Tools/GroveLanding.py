@@ -14,7 +14,9 @@ def make(name,code,pivot=(0,0,0)):
  mesh.from_pydata([v-Vector(pivot) for v in ns['verts']],[],ns['faces'])
  mesh.update()
  for c in ns['palette']:mesh.materials.append(mat(c))
- for poly,idx in zip(mesh.polygons,ns['inks']):poly.material_index=idx
+ for poly,idx in zip(mesh.polygons,ns['inks']):
+  poly.material_index=idx
+  poly.use_smooth=name!='Spade' and len(poly.vertices)==4
  obj=bpy.data.objects.new(name,mesh);s.collection.objects.link(obj)
  for k in ['verts','faces','inks']:ns[k].clear()
  return obj
@@ -22,7 +24,7 @@ body=g[g.index('piece(teal,'):g.index("save('SM_Keeper')")]
 arms=body[body.index('for k in [-1,1]:'):body.index("oval('e29855'")]
 coat=make('Coat',body.split(arms)[0])
 face=body.split(arms)[1]
-head=make('Head',face.split('piece(straw')[0].split('for k in')[0]+face[face.index("oval('d97847'"):face.index('piece(straw')]+'''
+head=make('Head',face.split('piece(straw')[0].split('for k in')[0]+face[face.index('for side in (-1,1):'):face.index('piece(straw')]+'''
 for k in [-1,1]:oval(cream,(33,k*12,94),(12,16,8),(k*.25,0,0))''',(0,0,.89))
 head.parent=coat;head.location=(0,0,.89)
 hat=make('Hat',face[face.index('piece(straw'):],(0,0,1.18))
@@ -33,17 +35,19 @@ def dot(parent,color):
 eyes=[]
 for k in [-1,1]:
  eyes.append([dot(head,c) for c in ('29191f','fffdeb','773a21')])
+mouth=dot(head,'411f29');tongue=dot(head,'ff9078')
+sprig=[ball(c,(0,0,0),(.01,)*3) for c in ['539426','97d429','b9ec49','ffbb21']+['fff3ac']*7+['ffdc4c']*10]
+extras.extend(sprig)
+gloves=[]
 limbs=[]
 for k in [-1,1]:
  ns['k']=k
- limbs.append(make('Arm','oval(teal,(0,0,0),(17,17,17));rod(cream,(0,0,0),(0,0,33),11,9);oval(leather,(0,0,34),(11,11,11))'))
+ glove=make('Mitten','oval(leather,(0,0,0),(12,11,12));oval(leather,(8,2,3),(6,7,8));ring(gold,-11,10,4)')
+ gloves.append(glove);extras.append(glove)
+ limbs.append(make('Arm','oval(teal,(0,0,0),(17,17,11));rod(cream,(0,0,0),(0,0,33),11,9)'))
  limbs.append(make('Boot','oval(dark,(7,0,12),(27,14,12));rod(leather,(0,0,10),(0,0,42),13,11);ring(gold,21,14,4)',(0,0,.39)))
-spade=make('Spade',arms[arms.index('rod(leather,(30'):],(.25,-.46,.54))
-# Original closed eyelids lift into brows, with new tracking eyes underneath.
-reactions=[]
-for idx,x,y,z in [(1,.255,.02,.695),(2,.284,.02,.757),(4,.53,.014,1.306)]:
- actor=roots[idx][0]
- reactions.append((idx,x,y,z,[[dot(actor,c) for c in ('331c29','fff2bf','311d29','ffffff')] for k in range(2)],dot(actor,'391c28')))
+spade=make('Spade',arms[arms.index('rod(leather,(30'):],(.205,-.49,.956))
+# Keep the sculpted expressions. The group turns and springs back on impact.
 shadow=ball('31562e',(1.25,.86,.013),(.4,.5,.04))
 marks=[(ball('ffcf38',(0,0,0),(.01,)*3),ball('fff8c8',(0,0,0),(.01,)*3)) for i in range(4)]
 dirt=[ball(rng.choice(['b27539','edca83','86b23c']),(0,0,0),(.05,)*3) for i in range(22)]
@@ -76,7 +80,8 @@ def anim(f):
   o.rotation_euler.y=-.29*watch+.39*ease(1.28,1.77,t)-.15*ease(3.31,3.62,t)
   o.rotation_euler.z=o.rotation_euler.z*(1-watch)-side*watch*(.36 if i!=4 else .18)
   o.scale=o.scale.lerp(Vector((sc,sc,sc)),watch)
-  o.scale.z*=1-.16*settle
+  o.scale.z*=1-.16*settle+.12*shock
+  o.scale.y*=1-.08*shock+.06*settle
   shade,w=shadows[i]
   shade.location=(o.location.x,o.location.y,max(-.016,-1.85+2.02*math.sqrt(max(0,1-((o.location.x+.45)/3.65)**2-((o.location.y-1.65)/3.2)**2))))
   shade.scale=(w*.87,w,.022)
@@ -88,17 +93,6 @@ def anim(f):
    b.location=a.location+Vector((0,0,-.26))
    a.scale=(.072*mag,.08*mag,.19*mag);b.scale=(.07*mag,)*3
  def bell(center,width):return math.exp(-((t-center)/width)**2)
- for idx,x,y,z,pairs,mouth in reactions:
-  show=ease(.84+idx*.04,1.04+idx*.04,t)
-  blink=1-.95*bell(1.59+.016*idx,.056)-.96*bell(2.64+.09*idx,.06)
-  for n,(rim,white,iris,glint) in enumerate(pairs):
-   sign=2*n-1
-   for part,offset,r in [(rim,0,.093),(white,.012,.079),(iris,.036,.042),(glint,.051,.014)]:
-    tracking=part in (iris,glint)
-    part.location=(x+offset,y+sign*.123+(.021*(1 if idx==1 else -1) if tracking else 0),z-.006+((.033-.058*ease(1.3,1.74,t)+.039*ease(3.34,3.54,t)) if tracking else 0)+(.018 if part==glint else 0))
-    part.scale=Vector((r*.55,r,r*blink*(1+.28*jump)))*show
-  mouth.location=(x+.066,y,z-.109)
-  mouth.scale=Vector((.032,.055,.031+.042*jump-.023*ease(3.7,4.25,t)))*show
  fall=1-min(1,max(0,(t-.85)/.73))**2
  smash=bell(1.675,.089)
  recover=bell(1.89,.124)
@@ -107,24 +101,32 @@ def anim(f):
  hop=sin(pi*min(1,free/.47))
  lift=ease(3.31,3.65,t)
  strain=grab*(.75+.25*sin(t*44))
- coat.location=(1.25,.86+.18*fall-.096*grab+.09*kick,.03+fall*5.3+.26*hop)
+ coat.location=(1.25,.86+.18*fall+.028*grab+.09*kick,.03+fall*5.3+.26*hop)
  coat.scale=(1.16+.12*smash,1.16+.14*smash,1.16-.34*smash+.08*recover-.15*grab-.1*bell(3.86,.08))
- coat.rotation_euler=(.44*fall+.14*grab-.17*kick,.05+.36*smash-.13*recover+.34*grab-.2*tug-.33*kick,.2*sin(7*fall)-.25*grab+.22*lift)
+ coat.rotation_euler=(.44*fall+.14*grab-.17*kick,.05+.36*smash-.13*recover+.34*grab-.2*tug-.33*kick,.2*sin(7*fall)-.22*grab+.22*lift)
  head.rotation_euler=(.16*sin(t*6)*fall-.26*kick+.14*bell(4.39,.15),.25*bell(1.72,.1)-.23*recover-.17-.15*grab-.23*kick,.31*bell(2.04,.14)-.12*grab-.34*bell(4.09,.18)-.17*ease(4.13,4.38,t))
  hat.location=(0,0,.29+.16*bell(1.86,.13)+.12*bell(3.73,.14))
  hat.rotation_euler=(.23*bell(1.94,.18)+.18*kick,-.36*grab+.13*smash-.17*bell(3.77,.14),.07*lift)
+ bloom=ease(3.88,4.34,t)
+ look=bell(4.21,.24)
+ head.rotation_euler.z+=.68*look
+ head.rotation_euler.x-=.24*look
+ grin=ease(3.37,3.71,t)
+ mouth.location=(.394,0,-.035)
+ mouth.scale=(.028,.035+.052*grin,.012+.04*grin+.032*recover)
+ tongue.location=(.418,0,-.053);tongue.scale=(.01*grin,.043*grin,.017*grin)
  for n,(eye,glint,brow) in enumerate(eyes):
   k=n*2-1
-  openeye=1-.95*bell(1.64,.11)-.77*strain-.94*bell(3.85,.055)+.45*hop-(.94*bell(4.39,.09) if n==0 else 0)
-  eye.location=(.295,k*.115,.20);eye.scale=(.041,.044,.062*openeye)
-  glint.location=(.33,k*.115-.012,.20+.02*openeye);glint.scale=(.014,.014,.014*openeye)
-  brow.location=(.3,k*.12,.284-.035*strain+.022*hop);brow.scale=(.025,.072,.019);brow.rotation_euler.x=k*(.41*strain-.28*hop)
+  openeye=1-.95*bell(1.64,.11)-.77*strain-.94*bell(3.85,.055)+.45*hop-(.98*bell(4.71,.092) if n==0 else 0)
+  eye.location=(.299,k*.127+.024*look,.216);eye.scale=(.045,.052,.066*openeye)
+  glint.location=(.338,k*.127-.012+.024*look,.216+.02*openeye);glint.scale=(.014,.014,.014*openeye)
+  brow.location=(.3,k*.12,.312-.031*strain+.022*hop+.038*look*n);brow.scale=(.025,.072,.019);brow.rotation_euler.x=k*(.41*strain-.28*hop+.32*look)
  shadow.scale=(.41*(1-fall),.52*(1-fall),.024)
  from mathutils import Matrix
  R=coat.rotation_euler.to_matrix()
- spade.location=Vector((1.87,.64,.51+.04*tug)).lerp(Vector((1.64,.23,1.13+.23*hop+.19*kick)),lift)
+ spade.location=Vector((1.91,.105,.875+.04*tug)).lerp(Vector((1.67,.23,1.01+.23*hop+.19*kick)),lift)
  spade.scale=(ease(1.51,1.63,t),)*3
- spade.rotation_euler=(Matrix.Rotation(-2.37*lift+.42*kick+.05*strain,3,'X') @ Matrix.Rotation(1.57,3,'Z')).to_euler()
+ spade.rotation_euler=(Matrix.Rotation(-2.21*lift+.29*kick+.05*strain,3,'X') @ Matrix.Rotation(1.57,3,'Z')).to_euler()
  for j,o in enumerate(limbs):
   side=-1 if j<2 else 1
   if j%2:
@@ -133,19 +135,49 @@ def anim(f):
    o.scale=(1.16,)*3
   else:
    shoulder=coat.location+R@Vector((0,.32*side,.74*coat.scale.z))
-   reach=ease(2.06+.065*side,2.48,t)*(1 if side<0 else 1-ease(3.32,3.57,t))
+   reach=ease(2.0,2.48,t) if side<0 else 0
    hand=shoulder+Vector((.23,side*(.21+.24*fall+.27*hop),-.31+.74*fall+.6*hop+.19*recover))
-   hand=hand.lerp(spade.location+Vector((0,0,.15 if side>0 else -.035)),reach)
+   hand=hand.lerp(spade.location+Vector((0,0,-.017)),reach)
+   if side>0:
+    hand+=Vector((-.24,.31,.29+.12*tug))*grab
+    hand+=Vector((.26,.23,.51))*ease(3.62,3.99,t)
+    base=hand+Vector((0,0,.07))
+    pop=bloom+.19*bell(4.37,.074)
+    for m,b in enumerate(sprig):
+     b.location=base.copy()
+     b.scale=(.01*pop,)*3
+     if m==0:
+      b.location.z+=.23*pop;b.scale=(.03*pop,.03*pop,.25*pop)
+     elif m<3:
+      sign=2*m-3
+      b.location+=Vector((0,.12*sign,.19+.06*m))*pop
+      b.scale=(.067*pop,.165*pop,.068*pop);b.rotation_euler.x=sign*(.45+.23*sin(12*t))
+     elif m<11:
+      a=(m-4)*tau/7
+      b.location+=Vector((.055 if m==3 else 0,0,.50))*pop
+      b.scale=(.09*pop,)*3
+      if m>3:
+       b.location+=Vector((0,cos(a),sin(a)))*.13*pop
+       b.scale=(.054*pop,.106*pop,.061*pop);b.rotation_euler.x=a
+     else:
+      u=ease(4.21+.022*(m%3),4.91,t)
+      b.location+=Vector((.06,.49*cos(m*2.4)*u,.5+.49*sin(m*2.4)*u+.15*u))
+      b.scale=(.022*sin(pi*u),)*2+(.055*sin(pi*u),)
    o.location=shoulder;o.rotation_euler=(hand-shoulder).to_track_quat('Z','Y').to_euler()
    o.scale=(1.1,1.1,(hand-shoulder).length/.34)
+   gloves[j//2].location=hand
+   gloves[j//2].rotation_euler=o.rotation_euler
  for j,o in enumerate(dirt):
   u=min(1,hit/(.45+.08*(j%4)))
   o.location=(1.25+cos(j*2.4)*u,.86+1.4*sin(j*2.4)*u,.08+u*(1-u)*(2+j%4))
   o.scale=(.078*sin(pi*u),)*3
+for part in extras:
+ for poly in part.data.polygons:poly.use_smooth=True
+s.display.render_aa='8'
 s.render.resolution_x=1024;s.render.resolution_y=576
 s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=94
 s.render.filepath=str(out/'land_')
-s.frame_start=1;s.frame_end=176
+s.frame_start=1;s.frame_end=176;s.frame_step=1
 for f in range(1,177):
  anim(f)
  for ob in [cam,coat,spade,shadow]+extras+limbs+dirt+[o for pair in marks for o in pair]+[o[0] for o in roots+shadows+motes]:

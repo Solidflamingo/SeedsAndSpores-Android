@@ -60,6 +60,16 @@
                 Art(TEXT("Sun"),X+237,V0+86,36,36);
             }
         }
+        else if(Lesson==8)
+        {
+            const TCHAR* LabelsFX[]={TEXT("Stunned"),TEXT("Slowed"),TEXT("Poisoned"),TEXT("Armor down"),TEXT("Burning")};
+            for(int I=0;I<5;++I)
+            {
+                const float U=L+74+I*133;
+                StatusGlyph(I,FVector2D(U,V0+69),3.f);
+                Txt(LabelsFX[I],U-64,V0+119,128,Cream,1.06f,true);
+            }
+        }
         else if(Lesson==9 || Lesson==10)
         {
             if(Lesson==9)

@@ -175,7 +175,7 @@ def face(p,r,c,mood=0,wide=1):
             ball(white,.97*s,-.57,.28,.16)
     # Readable eye masses with different spacing, lids, iris direction and shape.
     for s in [-1,1]:
-        a=.43*s;b=.12
+        a=.45*s;b=.18
         if accent=='mask':ball(ink,s*.49,.12,.72,.49,.365,.195,s*.23)
         if gaze=='cyclops':
             if s==1:continue
@@ -259,8 +259,8 @@ def face(p,r,c,mood=0,wide=1):
             ball(yellow,0,-.21,1.07,.52,.151,.422)
     elif smile in ['laugh','chomp','fang','buck','maw','tooth','tongue']:
         w={'chomp':.8,'maw':.79,'laugh':.48,'buck':.266,'fang':.44,'tooth':.36,'tongue':.5}[smile]
-        z=-.32 if smile!='maw' else .02
-        height=.282 if smile!='maw' else .77
+        z=-.39 if smile!='maw' else .02
+        height=.215 if smile!='maw' else .77
         ball(ink,0,z,.868,w,height,.127)
         if smile in ('laugh','tongue','tooth'):ball(berry,0,z-.139,.974,w*.676,.139,.053)
         if smile=='tongue':

@@ -328,10 +328,27 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Spark(Screen(V+FVector(R*cos(A),R*sin(A),16+L*P->CrownHeight()*.94f)),3*FMath::Sin(L*PI),Gold);
         }
     }
+    const FLinearColor SeedTints[]={C(TEXT("e4e4ce")),C(TEXT("8dee81")),C(TEXT("ffcf57")),C(TEXT("e7a2ff")),C(TEXT("ff9135")),C(TEXT("ff5273"))};
     if(Selected)
     {
-        Ring(Selected->GetActorLocation(),Selected->IsHybrid()?71:54,Mint,Mobile?3.8f:2.2f,true);
-        if(Mobile) Ring(Selected->GetActorLocation(),Selected->IsHybrid()?78:61,Gold,1.4f,true);
+        const bool IsSeed=!Selected->IsSpore() && !Selected->IsHybrid();
+        const int Rank=FMath::Clamp(Selected->GrowthTier(),0,5);
+        const auto Hue=IsSeed?SeedTints[Rank]:Mint;
+        const auto Foot=Selected->GetActorLocation();
+        const float RadiusFX=FMath::Clamp(Selected->CrownWidth()*.44f,56.f,105.f);
+        Ring(Foot,RadiusFX,Ink,6.f);
+        Ring(Foot,RadiusFX,Hue,3.6f);
+        if(IsSeed)
+        {
+            const float Pulse=PC->ReducedMotion?0.f:2.f*FMath::Sin(Now*4);
+            if(Rank>=2)Ring(Foot,RadiusFX+10+Pulse,Hue.CopyWithNewOpacity(.76f),1.8f);
+            for(int I=0;I<=Rank;++I)
+            {
+                const float Angle=PI*.5f+(I-Rank*.5f)*.30f;
+                const auto At=Screen(Foot+FVector(cos(Angle),sin(Angle),0)*(RadiusFX+11+Pulse));
+                Spark(At,4.6f,Ink);Spark(At,3.f,Hue);
+            }
+        }
         Ring(Selected->GetActorLocation(),Selected->GetRange(),FLinearColor(.8f,.9f,.42f,.35f),1);
     }
     else if(Enemy) Ring(Enemy->GetActorLocation(),57,Red,2);
@@ -351,7 +368,6 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Rect(SiteCenter.X-30,SiteCenter.Y+23,60*FMath::Clamp(PC->PlantTime/PC->PlantDuration,0.f,1.f),3,Mint);
     }
     if(Mobile && PC->RockOrder.IsValid()) Ring(PC->RockOrder->GetActorLocation(),66,Gold,3);
-    const FLinearColor SeedTints[]={C(TEXT("e4e4ce")),C(TEXT("8dee81")),C(TEXT("62deff")),C(TEXT("e7a2ff")),C(TEXT("ffcd54")),C(TEXT("ff816a"))};
     auto SeedTile=[&](const FString& Id,float X,float T,float D,bool Missing=false,bool Lit=false)
     {
         const auto* Entry=M->GetReferenceData()->FindTowerRecord(Id);
@@ -531,8 +547,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const auto Tint=It->PollenColor();
         const bool Landed=Age>=.15f;
         const float Life=Landed?(Age-.15f)/.16f:Age/.15f;
-        auto Glow=Screen(Landed?It->GetLastImpact():It->GetActorLocation()+FVector(0,0,It->ShootHeight()));
-        const float Radius=(Landed?23.f:14.f)*(1+It->BloomLevel()*.036f);
+        auto Glow=Screen(Landed?It->GetLastImpact():It->ShotOrigin());
+        const float Radius=(Landed?23.f:14.f)*(1+It->BloomLevel()*.036f+It->GrowthTier()*.12f);
         Art(TEXT("Glint"),Glow.X-Radius,Glow.Y-Radius,Radius*2,Radius*2,Tint.CopyWithNewOpacity(.68f*(1-Life)));
     }
 #include "SeedSporeCombatHUD.inl"

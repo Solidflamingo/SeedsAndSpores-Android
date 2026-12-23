@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.10.8
+
+Android version code 20
+
+* Reworked all 48 seed faces and separated eyes from mouths. Uncommon seeds grow a curled husk. Rare seeds have paired crests and a gold selection ring.
+* Selected seeds show their rarity with matching portrait colours and one to six stars. Rare and higher tiers gain a second ring that pulses unless reduced motion is on.
+* Updated 59 plant models and portraits. Harder recipes and upgrades gain larger silhouettes, foliage and buds.
+* The Keeper wears a stitched coat and a patched hat with a flower pin. He pulls the shovel away from his beard, grows a flower in his glove and winks.
+* Smoothed the menu shading to remove vertical lines and extended the background to the screen edges.
+* Rebuilt the Blender menu loop and Keeper landing with the updated cast and original timing.
+* Seeds fire from their mouths. Higher rarities have larger projectiles and longer trails. Plant attack patterns and impact sounds vary by plant using the existing sound library.
+* Expanding splash rings, burn zones and enemy icons make poison, slow, burning, stun and armor loss visible. The Field Guide explains the icons. Combat stats and odds are unchanged.
+
 ## 1.10.7
 
 Android version code 19

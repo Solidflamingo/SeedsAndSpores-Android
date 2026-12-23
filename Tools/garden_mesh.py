@@ -38,6 +38,8 @@ def save(name):
     mesh=bpy.data.meshes.new(name)
     mesh.from_pydata(verts,[],faces)
     mesh.update()
+    if name.startswith('SM_Ranger'):
+        for poly in mesh.polygons:poly.use_smooth=len(poly.vertices)==4
     uv=mesh.uv_layers.new()
     for face,c in zip(mesh.polygons,inks):
         u=(c%16+.5)/16;v=1-(c//16+.5)/16
@@ -59,7 +61,15 @@ for y in [-16,16]:
     ring(gold,21,14,4,(0,y))
 piece(teal,(0,0,0),[(24,37),(31,39),(57,28),(77,37),(88,23)],12,(.87,1,1))
 ring(dark,49,32,10);ring(gold,48,33,3)
+for side in (-1,1):
+    rod(leather,(18,side*27,81),(27,side*14,57),4)
+    oval(gold,(26,side*19,68),(3,4,4))
 oval(gold,(32,0,54),(5,10,8))
+oval(pine,(36,0,54),(2,7,6))
+oval(lime,(38,0,54),(1,3,5),(-.64,0,0))
+for j in range(9):
+    a=(j-4)*.34
+    oval(cream,(33.5*cos(a),38*sin(a),34),(1.2,1.1,2.4),(.52,0,a))
 oval(leather,(-30,0,70),(14,29,28))
 rod(straw,(-37,-29,87),(-37,29,87),10)
 for y in [-18,18]:rod(dark,(-37,y-3,87),(-37,y+3,87),11)
@@ -69,9 +79,12 @@ for k in [-1,1]:
     rod(cream,(2,k*37,68),(22,k*45,54),12,9)
     oval(leather,(25,k*46,54),(11,11,10))
     oval(gold,(16,37*k,77),(5,5,5))
-rod(leather,(30,-50,9),(18,-44,116),4)
+rod(leather,(30,-50,9),(20,-49,100),4)
 piece('bed5cf',(30,-50,0),[(2,2),(18,14),(30,15),(32,5)],8,(1,.24,1))
-ring(gold,104,7,7,(18,-44))
+ring(gold,94,7,7,(20,-49))
+rod(leather,(20,-58,100),(20,-40,100),4)
+ring(gold,31,6,5,(28,-50))
+rod(cream,(30,-54,9),(30,-54,27),1,2)
 oval('e29855',(0,0,104),(30,31,29))
 oval('ece1b5',(19,0,91),(20,27,23))
 for k in [-1,1]:
@@ -79,12 +92,31 @@ for k in [-1,1]:
     oval(dark,(28,k*12,110),(4,4,6))
     oval(cream,(31,k*12,112),(1.6,1.6,2))
     oval(cream,(29,k*13,117),(4,10,3))
+for side in (-1,1):
+    oval('d97847',(25,side*20,102),(5,7,4))
+    oval('ece1b5',(23,side*14,84),(13,9,13),(-side*.28,0,0))
+    oval(cream,(34,side*19,94),(8,11,6),(side*.56,0,0))
 oval('d97847',(35,0,102),(10,9,8))
 piece(straw,(-6,0,118),[(-4,54),(0,58),(6,56),(11,36),(29,28),(36,15)],18,rot=(0,-.23,0))
 piece('ffcf69',(-6,0,118),[(-2,58),(2,59),(5,56)],18,rot=(0,-.23,0))
 piece(red,(-6,0,118),[(10,38),(20,34)],18,rot=(0,-.23,0))
 for i in range(3):oval([pine,leaf,lime][i],(-27+i*5,28,154-i*4),(8,6,27),(-.48,-.6+i*.32,0))
-oval(gold,(12,29,138),(8,7,8))
+for j in range(22):
+    a=j*tau/22
+    oval(cream,(-6+56*cos(a),57*sin(a),124+13*cos(a)),(1.4,3,1.1),(0,0,a),6)
+# Sewn leaf applique on the hat and a contrasting blanket stitch.
+for j in range(16):
+    a=j*tau/16
+    oval('ffcf69',(-9+36*cos(a),36*sin(a),131+8*cos(a)),(1.3,3.5,1.2),(.25,0,a),6)
+oval(pine,(17,-14,147),(3,11,7),(.28,-.47,0))
+oval(lime,(19,-14,149),(2,9,5),(.28,-.47,0))
+rod(cream,(19,-21,146),(22,-8,152),.95)
+for j in range(7):
+    a=j*tau/7
+    oval(cream,(22,24+9*cos(a),139+9*sin(a)),(4,8,4),(a,0,0),8)
+oval(gold,(27,24,139),(6,7,7))
+oval(lime,(-10,-14,154),(7,16,5),(.65,0,0))
+oval(leaf,(-13,3,157),(6,13,5),(-.46,0,0))
 save('SM_Keeper')
 def leaves(z,r):
     for i in range(11):

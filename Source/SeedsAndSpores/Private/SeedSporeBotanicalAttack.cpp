@@ -2,6 +2,12 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 
+FVector ASeedSporeTower::ShotOrigin() const
+{
+    if(!LocalLip.IsZero())return MeshComponent->GetComponentTransform().TransformPosition(LocalLip);
+    return GetActorLocation()+FVector(0,0,MuzzleHeight);
+}
+
 void ASeedSporeTower::SetBotanicalAttack(const FString& Family)
 {
     struct FStyle {FName Voice; const TCHAR* Shape; const TCHAR* Part; int32 Motif;};
@@ -12,6 +18,10 @@ void ASeedSporeTower::SetBotanicalAttack(const FString& Family)
 #undef BOTANICAL_STYLE
 #undef BOTANICAL_CAST
     };
+    static const TMap<FString,FVector> Lips={
+#include "SeedSporeMouths.inl"
+    };
+    LocalLip=Lips.FindRef(TowerId);
     AttackAge=1;
     for(const auto& C:AttackParts) C->SetVisibility(false);
     auto Load=[](const TCHAR* Shape)
@@ -25,6 +35,22 @@ void ASeedSporeTower::SetBotanicalAttack(const FString& Family)
     AttackMesh=Load(Style->Shape);
     FragmentMesh=Load(Style->Part);
     Pattern=Style->Motif;
+    ImpactVoice=AttackStyle;
+    if(bHybrid)
+    {
+        // Match the impact sound to the material carried by each flower.
+        static const TMap<FName,FName> Voices={
+            {TEXT("Star"),TEXT("Sun")},{TEXT("Chorus"),TEXT("Chime")},
+            {TEXT("Dew"),TEXT("Dew")},{TEXT("Ripple"),TEXT("Dew")},
+            {TEXT("Sap"),TEXT("Acorn")},{TEXT("EmberPetal"),TEXT("Ember")},
+            {TEXT("Leaf"),TEXT("Vine")},{TEXT("Frond"),TEXT("Root")},
+            {TEXT("BloomPetal"),TEXT("Bloom")},{TEXT("PoppyPetal"),TEXT("Poppy")},
+            {TEXT("Corona"),TEXT("Sun")},{TEXT("Pearl"),TEXT("Pearl")},
+            {TEXT("Puff"),TEXT("Puff")},{TEXT("Fluff"),TEXT("Fluff")},
+            {TEXT("Wing"),TEXT("Wing")},{TEXT("Silver"),TEXT("Silver")}
+        };
+        if(const auto* Voice=Voices.Find(FName(Style->Part))) ImpactVoice=*Voice;
+    }
     VoicePitch=FMath::Clamp(1.09f-.031f*(Family.IsEmpty()?BloomStage:Tier)+.035f*((Pattern*7)%5-2),.76f,1.2f);
 }
 
@@ -37,10 +63,10 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
     const double Hit=FMath::Clamp((AttackAge-.15)/(Lifetime-.15),0.,1.);
     const double Wave=FMath::Sin(T*PI);
     const double Strength=IsHybrid()?BloomStage/11.:Tier/5.;
-    const double Scale=(bSpore?.84:1.05)+Strength*.4;
+    const double Scale=bSpore?.92:bHybrid?1.22+Strength*.58:.92+Strength*.96;
     const double Spin=Pattern*.87+GetActorLocation().X*.001;
     const FVector Up=FVector::UpVector;
-    const FVector O=GetActorLocation()+Up*MuzzleHeight;
+    const FVector O=ShotOrigin();
     const FVector B=LastImpact;
     const FVector Side=FVector::CrossProduct(Up,AimDirection);
     auto Radial=[](double A){return FVector(FMath::Cos(A),FMath::Sin(A),0.);};
@@ -79,7 +105,38 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
         Piece(AttackMesh,A,FQuat::FindBetweenNormals(Up,V.GetSafeNormal()),FVector(Width,Width,V.Size()/50.));
     };
     const FName Kind=AttackStyle;
-    if(Kind==TEXT("Vine"))
+    if(!bHybrid && !bSpore && T<1.)
+    {
+        // Start directly on the animated mouth. Twin spirals tighten at impact.
+        const double Loft=Kind==TEXT("Acorn")?145.:Kind==TEXT("Dew")?94.:Kind==TEXT("Cap")?105.:36.;
+        auto Flight=[&](double U){
+            return FMath::Lerp(O,B,U)+FMath::Sin(PI*U)*(Up*Loft+Side*(Kind==TEXT("Chime")?65.:0.));
+        };
+        Head(Flight(T),1.+Strength*.18,AimDirection.Rotation().Yaw+T*300.,T*175.);
+        for(int I=1;I<=2+Tier;++I)
+        {
+            const double U=T-I*.065;
+            if(U<=0)break;
+            const double Angle=Spin+U*12.+PI*I;
+            const double Radius=FMath::Sin(U*PI)*(Tier<2?6.:12.+Tier*4.);
+            Part(Flight(U)+(Side*FMath::Cos(Angle)+Up*FMath::Sin(Angle))*Radius,
+                .65-I*.06,Angle*57.,U*190.);
+        }
+    }
+    else if(bHybrid && T<1. && (Kind==TEXT("Bloom") || Kind==TEXT("Fluff") || Kind==TEXT("Sun")))
+    {
+        const double Phase=Spin+T*(Pattern%2?7.:-7.);
+        const int Rays=3+Pattern%4;
+        const FVector Tip=FMath::Lerp(O,B,T)+Up*(Wave*(40.+(Pattern%3)*34.));
+        Head(Tip,1.10,Phase*57.);
+        for(int I=0;I<Rays;++I)
+        {
+            double A=Phase+I*2*PI/Rays;
+            const FVector Offset=Kind==TEXT("Sun")?Radial(A):Side*FMath::Cos(A)+Up*FMath::Sin(A);
+            Part(Tip+Offset*(Wave*(42.+Strength*64.)),.71*Wave,A*57.,T*180.);
+        }
+    }
+    else if(Kind==TEXT("Vine"))
     {
         // A tendril uncoils from the crown, grips briefly and recoils to its stem.
         const double Reach=T*(1.-FMath::SmoothStep(.13,.85,Hit));
@@ -138,7 +195,7 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
             Head(Floor+Radial(A)*(17+U*38)+Up*(U*(65+I*11)),.66*FMath::Sin(U*PI),U*185+I*60);
         }
     }
-    else if(T<1.)
+    else if(bHybrid && T<1.)
     {
         FVector Along=FMath::Lerp(O,B,T);
         if(Kind==TEXT("Acorn") || Kind==TEXT("Cap") || Kind==TEXT("Pearl"))
@@ -193,7 +250,7 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
         {
             const double A=Spin+I*2.*PI/N+Hit*(Scatter?.22:1.6);
             const double Lift=Scatter?(62+I%3*25)*4.*Hit*(1.-Hit)-22.*Hit:Hit*(25+12*(I%4));
-            const double Radius=(Scatter?68.:58.)*Open*(.88+.13*(I%3));
+            const double Radius=(Scatter?68.:58.)*(1.+.7*Strength)*Open*(.88+.13*(I%3));
             Part(B+Radial(A)*Radius+Up*Lift,(.63+.15*(I%2))*(1.-Hit*Hit),A*57.296+(Scatter?Hit*240.:0.),Scatter?90.-Hit*220.:Hit*50.);
         }
         if(Kind==TEXT("Bloom") || Kind==TEXT("Sun") || Kind==TEXT("Poppy") || Kind==TEXT("Fluff"))

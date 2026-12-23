@@ -1080,6 +1080,12 @@ bool ASeedSporeDefenseGameMode::RollTowerId(FString& OutTowerId, bool& bBonusHit
     // Reproducible scenes for the standalone garden check.
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")) && RollsLeft>=1 && RollsLeft<=5)
     {
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenEffects")) && RollsLeft==5 && CurrentWaveNumber<3)
+        {
+            static const TCHAR* FxSeeds[]={TEXT("h016"),TEXT("h009"),TEXT("h00M")};
+            OutTowerId=FxSeeds[CurrentWaveNumber];
+            return true;
+        }
         // Fixed draws for the visual review only. Exercise every rarity and late cards.
         if(FParse::Param(FCommandLine::Get(),TEXT("GardenReview")) && CurrentWaveNumber>=2 && CurrentWaveNumber<10)
         {

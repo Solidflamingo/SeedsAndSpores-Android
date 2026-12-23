@@ -6,7 +6,7 @@ rng=random.Random(78)
 out=Path(bpy.data.filepath).parents[1]/'Previews'/'Dewdrop'
 out.mkdir(exist_ok=True)
 s=bpy.context.scene
-cast=['h005','h000','h001','h002','h01B','h01A','h029','h004','h03T','e000']
+cast=['h00R','h008','h00L','h009','h01B','h02O','h029','h00H','h03S','e002']
 actors={k:bpy.data.objects['SM_Crown'+k] for k in cast}
 for o in list(bpy.data.objects):
  if o not in actors.values():bpy.data.objects.remove(o,do_unlink=True)
@@ -22,6 +22,11 @@ s.render.resolution_x=1280;s.render.resolution_y=720;s.render.resolution_percent
 s.render.fps=33;s.render.fps_base=33/32.8;s.frame_start=1;s.frame_end=512
 s.render.image_settings.file_format='PNG';s.render.image_settings.compression=12
 s.render.filepath=str(out/'kick_')
+if 'gameframes' in sys.argv:
+ s.frame_step=2
+ s.render.resolution_x=1024;s.render.resolution_y=576
+ s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=94
+ s.render.filepath=str(out/'grove_')
 mats={}
 def mat(c):
  if c not in mats:

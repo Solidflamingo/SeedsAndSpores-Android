@@ -1129,12 +1129,23 @@ if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
         auto Stage=[&](int Next){CaptureStage=Next;CaptureTime=0;};
         const int Completed=M->GetCurrentWave();
         const bool Review=FParse::Param(FCommandLine::Get(),TEXT("GardenReview"));
-        const int LastWave=Review?10:8;
+        const bool FxTest=FParse::Param(FCommandLine::Get(),TEXT("GardenEffects"));
+        const int LastWave=FxTest?3:Review?10:8;
         const bool Upcoming=!Review && (Completed==4 || Completed==7);
         auto ReviewShot=[&](const TCHAR* Label)
         {
             if(Review) FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/FString::Printf(TEXT("%s%d.png"),Label,Completed)),true,false);
         };
+        if(FxTest && (CaptureStage==5 || CaptureStage==51) && M->GetActiveCreepCount()>0)
+        {
+            static int Last=-1;
+            const int Sample=FMath::FloorToInt(GetWorld()->GetTimeSeconds()*3);
+            if(Sample!=Last && CaptureTime<4.5f)
+            {
+                Last=Sample;
+                ReviewShot(*FString::Printf(TEXT("Effect%03d_"),Sample));
+            }
+        }
         if(CaptureTime>140 || (CaptureStage==2 && CaptureTime>30))
         {
             UE_LOG(LogTemp,Error,TEXT("GardenRun blocked stage=%d wave=%d rolls=%d"),CaptureStage,Completed,M->GetRollsLeft());
@@ -1149,7 +1160,7 @@ if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
         }
         else if(CaptureStage==1 && M->InBuildPhase() && M->GetRollsLeft()==5 && Completed<LastWave)
         {
-            UGameplayStatics::SetGlobalTimeDilation(this,Review?4.f:Upcoming?1.f:2.5f);
+            UGameplayStatics::SetGlobalTimeDilation(this,FxTest?1.5f:Review?4.f:Upcoming?1.f:2.5f);
             for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
             {
                 if((It->GetTowerId()==TEXT("h01A") || It->GetTowerId()==TEXT("h03X")) && M->GetGold()>=25 && Completed>=5)
@@ -1165,11 +1176,12 @@ if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
                 {{10,3},{11,2},{11,3},{10,5},{9,5}},
                 {{6,-2},{3,-3},{2,-3},{1,-3},{0,-3}}};
             ClickCommand(1,FVector2D::ZeroVector);
+            if(FxTest && Completed==0) Orders.Add(Frame(2,0));
             if(Completed<8)
                 for(auto Site:Sites[Completed])
                 {
                     FString Why;
-                    if(!Review || M->CanPlaceTower({},Frame(Site.X,Site.Y),Why,Orders)) Orders.Add(Frame(Site.X,Site.Y));
+                    if(Orders.Num()<5 && (!Review || M->CanPlaceTower({},Frame(Site.X,Site.Y),Why,Orders))) Orders.Add(Frame(Site.X,Site.Y));
                 }
             if(Review)
                 for(int Col=12;Col<19 && Orders.Num()<5;++Col)
@@ -1208,7 +1220,7 @@ if(M->WaveReady && !M->QuickGuide)ClickCommand(96,{});
         else if(CaptureStage==4 && CaptureTime>(Upcoming?1.25f:.15f))
         {
             const int Choice[]={9,9,6,7,7,7,6,7};
-            ClickCommand(Review && Completed>=2?(Completed==4?7:6):Choice[Completed],FVector2D::ZeroVector);
+            ClickCommand(FxTest?6:Review && Completed>=2?(Completed==4?7:6):Choice[Completed],FVector2D::ZeroVector);
             if(!Review)SelectedWorldTower.Reset();
             UE_LOG(LogTemp,Display,TEXT("GardenRun wave=%d rocks=%d lives=%d gold=%d"),M->GetCurrentWave(),M->Rocks.Num(),M->GetLives(),M->GetGold());
             Stage(5);

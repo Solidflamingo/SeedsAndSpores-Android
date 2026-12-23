@@ -266,6 +266,7 @@ def seed_character(k,t,sleep):
                 jewel((7,s*rad,17),4+t*.65,magic)
 
 # Each family keeps its seed coat, colours and eye motif through six ages.
+mouths={}
 def growing_seed(k,t):
     shell,light,_,_,_=shells[k]
     shadow={'Emerald':'60341f','Ruby':'79172c','Topaz':'262039','Sapphire':'273189','Opal':'be634d','Aquamarine':teal,'Diamond':'b3dfe4','Amethyst':dusk}[k]
@@ -328,7 +329,7 @@ def growing_seed(k,t):
                     for j in range(3):fan('9bd84f',(-8,s*49,h+12),(-12,s*(72-j*17),h+41-j*5),8,s)
     elif k=='Topaz':
         for a in [-1.55,-.82,-.26,.26,.82,1.55]:
-            seam(a,.64,.99,cream,2.3);seam(a,.02,.27,cream)
+            seam(a,.64,.99,cream,2.3);seam(a,.02,.16,cream)
         if t>=3:
             n=[0,0,0,7,12,18][t]
             for j in range(n):
@@ -372,7 +373,7 @@ def growing_seed(k,t):
     elif k=='Diamond':
         for i in range(9):
             a=tau*i/9
-            seam(a,.06,.24,white,2)
+            seam(a,.06,.17,white,2)
             if t>=1:
                 tip=(-8+10*cos(a),sin(a)*(18+t*3),h+8+12*cos(2*a))
                 rod(ivory,(0,0,h*.71),tip,1.8,1)
@@ -433,48 +434,84 @@ def growing_seed(k,t):
             if old:
                 for s in [-1,1]:
                     for i in range(7):pearl((3,s*(48+17*sin(pi*i/6)),h*.6-i*11),6,white)
+    # Uncommon has a single curled husk. Rare splits into two species-specific crests.
+    if t==1:
+        b=(-6,center(h*.83),h*.81)
+        fan(light,b,(-7,center(h)+23,h+17),8,1)
+        rod(jade,b,(-8,center(h)+22,h+17),1.8,.5)
+    if t==2:
+        for s in (-1,1):
+            b=(-6,s*w*.54,h*.56)
+            q=(-6,s*(w+16),h*.98)
+            if k=='Emerald':
+                stalk(bronze,[b,(-4,s*40,75),q],5,2)
+                fan(lime,(-4,s*34,72),(-5,s*51,103),12,s)
+            elif k=='Aquamarine':
+                pearl(q,13,light);pearl((-6,s*37,h+7),8,sky)
+            elif k=='Ruby':
+                fan(orange,b,q,12,s);fan(honey,b,(-9,s*30,h+18),7,s)
+            elif k=='Opal':
+                for i in range(3):pearl((-5,s*(46-9*i),h*.73+i*14),7,ivory)
+            elif k=='Diamond':
+                for j in range(3):fan(white if j!=1 else sky,b,(-6,s*(34+10*j),h+12-13*j),8,s)
+            elif k=='Sapphire':
+                fan(sky,b,(-5,s*54,h*.74),11,s);jewel(q,8,ice)
+            elif k=='Topaz':
+                for j in range(3):fan(honey if j%2 else orange,b,(-7,s*(25+13*j),h+11-17*j),10,s)
+            else:
+                stalk(dusk,[b,q],6,1);jewel(q,10,lilac)
+        jewel((depth*.76,center(h*.73),h*.76),7,gold)
     # Expressive eyes sit on the curved coat. Young eyes are near the chin.
-    z=h*[.39,.43,.47,.47,.49,.5][t]
+    z=h*[.47,.48,.49,.49,.5,.5][t]
+    mouth_z=z-([10,12,17,18,19,20][t] if k!='Amethyst' else .50*w+.055*h)
+    mouth_z=max(h*.15,mouth_z)
     def eye(col,y,zz,r,ry,pad=0,tilt=0):
         x=depth/w*math.sqrt(max(0,rad(zz)**2-(y-center(zz))**2))
         oval(col,(x+pad,y,zz),(3.8,r,ry),(tilt,0,.43*y/w),n=14)
     if k=='Amethyst':
-        eye(dusk,0,z,w*.71,w*.62,1)
-        eye(white,0,z,w*.59,w*.49,4)
-        eye(light,0,z,w*.42,w*.46,7)
-        eye(ink,0,z,w*(.31 if t<3 else .13),w*.39,10)
-        eye(white,-5,z+6,4,4,13)
+        z+=.065*h
+        eye(dusk,0,z,w*.65,w*.48,1)
+        eye(white,0,z,w*.55,w*.41,4)
+        eye(light,0,z,w*.39,w*.37,7)
+        eye(ink,0,z,w*(.31 if t<3 else .13),w*.33,10)
+        eye(white,-5,z+6,3,3,13)
+        eye(ink,0,mouth_z,3+t*.6,2+t*.32,2)
     else:
         for s in (-1,1):
-            y=w*.39*s
+            y=w*.43*s
             if t<2:
-                eye(ink,y,z,6,7+t,1)
+                eye(ink,y,z,5+t,6+t,1)
                 eye(white,y-1.5,z+2,2,2,4)
                 eye(blush,y*1.42,z-7,4,2,1)
             elif k=='Topaz' or k=='Diamond' and t==3:
                 stalk(ink if k!='Topaz' else cream,[(depth*.75,y*1.55,z),(depth,y,z+7),(depth,y*.49,z)],2.8,2.3)
             else:
                 angle=s*(.32 if k in ('Emerald','Ruby','Sapphire') else -.14)
-                if k in ('Opal','Aquamarine'):eye(bronze if k=='Opal' else mint,y,z,16,16,1)
-                eye(ink,y,z,14,10,3,angle)
-                eye(ivory,y,z,12,8,5,angle)
-                eye(shadow,y-s*2,z,6,8,8)
+                if k in ('Opal','Aquamarine'):eye(bronze if k=='Opal' else mint,y,z,13,12,1)
+                eye(ink,y,z,11,9,3,angle)
+                eye(ivory,y,z,9.6,7,5,angle)
+                eye(shadow,y-s*2,z,5,6,8)
                 eye(white,y-3,z+3,2.6,2.6,11)
                 if t>=4:eye(gold if old else shadow,y,z+10,16,4,7,angle)
             if k=='Emerald' and t>=3:
-                eye(tan,s*12,z-13,16,6,3,s*.2)
+                eye(tan,s*15,z-13,13,4,3,s*.24)
                 if old:
                     for j in range(3):fan(cream,(depth-3,s*(3+7*j),z-14),(depth-9,s*(8+9*j),-7+j*9),8,s)
-        if k!='Emerald' or t<3:
+        if k=='Emerald' and t>=3:
+            eye(ink,0,mouth_z,5,3,7)
+        else:
             if k in ('Ruby','Aquamarine','Topaz') and t>=2:
-                eye(ink,0,z-13,10,7,1);eye(rose,0,z-16,6,3,4)
+                eye(ink,0,mouth_z,8,5,2);eye(rose,0,mouth_z-2,4,2,5)
             else:
-                eye(ink,0,z-9,3 if t<2 else 5,2.4,2)
+                eye(ink,0,mouth_z,3 if t<2 else 5,2.4,2)
     R=Euler((.08 if t<2 else 0,-.64,.08)).to_matrix()
     shift=V((0,0,.44))
     for j in range(start,len(verts)):verts[j]=R@(verts[j]-shift)+shift
     dz=.12-min(q.z for q in verts[start:])
     for j in range(start,len(verts)):verts[j].z+=dz
+    lip=R@(V((rad(mouth_z)*depth/w+6,0,mouth_z))*.01-shift)+shift
+    lip.z+=dz
+    mouths[key]=lip*100
     r=[29,31,34,38,43,46][t]
     ring('433137',0,r,7,n=12)
     ring(rim[t],4,r+1,5,n=12)

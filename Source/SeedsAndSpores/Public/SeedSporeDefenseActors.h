@@ -22,7 +22,8 @@ public:
     bool Stunned() const {return Slows.Contains(0.f);}
     bool Poisoned() const {return !Poisons.IsEmpty() || VenomLeft>0;}
     bool Chilled() const {return SpeedFactor<.999f;}
-    bool Scorched() const {return FlameLeft>0;}
+    bool Scorched() const {return FlameLeft>0 || HeatFlash>0;}
+    float HeatFlash=0.f;
     bool Exposed() const {return GetArmor()<Armor;}
     bool CanHold() const {return !Stunned() && Acquisition>=251.f;}
     void Slow(float Factor, float Duration);
@@ -123,6 +124,9 @@ public:
     int32 GrowthTier() const {return Tier;}
     FLinearColor PollenColor() const {return Pollen;}
     float ShootHeight() const {return MuzzleHeight;}
+    FVector ShotOrigin() const;
+    float BlastRadius() const {return FMath::Max3(Splash,HalfSplash,QuarterSplash);}
+    float HeatRadius() const {return BurningNow>0?BurnRange:0;}
     float BloomRemaining() const {return BloomTime;}
     UStaticMeshComponent* GetKernel() const {return Kernel.Get();}
     const FString& GetTowerId() const { return TowerId; }
@@ -182,6 +186,9 @@ private:
     TObjectPtr<UStaticMeshComponent> Kernel;
     FVector KernelScale=FVector::OneVector;
     float MuzzleHeight=108;
+    FVector LocalLip=FVector::ZeroVector;
+    float BurningNow=0;
+    FName ImpactVoice;
     int32 Tier=0, BloomStage=0;
     float VisualWidth=115, VisualHeight=140;
     float SwayRate=1, SwayDegrees=1, Bounce=0;

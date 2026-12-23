@@ -248,6 +248,7 @@ void ASeedSporeCreep::ReduceArmor(float Amount,float Seconds,bool Hold)
 
 void ASeedSporeCreep::UpdateEffects(float DeltaSeconds)
 {
+    HeatFlash=FMath::Max(0.f,HeatFlash-DeltaSeconds);
     if(FlameLeft>0 && (FlameLeft-=DeltaSeconds)<=0) FlameCount=0;
     if(VenomLeft>0)
     {
@@ -425,8 +426,8 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     MeshComponent->SetCastShadow(!bSpore);
     Tier=FMath::Max(0,SeedSporeGrades::Keys.IndexOfByKey(Grade));
     // The root remains in the build cell. Only the canopy overhangs.
-    static constexpr float Widths[]={84,117,132,154,182,212};
-    static constexpr float Heights[]={93,142,169,211,265,325};
+    static constexpr float Widths[]={84,115,145,161,182,212};
+    static constexpr float Heights[]={93,137,182,216,265,325};
     VisualWidth=Widths[Tier]*SeedSporeBoard::TileScale;
     VisualHeight=Heights[Tier]*SeedSporeBoard::TileScale;
     static const TMap<FString,int32> Stages={
@@ -441,8 +442,8 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     else if(bHybrid)
     {
         // The stage belongs to the map record. A botanical name can have multiple forms.
-        static constexpr float Spans[]={145,157,170,184,200,217,232,247,263,280,298,318};
-        static constexpr float Statures[]={178,195,214,235,258,282,305,329,354,381,410,440};
+        static constexpr float Spans[]={149,163,181,202,222,246,267,287,309,333,358,385};
+        static constexpr float Statures[]={183,203,228,259,289,323,352,383,416,453,490,529};
         VisualWidth=Spans[BloomStage]*SeedSporeBoard::TileScale;
         VisualHeight=Statures[BloomStage]*SeedSporeBoard::TileScale;
     }
@@ -493,7 +494,7 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     SetBotanicalAttack(Family);
     // Clear the previous species' passives when upgrading a tower in place.
     Criticals.Reset();
-    Splash = BurnPerSecond = BurnRange = PulseTimer = 0.f;
+    Splash = BurnPerSecond = BurnRange = PulseTimer = BurningNow = 0.f;
     Auras.Reset();
     Haste=Mana=MaxMana=ManaRegen=0;
     LastRank=-1;
@@ -627,7 +628,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
         if(Impact.Delay>0) continue;
         if(Impact.Duration>0) Enemy->Slow(Impact.Factor,Impact.Duration);
         if(Impact.Primary)
-            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->BotanicalSound(AttackStyle,LastImpact,true,VoicePitch);
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->BotanicalSound(ImpactVoice,LastImpact,true,VoicePitch);
         if(PoisonRate>0) Enemy->ApplyPoison(this,PoisonRate,SlowSeconds,bStackPoison);
         if(ArmorPenalty>0) Enemy->ReduceArmor(ArmorPenalty,ArmorSeconds,false);
         if(Impact.Primary && TowerId==TEXT("n003")) Enemy->ReduceArmor(12.f,2.5f,true);
@@ -666,6 +667,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
     }
 
     const FVector Here = GetActorLocation();
+    BurningNow=FMath::Max(0.f,BurningNow-DeltaSeconds);
     PulseTimer -= DeltaSeconds;
     if (BurnPerSecond > 0.f && PulseTimer <= 0.f)
     {
@@ -674,6 +676,8 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
         {
             if (It->IsAlive() && FVector::DistSquared2D(Here, It->GetActorLocation()) <= FMath::Square(BurnRange))
             {
+                It->HeatFlash=.34f;
+                BurningNow=.34f;
                 SpellDamage(*It,BurnPerSecond*PulseTimer);
             }
         }
