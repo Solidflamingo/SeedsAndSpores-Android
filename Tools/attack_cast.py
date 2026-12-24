@@ -30,7 +30,7 @@ shapes={
 'Sun':'.:Corona .:PoppyPetal Bloom:Corona .:Leaf',
 'Fluff':'.:Star .:Chorus .:BloomPetal .:Leaf .:Ring .:Pearl .:Sap',
 'Cap':'.:Ring .:Puff Poppy:Puff',
-'Pearl':'.:Star .:Corona .:EmberPetal .:Wing .:Leaf',
+'Pearl':'.:Star .:Corona .:EmberPetal .:Wing NectarSap:Leaf',
 'Vine':'.:Leaf .:Dew .:Silver .:Frond .:Puff .:Star .:Sap .:BloomPetal',
 'Root':'.:Sap .:PoppyPetal',
 'Ember':'.:EmberPetal .:Corona .:Sap .:PoppyPetal .:Sun',
