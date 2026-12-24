@@ -735,7 +735,7 @@ void ASeedSporeTower::Tick(float DeltaSeconds)
     if(Rules && Rules->InBuildPhase()) AdvanceCombat(DeltaSeconds);
     // Render projectiles once per display frame, including the frames between simulation steps.
     if(Rules && !Rules->IsGameOver())
-        AnimateBotanicalAttack(DeltaSeconds*(Rules->InBuildPhase()?1:Rules->CombatSpeed));
+        AnimateBotanicalAttack(DeltaSeconds*(Rules->InBuildPhase()?1.f:FMath::Pow(float(Rules->CombatSpeed),.28f)));
     if(Wick || Rime)AnimateElements();
     if(TransplantAt>=0)
     {
@@ -758,7 +758,8 @@ void ASeedSporeTower::Tick(float DeltaSeconds)
 
 void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSporeCreep*> TargetsInPlay,TConstArrayView<ASeedSporeTower*> Sources)
 {
-    BeamTime = FMath::Max(0.f, BeamTime - DeltaSeconds);
+    const bool Returning=BeamTime>0;
+    BeamTime = FMath::Max(0.f,.31f-AttackAge);
     EffectAge+=DeltaSeconds;
     BurningNow=FMath::Max(0.f,BurningNow-DeltaSeconds);
     PetalPulse=FMath::Max(0.f,PetalPulse-DeltaSeconds);
@@ -775,7 +776,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
         if(Impact.Delay>0) continue;
         if(Impact.Duration>0) Enemy->Slow(Impact.Factor,Impact.Duration,this);
         if(Impact.Primary)
-            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->BotanicalSound(ImpactVoice,LastImpact,true,VoicePitch);
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->BotanicalSound(ImpactVoice,LastImpact,true,VoicePitch,false,FName(*TowerId));
         if(PoisonRate>0) Enemy->ApplyPoison(this,PoisonRate,SlowSeconds,bStackPoison);
         if(ArmorPenalty>0) Enemy->ReduceArmor(ArmorPenalty,ArmorSeconds,false,this);
         if(Impact.Primary && TowerId==TEXT("n003")) Enemy->ReduceArmor(12.f,2.5f,true,this);
@@ -792,11 +793,13 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
     }
     auto* AnimationMode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     const double Phase=GetWorld()->GetTimeSeconds()*SwayRate+GetActorLocation().X*.014+GetActorLocation().Y*.023;
-    const float Swing=FMath::Sin(PI*FMath::Clamp((.31f-BeamTime)/.31f,0.f,1.f));
+    const float PulseAge=FMath::Clamp(AttackAge/.31f,0.f,1.f);
+    const float Swing=FMath::Sin(PI*PulseAge);
     // A short snap and a softer return. Heavy lobbers rock, quick shots barely twitch.
-    const float Stroke=1.f-BeamTime/.31f;
-    const float Snap=BeamTime>0?FMath::Sin(PI*FMath::Pow(Stroke,.65f))*(1.f-Stroke):0.f;
-    const float Kick=(Snap*1.65f-.18f*FMath::Sin(PI*Stroke*2.f))*
+    const float Stroke=PulseAge;
+    const float Snap=Stroke<1.f?FMath::Sin(PI*FMath::Pow(Stroke,.65f))*(1.f-Stroke):0.f;
+    const float Windup=BlastRadius()>0?2.3f:AttackStyle==TEXT("Vine")?2.1f:AttackStyle==TEXT("Chime")?1.95f:1.72f;
+    const float Kick=(Snap*Windup-.18f*FMath::Sin(PI*Stroke*2.f))*
         (bHybrid?5.f+BloomStage*.31f:4.2f+Tier*.65f)*(AttackStyle==TEXT("Dew")?.64f:1.f);
     if(!bSpore && (!AnimationMode || AnimationMode->InAnimationView(GetActorLocation())) && LastSwayFrame!=GFrameCounter)
     {
@@ -819,7 +822,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
         MeshComponent->SetWorldRotation(FRotator(Kick*AimDirection.Y*Idle+Nod,
             77+Twist+Idle*(SwayDegrees*FMath::Cos(.71*Phase)+(bHybrid?1.2:3.2)*Peek*Wind),Lean+Kick*AimDirection.X*Idle));
     }
-    if(Bounce>0 || BloomTime>0 || BeamTime>0)
+    if(Bounce>0 || BloomTime>0 || BeamTime>0 || Returning)
     {
         BloomTime=FMath::Max(0.f,BloomTime-DeltaSeconds);
         const bool Germinating=BloomTime>.43f && Kernel->GetStaticMesh()!=nullptr;
@@ -856,7 +859,10 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
                 if(NewPulse && !bAttackEnabled)
                 {
                     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
+                    {
                         Audio->BotanicalSound(AttackStyle,Here,false,VoicePitch,false,FName(*TowerId));
+                        Audio->BotanicalSound(ImpactVoice,It->GetActorLocation(),true,VoicePitch,false,FName(*TowerId));
+                    }
                     NewPulse=false;
                 }
                 It->HeatFlash=.34f;
@@ -980,12 +986,10 @@ void ASeedSporeTower::BeginBotanicalAttack(FVector Contact)
     {
         const auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
         const double Speed=Rules?FMath::Max(1.,double(Rules->CombatSpeed)):1.;
-        const bool Frost=SlowFactor<1.f, Sap=PoisonRate>0;
-        const FLinearColor Dye=Sap?FLinearColor(.46f,1,.08f):Frost?FLinearColor(.19f,.83f,1):
-            AttackStyle==TEXT("Ember")?FLinearColor(1,.32f,.035f):AttackStyle==TEXT("Poppy")?FLinearColor(1,.07f,.16f):FLinearColor(.88f,.34f,1);
+        const double Hold=SplashKind==ESplash::Sap?1.25:SplashKind==ESplash::Ice?1.12:SplashKind==ESplash::Fire?1.2:.98;
         if(Splashes.Num()>=3)Splashes.RemoveAt(0,1,EAllowShrinking::No);
-        Splashes.Add(FSplashTrace{Contact-FVector(0,0,40.*SeedSporeBoard::PestScale-14.),Dye,
-            GetWorld()->GetTimeSeconds()+.15/Speed,(Sap?1.14:Frost?.96:.79)/FMath::Pow(Speed,.32),Radius});
+        Splashes.Add(FSplashTrace{Contact-FVector(0,0,40.*SeedSporeBoard::PestScale-14.),SplashKind,
+            GetWorld()->GetTimeSeconds()+.15/FMath::Pow(Speed,.28),Hold/FMath::Pow(Speed,.32),Radius});
     }
     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
         Audio->BotanicalSound(AttackStyle,GetActorLocation(),false,VoicePitch,false,FName(*TowerId));

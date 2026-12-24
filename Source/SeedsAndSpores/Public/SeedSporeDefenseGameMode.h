@@ -97,7 +97,7 @@ public:
     bool InBuildPhase() const { return bIntermission && !bGameOver; }
     bool QuickGuide=false, WaitingForGarden=false;
     uint8 ViewedTips=0;
-    enum class ECoach : uint8 { Off, PickPlant, Stats, AwaitClear, Speed, PickHedge, Remove };
+    enum class ECoach : uint8 { Off, PickPlant, Stats, AwaitClear, Speed, PickHedge, Remove, Farewell };
     ECoach Coach=ECoach::Off;
     TWeakObjectPtr<ASeedSporeTower> CoachPlant;
     TWeakObjectPtr<AStaticMeshActor> CoachHedge;

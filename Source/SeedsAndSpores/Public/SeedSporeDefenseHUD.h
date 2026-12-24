@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Async/Future.h"
 #include "GameFramework/HUD.h"
 #include "SeedSporeDefenseHUD.generated.h"
 
@@ -48,6 +49,9 @@ private:
     int32 MenuClip=INDEX_NONE, WindowAt=-1;
     TArray<uint8> MenuBytes;
     TArray<int32> FrameOffsets;
+    bool TabletFilm=false, HidMenuWorld=false;
+    TFuture<TArray64<uint8>> PendingFilm;
+    int32 PendingFrame=INDEX_NONE;
     int32 LastFrame=INDEX_NONE;
     bool TriedMenu=false, PlayedBloom=false;
     void StreamMenu(int32 Frame);

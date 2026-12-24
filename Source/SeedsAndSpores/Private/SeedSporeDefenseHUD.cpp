@@ -1,5 +1,7 @@
 #include "SeedSporeDefenseHUD.h"
 #include "Misc/ScopeExit.h"
+#include "Async/Async.h"
+#include "Kismet/GameplayStatics.h"
 #include "HAL/FileManager.h"
 #include "SeedSporeGrades.h"
 #include "Engine/Canvas.h"
@@ -32,6 +34,7 @@
 
 void ASeedSporeDefenseHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    if(HidMenuWorld)UGameplayStatics::SetEnableWorldRendering(this,true);
     // These world-space overlays have no actor owner to unregister them on map exit.
     if(IsValid(GroundRings.Get())) GroundRings->DestroyComponent();
     GroundRings=nullptr;
@@ -110,6 +113,9 @@ int32 ASeedSporeDefenseHUD::CommandAt(FVector2D Point) const
 void ASeedSporeDefenseHUD::DrawHUD()
 {
     Super::DrawHUD();
+#if WITH_EDITOR
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenMazePlate")))return;
+#endif
     if(GroundRings) GroundRings->Flush();
     Buttons.Reset();
     auto* M=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
@@ -395,43 +401,58 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Txt(Label,L+7,V+13,274,Gold,1.58f,true);
             GuideArrow({At.X,V+140},{0,1});
         };
+        const float DemoTime=PC->ReducedMotion?7.f:FMath::Fmod(PC->TourTime,10.f);
+        const int Layout=DemoTime<1.55f?0:DemoTime<4.9f?1:2;
         if(MazeFX)
         {
-            Rect(-120,-120,W+240,H+240,Ink.CopyWithNewOpacity(.77f));
-            const float D=FMath::Min(86.f,(H-219)/6.f);
-            const float Left=W*.5f-6*D,Top=(H-179-6*D)*.5f;
-            const float Loop=PC->ReducedMotion?4.2f:FMath::Fmod(PC->TourTime,6.f);
-            auto Pos=[&](double Col,double Row){return FVector2D(Left+(Col+.5)*D,Top+(Row+.5)*D);};
-            MenuRound(Left-12,Top-12,D*12+24,D*6+24,20,Ink);
-            for(int Row=0;Row<6;++Row)for(int Col=0;Col<12;++Col)
-            {
-                const auto Q=Pos(Col,Row);
-                MenuRound(Q.X-.47*D,Q.Y-.47*D,.94*D,.94*D,6,
-                    Col==0 || Col==11?C(TEXT("413f31")):C(TEXT("2c6046")));
+            // GardenMazePlate renders the three stages. Coordinates follow the projected
+            // pathfinder output (DemoMark) in that 1560 x 840 capture.
+            const double Ratio=FMath::Max(double(ShadeWidth+4)/1560.,double(ShadeHeight+4)/840.);
+            const double OriginX=W*.5-758*Ratio,OriginY=(H-165)*.5-354*Ratio;
+            Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,Ink);
+            Art(Layout==0?TEXT("MazeOpen"):Layout==1?TEXT("MazeFirst"):TEXT("MazeBoth"),OriginX,OriginY,1560*Ratio,840*Ratio);
+            auto ProjectDemo=[&](double X,double Row){return FVector2D(OriginX+(1135.4+64.62*X)*Ratio,OriginY+(392.3+50.2*Row)*Ratio);};
+            TArray<FVector2D,TInlineAllocator<10>> Trace;
+            Trace.Add(ProjectDemo(-12,0));
+            if(Layout){
+                Trace.Add(ProjectDemo(-9,0));Trace.Add(ProjectDemo(-8,1));
+                Trace.Add(ProjectDemo(-6,1));Trace.Add(ProjectDemo(-5,0));
             }
-            const bool Maze=Loop>=1.8f;
-            const FVector2D RouteDemo[]={Pos(0,2),Pos(4,2),Pos(4,5),Pos(6,5),Pos(6,2),Pos(11,2)};
-            if(!Maze)Line(RouteDemo[0],RouteDemo[5],Cream.CopyWithNewOpacity(.65f),4);
-            else for(int J=1;J<6;++J)Line(RouteDemo[J-1],RouteDemo[J],Gold,5);
-            const TCHAR* Examples[]={TEXT("h002"),TEXT("h001"),TEXT("h005"),TEXT("h003"),TEXT("h000")};
-            for(int J=0;J<5;++J)
-            {
-                if(Loop<.16f*J)continue;
-                const auto Q=Pos(5,J);
-                if(Maze && J!=2)HedgeIcon(Q.X-.43*D,Q.Y-.43*D,.86*D);
-                else Portrait(Examples[J],Q.X-.48*D,Q.Y-.48*D,.96*D,true);
+            if(Layout==2){
+                Trace.Add(ProjectDemo(-5,-1));Trace.Add(ProjectDemo(-3,-1));Trace.Add(ProjectDemo(-2,0));
             }
-            auto Walker=RouteDemo[0];
-            float TravelLeft=FMath::Clamp((Loop-1.8f)/3.9f,0.f,1.f)*17*D;
-            for(int J=1;J<6;++J)
-            {
-                const auto Segment=RouteDemo[J]-RouteDemo[J-1];
-                const float Used=FMath::Min(TravelLeft,float(Segment.Size()));
-                Walker+=Segment.GetSafeNormal()*Used;
-                TravelLeft-=Used;
+            Trace.Add(ProjectDemo(-.6,0));
+            double LengthFX=0;
+            for(int I=1;I<Trace.Num();++I){
+                LengthFX+=(Trace[I]-Trace[I-1]).Size();
+                Line(Trace[I-1],Trace[I],Ink,7);Line(Trace[I-1],Trace[I],Gold,4);
             }
-            Art(TEXT("Wayhouse"),Left+11*D,Top+2*D,D,D);
-            Art(TEXT("Bug"),Walker.X-.42*D,Walker.Y-.42*D,D*.84,D*.84);
+            auto AlongDemo=[&](double Distance){
+                for(int I=1;I<Trace.Num();++I){
+                    const auto D=Trace[I]-Trace[I-1];
+                    if(Distance<=D.Size())return Trace[I-1]+D.GetSafeNormal()*Distance;
+                    Distance-=D.Size();
+                }
+                return Trace.Last();
+            };
+            for(double At=32;At<LengthFX-15;At+=78*Ratio){
+                const auto P=AlongDemo(At),Dir=(P-AlongDemo(At-6)).GetSafeNormal();
+                for(int Sign:{-1,1}){
+                    const auto Back=P-Dir*13+FVector2D(-Dir.Y,Dir.X)*Sign*10;
+                    Line(Back,P,Ink,8);Line(Back,P,Gold,4);
+                }
+            }
+            for(int K=0;K<3;++K){
+                const auto P=AlongDemo(LengthFX*FMath::Frac(DemoTime*.215f+K/3.f));
+                Art(TEXT("Bug"),P.X-21,P.Y-21,42,42);
+            }
+            if(Layout){
+                const auto Gap=Layout==1?ProjectDemo(-7,1):ProjectDemo(-4,-1);
+                const int Side=Layout==1?1:-1;
+                MenuRound(Gap.X-105,Gap.Y+(Side>0?56:-101),210,44,14,Ink);
+                Txt(TEXT("Open gap"),Gap.X-96,Gap.Y+(Side>0?62:-95),192,Gold,1.32f,true);
+                for(int Sign:{-1,1})Line(Gap+FVector2D(Sign*13,Side*43),Gap+FVector2D(0,Side*28),Gold,6);
+            }
         }
         else if(TreeFX)
         {
@@ -490,8 +511,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
         MenuRound(L,V,1170,151,28,Gold);
         MenuRound(L+3,V+3,1164,145,25,Ink);
         Art(MazeFX?TEXT("Sprig"):TreeFX?TEXT("Heart"):TEXT("Bug"),L+32,V+38,74,74);
-        Txt(MazeFX?TEXT("Make ground bugs take the long way"):TreeFX?TEXT("Zero lives means game over"):TEXT("Defend your grove with plants"),L+114,V+19,832,Gold,2.15f,true);
-        Txt(MazeFX?TEXT("Plant on open tiles. Keep one seed. The other four become hedges."):TreeFX?TEXT("Each bug that reaches your tree costs lives. You start with 25."):TEXT("Bugs pass through seven huts to reach your Heart Tree."),L+114,V+86,832,Cream,1.58f,true);
+        Txt(MazeFX?(Layout==0?TEXT("Ground bugs take the shortest path"):Layout==1?TEXT("Bugs have to go through the gap"):TEXT("Switch ends to make a maze")):TreeFX?TEXT("Zero lives means game over"):TEXT("Defend your grove with plants"),L+114,V+19,832,Gold,2.15f,true);
+        Txt(MazeFX?(Layout==0?TEXT("Plant on open grass or cobbles. Leave the huts clear."):Layout==1?TEXT("Plant five in a row. Keep one. The rest become hedges."):TEXT("Leave a gap at the other end. Your plants get more shots.")):TreeFX?TEXT("Each bug that reaches your tree costs lives. You start with 25."):TEXT("Bugs pass through seven huts to reach your Heart Tree."),L+114,V+86,832,Cream,1.58f,true);
         const float BX=L+966,BY=V+33;
         Hit(-1,0,0,W,H);
         const bool OverNext=Hit(97+PC->TourPage,BX,BY,180,85);
@@ -508,12 +529,12 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(FParse::Param(FCommandLine::Get(),TEXT("GardenLessonCheck")) || FParse::Param(FCommandLine::Get(),TEXT("GardenMenuCheck")))
         {
             static int ShotFX=0;
-            if(PC->TourTime>(MazeFX?3.6f:TreeFX?2.04f:1.47f) && ShotFX==PC->TourPage)
+            if(PC->TourTime>(MazeFX?6.3f:TreeFX?2.04f:1.47f) && ShotFX==PC->TourPage)
             {
                 FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/(ShotFX==1?TEXT("TourMaze.png"):ShotFX?TEXT("TourTree.png"):TEXT("TourGate.png"))),true,false);
                 ++ShotFX;
             }
-            if(PC->TourTime>4.f)
+            if(PC->TourTime>(MazeFX?7.f:4.f))
             {
                 const FVector2D Tap=SafeOrigin+FVector2D(BX+90,BY+42)*S;
                 if(CommandAt(Tap)!=97+PC->TourPage)FPlatformMisc::RequestExit(false);
@@ -558,6 +579,39 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const auto Delta=P-Pivot;
         return UV0+Delta.X*AxisX+Delta.Y*AxisY+Delta.Z*AxisZ;
     };
+    // Mist follows the grove in world space. The clear inner lip stops outside the build grid.
+    if(M->SceneryBounds.IsValid)
+    {
+        const auto MistA=Screen(M->SceneryBounds.Min);
+        const auto MistB=Screen(M->SceneryBounds.Max);
+        const double Drift=PC->UsesReducedMotion()?0.:FMath::Fmod(MotionClock*.008,1.);
+        auto MistStrip=[&](bool Vertical,bool Reverse,double Edge,double UnitPx,double PhaseOffset)
+        {
+            const double Depth=FMath::Max(UnitPx*SeedSporeBoard::Cell*19.5,(Vertical?W:H)*.59+80.);
+            const double StartEdge=Reverse?Edge:Edge-Depth;
+            if(StartEdge+Depth< -120 || StartEdge>(Vertical?W:H)+120 || Depth<1.)return;
+            const FString MistKey=Vertical?TEXT("MistWest"):TEXT("MistNorth");
+            if(!Icons.Contains(MistKey))
+            {
+                const FString MistPath=FString::Printf(TEXT("/Game/Art/Gameplay/GroveUI/T_%s.T_%s"),*MistKey,*MistKey);
+                Icons.Add(MistKey,LoadObject<UTexture2D>(nullptr,*MistPath));
+            }
+            auto* FogTex=Icons[MistKey].Get();
+            if(!FogTex)return;
+            const double LongEdge=(Vertical?H:W)+240.;
+            const double RepeatLength=SeedSporeBoard::Cell*24.*(Vertical?AxisY.Size():AxisX.Size());
+            const double Offset=(-120.-(Vertical?MistA.Y:MistA.X))/RepeatLength+PhaseOffset+(Reverse?-Drift:Drift);
+            const float NearUV=Reverse?.998f:.002f, AcrossUV=Reverse?-.996f:.996f;
+            DrawTexture(FogTex,(Vertical?StartEdge:-120.)*S,(Vertical?-120.:StartEdge)*S,
+                (Vertical?Depth:LongEdge)*S,(Vertical?LongEdge:Depth)*S,
+                Vertical?NearUV:Offset,Vertical?Offset:NearUV,Vertical?AcrossUV:LongEdge/RepeatLength,Vertical?LongEdge/RepeatLength:AcrossUV,
+                FLinearColor(.036f,.121f,.079f,.43f),BLEND_Translucent);
+        };
+        MistStrip(true,false,MistA.X,AxisX.Size(),.05);
+        MistStrip(true,true,MistB.X,AxisX.Size(),.61);
+        MistStrip(false,false,MistA.Y,AxisY.Size(),.33);
+        MistStrip(false,true,MistB.Y,AxisY.Size(),.78);
+    }
     auto Ring=[&](FVector P,float R,FLinearColor Color,float Stroke,bool Foot=false)
     {
         auto O=Screen(P),U=Screen(P+FVector(R,0,0))-O,V=Screen(P+FVector(0,R,0))-O,Last=O+U;
@@ -1010,13 +1064,14 @@ void ASeedSporeDefenseHUD::DrawHUD()
         return;
     }
 #endif
-    if(Selected && !GuideOpen && !PC->InventoryOpen && !PC->ShopOpen && !M->IsGameOver())
+    auto MarkSelection=[&]()
     {
-        // Project the crown into the HUD so the pointer stays legible at every zoom.
-        const auto Root=Screen(Selected->GetActorLocation());
-        const auto Crown=Screen(Selected->GetActorLocation()+FVector(0,0,Selected->CrownHeight()+12));
+        if((!Stone && !Selected) || GuideOpen || PC->InventoryOpen || PC->ShopOpen || M->IsGameOver())return;
+        const auto BasePoint=Stone?Stone->GetActorLocation():Selected->GetActorLocation();
+        const auto Root=Screen(BasePoint);
+        const auto Crown=Screen(BasePoint+FVector(0,0,Stone?SeedSporeBoard::Cell*.47:Selected->CrownHeight()+12));
         const double Lift=PC->ReducedMotion?0.:3.5*(1+FMath::Sin(4.5*Now));
-        const FVector2D Tip(Root.X,FMath::Min(Root.Y-22.,Crown.Y-8.-Selected->CrownWidth()*AxisY.Size()*.28)-Lift);
+        const FVector2D Tip(Root.X,FMath::Min(Root.Y-22.,Crown.Y-8.-(Stone?SeedSporeBoard::Cell*.43:Selected->CrownWidth()*.28)*AxisY.Size())-Lift);
         if(Tip.Y>42 && Tip.Y<H && Tip.X>0 && Tip.X<W)
         {
             FCanvasTileItem White(FVector2D::ZeroVector,FVector2D(1,1),FLinearColor::White);
@@ -1034,7 +1089,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Facet({0,-17},{13,-20},{0,-2},C(TEXT("eb851d")));
             Facet({-13,-20},{13,-20},{0,-17},Cream);
         }
-    }
+    };
+    if(M->Coach!=ASeedSporeDefenseGameMode::ECoach::Remove)MarkSelection();
 #include "SeedSporeFeedback.inl"
     // A landscape camera cutout at mid-height need not indent both corners.
     // Limit the reclaimed strip and leave larger insets and central dialogs alone.

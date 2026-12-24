@@ -1,7 +1,6 @@
 #include "SeedSporeDefenseController.h"
 #if PLATFORM_ANDROID
 #include "Android/AndroidPlatformFramePacer.h"
-#include "Android/AndroidPlatformMisc.h"
 #endif
 #include "HAL/IConsoleManager.h"
 #include "SeedSporeDataSubsystem.h"
@@ -52,13 +51,28 @@ ASeedSporeDefenseController::ASeedSporeDefenseController()
 }
 
 #include "SeedSporeFront.inl"
+#if PLATFORM_ANDROID || WITH_EDITOR
+static constexpr int32 GroveAndroidFPS=60;
+#endif
 void ASeedSporeDefenseController::BeginPlay()
 {
     Super::BeginPlay();
+#if PLATFORM_ANDROID || WITH_EDITOR
 #if PLATFORM_ANDROID
-    // The menu movies run at 60 Hz. Request the faster display mode when play starts.
-    if(FPlatformRHIFramePacer::IsEnabled() && FPlatformRHIFramePacer::SupportsFramePace(60))
-        FPlatformRHIFramePacer::SetFramePace(60);
+    // Keep one cadence through the menu, first planting and combat. Prefer
+    // Android's display-synchronised pacer and only use a CPU cap as fallback.
+    const bool Paced=FPlatformRHIFramePacer::IsEnabled() &&
+        FPlatformRHIFramePacer::SupportsFramePace(GroveAndroidFPS) &&
+        FPlatformRHIFramePacer::SetFramePace(GroveAndroidFPS)==GroveAndroidFPS;
+    const bool NeedCap=!Paced;
+#else
+    const bool NeedCap=FParse::Param(FCommandLine::Get(),TEXT("GardenBudgetCheck"));
+#endif
+    if(NeedCap)
+    {
+        if(auto* Cap=IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS")))
+            Cap->Set(float(GroveAndroidFPS),ECVF_SetByCode);
+    }
 #endif
     if (!IsLocalController())
     {
@@ -128,41 +142,23 @@ void ASeedSporeDefenseController::PaceAndroid()
         {
             Scale->Set(float(Percent),ECVF_SetByCode);
             ScenePercent=Percent;
-            UE_LOG(LogTemp,Display,TEXT("Grove scene %dx%d at %d%%, target %d"),PaceSize.X,PaceSize.Y,Percent,AndroidTarget);
+            UE_LOG(LogTemp,Display,TEXT("Grove scene %dx%d at %d%%, target %d"),PaceSize.X,PaceSize.Y,Percent,GroveAndroidFPS);
         }
         StableWindows=SlowWindows=0;
-    };
-    auto SetPace=[this](int32 Limit)
-    {
-        AndroidTarget=60;
-#if PLATFORM_ANDROID
-        if(!FPlatformRHIFramePacer::IsEnabled())return;
-        const auto Rates=FAndroidMisc::GetSupportedNativeDisplayRefreshRates();
-        for(int32 Target:{120,90,60})
-        {
-            if(Target>Limit || (Target>60 && !Rates.ContainsByPredicate([Target](int32 R){return R>0 && R%Target==0;})))continue;
-            if(!FPlatformRHIFramePacer::SupportsFramePace(Target))continue;
-            const int32 Accepted=FPlatformRHIFramePacer::SetFramePace(Target);
-            if(Accepted<=0)continue;
-            AndroidTarget=Accepted;
-            break;
-        }
-#endif
     };
     if(PaceSize!=FIntPoint(Width,Height))
     {
         PaceSize=FIntPoint(Width,Height);
-        SetPace(120);
-        PaceCeiling=AndroidTarget;
-        RetryPaceAt=Now+45.;
         // Only the 3D scene is upscaled. Canvas and input use the native viewport.
         const double Pixels=double(Width)*Height;
-        MaxScenePercent=FMath::Clamp(FMath::RoundToInt32(100.*FMath::Sqrt(2200000./Pixels)),44,100);
-        MinScenePercent=FMath::Clamp(FMath::RoundToInt32(100.*FMath::Sqrt(1250000./Pixels)),40,78);
-        // Reserve some headroom for compositing native UI on high resolution displays.
-        const bool WideSurface=Pixels>=4000000. && double(Width)/Height<1.9;
-        const int32 StartPercent=(WideSurface || Pixels>=4500000.)?FMath::RoundToInt32(100.*FMath::Sqrt(1850000./Pixels)):MaxScenePercent;
-        SetScale(FMath::Clamp(StartPercent,MinScenePercent,MaxScenePercent));
+        auto Budget=[Pixels](double Count,int32 Floor,int32 Ceiling)
+        {
+            return FMath::Clamp(FMath::RoundToInt32(100.*FMath::Sqrt(Count/Pixels)),Floor,Ceiling);
+        };
+        const bool LargeCanvas=Pixels>=2400000. && double(Width)/Height<1.9;
+        MaxScenePercent=Budget(2200000.,44,100);
+        MinScenePercent=Budget(1250000.,40,78);
+        SetScale(LargeCanvas || Pixels>=4500000. ? Budget(1850000.,MinScenePercent,MaxScenePercent) : MaxScenePercent);
         WindowFrames=LateFrames=0;
         WindowSeconds=0;
         return;
@@ -175,36 +171,23 @@ void ASeedSporeDefenseController::PaceAndroid()
         return;
     }
     ++WindowFrames;
-    if(Elapsed>1.55/AndroidTarget)++LateFrames;
+    if(Elapsed>1.55/GroveAndroidFPS)++LateFrames;
     WindowSeconds+=Elapsed;
     if(WindowSeconds<1.)return;
     const double Delivered=WindowFrames/WindowSeconds;
     const bool Uneven=LateFrames*12>WindowFrames;
     WindowFrames=LateFrames=0;
     WindowSeconds=0;
-    SlowWindows=(Delivered<AndroidTarget*.92 || Uneven)?SlowWindows+1:0;
-    StableWindows=(!Uneven && Delivered>=AndroidTarget*.975)?StableWindows+1:0;
+    SlowWindows=(Delivered<GroveAndroidFPS*.92 || Uneven)?SlowWindows+1:0;
+    StableWindows=(!Uneven && Delivered>=GroveAndroidFPS*.975)?StableWindows+1:0;
     if(SlowWindows>=2)
     {
         if(ScenePercent>MinScenePercent)
-            SetScale(FMath::Max(MinScenePercent,ScenePercent-(Delivered<AndroidTarget*.72?9:5)));
-        else if(AndroidTarget>60)
-        {
-            SetPace(AndroidTarget-1);
-            RetryPaceAt=Now+60.;
-            SlowWindows=StableWindows=0;
-        }
+            SetScale(FMath::Max(MinScenePercent,ScenePercent-(Delivered<GroveAndroidFPS*.72?9:5)));
         else SlowWindows=0;
     }
     else if(StableWindows>=15 && ScenePercent<MaxScenePercent)
         SetScale(FMath::Min(MaxScenePercent,ScenePercent+3));
-    else if(StableWindows>=24 && AndroidTarget<PaceCeiling && Now>=RetryPaceAt)
-    {
-        // Only retry after sustained smooth play at full quality. Avoid repeated refresh switches.
-        SetPace(PaceCeiling);
-        RetryPaceAt=Now+120.;
-        StableWindows=0;
-    }
 }
 #endif
 
@@ -887,6 +870,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     if(!Rules)return;
     using Step=ASeedSporeDefenseGameMode::ECoach;
     auto& Lesson=Rules->Coach;
+    if(Key==176 && Lesson==Step::Farewell){Rules->FinishCoach();return;}
     if(Key==171 && Lesson==Step::PickPlant)
     {
         SelectedWorldTower=Rules->CoachPlant;
@@ -907,7 +891,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
             if(Dist<Best){Best=Dist;Rules->CoachHedge=R;}
         }
         if(Rules->CoachHedge.IsValid())Lesson=Step::PickHedge;
-        else Rules->FinishCoach();
+        else Lesson=Step::Farewell;
         return;
     }
     if(Key==174 && Lesson==Step::PickHedge)
@@ -918,7 +902,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     }
     if(Lesson==Step::Remove && (Key==175 || Key==61))
     {
-        Rules->FinishCoach();
+        Lesson=Step::Farewell;
         if(Key==175){SelectedRock.Reset();return;}
     }
     if(!PendingUpgrade.IsEmpty())
@@ -1627,6 +1611,54 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         else FPlatformMisc::RequestExit(false);
         return;
     }
+#if WITH_EDITOR
+    // Re-bake the tutorial backgrounds with the actual board, legality checks and pathfinder.
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenMazePlate")))
+    {
+        if(CaptureTime<1.35f)return;
+        auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+        const auto End=M->GetActiveRoute()[3];
+        const double Unit=SeedSporeBoard::Cell;
+        if(CaptureStage==0){
+            Cam->Zoom(13.*Unit/Cam->GetViewWidth());
+            Cam->LookAtPoint(End-FVector(5.5*Unit,0,0));
+            ++CaptureStage;CaptureTime=0;
+        }
+        else if(CaptureStage==1)Shot(TEXT("MazeOpen"));
+        else if(CaptureStage==2 || CaptureStage==4)
+        {
+            const bool Second=CaptureStage==4;
+            for(int I=0;I<5;++I)
+            {
+                const FVector At=End+Unit*FVector(Second?-4:-7,I-(Second?0:4),0);
+                FString Issue;
+                if(!M->CanPlaceTower({},At,Issue)){UE_LOG(LogTemp,Error,TEXT("Lesson placement %s"),*Issue);continue;}
+                auto* Demo=GetWorld()->SpawnActor<ASeedSporeTower>(At,FRotator::ZeroRotator);
+                if(I==2)M->SetReviewPlant(Demo,Second?TEXT("h000"):TEXT("h005"));
+                else M->MakeRock(Demo);
+            }
+            M->RefreshPath();
+            ++CaptureStage;CaptureTime=0;
+        }
+        else if(CaptureStage==3 || CaptureStage==5)
+        {
+            bool Drawing=false;
+            for(auto Point:M->Ground)
+            {
+                const auto Offset=(Point-End)/Unit;
+                if(Offset.X<-11 && Offset.X>-13 && FMath::Abs(Offset.Y)<.1)Drawing=true;
+                if(!Drawing)continue;
+                FVector2D Px;
+                ProjectWorldLocationToScreen(Point,Px,true);
+                UE_LOG(LogTemp,Display,TEXT("DemoMark %d %.1f %.1f"),CaptureStage,Px.X,Px.Y);
+                if(Offset.Size2D()<.1)break;
+            }
+            Shot(CaptureStage==3?TEXT("MazeFirst"):TEXT("MazeBoth"));
+        }
+        else FPlatformMisc::RequestExit(false);
+        return;
+    }
+#endif
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenMapReview")))
     {
         if(CaptureTime<(CaptureStage==9?1.6f:.55f))return;
@@ -2387,14 +2419,15 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             if(CaptureTime>.5)Shot(TEXT("LessonSpeed"));
             return;
         }
-        if(CaptureStage>=13 && CaptureStage<=15)
+        if(CaptureStage>=13 && CaptureStage<=16)
         {
             if(CaptureTime<.75)return;
             if(CaptureStage==13){ClickCommand(60,{});Shot(TEXT("LessonHedge"));}
             else if(CaptureStage==14){ClickCommand(174,{});Shot(TEXT("LessonRemove"));}
             else
             {
-                ClickCommand(175,{});
+                if(CaptureStage==15){ClickCommand(175,{});Shot(TEXT("LessonFarewell"));return;}
+                ClickCommand(176,{});
                 UE_LOG(LogTemp,Display,TEXT("Lesson completed coach=%d hedges=%d rolls=%d"),int(M->Coach),M->Rocks.Num(),M->GetRollsLeft());
                 FPlatformMisc::RequestExit(false);
             }

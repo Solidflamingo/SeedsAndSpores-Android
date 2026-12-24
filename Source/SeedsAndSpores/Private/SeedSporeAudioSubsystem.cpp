@@ -98,10 +98,13 @@ void USeedSporeAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
     };
     for(const TCHAR* Id:SpeciesIds)
     {
-        const FString Key=FString(TEXT("Call_"))+Id;
+        for(const TCHAR* Prefix:{TEXT("Call_"),TEXT("Strike_")})
+        {
+        const FString Key=FString(Prefix)+Id;
         const FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/SpeciesCalls/SFX_%s.SFX_%s"),*Key,*Key);
         if(auto* Sound=LoadObject<USoundWave>(nullptr,*Path)) Sounds.Add(FName(*Key),Sound);
-        else UE_LOG(LogTemp,Error,TEXT("Missing species call %s"),Id);
+        else UE_LOG(LogTemp,Error,TEXT("Missing species audio %s"),*Key);
+        }
     }
     const TCHAR* Styles[]={
 #define BOTANICAL_STYLE(Name) TEXT(#Name),
@@ -326,7 +329,7 @@ bool USeedSporeAudioSubsystem::HasBotanicalSounds(FName Style) const
 
 bool USeedSporeAudioSubsystem::HasSpeciesCall(FName Species) const
 {
-    return Sounds.Contains(FName(*(TEXT("Call_")+Species.ToString())));
+    return Sounds.Contains(FName(*(TEXT("Call_")+Species.ToString()))) && Sounds.Contains(FName(*(TEXT("Strike_")+Species.ToString())));
 }
 
 void USeedSporeAudioSubsystem::BotanicalSound(FName Style, FVector Location, bool Impact, float Pitch, bool Defeat, FName Species)
@@ -337,7 +340,7 @@ void USeedSporeAudioSubsystem::BotanicalSound(FName Style, FVector Location, boo
     double& Budget=Defeat?NextDefeat:Impact?NextImpact:NextCast;
     if(Now<Budget)return;
     const FString Part=Style.ToString()+(Impact?TEXT("Hit"):TEXT("Cast"));
-    const FName Bank=Species.IsNone()?FName(*Part):FName(*(TEXT("Call_")+Species.ToString()));
+    const FName Bank=Species.IsNone()?FName(*Part):FName(*((Impact?TEXT("Strike_"):TEXT("Call_"))+Species.ToString()));
     if(NextCue.FindRef(Bank)>Now)return;
     const int32 Take=Alternates.FindOrAdd(Bank)++%2;
     auto* Clip=Species.IsNone()?nullptr:Sounds.Find(Bank);
@@ -346,9 +349,9 @@ void USeedSporeAudioSubsystem::BotanicalSound(FName Style, FVector Location, boo
     // A whole pack disappearing gets a single soft punctuation.
     const bool Bed=Style==TEXT("Puff") || Style==TEXT("Ring");
     const float Weight=Bed?.49f:Style==TEXT("Dew")?.63f:Style==TEXT("Silver")?.71f:1.f;
-    Budget=Now+(Defeat?.42:Impact?.115:.075);
+    Budget=Now+(Defeat?.42:Impact?.082:.075);
     NextCue.Add(Bank,Now+(Defeat?.52:Bed?.46:.26));
-    const float Gain=Defeat?.16f:Weight*(Impact?.19f:.33f);
+    const float Gain=Defeat?.16f:Weight*(Impact?.30f:.30f);
     UGameplayStatics::PlaySoundAtLocation(World,Clip->Get(),Location,Gain*EffectsLevel/5.f,Pitch*FMath::FRandRange(.955f,1.045f));
 }
 

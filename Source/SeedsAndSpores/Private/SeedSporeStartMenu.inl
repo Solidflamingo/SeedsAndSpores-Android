@@ -1,4 +1,13 @@
     using EPage=ASeedSporeDefenseController::EFront;
+    TabletFilm=Mobile && BackdropY>0 && double(BackdropX)/BackdropY<1.9;
+    // The fullscreen film completely covers the arena. Warm the scene back up under the fade.
+    const bool HideArena=TabletFilm && !PC->FromRun && PC->Front!=EPage::Playing &&
+        (PC->Front!=EPage::Entering || FPlatformTime::Seconds()-PC->MenuChanged<4.96);
+    if(HideArena!=HidMenuWorld)
+    {
+        UGameplayStatics::SetEnableWorldRendering(this,!HideArena);
+        HidMenuWorld=HideArena;
+    }
     if(PC->Front!=EPage::Playing)
     {
         auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>();
@@ -240,7 +249,7 @@
         }
 #endif
         if(Entering){DrawLanding();return;}
-        Txt(TEXT("1.12.4"),W-78,H-42,56,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.12.5"),W-78,H-42,56,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Age<.78f)
             Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.78f,Age)));
         return;
@@ -269,4 +278,4 @@
         }
     }
 #endif
-    if(TriedMenu){MenuFile.Reset();MenuClip=INDEX_NONE;MenuBytes.Empty();FrameOffsets.Empty();MenuFrame=nullptr;Wordmark=nullptr;BeforeLanding=nullptr;LastFrame=INDEX_NONE;TriedMenu=false;}
+    if(TriedMenu){PendingFilm=TFuture<TArray64<uint8>>();MenuFile.Reset();MenuClip=INDEX_NONE;MenuBytes.Empty();FrameOffsets.Empty();MenuFrame=nullptr;Wordmark=nullptr;BeforeLanding=nullptr;LastFrame=INDEX_NONE;TriedMenu=false;}

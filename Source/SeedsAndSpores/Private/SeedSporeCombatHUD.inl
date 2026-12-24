@@ -48,28 +48,54 @@
     {
         if(It->IsHidden())continue;
         const auto Origin=It->GetActorLocation();
+        // Keep a short wake above the foliage. Follow the actual leading mesh, including lob height.
+        if(It->AttackAge<.245f && !It->bSpore && !PC->UsesReducedMotion() &&
+            It->AttackStyle!=TEXT("Root") && It->AttackStyle!=TEXT("Vine") &&
+            (M->InAnimationView(Origin) || M->InAnimationView(It->LastImpact)))
+        {
+            static const FString WakeKey(TEXT("GroveWakes"));
+            if(!Icons.Contains(WakeKey))
+                Icons.Add(WakeKey,LoadObject<UTexture2D>(nullptr,TEXT("/Game/Art/Gameplay/GroveUI/T_GroveWakes.T_GroveWakes")));
+            const auto WakeStyle=It->AttackStyle;
+            const int WakeRow=It->PoisonRate>0 || WakeStyle==TEXT("Acorn")?3:
+                It->SlowFactor<1 || WakeStyle==TEXT("Chime") || WakeStyle==TEXT("Silver")?0:
+                WakeStyle==TEXT("Ember") || It->BurnPerSecond>0?2:WakeStyle==TEXT("Poppy")?1:
+                WakeStyle==TEXT("Sun")?5:WakeStyle==TEXT("Dew")?6:
+                WakeStyle==TEXT("Wing") || WakeStyle==TEXT("Pearl")?7:4;
+            const float WakePower=It->bHybrid?.7f+.3f*It->BloomStage/11.f:It->Tier*.2f;
+            const float WakeFade=1.f-FMath::SmoothStep(.15f,.245f,It->AttackAge);
+            const FVector2D WakeSource=Screen(It->ReleasePoint);
+            const FVector2D WakeTip=Screen(It->AttackAge<.15f && !It->Heads.IsEmpty() ?
+                It->Heads[0].GetLocation():It->LastImpact);
+            const FVector2D WakeDelta=WakeTip-WakeSource;
+            const double WakeSpan=AxisX.Size()*SeedSporeBoard::Cell;
+            const double WakeLength=FMath::Min(WakeDelta.Size(),WakeSpan*(.96+1.36*WakePower))*WakeFade;
+            const double WakeWidth=FMath::Max(7.,WakeSpan*(.19+.21*WakePower));
+            if(auto* WakeTex=Icons[WakeKey].Get();WakeTex && WakeLength>5.)
+                DrawTexture(WakeTex,(WakeTip.X-WakeLength*.945)*S,(WakeTip.Y-WakeWidth*.5)*S,WakeLength*S,WakeWidth*S,
+                    0,WakeRow*.125f+.001f,1,.123f,FLinearColor(1,1,1,.88f*WakeFade),BLEND_Translucent,1,false,
+                    FMath::RadiansToDegrees(FMath::Atan2(WakeDelta.Y,WakeDelta.X)),FVector2D(.945,.5));
+        }
         It->Splashes.RemoveAllSwap([&](const auto& Pool){return Now>Pool.Start+Pool.Duration;},EAllowShrinking::No);
         for(const auto& Pool:It->Splashes)
         {
             if(Now<Pool.Start || !M->InAnimationView(Pool.Point))continue;
             const double Phase=(Now-Pool.Start)/Pool.Duration;
-            const double Spread=1.-.83*FMath::Pow(1.-Phase,4.);
-            const float Fade=1.-FMath::SmoothStep(.12,1.,Phase);
+            static const FString SplashAtlas(TEXT("GroveSplashes"));
+            if(!Icons.Contains(SplashAtlas))
+                Icons.Add(SplashAtlas,LoadObject<UTexture2D>(nullptr,TEXT("/Game/Art/Gameplay/GroveUI/T_GroveSplashes.T_GroveSplashes")));
+            auto* ImpactSheet=Icons[SplashAtlas].Get();
+            if(!ImpactSheet)continue;
+            const bool Quiet=PC->UsesReducedMotion();
+            const int ImpactFrame=48*int(Pool.Kind)+(Quiet?12:FMath::Clamp(int(Phase*48),0,47));
             const auto P=Screen(Pool.Point);
-            const double R=Pool.Radius*Spread;
-            const double X=AxisX.Size()*R,RY=AxisY.Size()*R;
-            Art(TEXT("Glint"),P.X-X,P.Y-RY,X*2,RY*2,Pool.Dye.CopyWithNewOpacity(.58f*Fade));
-            if(PC->UsesReducedMotion())continue;
-            FVector2D Prev;
-            for(int K=0;K<=20;++K)
-            {
-                const double A=PI*K*.1;
-                const double Lobe=1.+.067*FMath::Sin(5*A+Phase*3);
-                const auto V=P+FVector2D(X*FMath::Cos(A),RY*FMath::Sin(A))*Lobe;
-                if(K)Line(Prev,V,Pool.Dye.CopyWithNewOpacity(.8f*Fade),1.2f+Fade);
-                if(K%4==1)Art(TEXT("Glint"),V.X-5,V.Y-5,10,10,Pool.Dye.CopyWithNewOpacity(Fade));
-                Prev=V;
-            }
+            const float D=Pool.Radius*AxisX.Size()*2.50f;
+            const float Alpha=(Quiet?.40f:.91f)*(1.-FMath::SmoothStep(.34,1.,Phase));
+            constexpr float TileUV=1.f/16;
+            const float Trim=.75f/ImpactSheet->GetSizeX();
+            DrawTexture(ImpactSheet,(P.X-D*.5)*S,(P.Y-D*.5)*S,D*S,D*S,
+                (ImpactFrame%16)*TileUV+Trim,(ImpactFrame/16)*TileUV+Trim,TileUV-2*Trim,TileUV-2*Trim,
+                FLinearColor(1,1,1,Alpha),BLEND_Translucent);
         }
         // Preserve long-range effects even if the caster is outside the camera.
         if(It->EffectAge>.57f && !M->InAnimationView(Origin))continue;

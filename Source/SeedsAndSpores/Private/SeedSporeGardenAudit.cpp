@@ -99,7 +99,7 @@ ASeedSporeTower* ASeedSporeDefenseGameMode::PreviewMaze()
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenCrowd")))
     {
         // Put the first few barrages and splash attacks in view of the wave spawn.
-        const TCHAR* Mix[]={TEXT("e004"),TEXT("h00T"),TEXT("h002"),TEXT("h03Y"),TEXT("h04Z"),TEXT("h03X"),
+        const TCHAR* Mix[]={TEXT("h00W"),TEXT("h01A"),TEXT("h005"),TEXT("h03Y"),TEXT("h04Z"),TEXT("h03X"),
                             TEXT("h00H"),TEXT("h05E"),TEXT("h01B"),TEXT("h054"),TEXT("h03T"),TEXT("h05F")};
         int Added=0;
         for(int X=-5;X<12 && Added<35;++X)for(int Y:{1,-1,2,-2,3,-3,4,5,6,7})
@@ -469,6 +469,8 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             SeedSizes.Add(Species+FString::FromInt(Model->Tier),Projection);
         }
         Check(Model->HasAttackArt(),TEXT("Attack meshes ")+Key);
+        if(!Model->bHybrid && !Model->bSpore && Model->AttackMesh)
+            Check(Model->AttackMesh->GetName().StartsWith(TEXT("SM_Bolt")),TEXT("Seed bolt ")+Key);
         Check((Model->BurnPerSecond>0)==(Model->Wick!=nullptr),TEXT("Flame mesh ")+Key);
         Check(Model->SlowFactor>=1.f || Model->Rime!=nullptr,TEXT("Slow crystals ")+Key);
         Check(Model->IsSpore() || Model->RestScale.Equals(FVector(Model->RestScale.X),.00001),TEXT("Uniform model scale ")+Key);

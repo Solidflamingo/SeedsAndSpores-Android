@@ -221,7 +221,10 @@ private:
     FVector ReleasePoint=FVector::ZeroVector;
     void SubmitPetals(int32 Slot,UStaticMesh* Shape,TArray<FTransform>& Batch);
     FName AttackStyle;
-    struct FSplashTrace { FVector Point; FLinearColor Dye; double Start, Duration, Radius; };
+    // Atlas rows in Tools/splash_film.py, three rows per take.
+    enum class ESplash : uint8 { Berry, Ice, Fire, Sap, Bloom };
+    ESplash SplashKind=ESplash::Bloom;
+    struct FSplashTrace { FVector Point; ESplash Kind; double Start, Duration, Radius; };
     TArray<FSplashTrace> Splashes;
     float AttackAge=1.f, VoicePitch=1.f;
     int32 Pattern=0;

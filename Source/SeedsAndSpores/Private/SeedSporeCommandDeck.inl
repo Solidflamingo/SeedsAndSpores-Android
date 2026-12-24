@@ -61,6 +61,7 @@
         const float Extra=(Rows-1)*30.f;
         const float X=Left+166+CardShift,T=Y-54-Extra;
         PlantCardTop=T;
+        if(M->Coach==CoachStep::Stats)DimBoard();
         if(CoachDecision)
         {
             MenuRound(X-5,T-5,450,171+Extra,24,Gold.CopyWithNewOpacity(.28f+.34f*LessonPulse));

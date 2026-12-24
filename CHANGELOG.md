@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.12.5
+
+Android version code 37
+
+### Combat
+* All eight seed families have new projectile models. Shots grow thicker with rarity, and higher grades gain fins or longer tails. Mythic Bluebell now fires a broad ice shard.
+* Projectiles leave coloured trails over foliage. Volleys fan out, and plants recoil as they fire. At faster wave speeds, shots stay visible longer without changing damage timing.
+* Splash attacks scatter petals, ice, embers and smoke, poison bubbles or violet blossoms. Each impact spreads and fades at its own pace.
+* Added 119 individual impact cues mixed from 16 new ElevenLabs recordings and existing plant sounds.
+
+### First game and grove
+* The maze lesson uses a rendered garden with the route marked through real hedges. First-wave prompts dim the surroundings when you select a plant or hedge, then point back to the Field guide.
+* Selected hedges have an arrow above them. Dark forest mist fades gently into the map from all four edges.
+
+### Android
+* The menu and gameplay now target 60 FPS throughout. The game adjusts 3D resolution under load while keeping the interface at native resolution. Windows frame settings are unchanged.
+* Tablet menus decode background frames off the game thread and skip rendering the hidden grove.
+
 ## 1.12.4
 
 Android version code 36

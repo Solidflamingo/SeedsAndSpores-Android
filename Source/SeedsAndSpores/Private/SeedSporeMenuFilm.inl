@@ -16,6 +16,7 @@ void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
     const int32 LocalFrame=Frame-Clip*960;
     if(MenuClip!=Clip)
     {
+        PendingFilm=TFuture<TArray64<uint8>>();
         MenuClip=Clip;
         FrameOffsets.Reset();
         FrameOffsets.Add(0);
@@ -24,6 +25,7 @@ void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
             (Clip?TEXT("Landing.frames"):TEXT("Dewdrop.frames")))));
     }
     if(!MenuFile || MenuFile->IsError())return;
+    if(PendingFilm.IsValid() && !PendingFilm.IsReady())return;
     // Grow a tiny seek index as frames are requested. Read ahead a few frames
     // at a time through Unreal's packaged filesystem, including on Android.
     constexpr int32 WindowSize=512*1024;
@@ -55,19 +57,36 @@ void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
     const int32 Bytes=FrameOffsets[LocalFrame+1]-Start;
     const uint8* Encoded=Read(Start,Bytes);
     if(!Encoded)return;
-    FImage Decoded;
-    if(!FImageUtils::DecompressImage(Encoded,Bytes,Decoded) || Decoded.SizeX!=1024 || Decoded.SizeY!=576) return;
-    if(Decoded.Format!=ERawImageFormat::BGRA8) Decoded.ChangeFormat(ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    auto Decode=[](const uint8* Data,int32 Count)->TArray64<uint8>{
+        FImage Image;
+        if(!FImageUtils::DecompressImage(Data,Count,Image) || Image.SizeX!=1024 || Image.SizeY!=576)return {};
+        if(Image.Format!=ERawImageFormat::BGRA8)Image.ChangeFormat(ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+        return MoveTemp(Image.RawData);
+    };
+    TArray64<uint8> ReadyPixels;
+    if(TabletFilm && MenuFrame)
+    {
+        // Never wait on a worker or enqueue stale frames. Worker owns its bytes, never the HUD.
+        const int32 Completed=PendingFrame;
+        if(PendingFilm.IsValid())ReadyPixels=PendingFilm.Get();
+        PendingFrame=Frame;
+        PendingFilm=Async(EAsyncExecution::ThreadPool,[Decode,Packet=TArray<uint8>(Encoded,Bytes)](){
+            return Decode(Packet.GetData(),Packet.Num());
+        });
+        Frame=Completed;
+    }
+    else ReadyPixels=Decode(Encoded,Bytes);
+    if(ReadyPixels.Num()!=1024*576*4)return;
     if(!MenuFrame)
     {
-        MenuFrame=UTexture2D::CreateTransient(1024,576,PF_B8G8R8A8,NAME_None,Decoded.RawData);
+        MenuFrame=UTexture2D::CreateTransient(1024,576,PF_B8G8R8A8,NAME_None,ReadyPixels);
         MenuFrame->SRGB=true;
         MenuFrame->UpdateResource();
     }
     else
     {
         auto* Region=new FUpdateTextureRegion2D(0,0,0,0,1024,576);
-        auto* Pixels=new TArray64<uint8>(MoveTemp(Decoded.RawData));
+        auto* Pixels=new TArray64<uint8>(MoveTemp(ReadyPixels));
         MenuFrame->UpdateTextureRegions(0,1,Region,4096,4,Pixels->GetData(),
             [Pixels](uint8*,const FUpdateTextureRegion2D* Part){delete Pixels;delete Part;});
     }
