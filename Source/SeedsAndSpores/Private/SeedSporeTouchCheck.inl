@@ -110,7 +110,11 @@
                        FVector::Dist2D(GroundPoint,Cam->GetActorLocation())>105)
                         Tap(P);
                 }
-            if(CaptureStage==22) CaptureStage=23;
+            if(CaptureStage==22 && !Orders.IsEmpty())
+            {
+                CaptureStage=23;
+                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide/MobilePlantOrder.png")),true,false);
+            }
             CaptureTime=0;
         }
         else if(CaptureStage==23 && PlantTime>PlantDuration*.4f)

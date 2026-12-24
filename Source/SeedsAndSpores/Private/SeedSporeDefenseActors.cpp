@@ -532,13 +532,13 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     MeshComponent->SetCastShadow(!bSpore);
     Tier=FMath::Max(0,SeedSporeGrades::Keys.IndexOfByKey(Grade));
     // Uniform mesh scale from its full crown, independent of adjacent tiles.
-    struct FPlantFit {float Width, Forward;};
+    struct FPlantFit {float Width, Forward, ScreenWidth, ScreenHeight, Height;};
     static const TMap<FString,FPlantFit> CrownSpans={
 #include "SeedSporeGrowth.inl"
     };
     const FPlantFit Fit=CrownSpans.FindRef(TowerId);
     VisualWidth=Fit.Width*SeedSporeBoard::Cell;
-    RestOffset=bSpore?FVector::ZeroVector:FVector(0,Fit.Forward*SeedSporeBoard::Cell,SeedSporeBoard::SoilTop);
+    RestOffset=bSpore?FVector::ZeroVector:FVector(0,Fit.Forward*SeedSporeBoard::Cell,SeedSporeBoard::Cell*(bHybrid?12.:14.)/128.);
     MeshComponent->SetRelativeLocation(RestOffset);
     if(bSpore)MeshComponent->SetWorldRotation(FRotator(0,90,0));
     static const TMap<FString,int32> Stages={
@@ -549,7 +549,7 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     {
         VisualWidth=float(SeedSporeBoard::Cell)*.98f;
         // Widen the walkable patch with its tile without lifting spores above bugs.
-        VisualHeight=BloomStage>=4?27.77f:22.94f;
+        VisualHeight=float(SeedSporeBoard::Cell)*(BloomStage>=4?.22f:.18f);
     }
     SeedSporeBoard::Fit(MeshComponent,VisualWidth);
     RestScale=MeshComponent->GetRelativeScale3D();
@@ -596,7 +596,6 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     }
     const FColor* Tint=Colors.Find(Family.IsEmpty()?TowerId:Family);
     Pollen=FLinearColor::FromSRGBColor(Tint?*Tint:FColor(255,211,112));
-    SetBotanicalAttack(Family);
     // Clear the previous species' passives when upgrading a tower in place.
     Criticals.Reset();
     Splash = BurnPerSecond = BurnRange = PulseTimer = BurningNow = 0.f;
@@ -626,6 +625,7 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     const TArray<TSharedPtr<FJsonValue>>* Abilities = nullptr;
     if (!Record.TryGetArrayField(TEXT("abilities"), Abilities) || !Abilities)
     {
+        SetBotanicalAttack(Family);
         return;
     }
     for (const auto& Value : *Abilities)
@@ -691,6 +691,7 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
         SlowFactor = .85f;
         SlowSeconds = 3600.f;
     }
+    SetBotanicalAttack(Family);
 }
 
 float ASeedSporeTower::SplashScale(float Distance,const FString& Target) const
@@ -718,6 +719,7 @@ void ASeedSporeTower::Tick(float DeltaSeconds)
     // Render projectiles once per display frame, including the frames between simulation steps.
     if(Rules && !Rules->IsGameOver())
         AnimateBotanicalAttack(DeltaSeconds*(Rules->InBuildPhase()?1:Rules->CombatSpeed));
+    if(Wick || Rime)AnimateElements();
     if(TransplantAt>=0)
     {
         const float Age=GetWorld()->GetTimeSeconds()-TransplantAt;
@@ -752,7 +754,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
         Impact.Delay-=DeltaSeconds;
         auto* Enemy=Impact.Enemy.Get();
         if(!Enemy || !Enemy->IsAlive()) {Pending.RemoveAtSwap(I);continue;}
-        if(Impact.Primary) LastImpact=Enemy->GetActorLocation()+FVector(0,0,40*SeedSporeBoard::PestScale);
+        if(Impact.Primary) LastImpact=Enemy->DisplayPoint()+FVector(0,0,40*SeedSporeBoard::PestScale);
         if(Impact.Delay>0) continue;
         if(Impact.Duration>0) Enemy->Slow(Impact.Factor,Impact.Duration,this);
         if(Impact.Primary)
@@ -774,7 +776,11 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
     auto* AnimationMode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     const double Phase=GetWorld()->GetTimeSeconds()*SwayRate+GetActorLocation().X*.014+GetActorLocation().Y*.023;
     const float Swing=FMath::Sin(PI*FMath::Clamp((.31f-BeamTime)/.31f,0.f,1.f));
-    const float Kick=Swing*(6.f+BloomStage*.42f);
+    // A short snap and a softer return. Heavy lobbers rock, quick shots barely twitch.
+    const float Stroke=1.f-BeamTime/.31f;
+    const float Snap=BeamTime>0?FMath::Sin(PI*FMath::Pow(Stroke,.65f))*(1.f-Stroke):0.f;
+    const float Kick=(Snap*1.65f-.18f*FMath::Sin(PI*Stroke*2.f))*
+        (bHybrid?5.f+BloomStage*.31f:4.2f+Tier*.65f)*(AttackStyle==TEXT("Dew")?.64f:1.f);
     if(!bSpore && (!AnimationMode || AnimationMode->InAnimationView(GetActorLocation())) && LastSwayFrame!=GFrameCounter)
     {
         LastSwayFrame=GFrameCounter;
@@ -782,9 +788,19 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
         const double Time=GetWorld()->GetTimeSeconds();
         const double Breeze=Time*1.68+GetActorLocation().X*.003+GetActorLocation().Y*.002;
         const double Idle=PC && PC->UsesReducedMotion()?0.:1.;
-        const double Lean=Idle*(bHybrid?SwayDegrees*FMath::Sin(Phase):1.55*FMath::Sin(Breeze)+.55*FMath::Sin(Phase));
-        MeshComponent->SetWorldRotation(FRotator(Kick*AimDirection.Y+Idle*.55*FMath::Cos(Breeze*.71),
-            77+Idle*SwayDegrees*FMath::Cos(.71*Phase),Lean+Kick*AimDirection.X));
+        // Keep the roots planted. Woody canopies turn slowly, long stems bend
+        // with a trailing nod, and seed heads occasionally peek over the rim.
+        const double Wind=FMath::Sin(Breeze*.66+Pattern*.49);
+        const double Beat=.5+.5*FMath::Sin(Phase*.58+Pattern*1.26);
+        const double Peek=Beat*Beat*Beat*Beat;
+        const double Flex=bHybrid?FMath::Clamp(VisualHeight/SeedSporeBoard::Cell,.65,1.65):1.;
+        const double Lean=Idle*(bHybrid?SwayDegrees*Flex*(FMath::Sin(Phase)+.65*Wind):
+            1.68*FMath::Sin(Breeze)+Wind*(.93+1.33*Peek));
+        const double Nod=Idle*(bHybrid?(1.15*Flex*Wind+Peek*SwayDegrees):
+            FMath::Cos(Phase)*.74+Peek*(2.95-.26*Tier));
+        const double Twist=Idle*Swing*(Pattern%2?-1.:1.)*(bHybrid?4.6:1.8);
+        MeshComponent->SetWorldRotation(FRotator(Kick*AimDirection.Y*Idle+Nod,
+            77+Twist+Idle*(SwayDegrees*FMath::Cos(.71*Phase)+(bHybrid?1.2:3.2)*Peek*Wind),Lean+Kick*AimDirection.X*Idle));
     }
     if(Bounce>0 || BloomTime>0 || BeamTime>0)
     {
@@ -878,7 +894,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
     LastInterval=Weapon.Interval;
     // Keep fractional time between consecutive shots so the rate stays stable across frame rates.
     TimeUntilAttack=LastInterval+FMath::Max(TimeUntilAttack,-FMath::Min(DeltaSeconds,LastInterval*.5f));
-    BeginBotanicalAttack(Candidates[0]->GetActorLocation()+FVector(0,0,40));
+    BeginBotanicalAttack(Candidates[0]->DisplayPoint()+FVector(0,0,40*SeedSporeBoard::PestScale));
 #if !UE_BUILD_SHIPPING
     if(Mode->GetCurrentWave()>=3 && FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")))
         UE_LOG(LogTemp,Log,TEXT("GardenAttack %s %s"),*TowerId,*AttackStyle.ToString());
@@ -916,12 +932,14 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
     };
     auto* Main=Candidates[0];
     QueueHit(Main,Shot,true);
+    if(MaxTargets>1) Volley.Add(FPetalShot{Main,ReleasePoint,LastImpact,0,0});
     if(bHold || bAncient) Main->Slow(0,bHold?1.5f:2.5f,this);
     for(int32 Index=1; Index<FMath::Min(MaxTargets,Candidates.Num()); ++Index)
     {
         auto* Other=Candidates[Index];
         if(FVector::DistSquared2D(Here,Other->GetActorLocation())>FMath::Square(ExtraRadius)) break;
         QueueHit(Other,ExtraPower>0?ExtraPower:Shot,false);
+        Volley.Add(FPetalShot{Other,ReleasePoint,Other->DisplayPoint()+FVector(0,0,40*SeedSporeBoard::PestScale),0,Index});
     }
     // Splash is measured from the hit, including enemies slightly beyond weapon range.
     for(auto* Other:Nearby)
@@ -936,6 +954,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
 
 void ASeedSporeTower::BeginBotanicalAttack(FVector Contact)
 {
+    ReleasePoint=ShotOrigin();
     LastImpact=Contact;
     AimDirection=(Contact-GetActorLocation()).GetSafeNormal2D();
     BeamTime=.31f;

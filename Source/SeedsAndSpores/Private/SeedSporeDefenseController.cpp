@@ -2,8 +2,8 @@
 #if PLATFORM_ANDROID
 #include "Android/AndroidPlatformFramePacer.h"
 #include "Android/AndroidPlatformMisc.h"
-#include "HAL/IConsoleManager.h"
 #endif
+#include "HAL/IConsoleManager.h"
 #include "SeedSporeDataSubsystem.h"
 #include "Dom/JsonObject.h"
 #if PLATFORM_ANDROID
@@ -13,6 +13,7 @@
 #include "Components/InputComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "SeedSporeBoard.h"
+#include "SeedSporeGrades.h"
 #include "SeedSporeAudioSubsystem.h"
 #include "SeedSporeDefenseHUD.h"
 #include "UnrealClient.h"
@@ -111,62 +112,82 @@ void ASeedSporeDefenseController::BeginPlay()
     PlacementMarker->SetActorHiddenInGame(true);
 }
 
-#if PLATFORM_ANDROID
-void ASeedSporeDefenseController::PaceAndroid(float DeltaSeconds)
+#if PLATFORM_ANDROID || WITH_EDITOR
+void ASeedSporeDefenseController::PaceAndroid()
 {
-    if(!FPlatformRHIFramePacer::IsEnabled())return;
-    int32 Limit=120;
-    if(AndroidTarget>0)
+    int32 Width=0,Height=0;
+    GetViewportSize(Width,Height);
+    if(Width<=0 || Height<=0)return;
+    const double Now=FPlatformTime::Seconds();
+    const double Elapsed=Now-LastPaceTime;
+    LastPaceTime=Now;
+    auto SetScale=[this](int32 Percent)
     {
-        if(DeltaSeconds<=0.f || DeltaSeconds>.1f || !FApp::HasFocus())return;
-        ++WindowFrames;
-        WindowSeconds+=DeltaSeconds;
-        if(WindowSeconds<2.)return;
-        const double Delivered=WindowFrames/WindowSeconds;
-        WindowFrames=0;
-        WindowSeconds=0;
-        SlowWindows=Delivered<AndroidTarget*.93?SlowWindows+1:0;
-        StableWindows=Delivered>AndroidTarget*.97?StableWindows+1:0;
-        UE_LOG(LogTemp,Verbose,TEXT("Grove pacing target %d measured %.1f"),AndroidTarget,Delivered);
-        // Lower scene cost before sacrificing refresh rate. Canvas HUD and touch coordinates stay native.
-        auto SetSceneScale=[this](int32 Percent){
-            static IConsoleVariable* Scale=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
-            if(!Scale)return false;
+        static auto* Scale=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
+        if(Scale && ScenePercent!=Percent)
+        {
             Scale->Set(float(Percent),ECVF_SetByCode);
             ScenePercent=Percent;
-            SlowWindows=StableWindows=0;
-            UE_LOG(LogTemp,Display,TEXT("Grove Android scene %d%%"),Percent);
-            return true;
-        };
-        if(SlowWindows>=2)
-        {
-            if(ScenePercent>84 && SetSceneScale(ScenePercent-8))return;
-            if(AndroidTarget<=60)return;
-            Limit=AndroidTarget-1;
+            UE_LOG(LogTemp,Display,TEXT("Grove scene %dx%d at %d%%, target %d"),PaceSize.X,PaceSize.Y,Percent,AndroidTarget);
         }
-        else if(StableWindows>=20 && AndroidTarget<120)StableWindows=0;
-        else if(StableWindows>=10 && AndroidTarget==120 && ScenePercent<100)
-        {
-            SetSceneScale(ScenePercent+8);
-            return;
-        }
-        else return;
-    }
-    // Request exact display divisors only, avoiding uneven 90 fps cadence on a 60/120 display.
-    const auto Rates=FAndroidMisc::GetSupportedNativeDisplayRefreshRates();
-    for(int32 Target:{120,90,60})
+        StableWindows=SlowWindows=0;
+    };
+    auto SetPace=[this](int32 Limit)
     {
-        if(Target>Limit || (Target>60 && !Rates.ContainsByPredicate([Target](int32 R){return R>0 && (R%Target)==0;})))continue;
-        if(!FPlatformRHIFramePacer::SupportsFramePace(Target))continue;
-        if(Target!=AndroidTarget)
+        AndroidTarget=60;
+#if PLATFORM_ANDROID
+        if(!FPlatformRHIFramePacer::IsEnabled())return;
+        const auto Rates=FAndroidMisc::GetSupportedNativeDisplayRefreshRates();
+        for(int32 Target:{120,90,60})
         {
+            if(Target>Limit || (Target>60 && !Rates.ContainsByPredicate([Target](int32 R){return R>0 && R%Target==0;})))continue;
+            if(!FPlatformRHIFramePacer::SupportsFramePace(Target))continue;
             AndroidTarget=FPlatformRHIFramePacer::SetFramePace(Target);
-            UE_LOG(LogTemp,Display,TEXT("Grove Android frame target %d"),AndroidTarget);
+            break;
         }
-        SlowWindows=StableWindows=0;
+#endif
+    };
+    if(PaceSize!=FIntPoint(Width,Height))
+    {
+        PaceSize=FIntPoint(Width,Height);
+        SetPace(120);
+        // Only the 3D scene is upscaled. Canvas and input use the native viewport.
+        const double Pixels=double(Width)*Height;
+        MaxScenePercent=FMath::Clamp(FMath::RoundToInt32(100.*FMath::Sqrt(2200000./Pixels)),56,100);
+        MinScenePercent=FMath::Clamp(FMath::RoundToInt32(100.*FMath::Sqrt(1250000./Pixels)),50,78);
+        SetScale(MaxScenePercent);
+        WindowFrames=0;
+        WindowSeconds=0;
         return;
     }
-    AndroidTarget=FMath::Max(1,FPlatformRHIFramePacer::GetFramePace());
+    // Count slow frames too. Skip discontinuities when returning from the background.
+    if(Elapsed<=0. || Elapsed>.5)
+    {
+        WindowFrames=StableWindows=SlowWindows=0;
+        WindowSeconds=0;
+        return;
+    }
+    ++WindowFrames;
+    WindowSeconds+=Elapsed;
+    if(WindowSeconds<1.)return;
+    const double Delivered=WindowFrames/WindowSeconds;
+    WindowFrames=0;
+    WindowSeconds=0;
+    SlowWindows=Delivered<AndroidTarget*.92?SlowWindows+1:0;
+    StableWindows=Delivered>=AndroidTarget*.975?StableWindows+1:0;
+    if(SlowWindows>=2 || Delivered<AndroidTarget*.72)
+    {
+        // Fall back promptly on a missed high refresh target before reducing detail further.
+        if(AndroidTarget>60 && (Delivered<AndroidTarget*.72 || ScenePercent<=MinScenePercent))
+        {
+            SetPace(60);
+            SlowWindows=StableWindows=0;
+        }
+        else if(ScenePercent>MinScenePercent)
+            SetScale(FMath::Max(MinScenePercent,ScenePercent-6));
+    }
+    else if(StableWindows>=15 && ScenePercent<MaxScenePercent)
+        SetScale(FMath::Min(MaxScenePercent,ScenePercent+3));
 }
 #endif
 
@@ -181,7 +202,10 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         return;
     }
 #if PLATFORM_ANDROID
-    PaceAndroid(DeltaSeconds);
+    PaceAndroid();
+#elif WITH_EDITOR
+    static const bool PreviewBudget=FParse::Param(FCommandLine::Get(),TEXT("GardenBudgetCheck"));
+    if(PreviewBudget)PaceAndroid();
 #endif
     if ((KeeperPawn != FocusedPawn.Get() || FocusedRoute != Mode->GetActiveRoutePlayer()) &&
         Mode->GetActiveRoute().Num() >= 2)
@@ -265,17 +289,25 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
                         const FVector Here=KeeperPawn->GetActorLocation();
                         FVector Best=Here;
                         double Score=-1.e9;
-                        for(int I=0;I<12;++I)
+                        // Clear the projected hat as well as the feet. Prefer one short step.
+                        constexpr double Step=SeedSporeBoard::Cell;
+                        TArray<FVector,TInlineAllocator<64>> Nearby;
+                        auto AddSite=[&](FVector At){
+                            if(FVector::DistSquared2D(At,Here)<FMath::Square(Step*3.))Nearby.Add(At);
+                        };
+                        for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)AddSite(It->GetActorLocation());
+                        for(auto R:Mode->Rocks)if(R.IsValid())AddSite(R->GetActorLocation());
+                        for(double Reach:{.52,1.04,1.52})for(int I=0;I<12;++I)
                         {
-                            const FVector P=Here+FRotator(0,I*30,0).Vector()*96;
-                            const auto Tile=SeedSporeBoard::Snap(P)/SeedSporeBoard::Cell;
-                            if(!Mode->GardenBounds.ExpandBy(-90).IsInsideXY(P) || Mode->Rim.Contains(FIntPoint(FMath::RoundToInt32(Tile.X),FMath::RoundToInt32(Tile.Y))))continue;
-                            double GapToPlant=FVector::Dist2D(P,Site);
-                            for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
-                                GapToPlant=FMath::Min(GapToPlant,FVector::Dist2D(P,It->GetActorLocation()));
-                            for(auto R:Mode->Rocks)if(R.IsValid())GapToPlant=FMath::Min(GapToPlant,FVector::Dist2D(P,R->GetActorLocation()));
-                            const double Value=GapToPlant+0.24*(P.Y-Here.Y);
-                            if(GapToPlant>112 && Value>Score){Best=P;Score=Value;}
+                            const FVector P=Here+FRotator(0,I*30,0).Vector()*(Step*Reach);
+                            const auto Tile=SeedSporeBoard::Snap(P)/Step;
+                            if(!Mode->GardenBounds.ExpandBy(-135).IsInsideXY(P) || Mode->Rim.Contains(FIntPoint(FMath::RoundToInt32(Tile.X),FMath::RoundToInt32(Tile.Y))))continue;
+                            const auto Hat=P-FVector(0,.52*Step,0);
+                            double Clearance=1.28*Step;
+                            for(const auto& At:Nearby)
+                                Clearance=FMath::Min(Clearance,FMath::Min(FVector::Dist2D(P,At),FVector::Dist2D(Hat,At)));
+                            const double Value=Clearance-.26*Reach*Step;
+                            if(Value>Score){Best=P;Score=Value;}
                         }
                         KeeperPawn->MoveTo(Best);
                     }
@@ -1027,9 +1059,11 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         LowerSeed.Reset();
         if(Rules->DowngradeSeed(Pick))
         {
-            TouchDetails=Pick;
+            TouchDetails.Reset();
             RecipePage=0;ViewedRecipe=INDEX_NONE;FeedbackUntil=0;
-            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("RecipeBud"));
+            FlourishWorld=Pick->GetActorLocation();
+            FlourishAt=GetWorld()->GetTimeSeconds();
+            MergeOrigins.Reset();
         }
         return;
     }
@@ -1270,6 +1304,52 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         CaptureTime=0;
         ++CaptureStage;
     };
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenScaleReview")))
+    {
+        // Six seed grades across, followed by plants in upgrade order and walkable spores.
+        if(CaptureStage==0 && CaptureTime>.7f)
+        {
+            auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+            const FVector Corner=SeedSporeBoard::Snap(M->GetActiveRoute()[0])+FVector(10,5,0)*SeedSporeBoard::Cell;
+            Cam->Zoom(14.f*SeedSporeBoard::Cell/Cam->GetViewWidth());
+            Cam->LookAtPoint(Corner+FVector(5.5,3.2,0)*SeedSporeBoard::Cell);
+            GetHUD()->bShowHUD=false;
+            auto* Data=M->GetReferenceData();
+            auto Ids=Data->GetTowerIds();
+            static const TMap<FString,int32> Stages={
+#include "SeedSporeBloomTiers.inl"
+            };
+            auto Order=[&](const FString& Id)
+            {
+                const auto* Row=Data->FindTowerRecord(Id);
+                const auto Family=Row->GetStringField(TEXT("family"));
+                if(!Family.IsEmpty())return FString::Printf(TEXT("0%s%d"),*Family,SeedSporeGrades::Keys.IndexOfByKey(Row->GetStringField(TEXT("grade"))));
+                return FString::Printf(TEXT("%d%02d%s"),Data->IsSporeRecord(*Row)?2:1,Stages.FindRef(Id),*Id);
+            };
+            Ids.Sort([&](const FString& A,const FString& B){return Order(A)<Order(B);});
+            for(int I=0;I<Ids.Num();++I)
+            {
+                const int Index=I+(I>=107?1:0);
+                const auto At=Corner+FVector(Index%12,Index/12,0)*SeedSporeBoard::Cell;
+                auto* Plant=GetWorld()->SpawnActor<ASeedSporeTower>(At,FRotator::ZeroRotator);
+                if(!Plant || !M->SetReviewPlant(Plant,Ids[I])){UE_LOG(LogTemp,Error,TEXT("Missing crown %s"),*Ids[I]);}
+                else UE_LOG(LogTemp,Display,TEXT("GroveFit %d %s %.3f %.3f"),Index,*Ids[I],Plant->CrownWidth()/SeedSporeBoard::Cell,Plant->CrownHeight()/SeedSporeBoard::Cell);
+            }
+            CaptureTime=0;
+            CaptureStage=1;
+        }
+        else if(CaptureStage==1 && CaptureTime>1.5f)Shot(TEXT("GrowthTop"));
+        else if(CaptureStage==2 && CaptureTime>.4f)
+        {
+            auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+            Cam->LookAtPoint(Cam->GetFocus()+FVector(0,3.6,0)*SeedSporeBoard::Cell);
+            CaptureTime=0;
+            CaptureStage=3;
+        }
+        else if(CaptureStage==3 && CaptureTime>.55f)Shot(TEXT("GrowthBottom"));
+        else if(CaptureStage==4 && CaptureTime>.45f)FPlatformMisc::RequestExit(false);
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenPickReview")))
     {
         const FVector Gate=SeedSporeBoard::Snap(M->GetActiveRoute()[0]);
@@ -1571,6 +1651,14 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
             Cam->LookAtPoint(M->GetActiveRoute()[1]+FVector(7,2,0)*SeedSporeBoard::Cell);
             Cam->Zoom(1.35f);
+#if WITH_EDITOR
+            if(FParse::Param(FCommandLine::Get(),TEXT("GardenCrowd")))
+            {
+                SelectedWorldTower.Reset();
+                Cam->LookAtPoint(M->GetActiveRoute()[1]+FVector(-1,1,0)*SeedSporeBoard::Cell);
+                Cam->Zoom(3750./Cam->GetViewWidth());
+            }
+#endif
             CaptureStage=1;CaptureTime=0;
         }
         if(CaptureStage==1 && CaptureTime>1.5f)
@@ -1578,6 +1666,21 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             ClickCommand(96,{});
             CaptureStage=2;CaptureTime=0;
         }
+#if WITH_EDITOR
+        if(CaptureStage==2 && FParse::Param(FCommandLine::Get(),TEXT("GardenShots")))
+        {
+            static int Still=0;
+            if(CaptureTime>3.8f+.43f*Still)
+            {
+                const float Elapsed=CaptureTime;
+                Shot(*FString::Printf(TEXT("Crowd%02d"),Still++));
+                CaptureStage=2;
+                CaptureTime=Elapsed;
+                if(Still>=14)FPlatformMisc::RequestExit(false);
+            }
+            return;
+        }
+#endif
         if(CaptureStage==2 && CaptureTime>3.5f)
         {
             static TArray<double> Times;

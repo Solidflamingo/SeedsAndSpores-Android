@@ -1,4 +1,5 @@
 #include "SeedSporeDefensePawn.h"
+#include "Materials/MaterialInterface.h"
 
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraActor.h"
@@ -21,6 +22,20 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
     Keeper->SetupAttachment(SceneRoot);
     Keeper->SetMobility(EComponentMobility::Movable);
     Keeper->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    auto* Contact=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("KeeperContact"));
+    Contact->SetupAttachment(SceneRoot);
+    Contact->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Contact->SetCastShadow(false);
+    Contact->SetCanEverAffectNavigation(false);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> GroundPlane(TEXT("/Engine/BasicShapes/Plane.Plane"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> ContactMat(TEXT("/Game/Art/Gameplay/Trails/M_KeeperContact.M_KeeperContact"));
+    if(GroundPlane.Succeeded() && ContactMat.Succeeded())
+    {
+        Contact->SetStaticMesh(GroundPlane.Object);
+        Contact->SetMaterial(0,ContactMat.Object);
+        Contact->SetRelativeLocation(FVector(6,10,14));
+        Contact->SetRelativeScale3D(FVector(2.65,2.0,1));
+    }
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Bud(TEXT("/Game/Art/Gameplay/Trails/SM_RangerCoat.SM_RangerCoat"));
     if (Bud.Succeeded())
     {

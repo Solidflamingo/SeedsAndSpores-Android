@@ -95,6 +95,27 @@ ASeedSporeTower* ASeedSporeDefenseGameMode::PreviewMaze()
         UE_LOG(LogTemp,Display,TEXT("Dense maze extra=%d pool=%d hedges=%d path=%d"),Added,Pool.Num(),Rocks.Num(),Ground.Num());
         return Focus;
     }
+#if WITH_EDITOR
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenCrowd")))
+    {
+        // Put the first few barrages and splash attacks in view of the wave spawn.
+        const TCHAR* Mix[]={TEXT("e004"),TEXT("h00T"),TEXT("h002"),TEXT("h03Y"),TEXT("h04Z"),TEXT("h03X"),
+                            TEXT("h00H"),TEXT("h05E"),TEXT("h01B"),TEXT("h054"),TEXT("h03T"),TEXT("h05F")};
+        int Added=0;
+        for(int X=-5;X<12 && Added<35;++X)for(int Y:{1,-1,2,-2,3,-3,4,5,6,7})
+        {
+            if(Added>=35)break;
+            const FVector At=Start+FVector(X,Y,0)*SeedSporeBoard::Cell;
+            FString Reason;
+            if(!CanPlaceTower({},At,Reason))continue;
+            auto* P=GetWorld()->SpawnActor<ASeedSporeTower>(At,FRotator::ZeroRotator);
+            if(InitializeTowerFromRecord(P,Mix[Added%UE_ARRAY_COUNT(Mix)]))++Added;
+            else P->Destroy();
+        }
+        RefreshPath();
+        UE_LOG(LogTemp,Display,TEXT("GardenCrowd added=%d path=%d"),Added,Ground.Num());
+    }
+#endif
     CurrentWaveIndex=47;
     RollsLeft=0;
     StartNextWave();
@@ -412,6 +433,10 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     Armed.Reset();
     UE_LOG(LogTemp,Display,TEXT("GardenBalance checked all roll buckets, splash, poison, slow, armor and barrage"));
     FString Stats=TEXT("id|plant|base|dice|sides|enabled|cooldown|range|attack|targets|poison|slow|duration|maxTargets|extraDamage|crit|critScale|auras|burn|armorHit\n");
+    struct FCrownProfile {float Width, Forward, ScreenWidth, ScreenHeight, Height;};
+    static const TMap<FString,FCrownProfile> Profiles={
+#include "SeedSporeGrowth.inl"
+    };
     TMap<FString,TArray<FVector2D>> GradeSizes;
     TMap<FString,FVector2D> CombinationSizes;
     TMap<FString,FVector2D> SeedSizes;
@@ -436,12 +461,16 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             int32(Model->bAttackEnabled),Model->Cooldown,Model->Range,*Model->AttackType,*Model->Targets,
             Model->PoisonRate,1.f-Model->SlowFactor,Model->SlowSeconds,Model->MaxTargets,Model->ExtraPower,
             *FString::Join(Chances,TEXT(" + ")),*FString::Join(Multipliers,TEXT(" + ")),Model->Auras.Num(),Model->BurnPerSecond,Model->ArmorPenalty);
+        const FCrownProfile Fit=Profiles.FindRef(Key);
+        const FVector2D Projection=FVector2D(Fit.ScreenWidth,Fit.ScreenHeight)*SeedSporeBoard::Cell;
         if(!Model->bHybrid && !Model->bSpore)
         {
             const FString Species=Data->FindTowerRecord(Key)->GetStringField(TEXT("family"));
-            SeedSizes.Add(Species+FString::FromInt(Model->Tier),FVector2D(Model->VisualWidth,Model->VisualHeight));
+            SeedSizes.Add(Species+FString::FromInt(Model->Tier),Projection);
         }
         Check(Model->HasAttackArt(),TEXT("Attack meshes ")+Key);
+        Check((Model->BurnPerSecond>0)==(Model->Wick!=nullptr),TEXT("Flame mesh ")+Key);
+        Check(Model->SlowFactor>=1.f || Model->Rime!=nullptr,TEXT("Slow crystals ")+Key);
         Check(Model->IsSpore() || Model->RestScale.Equals(FVector(Model->RestScale.X),.00001),TEXT("Uniform model scale ")+Key);
         if(Model->bHybrid || Model->bSpore)
             Check(!Model->BurstForm.IsNone() && Model->BurstCount>=4,TEXT("Impact profile ")+Key);
@@ -464,9 +493,9 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             const auto Actual=Body->GetStaticMesh()->GetBounds().BoxExtent*Body->GetRelativeScale3D()*2.;
             const FVector2D Size(FMath::Max(Actual.X,Actual.Y),Actual.Z);
             if(Model->IsSpore())
-                Check(Size.X>=SeedSporeBoard::Cell*.975 && Size.X<=SeedSporeBoard::Cell && Size.Y<28.35,TEXT("Flat spore ")+Key);
+                Check(Size.X>=SeedSporeBoard::Cell*.975 && Size.X<=SeedSporeBoard::Cell && Size.Y>=SeedSporeBoard::Cell*.17 && Size.Y<=SeedSporeBoard::Cell*.23,TEXT("Flat spore ")+Key);
             else Check(Size.X*Size.Y>SeedSporeBoard::Cell*SeedSporeBoard::Cell*.16,TEXT("Combination scale ")+Key);
-            CombinationSizes.Add(Key,Size);
+            CombinationSizes.Add(Key,Model->IsSpore()?Size:Projection);
         }
         {
             FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/Nursery/T_IconCrown%s.T_IconCrown%s"),*Key,*Key);
@@ -478,12 +507,17 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             Check((Model->IsHybrid() || Model->IsSpore())==Family.IsEmpty(),TEXT("Size class ")+Key);
             auto Extent=Body->GetStaticMesh()->GetBounds().BoxExtent*Body->GetRelativeScale3D()*2.;
             FVector2D Dimensions(FMath::Max(Extent.X,Extent.Y),Extent.Z);
-            Check(Dimensions.X>0 && Dimensions.X<=SeedSporeBoard::Cell*(Model->IsSpore()?1.:.95),TEXT("Crown within tile ")+Key);
+            if(!Model->IsSpore())
+            {
+                Check(Projection.X>0 && Projection.X<=SeedSporeBoard::Cell*1.34,TEXT("Crown span ")+Key);
+                Check(FMath::Abs(Dimensions.X-SeedSporeBoard::Cell*Fit.Width)<.5 &&
+                      FMath::Abs(Dimensions.Y-SeedSporeBoard::Cell*Fit.Height)<.5,TEXT("Imported crown proportions ")+Key);
+            }
             if(!Family.IsEmpty())
             {
                 auto& Sizes=GradeSizes.FindOrAdd(Family);
                 Sizes.SetNum(6);
-                Sizes[Model->GrowthTier()]=Dimensions;
+                Sizes[Model->GrowthTier()]=Projection;
             }
         }
     }
@@ -504,7 +538,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         FString Report;
         for(auto D:Pair.Value)
         {
-            Check(D.X>Prior.X && D.Y>Prior.Y,TEXT("Increasing dimensions ")+Pair.Key);
+            Check(D.X*D.Y>Prior.X*Prior.Y*1.21,TEXT("Increasing dimensions ")+Pair.Key);
             Report+=FString::Printf(TEXT(" %.0fx%.0f"),D.X,D.Y);
             Prior=D;
         }
@@ -683,12 +717,11 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         RollsLeft=0;Gold=34;
         Check(!DowngradeSeed(Pick) && Gold==34,TEXT("Downgrade affordability"));
         Gold=70;
-        for(int Cost:{35,20,10,5})
-        {
-            const int Rank=Pick->GrowthTier();
-            Check(DowngradePrice(Pick)==Cost && DowngradeSeed(Pick) && Pick->GrowthTier()==Rank-1,TEXT("One tier per downgrade"));
-        }
-        Check(!DowngradeSeed(Pick) && Gold==0 && Draft.Num()==5 && !WaveReady,TEXT("Common floor and draft intact"));
+        const int InitialHedges=Rocks.Num();
+        const int Rank=Pick->GrowthTier();
+        Check(DowngradePrice(Pick)==35 && DowngradeSeed(Pick) && Pick->GrowthTier()==Rank-1,TEXT("One tier per downgrade"));
+        Check(Draft.IsEmpty() && WaveReady && Rocks.Num()==InitialHedges+4,TEXT("Downgrade keeps the seed and makes four hedges"));
+        Check(!DowngradeSeed(Pick) && Gold==35,TEXT("Downgrade commits the choice once"));
     }
     ResetRun();
     BuyLife();Check(Gold==0 && Lives==26,TEXT("Life purchase"));

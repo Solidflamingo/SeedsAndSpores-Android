@@ -11,12 +11,14 @@ assert set(colonies)=={k for k,v in units.items() if 'A02J' in v['abilities']}
 def spore_mat(k,sleep):
     count,cap,trim,style=colonies[k]
     def pos(a,r,z):return V((r*cos(a),r*sin(a),z))
-    # An uneven moss mat with a dark scalloped edge. No plinth or stem.
-    piece('163f37',(0,0,0),[(0,44),(6,55),(10,48),(12,17)],18,rough=.09)
-    for j in range(14):
-        a=j*tau/14
-        oval(sea if j%2 else jade,pos(a,46,7),(12,14,5),rot=(0,0,a),rough=.05)
-        dot(trim if j%3==0 else lime,pos(a,52,12),2.6)
+    # Cyan mycelium between scalloped lobes distinguishes a walkable colony
+    # from a seed ring. Keep cap geometry broad enough to read at full zoom.
+    piece('163f37',(0,0,0),[(0,44),(6,55),(11,48)],18,rough=.036)
+    for j in range(10):
+        a=j*tau/10
+        piece('118887',pos(a,44,8),[(-5,.86),(1,1),(6,.79)],8,(15,17,1),(0,0,a))
+        piece('83fadd',pos(a,50,14),[(-1,1),(2,.77)],6,(6,4,1),(0,0,a))
+    piece('21403e',(0,0,10),[(0,45),(3,42)],20)
     if sleep:
         for j in range(count):
             a=j*tau/count
@@ -24,4 +26,9 @@ def spore_mat(k,sleep):
             oval(cap,pos(a,22,14),(10,7,4),(0,0,a))
         oval(trim,(0,0,14),(14,14,6))
         return
+    start=len(verts)
     colony(k)
+    for v in verts[start:]:
+        v.x*=1.07
+        v.y*=1.07
+        v.z+=.046

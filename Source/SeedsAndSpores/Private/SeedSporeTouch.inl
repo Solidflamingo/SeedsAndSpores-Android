@@ -134,13 +134,13 @@ void ASeedSporeDefenseController::MarkSite(FVector Site)
     for(int I=0;I<8;++I)
     {
         const double Angle=I*PI/4;
-        const FVector Candidate=Bounds.GetClosestPointTo(Site+FVector(FMath::Cos(Angle),FMath::Sin(Angle),0)*137.);
-        if(FVector::Dist2D(Site,Candidate)<110) continue;
+        const FVector Candidate=Bounds.GetClosestPointTo(Site+FVector(FMath::Cos(Angle),FMath::Sin(Angle),0)*(SeedSporeBoard::BuilderWidth*.77));
+        if(FVector::Dist2D(Site,Candidate)<185) continue;
         double Cost=FVector::Dist2D(Candidate,Here)+FMath::Abs(Candidate.Y-Site.Y)*.22;
         for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
-            if(FVector::Dist2D(Candidate,It->GetActorLocation())<111) Cost+=1500;
+            if(FVector::Dist2D(Candidate,It->GetActorLocation())<190) Cost+=1500;
         for(auto R:Rules->Rocks)
-            if(R.IsValid() && FVector::Dist2D(Candidate,R->GetActorLocation())<110) Cost+=1000;
+            if(R.IsValid() && FVector::Dist2D(Candidate,R->GetActorLocation())<185) Cost+=1000;
         if(Cost<Best){PlantStand=Candidate;Best=Cost;}
     }
     if(Best==TNumericLimits<double>::Max()) PlantStand=Bounds.GetClosestPointTo(Site);

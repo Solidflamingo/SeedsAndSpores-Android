@@ -8,11 +8,19 @@ def harvest(k):
             a=tau*j/n
             blade(color if j%2 else leaf,q,V(q)+at(a,l,rise),w,6,5,normal=(0,0,1),curl=4)
     def tree():
-        stalk(leather,[(0,0,0),(-8,3,40),(-4,-10,86),(-21,8,115)],19,8)
+        # Split orchard trunks, fan-trained pears and a weeping fig canopy.
+        height,lean,stride={'h050':(132,22,44),'h051':(153,-16,40),'hatw':(144,-21,37),
+                            'h04U':(112,15,48),'h05G':(166,20,38),'h02R':(141,-12,40)}[k]
+        fork=V((-6,-lean*.6,height*.46))
+        neck=V((-16,lean,height*.84))
+        stalk(leather,[(0,0,0),(2,-lean*.72,22),fork,neck,(-13,lean,height)],19,9)
+        for j in range(4):
+            stalk(bronze,[fork*.46,at(j*pi*.5,22,9),at(j*pi*.5,49,3)],11,3)
         for j in range(6):
             a=j*tau/6
-            q=at(a,56,89+(j%2)*31)
-            stalk(bronze,[(-8,3,40),at(a,29,61),q],10,4)
+            top=j%2
+            q=at(a,stride+(0 if top else 17),height+(32 if top else -25)+11*sin(a*2))+V((0,lean*(1 if top else -.6),0))
+            stalk(bronze,[neck if top else fork,q*.74+V((-4,0,15)),q],10,5)
             oval(jade if j%2 else leaf,q,(36,33,25),n=9,rough=.13)
             oval(lime,q+V((4,-3,16)),(24,25,14),n=9,rough=.12)
             yield q+V((24,4,-9))
@@ -45,9 +53,12 @@ def harvest(k):
     elif k in ('h014','h02K'):
         wheel((0,0,6),9,68,19,leaf,24)
         for j in ([-1,0,1] if k=='h02K' else [0]):
-            q=V((-8,j*13,12))
-            d=V((.3,j*.49,1 if j==0 else .57)).normalized()
-            if k=='h014':d=sunward
+            q=V((-8,j*13,16 if j else 42))
+            if j==0:
+                oval('dc4a13',(-7,0,29),(21,20,25),n=12)
+                ring(honey,35,20,5,(-7,0))
+            d=V((.32,j*.44,1 if j==0 else .65)).normalized()
+            if k=='h014':d=V((.48,0,1)).normalized()
             r=1.26 if k=='h014' else 1.
             rot=d.to_track_quat('Z','Y')
             piece('f57817',q,[(0,7),(40,19),(78,27),(91,25)],16,(r,r,1),rot)
@@ -56,12 +67,12 @@ def harvest(k):
             rod('823021',q+d*89,q+d*93,21*r,n=16)
             rod('33182b',q+d*93,q+d*94,15*r,n=16)
             blade(jade,q,q+V((-42,j*14,69)),17,4,4,.23)
-        if k=='h014':nursery_face((22,0,29),18,orange,2)
+        if k=='h014':nursery_face((13,0,32),18,orange,2)
     elif k in ('h041','h054','h04X'):
         # Curved woody support with three pendant racemes.
         wisteria=k=='h054'
         for j in (-1,1,0):
-            q=V((-9,55*j,146-26*abs(j)))
+            q=V((-9,55*j,191-49*abs(j) if wisteria else 146-26*abs(j)))
             stalk(leather,[(0,0,1),(-13,j*9,71),(-22,j*39,125),q],13,4)
             wheel(q,4,37,14,jade,13)
             for i in range(16 if wisteria else 10):
@@ -144,10 +155,20 @@ def harvest(k):
                 blade(jade if j%2 else mint,at(a,r*.3,z+34),at(a,r,z-6),12,6,5,normal=at(a,1,1))
                 if j<3 and m%3==0:oval(bronze,at(a,r*.85,z-9),(8,9,18))
     elif k=='h03Y':
-        for x,y,z,a in [(0,0,37,0),(-6,40,84,-.72),(-4,-37,74,.83),(-8,-59,117,-.13)]:
-            oval(jade,(x,y,z),(18,31,43),(a,0,0),n=13)
-            for j in [-1,0,1]:
-                for m in [-1,1]:dot(lime,(x+16,y+11*m,z+16*j),3)
-        for j in [-1,1]:
-            oval(rose,(-8,57*j,121-17*j),(15,13,18),(0,0,0))
+        # Upright fan of jointed prickly pear pads. Fruit and flowers sit above the pad tips.
+        for x,y,z,a,w,h,col in [(0,0,39,0,33,46,'146048'),(-8,-39,79,.76,29,46,jade),
+                                (-16,36,98,-.62,33,52,'146048'),(-16,-45,128,-.08,27,40,jade),
+                                (6,59,68,-.74,22,32,jade),(13,1,124,-.13,28,44,jade)]:
+            oval(col,(x,y,z),(19,w,h),(a,0,0),n=13)
+            for u,v in [(-.42,-.35),(.42,-.35),(0,0),(-.42,.35),(.42,.35)]:
+                pos=(x+17,y+u*w*cos(a)-v*h*sin(a),z+v*h*cos(a)+u*w*sin(a))
+                oval('ffd462',pos,(3.6,3.0,4),(a,0,0),n=5)
+        for x,y,z,a in [(16,6,169,.23),(-10,-41,166,-.17),(-11,61,142,-.5)]:
+            oval(wine,(x,y,z),(14,15,17),(a,0,0))
+            oval(rose,(x+4,y,z+5),(14,14,15),(a,0,0))
+            q=V((x+11,y,z+17))
+            for j in range(5):
+                b=tau*j/5
+                oval(orange if j%2 else yellow,q+V((5*cos(b),9*sin(b),-6*cos(b))),(5,7,6),n=7)
+            dot(ivory,q+V((4,0,4)),5)
     else:raise ValueError(k)

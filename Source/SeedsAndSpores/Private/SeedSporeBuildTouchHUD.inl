@@ -18,35 +18,50 @@
         for(auto R:M->Rocks) if(R.IsValid()) Hedges.Add(Key(R->GetActorLocation()));
         for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
             if(!It->IsHidden()) Occupied.Add(Key(It->GetActorLocation()));
-        auto Open=[&](FVector Site)
+        // Collect cell state once, then draw contiguous spans. No per-cell line/quad switches.
+        constexpr uint8 Empty=0, SoilCell=1, HedgeCell=2;
+        const int Columns=2*NX+1, Rows=2*NY+1;
+        TArray<uint8,TInlineAllocator<2048>> Cells;
+        Cells.SetNumZeroed((Columns+2)*(Rows+2));
+        auto CellAt=[&](int I,int J)->uint8& {return Cells[(J+NY+1)*(Columns+2)+I+NX+1];};
+        const auto Edge=C(TEXT("153928")).CopyWithNewOpacity(.76f);
+        for(int J=-NY;J<=NY;++J) for(int I=-NX;I<=NX;++I)
         {
-            return Soil.IsInsideXY(Site) && !M->Rim.Contains(Key(Site)) && !M->NoPlant.Contains(Key(Site));
-        };
-        for(int I=-NX;I<=NX;++I) for(int J=-NY;J<=NY;++J)
-        {
-            const FVector Site=Origin+FVector(I*Step,J*Step,0);
-            if(!Open(Site)) continue;
             const auto A=Base+Dx*(I-.5)+Dy*(J-.5);
-            const auto B=A+Dx,C0=A+Dy,D=B+Dy;
+            const auto D=A+Dx+Dy;
             if(D.Y<ViewMin.Y || A.Y>ViewMax.Y || D.X<ViewMin.X || A.X>ViewMax.X) continue;
-            if(Occupied.Contains(Key(Site)))
-            {
-                const auto Edge=C(TEXT("153928")).CopyWithNewOpacity(.76f);
-                for(auto Corner:{A,B,C0,D})
+            const FVector Site=Origin+FVector(I*Step,J*Step,0);
+            const auto CellKey=Key(Site);
+            if(!Soil.IsInsideXY(Site) || M->Rim.Contains(CellKey) || M->NoPlant.Contains(CellKey)) continue;
+            CellAt(I,J)=Hedges.Contains(CellKey)?HedgeCell:SoilCell;
+            if(Occupied.Contains(CellKey))
+                for(auto Corner:{A,A+Dx,A+Dy,D})
                 {
                     Line(Corner,Corner+(A+D-2.*Corner)*FVector2D(.20,0),Edge,3.f);
                     Line(Corner,Corner+(A+D-2.*Corner)*FVector2D(0,.20),Edge,3.f);
                 }
-            }
-            const FIntPoint CellKey=Key(Site);
-            const bool Wall=Hedges.Contains(CellKey);
-            if(!Wall || !Hedges.Contains(CellKey-FIntPoint(0,1))) Line(A,B,GridColor,1.f);
-            if(!Wall || !Hedges.Contains(CellKey-FIntPoint(1,0))) Line(A,C0,GridColor,1.f);
-            if(!Open(Site+FVector(Step,0,0))) Line(B,D,GridColor,1.f);
-            if(!Open(Site+FVector(0,Step,0))) Line(C0,D,GridColor,1.f);
-            Rect(A.X-1,A.Y-1,2,2,Cream.CopyWithNewOpacity(.53f));
         }
-        auto Tile=[&](FVector Site,FLinearColor Hue,FString Label)
+        for(bool Horizontal:{true,false})
+        {
+            const int Along=Horizontal?NX:NY, Across=Horizontal?NY:NX;
+            const FVector2D U=Horizontal?Dx:Dy,V=Horizontal?Dy:Dx;
+            for(int Row=-Across;Row<=Across+1;++Row)
+            {
+                const auto Start=Base+V*(Row-.5)-U*.5;
+                int First=INDEX_NONE;
+                bool InRun=false;
+                for(int Col=-Along;Col<=Along+1;++Col)
+                {
+                    const uint8 A=Horizontal?CellAt(Col,Row):CellAt(Row,Col);
+                    const uint8 B=Horizontal?CellAt(Col,Row-1):CellAt(Row-1,Col);
+                    const bool Visible=(A!=Empty || B!=Empty) && !(A==HedgeCell && B==HedgeCell);
+                    if(Visible && !InRun)First=Col;
+                    if(!Visible && InRun)Line(Start+U*First,Start+U*Col,GridColor,1.f);
+                    InRun=Visible;
+                }
+            }
+        }
+        auto Tile=[&](FVector Site,FLinearColor Hue,bool Invalid)
         {
             auto P=Screen(Site);
             const double A=FMath::Abs(Screen(Site+FVector(Step/2,0,0)).X-P.X)-2;
@@ -57,9 +72,10 @@
                 Line(P+FVector2D(-A,D*B),P+FVector2D(A,D*B),Hue,3);
                 Line(P+FVector2D(D*A,-B),P+FVector2D(D*A,B),Hue,3);
             }
+            if(!Invalid)return;
             const float Radius=FMath::Min(24.,B-1.);
             Art(TEXT("Socket"),P.X-Radius,P.Y-Radius,Radius*2,Radius*2);
-            Txt(Label,P.X-Radius,P.Y-14,Radius*2,Cream,1.55f,true);
+            Txt(TEXT("!"),P.X-Radius,P.Y-14,Radius*2,Cream,1.55f,true);
         };
         if(PC->bContact[0] && PC->TouchCommand==0 && !PC->bGesture && !PC->ShopOpen)
         {
@@ -74,7 +90,7 @@
         }
         for(const FVector& Site:PC->GetOrders())
         {
-            Tile(Site,Gold,FString::FromInt(M->Draft.Num()+1));
+            Tile(Site,Gold,false);
             const FVector2D Point=Screen(Site);
             Rect(Point.X-32,Point.Y+19,64,7,Ink);
             Rect(Point.X-31,Point.Y+20,62*PC->PlantTime/PC->PlantDuration,5,Mint);
@@ -86,7 +102,7 @@
                 Art(TEXT("Sprig"),Point.X-D*.5,Point.Y-D-12,D,D);
             }
         }
-        if(PC->SiteErrorUntil>Now) Tile(PC->BadSite,Red,TEXT("!"));
+        if(PC->SiteErrorUntil>Now) Tile(PC->BadSite,Red,true);
     }
     if(!GuideOpen && !PC->ReducedMotion && Now-PC->SproutAt<.8 && M->Draft.Num())
     {

@@ -16,7 +16,7 @@ EXPECTED_GRADE_LABELS = [
     "Great",
 ]
 
-DISPLAY_GRADES = dict(zip(EXPECTED_GRADE_LABELS, ["Tiny", "Fertile", "Verdant", "Exalted", "Ancient", "Primordial"]))
+DISPLAY_GRADES = dict(zip(EXPECTED_GRADE_LABELS, ["Common", "Uncommon", "Rare", "Epic", "Mythic", "Ancient"]))
 
 EXPECTED_RECIPE_NAMES = {
     "h015": "Black Bat Flower",
@@ -24,26 +24,26 @@ EXPECTED_RECIPE_NAMES = {
     "h01N": "Black Hellebore",
     "h01B": "American Lotus",
     "h018": "Jade Vine",
-    "h03X": "Green Hellebore",
+    "h03X": "Snap Pea",
     "h040": "Blue Passionflower",
     "h017": "Panicle Hydrangea",
     "h029": "Red Spider Lily",
     "h01A": "Silver Ragwort",
     "h016": "Blood Lily",
     "h019": "Night-blooming Cereus",
-    "h014": "Yellow Lady's-slipper",
-    "n000": "Bird of Paradise",
-    "n00C": "Crown of Thorns",
-    "n002": "Purple Passionflower",
-    "n004": "Bearded Iris",
-    "n008": "Monkshood",
-    "n00E": "Trumpet Creeper",
-    "n001": "Round-leaved Sundew",
-    "n009": "Moonflower",
-    "n003": "Southern Magnolia",
-    "n00A": "Common Elderflower",
-    "n00F": "Viper's Bugloss",
-    "n005": "Ghost Orchid",
+    "h014": "Carrot Cannon",
+    "n000": "Fire Coral",
+    "n00C": "Red Cage",
+    "n002": "Violet Webcap",
+    "n004": "Turkey Tail",
+    "n008": "Death Cap",
+    "n00E": "Chanterelle",
+    "n001": "Ruby Cup",
+    "n009": "Earthstar",
+    "n003": "Lion's Mane",
+    "n00A": "Puffball",
+    "n00F": "Blue Tooth",
+    "n005": "Ghost Fungus",
 }
 
 
@@ -132,8 +132,8 @@ class BotanicalDisplayNamesTests(unittest.TestCase):
             "Amethyst": "SM_Tower_Amethyst_Deceiver",
         })
         self.assertEqual(display_data["default_mesh_asset"], "SM_Tower_Botanical")
-        self.assertEqual(names["h00T"], "Ancient Poppy Seed")
-        self.assertEqual(names["h00H"], "Verdant Amethyst Deceiver Seed")
+        self.assertEqual(names["h00T"], "Mythic Poppy Seed")
+        self.assertEqual(names["h00H"], "Rare Amethyst Deceiver Seed")
         self.assertEqual(source["towers"]["h00T"]["family"], "Ruby")
         self.assertEqual(source["towers"]["h00H"]["family"], "Amethyst")
 

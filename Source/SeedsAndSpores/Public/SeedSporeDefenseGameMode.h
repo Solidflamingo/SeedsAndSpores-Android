@@ -40,6 +40,10 @@ public:
     FVector HeartBase=FVector::ZeroVector;
     UPROPERTY(Transient)
     TArray<TObjectPtr<class UInstancedStaticMeshComponent>> Scenery;
+    UPROPERTY(Transient)
+    TObjectPtr<UInstancedStaticMeshComponent> PlantShade;
+    bool RefreshShadows=false;
+    void RefreshPlantShadows();
     void MakeRock(ASeedSporeTower* Plant);
     void RemoveRock(FVector Location);
     bool FindPath(TArray<FVector>& Out,const FVector* Extra=nullptr, const ASeedSporeCreep* Walker=nullptr,const ASeedSporeTower* Moving=nullptr, TConstArrayView<FVector> Planned={}) const;

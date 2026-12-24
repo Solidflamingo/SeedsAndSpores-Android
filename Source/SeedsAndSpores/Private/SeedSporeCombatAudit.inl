@@ -12,6 +12,29 @@
             Model->EffectText.Reset();
             Model->UpdateRank();
         };
+        {
+            const bool PausedForPlanting=bIntermission;
+            const int PriorCount=ActiveCreeps;
+            bIntermission=false;
+            ActiveCreeps=2;
+            Equip(TEXT("e004"));
+            TArray<ASeedSporeCreep*> Pair{Probe,Second};
+            Model->AdvanceCombat(.01f,Pair,{});
+            Check(Model->Volley.Num()==2 && Model->Pending.Num()==2,TEXT("Two distinct barrage targets"));
+            Model->AnimateBotanicalAttack(.07f);
+            Check(Model->Heads.Num()>=2 && !Model->Heads[0].GetLocation().Equals(Model->Heads[1].GetLocation()),TEXT("Barrage separates in flight"));
+            Model->AnimateBotanicalAttack(.55f);
+            Check(Model->Volley.IsEmpty() && Model->Heads.IsEmpty(),TEXT("Barrage cleanup"));
+            Equip(TEXT("h005"));
+            Model->BeginBotanicalAttack(Site+FVector(120,0,40));
+            Model->AnimateBotanicalAttack(.08f);
+            Check(!Model->Heads.IsEmpty() && Model->Fragments.IsEmpty(),TEXT("Splash pod launched"));
+            Model->AnimateBotanicalAttack(.24f);
+            Check(!Model->Fragments.IsEmpty() && FMath::Abs(Model->Fragments[0].GetScale3D().X*100-Model->BlastRadius())<1.,TEXT("Splash reaches damage boundary"));
+            Model->AnimateBotanicalAttack(.29f);
+            bIntermission=PausedForPlanting;
+            ActiveCreeps=PriorCount;
+        }
         Equip(TEXT("h040"));
         const auto ColdStart=Probe->Health;
         Model->Trigger(Probe,21);

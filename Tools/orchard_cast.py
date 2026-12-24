@@ -3,6 +3,27 @@ def orchard_cast(k,tier):
     style,c,h=forms[k]
     def at(a,r,z):return V((r*cos(a),r*sin(a),z))
     def stem(q,w=7,base=(0,0,1),bend=0):
+        if k in arches:
+            # Grow a curved cane to the head. Its elbow throws a leaf in counterbalance.
+            tip=V(q)
+            a=V(base)
+            side=1 if tip.y>0 else -1
+            knee=a.lerp(tip,.40)+V((-16,-side*37,5))
+            crook=a.lerp(tip,.90)+V((-17,-side*22,13))
+            def cane(t):
+                u=1-t
+                return a*u**3+3*knee*t*u*u+3*crook*t*t*u+tip*t**3
+            stalk(jade,[cane(i/7) for i in range(8)],w+3,w*.86)
+            if tip.z>=140:
+                for t,sign in ((.32,-side),(.56,side)):
+                    root=cane(t)
+                    blade(leaf if sign==side else lime,root,root+V((13,sign*55,27)),15,12,5,.09,curl=sign*8)
+                if k in ('h01N','h040','h05D','h058'):
+                    start=cane(.61)
+                    end=start+V((22,-side*56,9))
+                    stalk(jade,[start,start+V((5,-side*32,27)),end],5,3)
+                    bell(end,c,h,.59,(.68,-side*.28,-.82))
+            return
         mid=V(base).lerp(V(q),.5)+V((-6,bend,0))
         stalk(jade,[base,mid,q],w,w*.73)
     def rosette(a,n,size,width,col,tip,up=0,curl=0):
@@ -26,7 +47,16 @@ def orchard_cast(k,tier):
         rosette((0,0,6),n,r,18,leaf,jade,23,5)
     def plate(p,r,col):
         piece(col,p,[(-7,r*.72),(1,r),(6,r*.89)],16,rot=sunward.to_track_quat('Z','Y'))
-    p=V((0,0,78))
+    # height, horizontal reach, forward nod
+    arches={'h01O':(144,-34,9),'h02U':(198,26,8),'h016':(147,26,17),'h05E':(206,-24,7),
+            'h029':(165,29,19),'e006':(187,-34,8),'h01B':(143,27,7),'h02W':(171,-27,12),
+            'h05D':(201,31,12),'h01N':(170,-43,14),'h05B':(227,24,10),'h052':(186,42,18),
+            'h040':(181,-28,18),'h019':(160,-37,13),'h058':(196,36,11),'h02Q':(167,25,16),'h05F':(207,-34,17)}
+    def apex(j=0):
+        z,y,x=arches[k]
+        if j:return V((x+12,66*j,z*(.63 if j*y>0 else .47)))
+        return V((x,y,z))
+    p=apex() if k in arches else V((0,0,78))
     if k=='n00H':
         # The last graft grows the keeper's orchard around the brim of his hat.
         for j in range(7):
@@ -97,8 +127,8 @@ def orchard_cast(k,tier):
             n={'h02V':5,'h03Y':7,'h033':6,'h01A':9,'h02O':13}[k]
             for j in range(n):
                 a=(j/(n-1)-.5)*3.72
-                l=103-20*(j%2)
-                base=V((0,0,6));end=V((-23,l*sin(a),56+l*.75*cos(a)))
+                l=92-17*(j%2)
+                base=V((0,0,6));end=V((-26,l*sin(a),72+l*(1.17 if silver else 1.37)*cos(a)))
                 blade(c if j%2 else h,base,end,13 if silver else 25,8,5,.42 if silver else .1,curl=5)
                 rod(white if silver else lime,base,end,2,.7)
                 if k in ('h03Y','h02V'):
@@ -143,7 +173,7 @@ def orchard_cast(k,tier):
         foliage()
         if k in ('h017','h02P'):
             for s in ([-1,1,0] if k=='h02P' else [0]):
-                q=V((-10,49*s,76-abs(s)*27))
+                q=V((-10,45*s,114-abs(s)*44 if k=='h02P' else 76))
                 stem(q)
                 for j in range(12):
                     a=2.4*j
@@ -225,7 +255,7 @@ def orchard_cast(k,tier):
                 a=tau*j/6
                 stalk(red,[(0,0,49),at(a,29,17),at(a+.31,62,6)],12,4)
             for j in ([-1,1,0] if k=='h02U' else [0]):
-                q=V((-10,51*j,91-abs(j)*39))
+                q=apex(j)
                 stem(q,6)
                 petals(q,9,44 if j else 59,13,white,cream,8)
                 ringlets(q,11,14,18,gold,4)
@@ -239,7 +269,7 @@ def orchard_cast(k,tier):
             pet((16,0,69),23,wine)
         elif k in ('h016','h05E'):
             for j in ([0] if k=='h016' else [-1,1,0]):
-                q=V((0,49*j,104-abs(j)*40));stem(q)
+                q=apex(j);stem(q)
                 r=29 if j else 44
                 oval(red,q,(r,r,r))
                 for m in range(38):
@@ -266,7 +296,7 @@ def orchard_cast(k,tier):
             for j in range(5):
                 a=tau*j/5
                 oval(jade if j%2 else teal,at(a,31,9),(42,32,8),(0,-.23,a))
-            p=V((0,0,56))
+            p=apex()
             stem(p,10)
             for j in range(2 if k=='h01B' else 3):
                 petals(p,8 if k!='h05D' else 12,77-16*j,19 if k!='h05D' else 12,c,h,j*11,j*.46,-8)
@@ -275,12 +305,12 @@ def orchard_cast(k,tier):
                 plate(p+sunward*36,24,honey)
                 ringlets(p+sunward*38,10,17,7,cream,4)
                 for j in (-1,1):
-                    q=(-32,j*63,91);stem(q,4);oval(pink,q,(14,13,25))
+                    q=apex(j);stem(q,4);oval(pink,q,(14,13,25))
             else:ringlets(p,19,18,46,yellow,4)
         elif k in ('h03X','h01N','h02M','h05B','h02R','h052','h04X'):
             foliage()
             for j in ([-1,1,0] if k in ('h05B','h04X','h03X') else [0]):
-                q=V((0,49*j,99-abs(j)*39))
+                q=apex(j)
                 stem(q,6)
                 if k=='h04X':
                     bell(q,blue,sky,1.22,sunward)

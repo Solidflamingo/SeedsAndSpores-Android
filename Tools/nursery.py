@@ -95,6 +95,12 @@ def leafbase(z,r,n=7):
 def hybrid_bud(k):
     # A closed flower with a glimpse of its own colour between the folded sepals.
     style,col,tip=forms[k]
+    # Separate two families whose closed buds previously looked identical.
+    if k=='h04Z':
+        for j in (-1,1):
+            blade(lime,(0,0,23),(0,j*31,66),10,7,4,curl=j*4)
+    if k=='h059':
+        piece(honey,(0,0,34),[(0,8),(27,6),(37,2)],9)
     lobes=4+tiers[k]%4
     size=20+tiers[k]*.6
     oval(col,(0,0,28),(size*.75,size,size*1.21),n=13)
@@ -343,6 +349,7 @@ exec((tools/'signature_plants.py').read_text())
 exec((tools/'orchard_cast.py').read_text())
 exec((tools/'kitchen_cast.py').read_text())
 exec((tools/'spore_caps.py').read_text())
+exec((tools/'rootstocks.py').read_text())
 forms['n00H']=('tree',jade,gold)
 for key,u in units.items():
     family=u['family'] or key
@@ -355,6 +362,7 @@ for key,u in units.items():
         save('SM_Kernel'+key)
         young=False
         growing_seed(family,rank)
+        rootstock(key,True)
         save('SM_Crown'+key)
         continue
     if key in colonies:
@@ -367,10 +375,12 @@ for key,u in units.items():
     young=False
     if key in signature_ids:
         signature(key)
+        rootstock(key)
         save('SM_Crown'+key)
         continue
     if key in varieties:harvest(key)
     else:orchard_cast(key,tiers[key])
+    rootstock(key)
     save('SM_Crown'+key)
 assert len(palette)<=256
 assert len(mouths)==48

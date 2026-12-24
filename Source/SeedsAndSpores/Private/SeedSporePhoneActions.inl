@@ -22,7 +22,7 @@
                 const bool Confirm=A.Bright && PC->LowerSeed.Get()==Selected && MotionClock<PC->LowerUntil;
                 const auto Color=A.Bright?Gold:Dim;
                 LeafKey(Confirm?1:A.Bright?6:7,X,T,Width,105,Hot);
-                ButtonText(Confirm?TEXT("Confirm"):TEXT("Downgrade"),X+12,T+14,Width-24,A.Bright?Cream:Dim,1.24f,true);
+                ButtonText(Confirm?TEXT("Confirm keep"):TEXT("Downgrade"),X+12,T+14,Width-24,A.Bright?Cream:Dim,1.24f,true);
                 const float D=FMath::Min(48.f,Width*.30f);
                 Portrait(A.Picture,X+9,T+68-D*.5f,D);
                 ButtonText(SeedSporeGrades::Labels[Selected->GrowthTier()-1],X+D+9,T+43,Width-D-17,Color,1.f,true);

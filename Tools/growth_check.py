@@ -5,6 +5,7 @@ from mathutils import Vector
 root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'Tools'))
 from bloom_tiers import tiers
+from crown_profiles import profiles
 data=json.loads((root/'Content/Data/Gem TD v7.9 data.json').read_text(encoding='utf-8-sig'))
 d=data['towers']
 s=bpy.context.scene
@@ -14,58 +15,84 @@ for o in s.objects:
   o.rotation_euler=(0,0,-.08)
   o.scale=(1,1,1)
 bpy.context.view_layer.update()
-# Bake a uniform width and a screen-centering offset for each playable crown.
-# Coordinates here are fractions of a tile. The camera sees the +X side of the FBX.
-from math import sqrt, tan, radians, sin, cos
-cot=1/tan(radians(51))
+# Project each Blender mesh with the actual 77 degree world yaw, 51 degree camera
+# and the full idle sway. Size the crown independently of the pot, without stretching.
+from math import sqrt, radians, sin, cos
+pitch=radians(51)
+tall=set('h01O h02U h016 h05E h029 e006 h01B h02W h05D h01N h05B h052 h040 h019 h058 h02Q h05F h050 h051 hatw h04U h05G h02R'.split())
 limits={}
-for k in d:
+grades='Chipped Flawed Normal Flawless Perfect Great'.split()
+for k,u in d.items():
  if k.startswith('n') and k!='n00H':continue
  verts=[tuple(v.co) for v in s.objects['SM_Crown'+k].data.vertices]
- width,z=[max(p[i] for p in verts)-min(p[i] for p in verts) for i in (0,2)]
- width=max(width,max(p[1] for p in verts)-min(p[1] for p in verts))
- radius=max(math.hypot(x,y) for x,y,h in verts)
- # Sample both sides of the idle yaw range. Allow some margin for breathing.
- poses=[(cos(radians(a)),sin(radians(a))) for a in (-17,-10,10,17)]
- top=max(h*cot-x*c-y*b for c,b in poses for x,y,h in verts)
- bottom=max(x*c+y*b-h*cot for c,b in poses for x,y,h in verts)
- height=top+bottom
- limits[k]=(width,z,top,bottom,min(.47/radius,1.145/height,.96/top,1.13/z))
+ width,depth,z=[max(p[i] for p in verts)-min(p[i] for p in verts) for i in (0,1,2)]
+ def project(yaw):
+  c,b=cos(radians(yaw)),sin(radians(yaw))
+  xs=[x*b+y*c for x,y,h in verts]
+  ys=[h*cos(pitch)-(x*c-y*b)*sin(pitch) for x,y,h in verts]
+  return max(xs)-min(xs),max(ys),-min(ys),max(max(xs),-min(xs))
+ w,t,b,_=project(13)
+ h=t+b
+ poses=[project(a) for a in (9,13,17)]
+ side=max(p[3] for p in poses)
+ seed=bool(u['family'])
+ # The upper leaves may rise above the bed. Keep the lower rim clear.
+ cap=min((.493 if seed else .507)/side,(1.09 if k=="h030" else 1.06 if k=="h04V" else .97 if seed else 1.02)/h,
+         (1.17 if seed else 1.35)/z)
+ if k in tall:cap=min(.635/side,1.24/h,1.86/z)
+ limits[k]=(max(width,depth),z,w,h,t,b,cap)
 sizes={}
-def fit(k,target,successors,seed=False):
- width,z,top,bottom,cap=limits[k]
- scale=min(cap,target/sqrt(width*z))
- # Keep the perceived size increasing even when a flower opens sideways.
- for successor in successors:
-  w,h,_=sizes[successor]
-  scale=min(scale,sqrt(w*h/(width*z))/(1.105 if seed else 1.032))
-  if seed: scale=min(scale,w/(width*(1.19 if d[k]["grade"]=="Chipped" else 1.105)),h/(z*1.015))
- shift=max(0,min(.32, .5*(top-bottom)*scale))
- assert top*scale-shift<=.645 and bottom*scale+shift<=.575,k
+def fit(k,scale):
+ width,z,w,h,top,bottom,cap=limits[k]
+ height=(14 if d[k]['family'] else 12)/128
+ shift=max(0,min(.30 if k in tall else .39,(top-bottom)*scale*.5/sin(pitch)+height/math.tan(pitch)-.085,
+                       .40+height/math.tan(pitch)-bottom*scale/sin(pitch)))
  sizes[k]=(width*scale,z*scale,shift)
-grades='Chipped Flawed Normal Flawless Perfect Great'.split()
-for family in sorted({v['family'] for v in d.values() if v['family']}):
- nxt=[]
- for g,target in reversed(list(zip(grades,[.325,.455,.565,.685,.815,.96]))):
-  k=next(k for k,v in d.items() if v['grade']==g and v['family']==family)
-  fit(k,target,nxt,True)
-  nxt=[k]
-for k,t in sorted(tiers.items(),key=lambda p:-p[1]):
- if k not in limits: continue
- fit(k,.685+.029*t,[r['target'] for r in data['upgrade_links'] if r['source']==k and r['target'] in limits])
-assert len(sizes)==107
-dest=root/'Source/SeedsAndSpores/Private/SeedSporeGrowth.inl'
-dest.write_bytes(('// Blender Tools/growth_check.py. Uniform width and forward offset in tiles.\n'+''.join(
- '    {TEXT("%s"),{%.6ff,%.6ff}},\n'%(k,w,shift) for k,(w,h,shift) in sorted(sizes.items()))).encode())
-print('Fitted',len(sizes),'crowns. Smallest hybrid:',min((w*h,k) for k,(w,h,_) in sizes.items() if k in tiers))
-# Contact sheet scale at the in-game 51 degree view, independent of portrait crop.
+ return w*scale,h*scale,z*scale
 visual={}
-for k,(w,z,shift) in sizes.items():
-    vs=[v.co for v in s.objects['SM_Crown'+k].data.vertices]
-    values=[v.z*cos(radians(51))-v.x*sin(radians(51)) for v in vs]
-    width=max(v.y for v in vs)-min(v.y for v in vs)
-    scale=w/limits[k][0]
-    visual[k]=[scale*width,scale*(max(values)-min(values)),z]
+# The new stems add real height, so keep the crown width from the approved calibration.
+for k,(w,_) in profiles.items():
+ visual[k]=fit(k,w/limits[k][0])
+for k,tier in sorted(tiers.items(),key=lambda p:-p[1]):
+ if k not in tall:continue
+ width,z,w,h,t,b,cap=limits[k]
+ target=.81+.025*tier
+ scale=min(cap,target/sqrt(w*h))
+ visual[k]=fit(k,scale*1.105)
+# Work backwards through upgrades to guarantee readable progression even when
+# the next form is tall and narrow. Compare silhouette envelopes in camera space.
+edges=[(l['source'],l['target'],1.03) for l in data['upgrade_links']]
+for family in sorted({u['family'] for u in d.values() if u['family']}):
+ q=[next(k for k,t in d.items() if t['family']==family and t['grade']==g) for g in grades]
+ edges.extend((x,y,1.103) for x,y in zip(q,q[1:]))
+def span(k):return sqrt(visual[k][0]*visual[k][1])
+for i in range(len(sizes)):
+ changed=False
+ for k,j,m in edges:
+  ratio=span(j)/(m*span(k))
+  if ratio<.999999:
+   visual[k]=fit(k,sizes[k][0]/limits[k][0]*ratio)
+   changed=True
+ if not changed:break
+assert len(sizes)==107
+def footprint(k):
+ w,h,_=visual[k]
+ return w*h
+for family in {u['family'] for u in d.values() if u['family']}:
+ sequence=[next(k for k,u in d.items() if u['family']==family and u['grade']==g) for g in grades]
+ for a,b in zip(sequence,sequence[1:]):
+  assert footprint(b)>1.21*footprint(a),(a,b)
+for link in data['upgrade_links']:
+ a,b=link['source'],link['target']
+ assert footprint(b)>1.05*footprint(a),(a,b)
+print('Verified 40 seed transitions and',len(data['upgrade_links']),'upgrade links')
+
+for k,(w,h,z) in visual.items():
+ assert 0<w<=(1.34 if k in tall else 1.125) and h>0 and z>0,k
+dest=root/'Source/SeedsAndSpores/Private/SeedSporeGrowth.inl'
+dest.write_bytes(('// Blender Tools/growth_check.py. Uniform width, forward offset, projected width and height, actual height in tiles.\n'+''.join(
+ '    {TEXT("%s"),{%.6ff,%.6ff,%.6ff,%.6ff,%.6ff}},\n'%(k,w,shift,*visual[k]) for k,(w,h,shift) in sorted(sizes.items()))).encode())
+print('Fitted',len(sizes),'crowns. Prickly Pear:',visual['h03Y'])
 (root/'Saved/GroveSize.json').write_text(json.dumps(visual))
 if '--fit-only' in sys.argv: sys.exit(0)
 gallery={}
@@ -84,9 +111,7 @@ for row,f in enumerate(['Emerald','Ruby','Sapphire','Aquamarine','Topaz','Diamon
  for i,g in enumerate('Chipped Flawed Normal Flawless Perfect Great'.split()):
   k=next(k for k,v in d.items() if v['grade']==g and v['family']==f)
   x,z=dims(k)
-  # Match core shell diameters in grove_seeds.growing_seed, independent of leaf span.
-  a=[39,57,78,103,134,166][i]/[58,68,78,86,96,90][i]
-  a=max(a,prev[0]*1.105/x,prev[1]*1.105/z)
+  a=sizes[k][0]*180/x
   place(k,a,row,i);prev=gallery[k]
   print(f,g,round(x*a),round(z*a),round(a*[58,68,78,86,96,90][i]))
 bpy.ops.object.camera_add(location=(12,0,-13.7))

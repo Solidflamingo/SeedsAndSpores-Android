@@ -44,9 +44,11 @@ public:
 
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
-#if PLATFORM_ANDROID
-    void PaceAndroid(float DeltaSeconds);
-    int32 AndroidTarget=0, ScenePercent=100;
+#if PLATFORM_ANDROID || WITH_EDITOR
+    void PaceAndroid();
+    FIntPoint PaceSize=FIntPoint::ZeroValue;
+    double LastPaceTime=0;
+    int32 AndroidTarget=0, ScenePercent=0, MaxScenePercent=100, MinScenePercent=50;
     int32 StableWindows=0;
     int32 SlowWindows=0;
     int32 WindowFrames=0;

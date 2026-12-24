@@ -20,23 +20,26 @@ class BloomStages(unittest.TestCase):
         self.assertEqual(runtime, stages['tiers'])
         self.assertEqual(set(runtime), {key for key, row in data['towers'].items() if not row['family']})
 
-    def test_upgrades_increase_both_dimensions(self):
-        source = (private / 'SeedSporeDefenseActors.cpp').read_text()
-        def values(name):
-            content = re.search(name + r'\[\]\s*=\s*\{([^}]+)\}', source).group(1)
-            return list(map(float, content.split(',')))
-        width, height = values('Spans'), values('Statures')
-        self.assertEqual(len(width), len(stages['levels']))
-        self.assertEqual(len(height), len(width))
-        tiers = stages['tiers']
+    def test_projected_growth_across_upgrades(self):
+        source = (private / 'SeedSporeGrowth.inl').read_text()
+        entries = re.findall(r'TEXT\("(\w+)"\),\{([^}]+)\}', source)
+        sizes = {k: [float(v.rstrip('f')) for v in a.split(',')] for k, a in entries}
+        self.assertEqual(set(sizes), {k for k, u in data['towers'].items() if 'A02J' not in u['abilities']})
+        def area(key):
+            width, shift, x, y, height = sizes[key]
+            self.assertGreater(min(x, y, width, height), 0)
+            self.assertLessEqual(x, 1.34)
+            return x*y
         for link in data['upgrade_links']:
             start, end = link['source'], link['target']
-            if start in tiers and end in tiers:
-                a, b = tiers[start], tiers[end]
+            if start in sizes:
                 with self.subTest(start=start, end=end):
-                    self.assertGreater(width[b], width[a])
-                    # Species may lean toward the natural mesh aspect by up to 2.5 percent.
-                    self.assertGreater(height[b] * .975, height[a] * 1.025)
+                    self.assertGreater(area(end), area(start)*1.05)
+        for family in {r['family'] for r in data['towers'].values() if r['family']}:
+            row = {r['grade']: k for k, r in data['towers'].items() if r['family'] == family}
+            series = [area(row[g]) for g in 'Chipped Flawed Normal Flawless Perfect Great'.split()]
+            for before, after in zip(series, series[1:]):
+                self.assertGreater(after, before*1.21)
 
     def test_screenshots_cover_every_combination(self):
         script = (private / 'SeedSporeGardenAudit.cpp').read_text()

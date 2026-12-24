@@ -1,11 +1,14 @@
 #include "SeedSporeDefenseActors.h"
-#include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "SeedSporeDefenseGameMode.h"
+#include "SeedSporeDefenseController.h"
+#include "SeedSporeBoard.h"
 #include "Engine/StaticMesh.h"
 
 FVector ASeedSporeTower::ShotOrigin() const
 {
     if(!LocalLip.IsZero())return MeshComponent->GetComponentTransform().TransformPosition(LocalLip);
-    return GetActorLocation()+FVector(0,0,ShootHeight());
+    return MeshComponent->GetComponentLocation()+FVector(0,0,ShootHeight());
 }
 
 void ASeedSporeTower::SetBotanicalAttack(const FString& Family)
@@ -20,6 +23,23 @@ void ASeedSporeTower::SetBotanicalAttack(const FString& Family)
     };
     static const TMap<FString,FVector> Lips={
 #include "SeedSporeMouths.inl"
+        {TEXT("h01O"),FVector(17,34,160)},
+        {TEXT("h02U"),FVector(16,-26,214)},
+        {TEXT("h016"),FVector(25,-26,163)},
+        {TEXT("h05E"),FVector(15,24,222)},
+        {TEXT("h029"),FVector(27,-29,181)},
+        {TEXT("e006"),FVector(16,34,203)},
+        {TEXT("h01B"),FVector(15,-27,159)},
+        {TEXT("h02W"),FVector(20,27,187)},
+        {TEXT("h05D"),FVector(20,-31,217)},
+        {TEXT("h01N"),FVector(22,43,186)},
+        {TEXT("h05B"),FVector(18,-24,243)},
+        {TEXT("h052"),FVector(26,-42,202)},
+        {TEXT("h040"),FVector(26,28,197)},
+        {TEXT("h019"),FVector(21,37,176)},
+        {TEXT("h058"),FVector(19,-36,212)},
+        {TEXT("h02Q"),FVector(24,-25,183)},
+        {TEXT("h05F"),FVector(25,34,223)},
     };
     LocalLip=Lips.FindRef(TowerId);
     // Petal counts, arcs and silhouettes are art direction only.
@@ -33,7 +53,8 @@ void ASeedSporeTower::SetBotanicalAttack(const FString& Family)
     BurstForm=Burst.Form;
     BurstCount=Burst.Count;
     AttackAge=1;
-    for(const auto& C:AttackParts) C->SetVisibility(false);
+    Volley.Reset();
+    for(const auto& C:AttackParts) if(C) C->SetVisibility(false);
     auto Load=[](const TCHAR* Shape)
     {
         return LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Art/Gameplay/BotanicalFX/SM_%s.SM_%s"),Shape,Shape));
@@ -44,6 +65,30 @@ void ASeedSporeTower::SetBotanicalAttack(const FString& Family)
     AttackStyle=Style->Voice;
     AttackMesh=Load(Style->Shape);
     FragmentMesh=Load(Style->Part);
+    const bool Chill=SlowFactor<1.f;
+    const bool ColdAura=Auras.ContainsByPredicate([](const FGardenAura& Aura){return Aura.Slow>0;});
+    const bool Venom=PoisonRate>0 || TowerId==TEXT("n008");
+    Rime=Chill || ColdAura || TowerId==TEXT("h040")?Load(TEXT("Rime")):nullptr;
+    if(BlastRadius()>0)
+    {
+        // Use the same two batches for the pod in flight and its rising splash lip.
+        const TCHAR* Juice=PoisonRate>0?TEXT("Sap"):SlowFactor<1.f?TEXT("Ice"):
+            AttackStyle==TEXT("Ember")?TEXT("Fire"):AttackStyle==TEXT("Poppy")?TEXT("Berry"):TEXT("Bloom");
+        AttackMesh=Load(*FString::Printf(TEXT("Nectar%s"),Juice));
+        FragmentMesh=Load(*FString::Printf(TEXT("Splash%s"),Juice));
+    }
+    else if(Venom || Chill)
+    {
+        if(AttackStyle!=TEXT("Vine") && !bSpore)
+            AttackMesh=Load(Venom?TEXT("NectarSap"):TEXT("IceBud"));
+        FragmentMesh=Load(Chill?TEXT("Rime"):TEXT("Puff"));
+    }
+    else if(BurnPerSecond>0 && !bSpore && AttackStyle!=TEXT("Root"))
+        AttackMesh=Load(TEXT("NectarFire"));
+    if(Venom)Pollen=FLinearColor(.48f,1.f,.07f);
+    else if(Chill)Pollen=FLinearColor(.23f,.81f,1.f);
+    else if(BurnPerSecond>0)Pollen=FLinearColor(1.f,.24f,.045f);
+    Wick=BurnPerSecond>0?Load(TEXT("Wick")):nullptr;
     Pattern=Style->Motif;
     ImpactVoice=AttackStyle;
     if(bHybrid)
@@ -64,12 +109,109 @@ void ASeedSporeTower::SetBotanicalAttack(const FString& Family)
     VoicePitch=FMath::Clamp(1.09f-.031f*(Family.IsEmpty()?BloomStage:Tier)+.035f*((Pattern*7)%5-2),.76f,1.2f);
 }
 
+// Two material batches per firing plant. Grow in small blocks and reuse the
+// transforms across volleys, including volleys still airborne on the next cast.
+void ASeedSporeTower::SubmitPetals(int32 Slot,UStaticMesh* Shape,TArray<FTransform>& Batch)
+{
+    if(AttackParts.Num()<=Slot)AttackParts.SetNum(Slot+1);
+    auto* C=AttackParts[Slot].Get();
+    if(!Batch.Num())
+    {
+        if(C && C->IsVisible())C->SetVisibility(false);
+        return;
+    }
+    if(!C)
+    {
+        C=NewObject<UInstancedStaticMeshComponent>(this);
+        C->SetupAttachment(GetRootComponent());
+        C->SetMobility(EComponentMobility::Movable);
+        C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        C->SetCanEverAffectNavigation(false);
+        C->SetCastShadow(false);
+        C->SetStaticMesh(Shape);
+        C->RegisterComponent();
+        AttackParts[Slot]=C;
+    }
+    if(C->GetStaticMesh()!=Shape)C->SetStaticMesh(Shape);
+    const FTransform Hidden(FQuat::Identity,GetActorLocation(),FVector::ZeroVector);
+    if(Batch.Num()>C->GetInstanceCount())
+    {
+        TArray<FTransform> Extra;
+        Extra.Init(Hidden,Align(Batch.Num(),4)-C->GetInstanceCount());
+        C->AddInstances(Extra,false,true,false);
+    }
+    while(Batch.Num()<C->GetInstanceCount())Batch.Add(Hidden);
+    C->BatchUpdateInstancesTransforms(0,Batch,true,true,true);
+    if(!C->IsVisible())C->SetVisibility(true);
+}
+
+void ASeedSporeTower::AnimateElements()
+{
+    const auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+    const bool InView=Mode && !Mode->IsGameOver() && Mode->InAnimationView(GetActorLocation());
+    const bool Fire=InView && Wick && BurningNow>0 && !Mode->InBuildPhase();
+    const bool Frost=InView && Rime && BloomTime<.1f &&
+        (SlowFactor<1.f || PetalPulse>0 || (EffectText==TEXT("Frost") && EffectAge<.6f));
+    auto Hide=[this](int I){
+        if(AttackParts.IsValidIndex(I) && AttackParts[I] && AttackParts[I]->IsVisible())AttackParts[I]->SetVisibility(false);
+    };
+    if(!Frost)Hide(3);
+    if(!Fire)Hide(2);
+    if(!Fire && !Frost)
+    {
+        return;
+    }
+    Flames.Reset();
+    const auto* PC=::Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController());
+    const bool Calm=PC && PC->UsesReducedMotion();
+    const FVector Tip=ShotOrigin();
+    const double Clock=Calm?0.:GetWorld()->GetTimeSeconds();
+    const double Heat=FMath::SmoothStep(0.,.095,double(BurningNow));
+    const double Radius=VisualWidth*(bSpore?.37:.255);
+    if(Frost)
+    {
+        const double IceScale=(bSpore?.72:.91)+.45*FMath::Min(1.f,BeamTime*4);
+        const FVector Anchor=MeshComponent->GetComponentLocation()+FVector(0,0,VisualHeight*.62);
+        for(int I=0;I<4;++I)
+        {
+            const double A=I*PI*.5+Pattern*.7+.45;
+            const FVector Edge=Anchor+FVector(FMath::Cos(A)*Radius,FMath::Sin(A)*Radius,4.*FMath::Sin(A+Clock*2.));
+            Flames.Emplace(FRotator(-28.,A*57.3,0).Quaternion(),Edge,FVector(IceScale*(1.+.11*FMath::Cos(Clock*3.+A))));
+        }
+        SubmitPetals(3,Rime,Flames);
+        Flames.Reset();
+    }
+    if(!Fire)return;
+    const int Count=bSpore?4:5+Pattern%3;
+    for(int I=0;I<Count;++I)
+    {
+        const double Base=I*2.*PI/Count+Pattern*.68;
+        const double Wind=FMath::Sin(Clock*4.8+I*2.4+Tip.Y*.002);
+        const double Sway=FMath::Cos(Clock*7.4+I*1.6);
+        const FVector Root=Tip+FVector(FMath::Cos(Base),FMath::Sin(Base),0)*(Radius*(.9+.08*Wind));
+        const double Size=Heat*(bSpore?.74:1.16)*(1.+.19*Wind+.08*Sway);
+        const auto Facing=FRotator(9.*Wind,Base*57.296+13.*Sway,12.*Sway).Quaternion();
+        Flames.Emplace(Facing,Root,FVector(.89,.88,1.17+.29*Sway)*Size);
+    }
+    SubmitPetals(2,Wick,Flames);
+}
+
 void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
 {
     constexpr float Lifetime=.52f;
     if(AttackAge>=Lifetime || !AttackMesh || !FragmentMesh)return;
     AttackAge+=Delta;
-    const double T=FMath::Min(1.,AttackAge/.15);
+    const auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+    if(Mode && !Mode->InAnimationView(GetActorLocation()) && !Mode->InAnimationView(LastImpact)
+        && !Volley.ContainsByPredicate([Mode](const FPetalShot& S){return Mode->InAnimationView(S.Contact);}))
+    {
+        for(auto& Shot:Volley)Shot.Age+=Delta;
+        Volley.RemoveAllSwap([](const FPetalShot& S){return S.Age>=.26f;},EAllowShrinking::No);
+        for(const auto& C:AttackParts)if(C && C->IsVisible())C->SetVisibility(false);
+        return;
+    }
+    const double Travel=FMath::Min(1.,AttackAge/.15);
+    const double T=Travel*(1.+.23*(1.-Travel));
     const double Hit=FMath::Clamp((AttackAge-.15)/(Lifetime-.15),0.,1.);
     const double Wave=FMath::Sin(T*PI);
     const double Strength=IsHybrid()?BloomStage/11.:Tier/5.;
@@ -77,30 +219,16 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
     const double Spin=Pattern*.87+GetActorLocation().X*.001;
     const double Twist=Pattern%2?-1.:1.;
     const FVector Up=FVector::UpVector;
-    const FVector O=ShotOrigin();
+    const FVector O=ReleasePoint;
     const FVector B=LastImpact;
     const FVector Side=FVector::CrossProduct(Up,AimDirection);
     auto Radial=[](double A){return FVector(FMath::Cos(A),FMath::Sin(A),0.);};
-    int32 Used=0;
-    // Reuse the small pool across volleys, including when a tower is upgraded in place.
+    Heads.Reset();
+    Fragments.Reset();
     auto Piece=[&](UStaticMesh* Mesh,FVector P,FQuat Q,FVector Size)
     {
         if(Size.GetMin()<=.012 || AttackAge>=Lifetime)return;
-        if(Used==AttackParts.Num())
-        {
-            auto* C=NewObject<UStaticMeshComponent>(this);
-            C->SetupAttachment(MeshComponent);
-            C->SetAbsolute(true,true,true);
-            C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            C->SetCastShadow(false);
-            C->SetCanEverAffectNavigation(false);
-            C->RegisterComponent();
-            AttackParts.Add(C);
-        }
-        auto* C=AttackParts[Used++].Get();
-        if(C->GetStaticMesh()!=Mesh) C->SetStaticMesh(Mesh);
-        C->SetWorldTransform(FTransform(Q,P,Size));
-        if(!C->IsVisible())C->SetVisibility(true);
+        (Mesh==AttackMesh?Heads:Fragments).Emplace(Q,P,Size);
     };
     auto Head=[&](FVector P,double S,double Yaw,double Pitch=12.,double Roll=0.)
     {
@@ -116,13 +244,81 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
         Piece(AttackMesh,A,FQuat::FindBetweenNormals(Up,V.GetSafeNormal()),FVector(Width,Width,V.Size()/50.));
     };
     const FName Kind=AttackStyle;
-    if(!bHybrid && !bSpore && T<1.)
+    const bool Barrage=Volley.Num()>0;
+    for(auto& Shot:Volley)
+    {
+        Shot.Age+=Delta;
+        if(Shot.Age>=.26f)continue;
+        if(auto* Bug=Shot.Target.Get();Bug && Bug->IsAlive() && Shot.Age<.15f+Delta)
+            Shot.Contact=Bug->DisplayPoint()+Up*(40.*SeedSporeBoard::PestScale);
+        const FVector Dir=(Shot.Contact-Shot.Origin).GetSafeNormal2D();
+        const FVector Right=FVector::CrossProduct(Up,Dir);
+        const int Lane=Shot.Lane;
+        const double Fan=((Lane+1)/2)*(Lane%2?1.:-1.);
+        const double Bend=142.*FMath::Tanh(Fan*.43);
+        const bool Thorn=Kind==TEXT("Vine");
+        const double Rise=Thorn?22.:Kind==TEXT("Sun")?48.:Kind==TEXT("Ember")?86.:bSpore?68.:123.;
+        const double Angle=Dir.Rotation().Yaw;
+        if(Shot.Age<.15f)
+        {
+            auto Arc=[&](double U){
+                const double Lift=4.*U*(1.-U);
+                return FMath::Lerp(Shot.Origin,Shot.Contact,U)+Lift*(Right*Bend+Up*(Rise+14.*(Lane%3)));
+            };
+            const double U=Shot.Age/.15;
+            const double Radius=(Lane?.81:1.04)*(1.+.16*Strength);
+            if(Thorn)
+                Piece(FragmentMesh,Arc(U),FRotator(-15,Angle,0).Quaternion(),FVector(1.9,.7,.76)*Scale*Radius);
+            else Head(Arc(U),Radius,Angle+U*(Kind==TEXT("Sun")?455.:170.),18+U*155.);
+            for(int I=1;I<=(Lane?1:3);++I)
+                if(U>I*.101)Part(Arc(U-I*.101),(.77-.14*I)*Radius,Angle+I*65+U*240,32.);
+        }
+        else if(Lane)
+        {
+            const double Fade=(.26-Shot.Age)/.11;
+            for(int Sign:{-1,1})
+                Part(Shot.Contact+(Right*(Sign*45.)+Up*37.)*(1.-Fade),.84*Fade,Angle+Sign*80.,Fade*120.);
+        }
+    }
+    Volley.RemoveAllSwap([](const FPetalShot& S){return S.Age>=.26f;},EAllowShrinking::No);
+    const double RadiusFX=BlastRadius();
+    if(RadiusFX>0.)
+    {
+        // Arc from the lip, then open out to the actual outer damage radius.
+        if(T<1.)
+        {
+            auto Lob=[&](double U){
+                return FMath::Lerp(O,B,U)+4.*U*(1.-U)*(Up*(92.+Strength*48.+Pattern*6.)+Side*(Twist*Pattern*6.));
+            };
+            Head(Lob(T),1.22+Strength*.22,T*210.,T*245.);
+            for(int I=1;I<=3 && T>I*.091;++I)Head(Lob(T-I*.091),.70-I*.16,T*230.+I*28.);
+        }
+        else if(Hit<.85)
+        {
+            const double Progress=Hit/.85;
+            const double Reach=RadiusFX*.01*(.16+.84*FMath::SmoothStep(0.,.52,Progress));
+            const double Z=FMath::Sin(PI*Progress);
+            const FVector SplashAt=B-Up*(40.*SeedSporeBoard::PestScale-14.);
+            Piece(FragmentMesh,SplashAt,FRotator(0,Spin*36.,0).Quaternion(),FVector(Reach,Reach,Z*(.92+.36*Strength)));
+            for(int I=0;I<8;++I)
+            {
+                const double A=Spin*.63+I*PI*.25;
+                const double Spread=(I%2?.64:.94)*RadiusFX*(1.-FMath::Square(1.-Progress));
+                Head(SplashAt+Radial(A)*Spread+Up*(Z*(55.+I%3*32.)),.55*(1.-Progress*Progress),A*57.,Progress*170.);
+            }
+        }
+    }
+    else if(Barrage || (MaxTargets>1 && Hit>0))
+    {
+        // All missiles were drawn above. Only the lead hit uses a full bloom.
+    }
+    else if(!bHybrid && !bSpore && T<1.)
     {
         // Start directly on the animated mouth. Twin spirals tighten at impact.
         const double Loft=Kind==TEXT("Acorn")?145.:Kind==TEXT("Dew")?94.:Kind==TEXT("Cap")?105.:36.;
         auto Flight=[&](double U){
             const double Lateral=Kind==TEXT("Chime")?70.:Kind==TEXT("Poppy")?32.*FMath::Sin(U*PI*2):
-                Kind==TEXT("Pearl")?44.*FMath::Cos(U*PI):Kind==TEXT("Fluff")?50.:0.;
+                Kind==TEXT("Pearl")?44.*FMath::Cos(U*PI):Kind==TEXT("Fluff")?50.*FMath::Sin(U*PI*1.5):Kind==TEXT("Dew")?18.*FMath::Sin(3.*PI*U):0.;
             const double Bounce=Kind==TEXT("Cap")?FMath::Abs(FMath::Cos(U*PI*1.5)):1.;
             return FMath::Lerp(O,B,U)+FMath::Sin(PI*U)*(Up*Loft*Bounce+Side*Lateral);
         };
@@ -151,8 +347,8 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
     else if(bHybrid && T<1. && (Kind==TEXT("Bloom") || Kind==TEXT("Fluff") || Kind==TEXT("Sun")))
     {
         const double Phase=Spin+T*(Pattern%2?7.:-7.);
-        const int Rays=3+Pattern%4;
-        const FVector Tip=FMath::Lerp(O,B,T)+Up*(Wave*(40.+(Pattern%3)*34.));
+        const int Rays=3+Pattern%3;
+        const FVector Tip=FMath::Lerp(O,B,T)+Wave*(Up*(36.+(Pattern%4)*31.)+Side*Twist*(20.+7.*Pattern));
         Head(Tip,1.10,Phase*57.);
         for(int I=0;I<Rays;++I)
         {
@@ -167,13 +363,13 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
         const double Reach=T*(1.-FMath::SmoothStep(.13,.85,Hit));
         auto Point=[&](double U){
             double Arc=FMath::Sin(PI*U);
-            return FMath::Lerp(O,B,U)+Arc*(Up*75.+Side*((37.+Pattern*6.)*FMath::Sin(Spin+U*(4.+Pattern)-AttackAge*15.)));
+            return FMath::Lerp(O,B,U)+Arc*(Up*75.+Side*((31.+Pattern*5.)*FMath::Sin(Spin+U*(4.+Pattern)-AttackAge*15.)));
         };
-        if(Reach>.035)for(int I=0;I<10;I++)
+        if(Reach>.035)for(int I=0;I<8;I++)
         {
-            double U=(I+1)*Reach*.1;
+            double U=(I+1)*Reach*.125;
             auto P=Point(U);
-            Stem(Point(I*Reach*.1),P,Scale*(1.46-.72*U));
+            Stem(Point(I*Reach*.125),P,Scale*(1.46-.72*U));
             if(I%(2+Pattern%3)==1) Part(P,.74,Spin*57+I*110,35.);
         }
     }
@@ -225,18 +421,19 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
         FVector Along=FMath::Lerp(O,B,T);
         if(Kind==TEXT("Acorn") || Kind==TEXT("Cap") || Kind==TEXT("Pearl"))
         {
-            const double Height=Kind==TEXT("Acorn")?178.:Kind==TEXT("Cap")?108.:85.;
+            const double Height=Kind==TEXT("Acorn")?178.:Kind==TEXT("Cap")?108.:56.+19.*Pattern;
+            Along+=Side*(Wave*Twist*Pattern*10.);
             Head(Along+Up*(Height*4*T*(1-T)),1.18,T*210,T*350,20);
             if(Kind==TEXT("Cap") || Strength>.55)
                 for(int I:{-1,1})Part(Along+Up*(Height*.78*Wave)+Side*(I*Wave*44.),.52*Wave,T*330*I);
         }
         else if(Kind==TEXT("Chime"))
         {
-            Head(O+AimDirection*(T*56),1.1*(1.-T*.4),30.,Wave*53.);
+            Head(Along+Up*(Wave*(38.+Pattern*15.)),1.06,Spin*30.+T*230.,Wave*53.);
             for(int I=0;I<3;I++)
             {
                 double U=T-I*.17;
-                if(U>0)Part(FMath::Lerp(O,B,U),.4+U*1.1,Spin*40+T*150,28);
+                if(U>0)Part(FMath::Lerp(O,B,U)+Up*(FMath::Sin(PI*U)*(38.+Pattern*15.)),.85-I*.21,Spin*40+T*150,28);
             }
         }
         else if(Kind==TEXT("Wing"))
@@ -245,7 +442,8 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
         }
         else if(Kind==TEXT("Dew") || Kind==TEXT("Poppy") || Kind==TEXT("Ember"))
         {
-            const double Height=Kind==TEXT("Dew")?121.:Kind==TEXT("Ember")?68.:34.;
+            const double Height=Kind==TEXT("Dew")?83.+11.*Pattern:Kind==TEXT("Ember")?45.+Pattern*12.:34.;
+            Along+=Side*(Wave*Twist*(Pattern*11.));
             Head(Along+Up*(Wave*Height),.94,T*300);
             for(int I=0;I<4+int(Strength*3);I++)
             {
@@ -266,9 +464,9 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
             }
         }
     }
-    if(Hit>0 && Hit<1)
+    if(RadiusFX<=0 && Hit>0 && Hit<1)
     {
-        const int N=BurstCount?BurstCount:3+Tier;
+        const int N=FMath::Min(BurstCount?BurstCount:3+Tier,MaxTargets>1?5:9);
         const double Open=1.-FMath::Pow(1.-Hit,3.);
         const bool Scatter=Kind==TEXT("Acorn") || Kind==TEXT("Dew") || Kind==TEXT("Cap") || Kind==TEXT("Pearl");
         for(int I=0;I<N;I++)
@@ -304,6 +502,7 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
         if(Kind==TEXT("Bloom") || Kind==TEXT("Sun") || Kind==TEXT("Poppy") || Kind==TEXT("Fluff"))
             Head(B+Up*18.,1.85*FMath::Sin(PI*FMath::Sqrt(Hit)),45.*Hit);
     }
-    for(int32 I=Used;I<AttackParts.Num();++I) if(AttackParts[I]->IsVisible()) AttackParts[I]->SetVisibility(false);
+    SubmitPetals(0,AttackMesh,Heads);
+    SubmitPetals(1,FragmentMesh,Fragments);
 }
 

@@ -668,6 +668,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
             TSet<TPair<FVector,FVector>> Segments;
             TArray<FVector2D,TInlineAllocator<8>> HutPixels;
             if(M->FullGrove())for(int I=1;I+1<RouteFX.Num();++I)HutPixels.Add(Screen(M->HutCenter(I)));
+            TArray<FVector2D,TInlineAllocator<16>> Colonies;
+            for(const auto& Input:LastInputs)
+                if(auto* Plant=Input.Plant.Get(); Plant && Plant->IsSpore())Colonies.Add(Screen(Plant->GetActorLocation()));
+            const double ColonyGap=FMath::Square(ProjectedRow*.64+6.);
             for(int I=1;I<Course.Num();++I)Segments.Add(TPair<FVector,FVector>(Course[I-1],Course[I]));
             double DistanceFX=PC->ReducedMotion?33.:FMath::Fmod(double(Now)*34.,Spacing);
             for(int I=1;I<Course.Num();++I)
@@ -684,6 +688,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
                     if(HutPixels.ContainsByPredicate([&](FVector2D At){
                         return FMath::Abs(Q.X-At.X)<ProjectedRow*1.30 && FMath::Abs(Q.Y-At.Y)<ProjectedRow;
                     }))continue;
+                    if(Colonies.ContainsByPredicate([&](const FVector2D& At){return (At-Q).SizeSquared()<ColonyGap;}))continue;
                     if(DrawnArrows.ContainsByPredicate([&](const FVector2D& Other){return (Other-Q).SizeSquared()<18*18;}))continue;
                     DrawnArrows.Add(Q);
                     for(int Sign:{-1,1})
@@ -789,12 +794,12 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 const float Size=float((Screen(Center+FVector(SeedSporeBoard::Cell,0,0))-Screen(Center)).Size());
                 const uint32 Kind=GetTypeHash(It->GetTowerId());
                 const float PhaseFX=FMath::Frac(Now*(.26f+.023f*(Kind%6))+(Kind%31)/31.f+FMath::Abs(float(Center.X))*.001f);
-                const float Alpha=.45f*FMath::Sin(PI*PhaseFX);
-                Motion(EFx::Spores,Screen(Center),Size*1.14f,PhaseFX,Hue.CopyWithNewOpacity(Alpha));
+                const float Alpha=.78f*FMath::Sin(PI*PhaseFX);
+                Motion(EFx::Spores,Screen(Center),Size*1.39f,PhaseFX,Hue.CopyWithNewOpacity(Alpha));
             }
             continue;
         }
-        if(!It->IsHybrid() && It->GrowthTier()>=3 && It->BloomRemaining()<=.1f && !PC->ReducedMotion)
+        if(!It->IsHybrid() && It->GrowthTier()>=2 && It->BloomRemaining()<=.1f && !PC->ReducedMotion)
         {
             // Tiny family details drift beside the shell, never across the eyes.
             const FName Family=It->BotanicalStyle();
@@ -803,18 +808,19 @@ void ASeedSporeDefenseHUD::DrawHUD()
             const float Extent=FMath::Abs(Screen(Base+FVector(It->CrownWidth()*.48,0,0)).X-Mid.X);
             if(Mid.X>-Extent && Mid.X<W+Extent && Mid.Y>-Extent && Mid.Y<H+Extent)
             {
-                const float Size=FMath::Clamp(Extent*.078f,1.4f,3.6f);
+                const int Grade=FMath::Min(5,It->GrowthTier());
+                const float Size=FMath::Clamp(Extent*(.13f+.009f*Grade),2.8f,6.5f);
                 const double Phase=Now*.33+Base.X*.0031+Base.Y*.0057;
-                for(int J=0;J<It->GrowthTier()-2;++J)
+                for(int J=0;J<1+Grade/2;++J)
                 {
                     const double Cycle=Phase+J*.414;
                     const float U=Cycle-FMath::FloorToDouble(Cycle);
-                    const float Alpha=.63f*FMath::Square(FMath::Sin(PI*U));
+                    const float Alpha=.90f*FMath::Square(FMath::Sin(PI*U));
                     if(Alpha<.07f)continue;
                     const double Side=(FMath::FloorToInt(Cycle)+J)%2?1.:-1.;
                     const bool Falling=Family==TEXT("Acorn") || Family==TEXT("Poppy");
                     const FVector2D P=Mid+FVector2D(Side*Extent*(.94+.12*sin(U*8)),Extent*(Falling?U-.68:.34-U));
-                    const auto Hue=It->PollenColor().CopyWithNewOpacity(Alpha);
+                    const auto Hue=SeedTints[Grade].CopyWithNewOpacity(Alpha);
                     Motion(Falling?EFx::Leaves:Family==TEXT("Sun")?EFx::Daisy:EFx::Petal,P,Size*4.1f,LoopFX,Hue);
                 }
             }

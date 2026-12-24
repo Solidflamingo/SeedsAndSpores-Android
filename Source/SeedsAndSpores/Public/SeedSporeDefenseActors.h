@@ -5,6 +5,7 @@
 #include "SeedSporeDefenseActors.generated.h"
 
 class UStaticMeshComponent;
+class UInstancedStaticMeshComponent;
 class USeedSporeDataSubsystem;
 class FJsonObject;
 class ASeedSporeTower;
@@ -200,7 +201,23 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UStaticMesh> FragmentMesh;
     UPROPERTY(Transient)
-    TArray<TObjectPtr<UStaticMeshComponent>> AttackParts;
+    TArray<TObjectPtr<UInstancedStaticMeshComponent>> AttackParts;
+    TArray<FTransform> Heads, Fragments, Flames;
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMesh> Wick;
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMesh> Rime;
+    void AnimateElements();
+    struct FPetalShot
+    {
+        TWeakObjectPtr<ASeedSporeCreep> Target;
+        FVector Origin, Contact;
+        float Age;
+        int32 Lane;
+    };
+    TArray<FPetalShot> Volley;
+    FVector ReleasePoint=FVector::ZeroVector;
+    void SubmitPetals(int32 Slot,UStaticMesh* Shape,TArray<FTransform>& Batch);
     FName AttackStyle;
     float AttackAge=1.f, VoicePitch=1.f;
     int32 Pattern=0;

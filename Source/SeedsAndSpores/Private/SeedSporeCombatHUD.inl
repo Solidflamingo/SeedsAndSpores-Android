@@ -59,18 +59,47 @@
             Txt(FString::Printf(TEXT("Lv %d"),It->PlantLevel()),Mark.X-39,Mark.Y-38,78,Gold.CopyWithNewOpacity(Alpha),1.06f,true);
         }
         const bool Lit=It->HeatRadius()>0;
+        // A local pulse rises out of the emitter. Keep the intervening lanes clear.
+        if((It->Auras.Num() || It->PoisonRate>0) && It->BloomRemaining()<.1f)
+        {
+            const auto Point=It->MeshComponent->GetComponentLocation();
+            const float Span=FMath::Clamp(float((Screen(Point+FVector(SeedSporeBoard::Cell,0,0))-Screen(Point)).Size()),28.f,132.f);
+            const float ClockFX=Now*.68f+FMath::Abs(float(Origin.X*.0021+Origin.Y*.001));
+            const auto Flower=Screen(Point+FVector(0,0,It->CrownHeight()*.54));
+            if(It->PoisonRate>0)
+            {
+                const float Pulse=PC->ReducedMotion?.47f:FMath::Frac(ClockFX*1.34f);
+                Motion(EFx::Poison,Flower-FVector2D(0,Pulse*Span*.25f),Span*.85f,Pulse,FLinearColor(.67f,1.f,.24f,.88f));
+            }
+            for(int J=0;J<It->Auras.Num();++J)
+            {
+                const auto& Aura=It->Auras[J];
+                const auto Hue=Aura.Damage>0?Gold:Aura.Speed>0?Mint:Aura.Slow>0?Sky:Orchid;
+                const float U=PC->ReducedMotion?.44f:FMath::Frac(ClockFX+J*.49f);
+                const FVector2D Heart=Screen(Point+FVector(0,0,It->CrownHeight()*(.24+.35*U)));
+                const float Alpha=.8f*FMath::Sin(PI*U);
+                const float D=Span*(.8f+U*.78f);
+                Motion(Aura.Slow>0?EFx::Frost:Aura.Armor>0?EFx::Spores:EFx::Wreath,Heart,D,U,Hue.CopyWithNewOpacity(Alpha));
+            }
+        }
         if((Lit || It->PetalPulse>0) && !M->InBuildPhase() && M->GetActiveCreepCount()>0)
         {
-            const auto Crown=Origin+FVector(0,0,It->CrownHeight()*.74f);
+            const auto Crown=It->ShotOrigin();
             const float Radius=It->CrownWidth()*.36f;
             const float ScaleFX=FMath::Clamp(float((Screen(Crown+FVector(Radius,0,0))-Screen(Crown)).Size()),8.f,53.f);
-            const int CountFX=PC->ReducedMotion?3:Lit?8:5;
+            const int CountFX=Lit?0:PC->ReducedMotion?3:5;
+            if(Lit)
+            {
+                const float R=ScaleFX*1.7f;
+                const auto CenterHeat=Screen(Crown);
+                Art(TEXT("Glint"),CenterHeat.X-R,CenterHeat.Y-R,2*R,2*R,FLinearColor(1.f,.32f,.03f,.43f));
+                if(!PC->ReducedMotion)Motion(EFx::Scatter,CenterHeat-FVector2D(0,R*.46),R*1.9f,
+                    FMath::Frac(Now*.93f+FMath::Abs(float(Origin.X)*.003f)),FLinearColor(1.f,.7f,.24f,.74f));
+            }
             for(int J=0;J<CountFX;++J)
             {
                 const float Angle=J*2*PI/CountFX;
                 const auto Petal=Screen(Crown+FVector(cos(Angle)*Radius,sin(Angle)*Radius,0));
-                if(Lit) FlameTip(Petal,ScaleFX*.26f,J*.37f);
-                else
                 {
                     const float F=FMath::Min(1.f,It->PetalPulse*5);
                     const float D=ScaleFX*.80f;

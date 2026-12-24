@@ -737,6 +737,43 @@ bool ASeedSporeDefenseGameMode::FindPath(TArray<FVector>& Out, const FVector* Ex
 }
 
 // Absolute rotation and scale keep the bed on the grid while its occupant animates.
+// One instanced soft shadow layer for every occupied bed. Only rebuild after
+// board edits. Camera movement and combat never need per-plant shadow ticks.
+void ASeedSporeDefenseGameMode::RefreshPlantShadows()
+{
+    RefreshShadows=false;
+    if(!PlantShade)
+    {
+        auto* Quad=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane"));
+        auto* Ink=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Gameplay/Trails/M_KeeperContact.M_KeeperContact"));
+        if(!Quad || !Ink)return;
+        PlantShade=NewObject<UInstancedStaticMeshComponent>(this);
+        PlantShade->SetStaticMesh(Quad);
+        PlantShade->SetMaterial(0,Ink);
+        PlantShade->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        PlantShade->SetCanEverAffectNavigation(false);
+        PlantShade->SetCastShadow(false);
+        PlantShade->RegisterComponent();
+    }
+    TArray<FTransform> Poses;
+    constexpr double Unit=SeedSporeBoard::Cell;
+    for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+    {
+        if(It->IsSpore() || It->IsHidden() || !It->CrownWidth())continue;
+        const float Reach=FMath::Clamp(float(It->CrownWidth()/Unit),.44f,1.06f);
+        const FVector Base=It->GetActorLocation();
+        // One contact patch on the bed and a softer cast shadow falling to the right.
+        const double BedSurface=It->IsHybrid()?12.75:14.65;
+        Poses.Emplace(FQuat::Identity,Base+FVector(.04,.135,BedSurface/128.)*Unit,
+                      FVector(.86,.61,1.)*(Unit*.01*Reach));
+        const double Lift=FMath::Min(1.6,It->CrownHeight()/Unit);
+        Poses.Emplace(FRotator(0,16,0).Quaternion(),Base+FVector(.19+.12*Lift,.105,.033)*Unit,
+                      FVector(1.06+.25*Lift,.84,1.)*(Unit*.01*Reach));
+    }
+    PlantShade->ClearInstances();
+    if(!Poses.IsEmpty())PlantShade->AddInstances(Poses,false,true,false);
+}
+
 static void SetSoilPlot(AActor* Owner,const TCHAR* Name)
 {
     const FName Tag(TEXT("SoilPlot"));
@@ -758,9 +795,8 @@ static void SetSoilPlot(AActor* Owner,const TCHAR* Name)
     const auto Path=FString::Printf(TEXT("/Game/Art/Gameplay/Garden/SM_%s.SM_%s"),Name,Name);
     Plot->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
     Plot->SetVisibility(true);
-    const FVector Site=Owner->GetActorLocation();
-    const uint32 Variation=GetTypeHash(FIntPoint(FMath::RoundToInt32(Site.X/SeedSporeBoard::Cell),FMath::RoundToInt32(Site.Y/SeedSporeBoard::Cell)));
-    Plot->SetRelativeRotation(FRotator(0,90*(Variation%4),0));
+    // The inlaid grade stones sit along the camera-facing edge.
+    Plot->SetRelativeRotation(FRotator(0,90,0));
     const double Scale=SeedSporeBoard::Cell/128.;
     Plot->SetRelativeScale3D(FVector(Scale));
     Plot->SetRelativeLocation(FVector(0,SeedSporeBoard::SoilTop/FMath::Tan(FMath::DegreesToRadians(SeedSporeBoard::CameraDownAngle)),0));
@@ -791,6 +827,7 @@ void ASeedSporeDefenseGameMode::MakeRock(ASeedSporeTower* Plant)
     Mesh->RegisterComponent();
     HedgeLeaves.Add(Mesh);
     Rocks.Add(Rock);
+    RefreshShadows=true;
     Plant->Destroy();
 }
 
@@ -883,7 +920,7 @@ bool ASeedSporeDefenseGameMode::DowngradeSeed(ASeedSporeTower* Plant)
     const FString Result=*DataSubsystem->PreviousSeed(Plant->GetTowerId());
     if(!InitializeTowerFromRecord(Plant,Result))return false;
     Gold-=Price;
-    LastActionMessage.Reset();
+    Keep(Plant);
     return true;
 }
 
@@ -990,6 +1027,7 @@ void ASeedSporeDefenseGameMode::Swap(ASeedSporeTower* Tower,FVector Where)
     if(!Partner || FVector::Dist2D(From,Partner->GetActorLocation())>1500)
     { LastActionMessage=TEXT("Choose a hedge or kept plant within 1500 range.");return; }
     FVector To=Partner->GetActorLocation();
+    RefreshShadows=true;
     Partner->SetActorLocation(From);
     Tower->SetActorLocation(To);
     TArray<FVector> Path;
@@ -1038,6 +1076,7 @@ bool ASeedSporeDefenseGameMode::MovePlant(ASeedSporeTower* Tower,FVector To,FStr
     {
         const FVector OldSite=Tower->GetActorLocation();
         if(!Tower->SetActorLocation(To)) return Fail(TEXT("Unable to move here."));
+        RefreshShadows=true;
         if(RockIndex!=INDEX_NONE)
         {
             Rocks[RockIndex]->Destroy();
@@ -1302,6 +1341,7 @@ bool ASeedSporeDefenseGameMode::InitializeTowerFromRecord(ASeedSporeTower* Tower
     const TCHAR* Bed=Tower->BurnPerSecond>0 || Tower->Splash>0?TEXT("BedClay"):
         Tower->SlowFactor<1.f?TEXT("BedLily"):TEXT("BedRoot");
     static const TCHAR* const SeedBeds[]={TEXT("BedSoil"),TEXT("BedSoil1"),TEXT("BedSoil2"),TEXT("BedSoil3"),TEXT("BedSoil4"),TEXT("BedSoil5")};
+    RefreshShadows=true;
     SetSoilPlot(Tower,Tower->IsSpore()?nullptr:Tower->IsHybrid()?Bed:SeedBeds[FMath::Clamp(Tower->GrowthTier(),0,5)]);
     return true;
 }
@@ -1667,6 +1707,7 @@ void ASeedSporeDefenseGameMode::RestartGrove()
 
 void ASeedSporeDefenseGameMode::ResetRun()
 {
+    RefreshShadows=true;
     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->SetBossMusic(false);
     WaveReady=WaitingForGarden=false;
     PendingTest=INDEX_NONE;
@@ -2041,6 +2082,7 @@ void ASeedSporeDefenseGameMode::RattleHut(int32 Checkpoint)
 void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if(RefreshShadows)RefreshPlantShadows();
     const auto* Viewer=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController());
     // Orthographic landscape view with a margin for camera tilt, movement and tall plants.
     const auto* CameraPawn=Viewer?Cast<ASeedSporeDefensePawn>(Viewer->GetPawn()):nullptr;
