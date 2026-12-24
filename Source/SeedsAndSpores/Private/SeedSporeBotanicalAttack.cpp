@@ -90,6 +90,17 @@ void ASeedSporeTower::SetBotanicalAttack(const FString& Family)
     else if(BurnPerSecond>0)Pollen=FLinearColor(1.f,.24f,.045f);
     Wick=BurnPerSecond>0?Load(TEXT("Wick")):nullptr;
     Pattern=Style->Motif;
+    if(!Family.IsEmpty())
+    {
+        // Seed impacts use the same fragment choreography as their botanical relatives.
+        static const TMap<FName,FName> SeedForms={
+            {TEXT("Dew"),TEXT("Fountain")},{TEXT("Chime"),TEXT("Frost")},
+            {TEXT("Sun"),TEXT("Rosette")},{TEXT("Pearl"),TEXT("Fan")},
+            {TEXT("Acorn"),TEXT("Pulse")},{TEXT("Fluff"),TEXT("Flutter")},
+            {TEXT("Cap"),TEXT("Whorl")}};
+        BurstForm=Tier>=2?SeedForms.FindRef(AttackStyle):NAME_None;
+        BurstCount=3+Tier;
+    }
     ImpactVoice=AttackStyle;
     if(bHybrid)
     {
@@ -215,7 +226,13 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
     const double Hit=FMath::Clamp((AttackAge-.15)/(Lifetime-.15),0.,1.);
     const double Wave=FMath::Sin(T*PI);
     const double Strength=IsHybrid()?BloomStage/11.:Tier/5.;
+    const bool Seed=!bHybrid && !bSpore;
     const double Scale=bSpore?.92:bHybrid?1.22+Strength*.58:.92+Strength*.96;
+    // Size the projectile core in tile units. Fins and splash rings retain independent sizes.
+    static constexpr double CoreWidth[]={.148,.19,.257,.333,.405,.485};
+    const double Core=Seed?SeedSporeBoard::Cell*CoreWidth[FMath::Clamp(Tier,0,5)]/
+        FMath::Max(1.,2.*AttackMesh->GetBounds().BoxExtent.GetMax()*Scale):1.;
+    const int Flourish=Seed?FMath::Max(0,Tier-1):0;
     const double Spin=Pattern*.87+GetActorLocation().X*.001;
     const double Twist=Pattern%2?-1.:1.;
     const FVector Up=FVector::UpVector;
@@ -244,6 +261,7 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
         Piece(AttackMesh,A,FQuat::FindBetweenNormals(Up,V.GetSafeNormal()),FVector(Width,Width,V.Size()/50.));
     };
     const FName Kind=AttackStyle;
+    const bool Pea=TowerId==TEXT("h03X");
     const bool Barrage=Volley.Num()>0;
     for(auto& Shot:Volley)
     {
@@ -266,10 +284,18 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
                 return FMath::Lerp(Shot.Origin,Shot.Contact,U)+Lift*(Right*Bend+Up*(Rise+14.*(Lane%3)));
             };
             const double U=Shot.Age/.15;
-            const double Radius=(Lane?.81:1.04)*(1.+.16*Strength);
+            const double Radius=Seed?Core*(Lane?.76:1.):(Lane?.81:1.04)*(1.+.16*Strength)*(Pea?1.36:Kind==TEXT("Pearl")?1.32:1.);
             if(Thorn)
                 Piece(FragmentMesh,Arc(U),FRotator(-15,Angle,0).Quaternion(),FVector(1.9,.7,.76)*Scale*Radius);
             else Head(Arc(U),Radius,Angle+U*(Kind==TEXT("Sun")?455.:170.),18+U*155.);
+            // Sunflower casts a fan of petals behind the lead shot, keeping side lanes readable.
+            if(Flourish && !Lane)
+                for(int I=0;I<Flourish+1;++I)
+                {
+                    const double A=I*2*PI/(Flourish+1)+U*PI*Flourish;
+                    Part(Arc(U)+(Right*FMath::Cos(A)+Up*FMath::Sin(A))*
+                        (FMath::Sin(U*PI)*(31.+12.*Flourish)),.67*FMath::Sin(U*PI),A*57.3,U*180.);
+                }
             for(int I=1;I<=(Lane?1:3);++I)
                 if(U>I*.101)Part(Arc(U-I*.101),(.77-.14*I)*Radius,Angle+I*65+U*240,32.);
         }
@@ -290,8 +316,13 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
             auto Lob=[&](double U){
                 return FMath::Lerp(O,B,U)+4.*U*(1.-U)*(Up*(92.+Strength*48.+Pattern*6.)+Side*(Twist*Pattern*6.));
             };
-            Head(Lob(T),1.22+Strength*.22,T*210.,T*245.);
-            for(int I=1;I<=3 && T>I*.091;++I)Head(Lob(T-I*.091),.70-I*.16,T*230.+I*28.);
+            Head(Lob(T),Seed?Core:1.22+Strength*.22,T*210.,T*245.);
+            for(int I=1;I<=3 && T>I*.091;++I)
+            {
+                const double U=T-I*.091;
+                const double Curl=Flourish*I*4.*FMath::Sin(U*PI)*FMath::Sin(U*9.+I*PI);
+                Head(Lob(U)+Side*Curl,(Seed?Core:1.)*(.70-I*.16),T*230.+I*28.);
+            }
         }
         else if(Hit<.85)
         {
@@ -299,12 +330,12 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
             const double Reach=RadiusFX*.01*(.16+.84*FMath::SmoothStep(0.,.52,Progress));
             const double Z=FMath::Sin(PI*Progress);
             const FVector SplashAt=B-Up*(40.*SeedSporeBoard::PestScale-14.);
-            Piece(FragmentMesh,SplashAt,FRotator(0,Spin*36.,0).Quaternion(),FVector(Reach,Reach,Z*(.92+.36*Strength)));
+            Piece(FragmentMesh,SplashAt,FRotator(0,Spin*36.,0).Quaternion(),FVector(Reach,Reach,Z*(.92+.36*Strength+.135*Flourish)));
             for(int I=0;I<8;++I)
             {
                 const double A=Spin*.63+I*PI*.25;
                 const double Spread=(I%2?.64:.94)*RadiusFX*(1.-FMath::Square(1.-Progress));
-                Head(SplashAt+Radial(A)*Spread+Up*(Z*(55.+I%3*32.)),.55*(1.-Progress*Progress),A*57.,Progress*170.);
+                Head(SplashAt+Radial(A)*Spread+Up*(Z*(55.+I%3*32.+Flourish*14.)),.55*(1.-Progress*Progress),A*57.,Progress*170.);
             }
         }
     }
@@ -322,16 +353,16 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
             const double Bounce=Kind==TEXT("Cap")?FMath::Abs(FMath::Cos(U*PI*1.5)):1.;
             return FMath::Lerp(O,B,U)+FMath::Sin(PI*U)*(Up*Loft*Bounce+Side*Lateral);
         };
-        Head(Flight(T),1.+Strength*.18,AimDirection.Rotation().Yaw+T*300.,T*175.);
+        Head(Flight(T),Core,AimDirection.Rotation().Yaw+T*300.,T*175.);
         // Rare grows paired fins, Epic spins them, Mythic and Ancient carry a crown.
         if(Tier>=2)
         {
-            const int Petals=Tier==5?5:Tier==4?3:2;
+            const int Petals=Tier==5?6:Tier==4?4:2;
             for(int I=0;I<Petals;++I)
             {
                 const double A=I*2.*PI/Petals+(Tier==2?0.:T*PI*(Tier-1));
                 const FVector Rim=Side*FMath::Cos(A)+Up*FMath::Sin(A);
-                Part(Flight(T)+Rim*((24.+Tier*7.)*Wave),Wave*(.42+.075*Tier),A*57.3,T*250.);
+                Part(Flight(T)+Rim*((26.+Tier*11.)*Wave),Wave*(.42+.075*Tier),A*57.3,T*250.);
             }
         }
         for(int I=1;I<=2+Tier;++I)
@@ -341,7 +372,7 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
             const double Angle=Spin+U*12.+PI*I;
             const double Radius=FMath::Sin(U*PI)*(Tier<2?6.:12.+Tier*4.);
             Part(Flight(U)+(Side*FMath::Cos(Angle)+Up*FMath::Sin(Angle))*Radius,
-                .65-I*.06,Angle*57.,U*190.);
+                (.65-I*.06)*(1.+.115*Flourish),Angle*57.,U*190.);
         }
     }
     else if(bHybrid && T<1. && (Kind==TEXT("Bloom") || Kind==TEXT("Fluff") || Kind==TEXT("Sun")))
@@ -423,7 +454,14 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
         {
             const double Height=Kind==TEXT("Acorn")?178.:Kind==TEXT("Cap")?108.:56.+19.*Pattern;
             Along+=Side*(Wave*Twist*Pattern*10.);
-            Head(Along+Up*(Height*4*T*(1-T)),1.18,T*210,T*350,20);
+            Head(Along+Up*(Height*4*T*(1-T)),Pea?1.44:Kind==TEXT("Pearl")?1.52:1.18,T*210,T*350,20);
+            if(Pea)
+                for(int I=1;I<=2;++I)
+                {
+                    const double U=T-I*.095;
+                    if(U>0)Part(FMath::Lerp(O,B,U)+Side*(FMath::Sin(PI*U)*Twist*Pattern*10.)+
+                        Up*(Height*4*U*(1-U)),.83-I*.18,T*240+I*110,24.);
+                }
             if(Kind==TEXT("Cap") || Strength>.55)
                 for(int I:{-1,1})Part(Along+Up*(Height*.78*Wave)+Side*(I*Wave*44.),.52*Wave,T*330*I);
         }

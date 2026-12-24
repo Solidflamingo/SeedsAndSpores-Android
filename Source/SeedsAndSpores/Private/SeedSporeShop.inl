@@ -3,7 +3,7 @@
         const bool ShopLesson=M->WaitingForGarden && (M->ViewedTips&8);
         if(ShopLesson) M->ViewedTips|=16;
         const float X=W*.5f-520,T=H*.5f-270;
-        Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S,Ink.CopyWithNewOpacity(.78f));
+        Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,Ink.CopyWithNewOpacity(.78f));
         Hit(76,0,0,W,H);
         Hit(-1,X,T,1040,540);
         Panel(X,T,1040,540);

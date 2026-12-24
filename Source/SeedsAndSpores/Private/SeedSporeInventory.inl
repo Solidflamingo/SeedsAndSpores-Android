@@ -16,7 +16,7 @@
                 return A->GetBotanicalDisplayName()<B->GetBotanicalDisplayName();
             });
             const float X=W*.5f-561,T=H*.5f-284;
-            Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S,Ink.CopyWithNewOpacity(.8f));
+            Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,Ink.CopyWithNewOpacity(.8f));
             Hit(64,0,0,W,H);
             Hit(-1,X,T,1122,568);
             Panel(X,T,1122,568);

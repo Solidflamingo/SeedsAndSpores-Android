@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.12.3
+
+Android version code 35
+
+* Seed projectiles now grow with rarity across all eight families. Lead shots scale from roughly 15% of a tile at Common to 49% at Ancient.
+
+### Combat clarity
+* Higher grades gain more visible trails, spinning petals and distinctive impacts. Sunflower volleys keep secondary shots smaller so individual targets stay readable.
+* Snap Pea fires a larger green pea with a leaf trail. Carrot Cannon, Carrot Battery and Black Hellebore have larger pearl projectiles.
+* Attack speed, damage and splash radius stay unchanged.
+
+### Tutorial and garden
+* The dim background now covers the full viewport during tutorial prompts, Field Guide, Shop, Garden, upgrade previews and wave details. Buttons stay within the safe area.
+* A subtle breeze rolls across visible hedges. Reduced motion disables the sway. Hedge placement and routing stay unchanged.
+
 ## 1.12.2
 
 Android version code 34

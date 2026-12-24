@@ -2171,10 +2171,12 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
             if(!Leaves){ HedgeLeaves.RemoveAtSwap(I); continue; }
             const FVector P=Leaves->GetComponentLocation();
             if(!InAnimationView(P))continue;
-            const double Wind=Time*1.68+P.X*.003+P.Y*.002;
+            // A shared breeze travels down a hedge row. Only move the foliage.
+            const double Wind=Time*1.37+P.X*.0017+P.Y*.0011;
             const double Yaw=90.*FMath::RoundToDouble(Leaves->GetRelativeRotation().Yaw/90.);
-            const double Lean=.88*FMath::Sin(Wind)+.26*FMath::Sin(Wind*1.61);
-            Leaves->SetRelativeRotation(FRotator(Lean,0.,0.).Quaternion()*FRotator(0.,Yaw,0.).Quaternion());
+            const double Lean=1.28*FMath::Sin(Wind)+.32*FMath::Sin(Wind*1.61);
+            const double Roll=.78*FMath::Cos(Wind*.87+P.Y*.0007);
+            Leaves->SetRelativeRotation(FRotator(Lean,0.,Roll).Quaternion()*FRotator(0.,Yaw,0.).Quaternion());
         }
     }
     if (bGameOver || bIntermission)

@@ -11,7 +11,7 @@
         {
             Buttons.Reset();
             Hit(-1,0,0,W,H);
-            Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S,Ink.CopyWithNewOpacity(.79f));
+            Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,Ink.CopyWithNewOpacity(.79f));
             const float Height=Choices.Num()>1?496.f:426.f;
             const float X=W*.5f-307,T=(H-Height)*.5f;
             Panel(X,T,614,Height,false);

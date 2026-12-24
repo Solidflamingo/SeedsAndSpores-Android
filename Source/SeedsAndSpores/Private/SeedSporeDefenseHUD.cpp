@@ -120,7 +120,13 @@ void ASeedSporeDefenseHUD::DrawHUD()
     // UE moves Canvas drawing inside the safe area. Touch and scene projections
     // remain in full viewport pixels, so cross that boundary exactly once.
     const FVector2D SafeOrigin=Mobile?FVector2D(Canvas->Canvas->GetTransform().GetOrigin()):FVector2D::ZeroVector;
+    // The Android safe canvas can be narrower than the viewport by the cutout inset.
+    // Position controls in safe space, but shade and dismiss over the entire screen.
+    int32 BackdropX=0,BackdropY=0;
+    PC->GetViewportSize(BackdropX,BackdropY);
     const float S=FMath::Max(.3f,FMath::Min(Canvas->ClipX/1280.f,Canvas->ClipY/(Mobile?620.f:720.f)));
+    const float ShadeWidth=FMath::Max(BackdropX,Canvas->SizeX)/S;
+    const float ShadeHeight=FMath::Max(BackdropY,Canvas->SizeY)/S;
     const float W=Canvas->ClipX/S,H=Canvas->ClipY/S,Y=H-116;
     const float Now=GetWorld()->GetTimeSeconds();
     FVector2D Mouse(-100,-100);
@@ -955,7 +961,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     const float LessonPulse=PC->ReducedMotion?.65f:FMath::Square(.5f+.5f*FMath::Sin(Now*4.3f));
     // Composite the taught widgets above one continuous shade. Keep their input bounds fixed.
     auto DimBoard=[&](){
-        Rect(-SafeOrigin.X/S-2,-SafeOrigin.Y/S-2,Canvas->SizeX/S+4,Canvas->SizeY/S+4,
+        Rect(-SafeOrigin.X/S-2,-SafeOrigin.Y/S-2,ShadeWidth+4,ShadeHeight+4,
             FLinearColor(.003f,.011f,.012f,CoachPlant?.57f:.71f));
     };
     auto LiftControl=[&](float CX,float CY,float Amplitude)
@@ -1462,7 +1468,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         {
             Buttons.Reset();
             Hit(-1,0,0,W,H);
-            Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S,Ink.CopyWithNewOpacity(.8f));
+            Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,Ink.CopyWithNewOpacity(.8f));
             const float X=W*.5f-275,T=H*.5f-218;
             Panel(X,T,550,436,false);
             Txt(TEXT("Combine into"),X+22,T+17,506,Mint,1.18f,true);
@@ -1551,7 +1557,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const auto& E=InspectedEffects[EffectIndex];
         const float L=Mobile?Left+167+CardShift:Dock,Top=Y-216;
         Buttons.Reset();
-        Hit(198,-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S);
+        Hit(198,-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight);
         MenuRound(L,Top,406,137,16,BadgeColors[E.Group]);
         MenuRound(L+2,Top+2,402,133,14,Ink);
         if(!E.Id.IsEmpty())Portrait(E.Id,L+9,Top+27,73);
@@ -1575,7 +1581,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         {
             const float L=FMath::Min(ChipX,W-388.f),Top=FMath::Max(10.f,ChipY-123.f);
             Buttons.Reset();
-            Hit(198,-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S);
+            Hit(198,-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight);
             MenuRound(L,Top,374,115,17,Buff->Tint);
             MenuRound(L+2,Top+2,370,111,15,Ink);
             Icon(Buff->Source,L+9,Top+20,72);
@@ -1617,7 +1623,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const float Height=Header+Step*FMath::Max(1,Rows.Num())+12;
         const float Top=PlantCardTop-Height-9;
         Buttons.Reset();
-        Hit(198,-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S);
+        Hit(198,-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight);
         Hit(-1,L,Top,440,Height);
         MenuRound(L,Top+4,440,Height,20,Ink);
         MenuRound(L,Top,440,Height,20,Brass);
@@ -1676,7 +1682,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
 
     float GX=W*.5f-494,GY=H*.5f-296;
     Hit(-1,0,0,W,H);
-    Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S,FLinearColor(.003f,.012f,.017f,.8f));
+    Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,FLinearColor(.003f,.012f,.017f,.8f));
     Panel(GX,GY,988,592);
     Heading(TEXT("Field guide"),GX+359,GY+39,270,1.64f);
     if(!Section)

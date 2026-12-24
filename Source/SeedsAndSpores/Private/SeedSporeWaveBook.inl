@@ -52,7 +52,7 @@
         Buttons.Reset();
         Hit(31,0,0,W,H);
         Hit(-1,L,T,1120,566);
-        Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S,FLinearColor(.003f,.012f,.017f,.81f));
+        Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,FLinearColor(.003f,.012f,.017f,.81f));
         Panel(L,T,1120,566);
         Heading(TEXT("Waves"),L+20,T+39,202);
         Txt(M->GetDifficultyName(),L+230,T+29,196,Mint,1.07f,true);
