@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.12.2
+
+Android version code 34
+
+* All eight seed families now change shape as they grow from Common to Ancient. The six rarity colors and the grade marks on the soil beds stay consistent.
+
+### Seed evolutions
+* Sunflower sprouts from a striped seed. A golden bud opens into a sunflower, then a garden hut grows into a tiered Sun Shrine with a flower on its roof.
+* Oak grows from a capped acorn into a branching guardian with golden antlers.
+* Poppy opens into a flower cannon and takes flight as a firebird.
+* Bluebell grows an icy chime that becomes a frost bell tower.
+* Carrot sprouts ears and paws before the rabbit takes charge of a carrot windmill.
+* Watermoss grows from a pond hatchling into a whiskered water dragon.
+* Edelweiss opens into a white alpine flower and spreads its wings as a snow owl.
+* Amethyst Deceiver grows from a purple spore into a moonlit mushroom observatory.
+
+### Gameplay visuals
+* Updated all 48 seed models, their planting forms and their matching portraits. Each new grade grows in physical height and takes up more space from the play camera.
+* Moved projectile origins to the new flowers, creatures and structures. Existing damage, effects, recipes and rarity odds stay the same.
+
 ## 1.12.1
 
 Android version code 33

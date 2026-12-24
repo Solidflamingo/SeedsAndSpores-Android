@@ -350,6 +350,9 @@ exec((tools/'orchard_cast.py').read_text())
 exec((tools/'kitchen_cast.py').read_text())
 exec((tools/'spore_caps.py').read_text())
 exec((tools/'rootstocks.py').read_text())
+# Keep the new characters separate from the combination plants' palette globals.
+evolution=dict(piece=piece,oval=oval,rod=rod,ring=ring,verts=verts)
+exec((tools/'seed_evolution.py').read_text(),evolution)
 forms['n00H']=('tree',jade,gold)
 for key,u in units.items():
     family=u['family'] or key
@@ -358,11 +361,10 @@ for key,u in units.items():
     random.seed(family)
     young=True
     if u['family']:
-        seed_character(family,rank,True)
+        evolution["build"](family,rank,True)
         save('SM_Kernel'+key)
         young=False
-        growing_seed(family,rank)
-        rootstock(key,True)
+        mouths[key]=evolution["build"](family,rank)
         save('SM_Crown'+key)
         continue
     if key in colonies:

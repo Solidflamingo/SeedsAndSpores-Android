@@ -52,7 +52,16 @@ def fit(k,scale):
 visual={}
 # The new stems add real height, so keep the crown width from the approved calibration.
 for k,(w,_) in profiles.items():
- visual[k]=fit(k,w/limits[k][0])
+ if d[k]['family']:
+  tier=grades.index(d[k]['grade'])
+  _,z,pw,ph,top,bottom,cap=limits[k]
+  target=[.443,.55,.67,.81,.967,1.15][tier]
+  # Allow for the sapling's broader canopy while retaining true height growth.
+  if d[k]['family']=='Emerald' and tier in (1,2):target=.522 if tier==1 else .712
+  # Prevent the tallest roof from covering the face one row behind it.
+  scale=min(target/sqrt(pw*ph),1.09/pw,(1.155 if d[k]["family"]=="Topaz" else 1.29)/ph,1.75/z)
+  visual[k]=fit(k,scale)
+ else:visual[k]=fit(k,w/limits[k][0])
 for k,tier in sorted(tiers.items(),key=lambda p:-p[1]):
  if k not in tall:continue
  width,z,w,h,t,b,cap=limits[k]
@@ -82,6 +91,7 @@ for family in {u['family'] for u in d.values() if u['family']}:
  sequence=[next(k for k,u in d.items() if u['family']==family and u['grade']==g) for g in grades]
  for a,b in zip(sequence,sequence[1:]):
   assert footprint(b)>1.21*footprint(a),(a,b)
+  assert visual[b][2]>visual[a][2],('Height regression',a,b)
 for link in data['upgrade_links']:
  a,b=link['source'],link['target']
  assert footprint(b)>1.05*footprint(a),(a,b)
