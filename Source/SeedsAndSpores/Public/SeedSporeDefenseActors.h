@@ -110,6 +110,8 @@ private:
     FString ArmorType = TEXT("normal");
     FString TargetedAs = TEXT("ground");
     bool bAlive = true;
+    FTransform FallPose;
+    float FallTime=0.f, FallLength=0.f;
 };
 
 UCLASS()
@@ -219,6 +221,8 @@ private:
     FVector ReleasePoint=FVector::ZeroVector;
     void SubmitPetals(int32 Slot,UStaticMesh* Shape,TArray<FTransform>& Batch);
     FName AttackStyle;
+    struct FSplashTrace { FVector Point; FLinearColor Dye; double Start, Duration, Radius; };
+    TArray<FSplashTrace> Splashes;
     float AttackAge=1.f, VoicePitch=1.f;
     int32 Pattern=0;
     FName BurstForm;

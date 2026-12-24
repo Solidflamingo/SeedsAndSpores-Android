@@ -66,6 +66,24 @@
             Detail(27,Site+FVector(0,181,253)*Size,Size,0);
         }
     }
+    // Northern garden rooms. Keep each landmark in a clearing, with a low front border.
+    for(int Room=0;Room<5;++Room)
+    {
+        const FVector ArborSite(FMath::Lerp(A.X,B.X,(Room+.5)/5.),A.Y-3.6*Unit,A.Z);
+        if(Clearings.ContainsByPredicate([&](const FVector& Q){return FVector::Dist2D(Q,ArborSite)<2.65*Unit;}))continue;
+        const int FeatureType[]={30,54,28,54,20};
+        Detail(FeatureType[Room],ArborSite,Room%2?1.64:1.45,Room%2?0:12);
+        Clearings.Add(ArborSite);
+        for(int Sign:{-1,1})
+        {
+            auto Shoulder=ArborSite+FVector(Sign*1.92*Unit,0,0);
+            Clearings.Add(Shoulder);
+            Detail(Room%2?23:31+Room%3,Shoulder,1.38,Sign*8.);
+            Detail(34,Shoulder+FVector(0,Unit*.73,0),1.16,0);
+            for(int J=0;J<4;++J)
+                Detail(55+(Room+1)%4,Shoulder+FVector((J-1.5)*Unit*.59,Unit*(1.17+.15*cos(J)),0),1.55,J*8.);
+        }
+    }
     auto InClearing=[&](const FVector& P,double Radius){
         for(const auto& Site:Clearings)if(FVector::DistSquared2D(P,Site)<FMath::Square(Unit*Radius))return true;
         return false;
@@ -163,13 +181,15 @@
             return FVector(BaseX+Side*Unit*X,A.Y+Unit*Y,A.Z);
         };
         const double BridgeY=Side<0?1.36:5.2;
-        for(int Reach=-1;Reach*14+BridgeY<Span+17;++Reach)
+        for(int Reach=-2;Reach*14+BridgeY<Span+28;++Reach)
         {
             const double Y=BridgeY+Reach*14;
             const int Style=(Reach+3+Side)%2;
-            Detail(45+Style,Bank(10.12,Y),1.,0.);
-            if(Y<-9 || Y>Span+10)continue;
-            Detail(47,Bank(10.12,Y),1.,0.);
+            // Blender garden_brook.py exports fourteen cells at the original 1.15 footprint.
+            constexpr double BrookFit=Unit/(128.*1.323*1.05*1.15);
+            Detail(45+Style,Bank(10.12,Y),BrookFit,0.);
+            if(Y<-14 || Y>Span+16)continue;
+            Detail(47,Bank(10.12,Y),BrookFit,0.);
             const int Feature=(Reach+4+(Side>0?1:0))%3;
             const double Yard=Y+(Side<0?-1.15:1.36);
             if(Feature==1)
@@ -187,7 +207,7 @@
             Detail(7+Feature,Bank(14.93,Yard+Side*1.24),1.32,45.);
             Detail(7+(Feature+1)%4,Bank(15.4,Yard-Side*.54),1.48,21.);
         }
-        for(double Y=-11;Y<Span+12;Y+=Copse.FRandRange(.95,1.62))
+        for(double Y=-17;Y<Span+19;Y+=Copse.FRandRange(.95,1.62))
         {
             const double Phase=(Y-BridgeY)*PI/7.;
             const double Center=10.12+Side*.89*FMath::Sin(Phase);
@@ -217,4 +237,41 @@
         if(Outside(P) && !InClearing(P,1.35))
             Detail(I%4==1?21:35+(I/3)%3,P,1.14,Across.Rotation().Yaw+FMath::RadiansToDegrees(Arc));
     }
-    for(int J=0;J<8;++J)Detail(39,Gate,.91,0);
+    // Little orchard clearings between the southern boundary and the forest.
+    const double Width=(B.X-A.X)/Unit;
+    for(int J=0;J<6;++J)
+    {
+        const double X=(J+.5)*Width/6.;
+        auto SouthPlot=[&](double Dx,double Dy){return FVector(A.X+(X+Dx)*Unit,B.Y+(Dy+10.1)*Unit,A.Z);};
+        const auto Center=SouthPlot(0,3.55+.52*FMath::Sin(J*2.));
+        if(FVector::Dist2D(Center,HeartBase)<4.*Unit)continue;
+        const int Landmark[]={20,30,28,29,30,20};
+        Detail(Landmark[J],Center,1.62,J%2?15.:-19.);
+        Detail(7+J%4,SouthPlot(-1.62,4.81),1.14,J*71.);
+        Detail(7+(J+1)%4,SouthPlot(1.83,5.14),.84,J*49.);
+        Detail(J%2?22:19,SouthPlot(1.26,2.75),1.21,28.);
+        for(int L=-2;L<=2;++L)
+        {
+            Detail(35+(J+L+3)%3,SouthPlot(L*.85,1.71+.28*sin(J+L)),1.24,L*17.);
+            if(L!=0)Detail(11+(J+L+4)%4,SouthPlot(L*.92,2.15+.28*cos(J+L)),1.1,J*62.);
+        }
+    }
+    // Feather the distant meadow rather than ending the canopy in a straight line.
+    for(double X=-7;X<Width+7;X+=1.7)
+    {
+        const double Depth=16.3+1.25*sin(X*.42);
+        Detail(7+Copse.RandRange(0,3),FVector(A.X+Unit*X,B.Y+Unit*Depth,A.Z),Copse.FRandRange(1.16,1.89),X*41.);
+        if(cos(X*.82)>.1)Detail(16+Copse.RandRange(0,2),FVector(A.X+Unit*X,B.Y+Unit*13.7,A.Z),1.9,X*29.);
+    }
+    for(int Side:{-1,1})
+    {
+        const double Span=(B.Y-A.Y)/Unit;
+        for(double T=-16;T<Span+19;T+=6.8)
+        {
+            const auto Patch=FVector((Side<0?A.X:B.X)+Side*Unit*(18.5+.85*sin(T)),A.Y+Unit*T,A.Z);
+            Detail(T<0?30:31+Copse.RandRange(0,2),Patch,1.54,90.);
+            Detail(7+Copse.RandRange(0,3),Patch+FVector(Side*Unit*1.6,Unit*2,0),1.6,T*17.);
+            Detail(35+Copse.RandRange(0,2),Patch+FVector(0,Unit*1.67,0),1.5,T*13.);
+        }
+    }
+    for(int J=0;J<14;++J)Detail(39,Gate,.91,0);

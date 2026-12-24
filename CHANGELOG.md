@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.12.4
+
+Android version code 36
+
+### First game
+* Follow bugs through the first hut, see how four hedges lengthen their route, and watch the Heart Tree lose example lives. Tap Next when ready.
+* Inspect your first plant before starting. After wave one, try Speed and select a hedge to see how removal works. You can keep your current speed and hedge.
+
+### Combat and scenery
+* Larger splash pods leave spreading, fading impact zones. Defeated bugs tumble away without delaying rewards.
+* Restored continuous streams, added orchard clearings, rose arbors, clustered wildflowers and animated pollinators.
+
+### Android performance
+* Large tablet displays start with a smaller 3D render budget while the HUD keeps native resolution. Sustained frame delays trigger quality adjustments before refresh rate changes.
+* Skip offscreen pollinator updates and reuse plant lists across combat steps in the same frame.
+
 ## 1.12.3
 
 Android version code 35

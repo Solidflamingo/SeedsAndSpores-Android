@@ -142,7 +142,9 @@ void ASeedSporeDefenseController::PaceAndroid()
         {
             if(Target>Limit || (Target>60 && !Rates.ContainsByPredicate([Target](int32 R){return R>0 && R%Target==0;})))continue;
             if(!FPlatformRHIFramePacer::SupportsFramePace(Target))continue;
-            AndroidTarget=FPlatformRHIFramePacer::SetFramePace(Target);
+            const int32 Accepted=FPlatformRHIFramePacer::SetFramePace(Target);
+            if(Accepted<=0)continue;
+            AndroidTarget=Accepted;
             break;
         }
 #endif
@@ -151,43 +153,58 @@ void ASeedSporeDefenseController::PaceAndroid()
     {
         PaceSize=FIntPoint(Width,Height);
         SetPace(120);
+        PaceCeiling=AndroidTarget;
+        RetryPaceAt=Now+45.;
         // Only the 3D scene is upscaled. Canvas and input use the native viewport.
         const double Pixels=double(Width)*Height;
-        MaxScenePercent=FMath::Clamp(FMath::RoundToInt32(100.*FMath::Sqrt(2200000./Pixels)),56,100);
-        MinScenePercent=FMath::Clamp(FMath::RoundToInt32(100.*FMath::Sqrt(1250000./Pixels)),50,78);
-        SetScale(MaxScenePercent);
-        WindowFrames=0;
+        MaxScenePercent=FMath::Clamp(FMath::RoundToInt32(100.*FMath::Sqrt(2200000./Pixels)),44,100);
+        MinScenePercent=FMath::Clamp(FMath::RoundToInt32(100.*FMath::Sqrt(1250000./Pixels)),40,78);
+        // Reserve some headroom for compositing native UI on high resolution displays.
+        const bool WideSurface=Pixels>=4000000. && double(Width)/Height<1.9;
+        const int32 StartPercent=(WideSurface || Pixels>=4500000.)?FMath::RoundToInt32(100.*FMath::Sqrt(1850000./Pixels)):MaxScenePercent;
+        SetScale(FMath::Clamp(StartPercent,MinScenePercent,MaxScenePercent));
+        WindowFrames=LateFrames=0;
         WindowSeconds=0;
         return;
     }
     // Count slow frames too. Skip discontinuities when returning from the background.
     if(Elapsed<=0. || Elapsed>.5)
     {
-        WindowFrames=StableWindows=SlowWindows=0;
+        WindowFrames=LateFrames=StableWindows=SlowWindows=0;
         WindowSeconds=0;
         return;
     }
     ++WindowFrames;
+    if(Elapsed>1.55/AndroidTarget)++LateFrames;
     WindowSeconds+=Elapsed;
     if(WindowSeconds<1.)return;
     const double Delivered=WindowFrames/WindowSeconds;
-    WindowFrames=0;
+    const bool Uneven=LateFrames*12>WindowFrames;
+    WindowFrames=LateFrames=0;
     WindowSeconds=0;
-    SlowWindows=Delivered<AndroidTarget*.92?SlowWindows+1:0;
-    StableWindows=Delivered>=AndroidTarget*.975?StableWindows+1:0;
-    if(SlowWindows>=2 || Delivered<AndroidTarget*.72)
+    SlowWindows=(Delivered<AndroidTarget*.92 || Uneven)?SlowWindows+1:0;
+    StableWindows=(!Uneven && Delivered>=AndroidTarget*.975)?StableWindows+1:0;
+    if(SlowWindows>=2)
     {
-        // Fall back promptly on a missed high refresh target before reducing detail further.
-        if(AndroidTarget>60 && (Delivered<AndroidTarget*.72 || ScenePercent<=MinScenePercent))
+        if(ScenePercent>MinScenePercent)
+            SetScale(FMath::Max(MinScenePercent,ScenePercent-(Delivered<AndroidTarget*.72?9:5)));
+        else if(AndroidTarget>60)
         {
-            SetPace(60);
+            SetPace(AndroidTarget-1);
+            RetryPaceAt=Now+60.;
             SlowWindows=StableWindows=0;
         }
-        else if(ScenePercent>MinScenePercent)
-            SetScale(FMath::Max(MinScenePercent,ScenePercent-6));
+        else SlowWindows=0;
     }
     else if(StableWindows>=15 && ScenePercent<MaxScenePercent)
         SetScale(FMath::Min(MaxScenePercent,ScenePercent+3));
+    else if(StableWindows>=24 && AndroidTarget<PaceCeiling && Now>=RetryPaceAt)
+    {
+        // Only retry after sustained smooth play at full quality. Avoid repeated refresh switches.
+        SetPace(PaceCeiling);
+        RetryPaceAt=Now+120.;
+        StableWindows=0;
+    }
 }
 #endif
 
@@ -222,10 +239,10 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
             KeeperPawn->Zoom(Width/KeeperPawn->GetViewWidth());
         }
         TourTime+=FMath::Min(DeltaSeconds,.075f);
-        // Two establishing shots, with a cut under the HUD fade.
-        if(TourPage==0)
+        // Hold the entrance behind the maze example, then cut to the tree.
+        if(TourPage<=1)
             KeeperPawn->LookAtPoint((Route[0]+Route[1])*.5);
-        else if(TourPage==1)
+        else if(TourPage==2)
             KeeperPawn->LookAtPoint(Mode->HeartBase-FVector(0,155,0));
         else
         {
@@ -831,7 +848,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     if(Key>0 && !Mouse.IsNearlyZero()){ClickAt=FPlatformTime::Seconds();MenuPoint=Mouse;}
     if(TourTime>=0)
     {
-        if(TourPage<2 && Key==97+TourPage)
+        if(TourPage<3 && Key==97+TourPage)
         {
             ++TourPage;
             TourTime=0;
@@ -868,6 +885,42 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     }
     auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if(!Rules)return;
+    using Step=ASeedSporeDefenseGameMode::ECoach;
+    auto& Lesson=Rules->Coach;
+    if(Key==171 && Lesson==Step::PickPlant)
+    {
+        SelectedWorldTower=Rules->CoachPlant;
+        SelectedRock.Reset();SelectedEnemy.Reset();TouchDetails.Reset();
+        Lesson=Step::Stats;
+        return;
+    }
+    if(Key==172 && Lesson==Step::Stats){Lesson=Step::Off;return;}
+    if(Lesson==Step::Speed && (Key==60 || Key==173))
+    {
+        if(Key==60)Rules->CycleSpeed();
+        SelectedWorldTower.Reset();SelectedRock.Reset();SelectedEnemy.Reset();
+        Rules->CoachHedge.Reset();
+        double Best=DBL_MAX;
+        for(auto R:Rules->Rocks)if(R.IsValid())
+        {
+            const double Dist=FVector::DistSquared2D(R->GetActorLocation(),Keeper->GetFocus());
+            if(Dist<Best){Best=Dist;Rules->CoachHedge=R;}
+        }
+        if(Rules->CoachHedge.IsValid())Lesson=Step::PickHedge;
+        else Rules->FinishCoach();
+        return;
+    }
+    if(Key==174 && Lesson==Step::PickHedge)
+    {
+        SelectedRock=Rules->CoachHedge;
+        Lesson=Step::Remove;
+        return;
+    }
+    if(Lesson==Step::Remove && (Key==175 || Key==61))
+    {
+        Rules->FinishCoach();
+        if(Key==175){SelectedRock.Reset();return;}
+    }
     if(!PendingUpgrade.IsEmpty())
     {
         if(Key==185 || !PendingPlant.IsValid() || PendingPlant.Get()!=SelectedWorldTower.Get() ||
@@ -2288,7 +2341,12 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         }
         if(CaptureStage>=4 && CaptureStage<=11 && CaptureTime>.65f)
         {
-            if(CaptureStage==4){StartNextWave();ClickCommand(64,{});}
+            if(CaptureStage==4)
+            {
+                if(!M->WaitingForGarden){StartNextWave();CaptureTime=0;return;}
+                if(M->Coach==ASeedSporeDefenseGameMode::ECoach::PickPlant){ClickCommand(171,{});CaptureTime=0;return;}
+                ClickCommand(172,{});ClickCommand(64,{});
+            }
             if(CaptureStage==5 && CaptureTime<1.2f)
             {
                 if(GoalPage==0)ClickCommand(80,{});
@@ -2325,9 +2383,19 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         }
         if(CaptureStage==12)
         {
-            if(CaptureTime>5)
+            if(!M->InBuildPhase()){M->CombatSpeed=4;return;}
+            if(CaptureTime>.5)Shot(TEXT("LessonSpeed"));
+            return;
+        }
+        if(CaptureStage>=13 && CaptureStage<=15)
+        {
+            if(CaptureTime<.75)return;
+            if(CaptureStage==13){ClickCommand(60,{});Shot(TEXT("LessonHedge"));}
+            else if(CaptureStage==14){ClickCommand(174,{});Shot(TEXT("LessonRemove"));}
+            else
             {
-                UE_LOG(LogTemp,Display,TEXT("Lesson live bugs=%d"),M->GetActiveCreepCount());
+                ClickCommand(175,{});
+                UE_LOG(LogTemp,Display,TEXT("Lesson completed coach=%d hedges=%d rolls=%d"),int(M->Coach),M->Rocks.Num(),M->GetRollsLeft());
                 FPlatformMisc::RequestExit(false);
             }
             return;

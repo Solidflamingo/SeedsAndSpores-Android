@@ -34,7 +34,7 @@ public:
     double HutYaw(int Index) const;
     double VisualStepAlpha() const { return FMath::Clamp(CombatRemainder*60.,0.,1.); }
     int32 CombatSpeed=1;
-    void CycleSpeed() { if(!bIntermission && !bGameOver) CombatSpeed=CombatSpeed==4?1:CombatSpeed*2; }
+    void CycleSpeed() { if((!bIntermission || Coach==ECoach::Speed) && !bGameOver) CombatSpeed=CombatSpeed==4?1:CombatSpeed*2; }
     FBox GardenBounds=FBox(ForceInit);
     FBox SceneryBounds=FBox(ForceInit);
     FVector HeartBase=FVector::ZeroVector;
@@ -97,9 +97,14 @@ public:
     bool InBuildPhase() const { return bIntermission && !bGameOver; }
     bool QuickGuide=false, WaitingForGarden=false;
     uint8 ViewedTips=0;
+    enum class ECoach : uint8 { Off, PickPlant, Stats, AwaitClear, Speed, PickHedge, Remove };
+    ECoach Coach=ECoach::Off;
+    TWeakObjectPtr<ASeedSporeTower> CoachPlant;
+    TWeakObjectPtr<AStaticMeshActor> CoachHedge;
+    void FinishCoach();
     bool WaveReady=false;
     int32 PendingTest=INDEX_NONE;
-    bool CanBeginDefense() const {return WaveReady && InBuildPhase() && (!WaitingForGarden || (ViewedTips&56)==56);}
+    bool CanBeginDefense() const {return WaveReady && InBuildPhase() && (Coach==ECoach::Off && (!WaitingForGarden || (ViewedTips&56)==56));}
     void BeginDefense();
     int32 GetRollsLeft() const { return RollsLeft; }
     const TArray<FVector>& GetActiveRoute() const { return ActiveRoute; }

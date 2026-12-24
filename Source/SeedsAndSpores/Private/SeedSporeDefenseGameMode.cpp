@@ -345,12 +345,13 @@ void ASeedSporeDefenseGameMode::DressLane()
                    TEXT("Meadow0"),TEXT("Meadow1"),TEXT("Meadow2"),TEXT("GeraniumPots"),TEXT("Apiary"),TEXT("BirdBath"),
                    TEXT("Toadstools"),TEXT("Lavender"),TEXT("StonePosy"),
                    TEXT("KeeperCottage"),TEXT("Windmill"),TEXT("MillSails"),TEXT("Glasshouse"),TEXT("FarmStand"),TEXT("LilyPool"),TEXT("Allotment0"),TEXT("Allotment1"),TEXT("Allotment2"),TEXT("Pickets"),TEXT("Drift0"),TEXT("Drift1"),TEXT("Drift2"),TEXT("ChimneyPuff"),TEXT("Skipper"),
-                   TEXT("Sett3"),TEXT("Sett4"),TEXT("Sett5"),TEXT("Sett6"),TEXT("Sett7"),TEXT("GroveBrook0"),TEXT("GroveBrook1"),TEXT("BrookBridge"),TEXT("HedgeJoin0"),TEXT("HedgeJoin1"),TEXT("KitchenSoil"),TEXT("CourtFence"),TEXT("Weevil"),TEXT("BurrowLoam")})
+                   TEXT("Sett3"),TEXT("Sett4"),TEXT("Sett5"),TEXT("Sett6"),TEXT("Sett7"),TEXT("GroveBrook0"),TEXT("GroveBrook1"),TEXT("BrookBridge"),TEXT("HedgeJoin0"),TEXT("HedgeJoin1"),TEXT("KitchenSoil"),TEXT("CourtFence"),TEXT("Weevil"),TEXT("BurrowLoam"),
+                   TEXT("RoseArbor"),TEXT("PetalBank0"),TEXT("PetalBank1"),TEXT("PetalBank2"),TEXT("PetalBank3"),TEXT("HoneyScout")})
     {
         const int32 Index=Scenery.Num();
         FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/SM_%s.SM_%s"),Index==15 || FCString::Strncmp(Name,TEXT("Sett"),4)==0?TEXT("Trails"):Index>=7 && Index<15?TEXT("Edging"):TEXT("Garden"),Name,Name);
         // Cluster stationary foliage once. Animated pieces retain their stable instance indices.
-        const bool Foliage=Index>=4 && Index<=18;
+        const bool Foliage=(Index>=4 && Index<=18) || (Index>=55 && Index<=58);
         UInstancedStaticMeshComponent* Part=nullptr;
         if(Foliage)
         {
@@ -362,7 +363,7 @@ void ASeedSporeDefenseGameMode::DressLane()
         Part->SetMobility(EComponentMobility::Movable);
         Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Part->SetCastShadow(Index==3 || Index==15 || Index==47 || (Index>=25 && Index<=34) || (Index>=19 && Index<=23) || (Index>=7 && Index<11));
+        Part->SetCastShadow(Index==3 || Index==15 || Index==47 || Index==54 || (Index>=25 && Index<=34) || (Index>=19 && Index<=23) || (Index>=7 && Index<11));
         Part->RegisterComponent();
         Part->SetVisibility(true);
         Part->SetHiddenInGame(false);
@@ -460,15 +461,35 @@ void ASeedSporeDefenseGameMode::DressLane()
     // Low sweeps of clover break up bare soil without covering a tile or a cobble.
     for(int J=0;J<21;++J)
     {
-        FVector P=VillageAt(Orchard.FRandRange(.5,24.),Orchard.FRandRange(1.,17.));
+        FVector P(Orchard.FRandRange(GardenBounds.Min.X,GardenBounds.Max.X),
+                  Orchard.FRandRange(GardenBounds.Min.Y,GardenBounds.Max.Y),A.Z);
         const double Yaw=Orchard.FRandRange(0,360);
         for(int K=0;K<11;++K)
         {
             const FVector Spot=P+FRotator(0,Yaw,0).RotateVector(FVector(77.*K,91*FMath::Sin(.61*K)+Orchard.FRandRange(-43,43),0));
-            if(!Outside(Spot) && !RoadTiles.Contains(SeedSporeBoard::Snap(Spot)))
+            if(GardenBounds.IsInsideXY(Spot) && !Outside(Spot) && !RoadTiles.Contains(SeedSporeBoard::Snap(Spot)))
                 Detail(16+J%3,Spot,Orchard.FRandRange(.85,1.63),K*69.);
         }
     }
+    // Loose clusters of low wildflowers across the entire lawn. Each region has a dominant colour.
+    FRandomStream Patchwork(8051);
+    for(int Strip=0;Strip<6;++Strip)
+    for(int Band=0;Band<6;++Band)
+    {
+        const FVector Anchor(FMath::Lerp(GardenBounds.Min.X,GardenBounds.Max.X,(Strip+Patchwork.FRandRange(.16,.84))/6.),
+                             FMath::Lerp(GardenBounds.Min.Y,GardenBounds.Max.Y,(Band+Patchwork.FRandRange(.16,.84))/6.),A.Z);
+        const double Heading=Patchwork.FRandRange(0,360);
+        for(int K=-3;K<=3;++K)
+        {
+            const double Azimuth=Heading+137.51*K;
+            const double PetalDistance=Unit*FMath::Sqrt(double(K+3))*.46;
+            const auto Bud=Anchor+FRotator(0,Azimuth,0).RotateVector(FVector(PetalDistance,Patchwork.FRandRange(-.12,.12)*Unit,0));
+            if(!GardenBounds.IsInsideXY(Bud) || Outside(Bud) || InClearing(Bud,1.) ||
+               RoadTiles.Contains(SeedSporeBoard::Snap(Bud)) || FVector::Dist2D(Bud,HeartBase)<Unit*2.7)continue;
+            Detail(55+(Strip/2+Band/2+int(K==2))%4,Bud,Patchwork.FRandRange(1.03,1.67),Azimuth+65.);
+        }
+    }
+    for(int K=0;K<10;++K)Detail(59,FVector(FMath::Lerp(A.X,B.X,(K%5+.5)/5.),K<5?A.Y-2.1*Unit:B.Y+12.6*Unit,A.Z+103.),1.,0.);
     // Leave the playable cells open. Low ground cover follows the edges of the fixed path.
     for(int K=0;K<104;++K)
     {
@@ -880,6 +901,11 @@ void ASeedSporeDefenseGameMode::Keep(ASeedSporeTower* Choice,bool Combined)
     }
     WaveReady=true;
     WaitingForGarden=QuickGuide && CurrentWaveNumber==0;
+    if(WaitingForGarden)
+    {
+        CoachPlant=Choice;
+        Coach=ECoach::PickPlant;
+    }
     LastActionMessage.Reset();
 }
 
@@ -895,13 +921,19 @@ void ASeedSporeDefenseGameMode::BeginDefense()
         StartTestWave(Index);
         return;
     }
-    if(WaitingForGarden && ViewedTips==63 && !FParse::Param(FCommandLine::Get(),TEXT("GardenLessonCheck")))
+    if(WaitingForGarden)Coach=ECoach::AwaitClear;
+    QuickGuide=WaitingForGarden=false;
+    StartNextWave();
+}
+
+void ASeedSporeDefenseGameMode::FinishCoach()
+{
+    Coach=ECoach::Off;
+    if(ViewedTips==63 && !FParse::Param(FCommandLine::Get(),TEXT("GardenLessonCheck")))
     {
         GConfig->SetBool(TEXT("Garden"),TEXT("QuickGuideComplete"),true,GGameUserSettingsIni);
         GConfig->Flush(false,GGameUserSettingsIni);
     }
-    QuickGuide=WaitingForGarden=false;
-    StartNextWave();
 }
 
 int32 ASeedSporeDefenseGameMode::DowngradePrice(ASeedSporeTower* Plant) const
@@ -1712,6 +1744,7 @@ void ASeedSporeDefenseGameMode::ResetRun()
     WaveReady=WaitingForGarden=false;
     PendingTest=INDEX_NONE;
     ViewedTips=0;
+    Coach=ECoach::Off;CoachPlant.Reset();CoachHedge.Reset();
     for (TActorIterator<ASeedSporeTower> It(GetWorld()); It; ++It)
     {
         It->Destroy();
@@ -1755,6 +1788,7 @@ void ASeedSporeDefenseGameMode::PrepareRound()
 {
     CombatRemainder=0;
     bIntermission = true;
+    if(Coach==ECoach::AwaitClear)Coach=ECoach::Speed;
     bTestWave = false;
     RollsLeft = 5;
     bUsedExtraChance = false;
@@ -2156,13 +2190,33 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
                 const FVector P=Stack+FVector(110*T*T+9*FMath::Sin(Time+K),0,190*T);
                 Scenery[38]->UpdateInstanceTransform(K,FTransform(FRotator(0,T*90,0),P,FVector(.04+1.65*FMath::Sin(PI*T))),true,K==2,true);
             }
+            // Submit one instance buffer update per visible wildlife group.
+            bool BeesMoved=false, ButterfliesMoved=false;
+            // Bees trace a figure eight between blossoms. Only animate visible beds.
+            if(Scenery.IsValidIndex(59))for(int K=0;K<Scenery[59]->GetInstanceCount();++K)
+            {
+                const double U=SeedSporeBoard::Cell;
+                const FVector Flower(FMath::Lerp(SceneryBounds.Min.X,SceneryBounds.Max.X,(K%5+.5)/5.),
+                    K<5?SceneryBounds.Min.Y-2.1*U:SceneryBounds.Max.Y+12.6*U,SeedSporeBoard::SoilZ);
+                if(!InAnimationView(Flower))continue;
+                const double Phase=Time*1.36+K*2.7;
+                const FVector Buzz=Flower+FVector(1.47*U*sin(Phase),.35*U*sin(2*Phase),113+43*cos(Phase*4)+7*sin(17*Phase));
+                const auto Turn=FVector(1.47*cos(Phase),.7*cos(2*Phase),0).Rotation();
+                Scenery[59]->UpdateInstanceTransform(K,FTransform(Turn,Buzz,FVector(1.58)),true,false,true);
+                BeesMoved=true;
+            }
+            if(BeesMoved)Scenery[59]->MarkRenderStateDirty();
             for(int K=0;K<Scenery[39]->GetInstanceCount();++K)
             {
                 const double T=Time*.83+K*3.7;
-                const FVector Bed=K<3?HeartBase:Gate+(East*(K*4.1-11.)-South*1.64)*SeedSporeBoard::Cell;
+                const FVector Bed=K>=8?FVector(FMath::Lerp(SceneryBounds.Min.X,SceneryBounds.Max.X,(K-7.5)/6.),
+                    SceneryBounds.Max.Y+SeedSporeBoard::Cell*12.75,SeedSporeBoard::SoilZ):K<3?HeartBase:Gate+(East*(K*4.1-11.)-South*1.64)*SeedSporeBoard::Cell;
+                if(!InAnimationView(Bed))continue;
+                ButterfliesMoved=true;
                 const FVector P=Bed+FVector(252*FMath::Cos(T*.77),148*FMath::Sin(T),125+34*FMath::Sin(T*2.4));
-                Scenery[39]->UpdateInstanceTransform(K,FTransform(FRotator(14*FMath::Sin(6*T),T*54,23*FMath::Cos(17*T)),P,FVector(.83+.13*FMath::Sin(T*17),.88,.91)),true,K==7,true);
+                Scenery[39]->UpdateInstanceTransform(K,FTransform(FRotator(14*FMath::Sin(6*T),T*54,23*FMath::Cos(17*T)),P,FVector(.83+.13*FMath::Sin(T*17),.88,.91)),true,false,true);
             }
+            if(ButterfliesMoved)Scenery[39]->MarkRenderStateDirty();
         }
         // Skip sub-degree wind animation outside the camera, including a margin for zoom and tilt.
         for(int32 I=HedgeLeaves.Num()-1;I>=0;--I)
@@ -2194,23 +2248,29 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
     }
     constexpr double Step=1./60.;
     CombatRemainder+=DeltaSeconds*CombatSpeed;
+    // No player input between catch-up steps. Reuse this frame's plant snapshot at 2x and 4x.
+    TArray<ASeedSporeTower*,TInlineAllocator<64>> Plants;
+    TArray<ASeedSporeTower*,TInlineAllocator<16>> Sources;
+    bool PlantsReady=false;
     while(CombatRemainder>=Step && !bGameOver && !bIntermission)
     {
         CombatRemainder-=Step;
         AdvanceWave(float(Step));
         if(bGameOver || bIntermission) break;
-        // One snapshot per fixed step, after spawning. Preserve the original actor order.
-        TArray<ASeedSporeTower*,TInlineAllocator<64>> Plants;
-        TArray<ASeedSporeTower*,TInlineAllocator<16>> Sources;
         TArray<ASeedSporeCreep*,TInlineAllocator<32>> Bugs;
-        for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+        if(!PlantsReady)
         {
-            Plants.Add(*It);
-            if(!It->Auras.IsEmpty())Sources.Add(*It);
+            for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+            {
+                Plants.Add(*It);
+                if(!It->Auras.IsEmpty())Sources.Add(*It);
+            }
+            PlantsReady=true;
         }
         for(TActorIterator<ASeedSporeCreep> It(GetWorld());It && !bGameOver;++It)
         {
             auto* Bug=*It;
+            if(!Bug->IsAlive())continue;
             Bug->AdvanceCombat(float(Step),Sources);
             if(IsValid(Bug) && Bug->IsAlive())Bugs.Add(Bug);
         }

@@ -172,7 +172,19 @@ void ASeedSporeCreep::InitializeCreep(const FJsonObject& UnitData, const TArray<
 void ASeedSporeCreep::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if(!bAlive)return;
+    if(!bAlive)
+    {
+        if(FallLength<=0)return;
+        FallTime+=DeltaSeconds;
+        const double T=FMath::Min(1.f,FallTime/FallLength);
+        const double Arc=4*T*(1-T), Side=GetUniqueID()%2?1.:-1.;
+        const double Size=(1.+.14*Arc)*(1.-FMath::SmoothStep(.29,1.,T));
+        FVector At=FallPose.GetLocation()+FVector(Side*32*T,12*T,(bFlying?28.:PestKind==2?42.:74.)*Arc);
+        if(bFlying)At.Z-=FMath::Min(115.,FMath::Max(0.,At.Z-12.))*T*T;
+        const auto Flip=FRotator(-29*Arc,Side*61*T,Side*(bFlying?235.:PestKind==2?68.:165.)*T);
+        SetActorTransform(FTransform(Flip.Quaternion()*FallPose.GetRotation(),At,FallPose.GetScale3D()*Size));
+        return;
+    }
     const auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     VisualShift=Mode?LastTravel*(Mode->VisualStepAlpha()-1.):FVector::ZeroVector;
     PassageScale=1.;
@@ -446,7 +458,12 @@ void ASeedSporeCreep::Die(bool bLeaked)
             GameMode->NotifyCreepDefeated(this);
         }
     }
-    Destroy();
+    const auto* Viewer=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController());
+    if(bLeaked || IsHidden() || (Viewer && Viewer->UsesReducedMotion())){Destroy();return;}
+    SetActorEnableCollision(false);
+    FallPose=GetActorTransform();
+    FallLength=bFlying?.56f:PestKind==2?.32f:.42f;
+    SetLifeSpan(FallLength);
 }
 
 ASeedSporeTower::ASeedSporeTower()
@@ -959,6 +976,17 @@ void ASeedSporeTower::BeginBotanicalAttack(FVector Contact)
     AimDirection=(Contact-GetActorLocation()).GetSafeNormal2D();
     BeamTime=.31f;
     AttackAge=0.f;
+    if(const double Radius=BlastRadius(); Radius>0.)
+    {
+        const auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+        const double Speed=Rules?FMath::Max(1.,double(Rules->CombatSpeed)):1.;
+        const bool Frost=SlowFactor<1.f, Sap=PoisonRate>0;
+        const FLinearColor Dye=Sap?FLinearColor(.46f,1,.08f):Frost?FLinearColor(.19f,.83f,1):
+            AttackStyle==TEXT("Ember")?FLinearColor(1,.32f,.035f):AttackStyle==TEXT("Poppy")?FLinearColor(1,.07f,.16f):FLinearColor(.88f,.34f,1);
+        if(Splashes.Num()>=3)Splashes.RemoveAt(0,1,EAllowShrinking::No);
+        Splashes.Add(FSplashTrace{Contact-FVector(0,0,40.*SeedSporeBoard::PestScale-14.),Dye,
+            GetWorld()->GetTimeSeconds()+.15/Speed,(Sap?1.14:Frost?.96:.79)/FMath::Pow(Speed,.32),Radius});
+    }
     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
         Audio->BotanicalSound(AttackStyle,GetActorLocation(),false,VoicePitch,false,FName(*TowerId));
 }

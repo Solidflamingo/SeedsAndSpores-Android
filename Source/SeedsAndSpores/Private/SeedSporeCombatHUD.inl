@@ -48,6 +48,29 @@
     {
         if(It->IsHidden())continue;
         const auto Origin=It->GetActorLocation();
+        It->Splashes.RemoveAllSwap([&](const auto& Pool){return Now>Pool.Start+Pool.Duration;},EAllowShrinking::No);
+        for(const auto& Pool:It->Splashes)
+        {
+            if(Now<Pool.Start || !M->InAnimationView(Pool.Point))continue;
+            const double Phase=(Now-Pool.Start)/Pool.Duration;
+            const double Spread=1.-.83*FMath::Pow(1.-Phase,4.);
+            const float Fade=1.-FMath::SmoothStep(.12,1.,Phase);
+            const auto P=Screen(Pool.Point);
+            const double R=Pool.Radius*Spread;
+            const double X=AxisX.Size()*R,RY=AxisY.Size()*R;
+            Art(TEXT("Glint"),P.X-X,P.Y-RY,X*2,RY*2,Pool.Dye.CopyWithNewOpacity(.58f*Fade));
+            if(PC->UsesReducedMotion())continue;
+            FVector2D Prev;
+            for(int K=0;K<=20;++K)
+            {
+                const double A=PI*K*.1;
+                const double Lobe=1.+.067*FMath::Sin(5*A+Phase*3);
+                const auto V=P+FVector2D(X*FMath::Cos(A),RY*FMath::Sin(A))*Lobe;
+                if(K)Line(Prev,V,Pool.Dye.CopyWithNewOpacity(.8f*Fade),1.2f+Fade);
+                if(K%4==1)Art(TEXT("Glint"),V.X-5,V.Y-5,10,10,Pool.Dye.CopyWithNewOpacity(Fade));
+                Prev=V;
+            }
+        }
         // Preserve long-range effects even if the caster is outside the camera.
         if(It->EffectAge>.57f && !M->InAnimationView(Origin))continue;
         const float AgeLevel=Now-It->GrowthTime;

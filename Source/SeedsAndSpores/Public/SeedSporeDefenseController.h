@@ -51,7 +51,9 @@ public:
     int32 AndroidTarget=0, ScenePercent=0, MaxScenePercent=100, MinScenePercent=50;
     int32 StableWindows=0;
     int32 SlowWindows=0;
-    int32 WindowFrames=0;
+    int32 WindowFrames=0, LateFrames=0;
+    int32 PaceCeiling=60;
+    double RetryPaceAt=0;
     double WindowSeconds=0;
 #endif
     virtual void SetupInputComponent() override;

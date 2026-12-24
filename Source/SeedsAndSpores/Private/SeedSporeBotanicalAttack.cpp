@@ -60,6 +60,7 @@ void ASeedSporeTower::SetBotanicalAttack(const FString& Family)
         return LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Art/Gameplay/BotanicalFX/SM_%s.SM_%s"),Shape,Shape));
     };
     auto* Style=Styles.Find(Family.IsEmpty()?TowerId:Family);
+    Splashes.Reset();
     AttackMesh=FragmentMesh=nullptr;
     if(!Style)return;
     AttackStyle=Style->Voice;
@@ -316,12 +317,14 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
             auto Lob=[&](double U){
                 return FMath::Lerp(O,B,U)+4.*U*(1.-U)*(Up*(92.+Strength*48.+Pattern*6.)+Side*(Twist*Pattern*6.));
             };
-            Head(Lob(T),Seed?Core:1.22+Strength*.22,T*210.,T*245.);
+            const double Pod=SeedSporeBoard::Cell*(Seed?.31+.33*Strength:.48+.16*Strength)/
+                FMath::Max(1.,2.*AttackMesh->GetBounds().BoxExtent.GetMax()*Scale);
+            Head(Lob(T),Pod,T*210.,T*245.);
             for(int I=1;I<=3 && T>I*.091;++I)
             {
                 const double U=T-I*.091;
                 const double Curl=Flourish*I*4.*FMath::Sin(U*PI)*FMath::Sin(U*9.+I*PI);
-                Head(Lob(U)+Side*Curl,(Seed?Core:1.)*(.70-I*.16),T*230.+I*28.);
+                Head(Lob(U)+Side*Curl,Pod*(.65-I*.15),T*230.+I*28.);
             }
         }
         else if(Hit<.85)
