@@ -315,7 +315,8 @@ FVector ASeedSporeDefenseGameMode::HutCenter(int Index) const
 
 namespace
 {
-    constexpr int HeartRadius=4;
+    constexpr int HeartRadius=3;
+    constexpr double GroveScale=(2.*HeartRadius+1.)/9.;
 }
 
 #include "SeedSporeAnimalGrove.inl"
@@ -325,9 +326,12 @@ void ASeedSporeDefenseGameMode::DressLane()
     const auto& Lane=LaneMasks[ActiveRoutePlayer-1];
     constexpr double Unit=SeedSporeBoard::Cell;
     const bool Full=FullGrove();
-    auto GridIndex=[Full](int Index,int Origin){
-        return Full?FMath::RoundToInt32((Index+Origin)/SeedSporeBoard::TileGrowth):
-            FMath::RoundToInt32(Index*SeedSporeBoard::ModelScale/SeedSporeBoard::TileScale);
+    // Expand the Classic cliff mask to 41 x 32, keeping the cave on
+    // the west edge. The tile pitch and all checkpoint anchors stay fixed.
+    auto GridIndex=[Full,&Lane](int Index,int Origin){
+        if(!Full)return FMath::RoundToInt32(Index*SeedSporeBoard::ModelScale/SeedSporeBoard::TileScale);
+        return Origin==25 ? -19+FMath::RoundToInt32(40.*(Index-Lane.X)/(Lane.Width-1))
+                          : -16+FMath::RoundToInt32(31.*(Index-Lane.Y)/(Lane.Height-1));
     };
     GardenBounds=FBox(FVector(GridIndex(Lane.X,25)*Unit,GridIndex(Lane.Y,52)*Unit,0),
         FVector(GridIndex(Lane.X+Lane.Width-1,25)*Unit,GridIndex(Lane.Y+Lane.Height-1,52)*Unit,0)).ExpandBy(100.);
@@ -449,7 +453,7 @@ void ASeedSporeDefenseGameMode::DressLane()
     if(Full)
     {
         // Seven tiles to the west gate, then a final cobble inside the gate.
-        // Only the middle row is passable. Reserve the entire 9x9 animal grove.
+        // Only the middle row is passable. Reserve the entire 7x7 animal grove.
         for(int Depth=-HeartRadius;Depth<=HeartRadius;++Depth)
             for(int Side=-HeartRadius;Side<=HeartRadius;++Side)
             {
@@ -461,6 +465,7 @@ void ASeedSporeDefenseGameMode::DressLane()
     RefreshPath();
     TSet<FVector> RoadTiles;
     for(auto Point:Ground) RoadTiles.Add(SeedSporeBoard::Snap(Point));
+    PavedTiles=RoadTiles;
     for(int32 I=0;I<380;++I)
     {
         FVector P(Random.FRandRange(A.X,B.X),Random.FRandRange(A.Y,B.Y),A.Z);
@@ -588,7 +593,7 @@ void ASeedSporeDefenseGameMode::DressLane()
                 FTransform Pose;
                 Group->GetInstanceTransform(J,Pose,true);
                 const auto OffsetFromGrove=(Pose.GetLocation()-HeartBase)/Unit;
-                if(FMath::Abs(OffsetFromGrove.X)<4.62 && FMath::Abs(OffsetFromGrove.Y)<4.62)Remove.Add(J);
+                if(FMath::Abs(OffsetFromGrove.X)<HeartRadius+.62 && FMath::Abs(OffsetFromGrove.Y)<HeartRadius+.62)Remove.Add(J);
             }
             if(!Remove.IsEmpty())Group->RemoveInstances(Remove,true);
         }
@@ -687,15 +692,18 @@ void ASeedSporeDefenseGameMode::RefreshPath()
         const int Turn=FMath::RoundToInt32(Leaves->GetRelativeRotation().Yaw/90.);
         const FRotator Rotation(0,90*Turn,0);
         const auto Bounds=Leaves->GetStaticMesh()->GetBounds();
-        // Round crowns keep their proportions. The low skirt joins touching cells.
-        const double Height=Step*(.55+.025*(GetTypeHash(P)%4));
+        // Fit the projected skirt and crown, not the centre of the 3D box.
+        // Boxwood's widest lobes sit below mid-height. Allow a small overlap
+        // along connected edges only, with depth measured along world Y.
+        const double Height=Step*(.485+.009*(GetTypeHash(P)%4));
         const double Rise=Height/FMath::Tan(FMath::DegreesToRadians(SeedSporeBoard::CameraDownAngle));
-        const double Diameter=Step*((Side || End)?1.11:1.01);
-        const double XY=Diameter/(2.*FMath::Max(Bounds.BoxExtent.X,Bounds.BoxExtent.Y));
-        const FVector Scale(XY,XY,Height/(2.*Bounds.BoxExtent.Z));
+        const double Width=Step*(Side?1.065:.99);
+        const double Depth=Step*(End?1.025:.985)-.43*Rise;
+        const bool Crosswise=(Turn%2)!=0;
+        const FVector Scale=FVector(Crosswise?Depth:Width,Crosswise?Width:Depth,Height)/(2.*Bounds.BoxExtent);
         Leaves->SetRelativeScale3D(Scale);
         for(auto& Bud:HedgeBuds)if(Bud.Mesh.Get()==Leaves)Bud.FullScale=Scale;
-        Leaves->SetRelativeLocation(FVector(0,Rise*.5,Height*.5)-Rotation.RotateVector(Bounds.Origin*Scale));
+        Leaves->SetRelativeLocation(FVector(0,Rise*.345,Height*.5)-Rotation.RotateVector(Bounds.Origin*Scale));
     }
     if(bIntermission || bGameOver) return;
     // Removing a rock or growing a spore can open a shortcut mid wave.
@@ -1133,6 +1141,24 @@ void ASeedSporeDefenseGameMode::Swap(ASeedSporeTower* Tower,FVector Where)
     LastActionMessage=TEXT("Positions exchanged.");
 }
 
+// The mycelium sits at the surface of the tile. Centre its lower pad
+// after projection, leaving the walkable actor anchor exactly on the grid.
+void ASeedSporeDefenseGameMode::SeatSpore(ASeedSporeTower* Plant) const
+{
+    if(!Plant->IsSpore())return;
+    const UStaticMesh* Body=Plant->MeshComponent->GetStaticMesh();
+    if(!Body)return;
+    const auto Bounds=Body->GetBounds();
+    const FVector Scale=Plant->RestScale;
+    const FVector Center=FRotator(0,90,0).RotateVector(Bounds.Origin*Scale);
+    const bool Road=PavedTiles.Contains(SeedSporeBoard::Snap(Plant->GetActorLocation()));
+    const double Floor=SeedSporeBoard::Cell*(Road?6.8:1.0)/128.;
+    const double Surface=Floor+.32*Plant->CrownHeight();
+    const double Forward=Surface/FMath::Tan(FMath::DegreesToRadians(SeedSporeBoard::CameraDownAngle));
+    Plant->RestOffset=FVector(0,Forward,Floor+Bounds.BoxExtent.Z*Scale.Z)-Center;
+    Plant->MeshComponent->SetRelativeLocation(Plant->RestOffset);
+}
+
 bool ASeedSporeDefenseGameMode::MovePlant(ASeedSporeTower* Tower,FVector To,FString& Problem,bool Commit)
 {
     To=SeedSporeBoard::Snap(To);
@@ -1174,6 +1200,7 @@ bool ASeedSporeDefenseGameMode::MovePlant(ASeedSporeTower* Tower,FVector To,FStr
         }
         Gold-=15;
         RefreshPath();
+        SeatSpore(Tower);
         Tower->TransplantFrom=OldSite;
         Tower->TransplantAt=GetWorld()->GetTimeSeconds();
         Tower->LandingDue=true;
@@ -1434,6 +1461,7 @@ bool ASeedSporeDefenseGameMode::InitializeTowerFromRecord(ASeedSporeTower* Tower
         Tower->SlowFactor<1.f?TEXT("BedLily"):TEXT("BedRoot");
     static const TCHAR* const SeedBeds[]={TEXT("BedSoil"),TEXT("BedSoil1"),TEXT("BedSoil2"),TEXT("BedSoil3"),TEXT("BedSoil4"),TEXT("BedSoil5")};
     RefreshShadows=true;
+    SeatSpore(Tower);
     SetSoilPlot(Tower,Tower->IsSpore()?nullptr:Tower->IsHybrid()?Bed:SeedBeds[FMath::Clamp(Tower->GrowthTier(),0,5)]);
     return true;
 }
@@ -1840,6 +1868,7 @@ void ASeedSporeDefenseGameMode::ResetRun()
     IntroLeft=0;
     RoundDamage = 0;
     GoldEarnedTotal = 0;
+    RunDamage=0;BugsDefeated=ClearedWaves=0;
     Lives = 25;
     AnimalCount=-1;HeartChangedAt=-10.f;NextCall=0;
     CurrentRecipeIndex = DataSubsystem->GetRecipeCount() ? 0 : INDEX_NONE;
@@ -2162,6 +2191,7 @@ void ASeedSporeDefenseGameMode::FinishWaveIfReady()
     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->SetBossMusic(false);
     if (!bTestWave)
     {
+        ++ClearedWaves;
         const int32 Bonus = 5 + CurrentWaveNumber * 2;
         Gold += Bonus;
         GoldEarnedTotal += Bonus;
@@ -2471,6 +2501,7 @@ void ASeedSporeDefenseGameMode::NotifyCreepDefeated(ASeedSporeCreep* Creep)
 #if WITH_EDITOR
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))UE_LOG(LogTemp,Display,TEXT("FilmDeath %.6f"),GetWorld()->GetTimeSeconds());
 #endif
+    ++BugsDefeated;
     int32 Reward = Creep->GetGoldReward();
     if (bTestWave && ModeName == TEXT("Classic"))
     {

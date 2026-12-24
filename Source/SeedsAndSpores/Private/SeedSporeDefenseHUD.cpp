@@ -135,6 +135,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(!Canvas||!GEngine||!M||!Gardener||M->GetActiveRoute().IsEmpty()) return;
 #if WITH_EDITOR
     CheckSchool(M,PC,Gardener);
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenHistoryCheck")))
+    {
+#include "SeedSporeRunCheck.inl"
+    }
 #endif
     Buttons.Reset();
     const bool Mobile=PC->bTouchMode || M->bSchool;
@@ -369,7 +373,18 @@ void ASeedSporeDefenseHUD::DrawHUD()
             DrawTexture(Tex,Pixel(X*S),Pixel(T*S),Pixel((X+A)*S)-Pixel(X*S),Pixel((T+B)*S)-Pixel(T*S),
                 R.X/2048.f,R.Y/1024.f,R.Z/2048.f,R.W/1024.f,Tint,BLEND_Translucent);
     };
+    auto Portrait=[&](FString Id,float X,float T,float Size,bool Seed=false)
+    {
+        FString Name=Id.IsEmpty()?FString(TEXT("Keeper")):FString(Seed?TEXT("Kernel"):TEXT("Crown"))+Id;
+        if(!Icons.Contains(Name))
+        {
+            FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/T_Icon%s.T_Icon%s"),Name==TEXT("Keeper")?TEXT("Garden"):TEXT("Nursery"),*Name,*Name);
+            Icons.Add(Name,LoadObject<UTexture2D>(nullptr,*Path));
+        }
+        if(auto* Tex=Icons[Name].Get()) DrawTexture(Tex,Pixel(X*S),Pixel(T*S),Pixel(Size*S),Pixel(Size*S),0,0,1,1,FLinearColor::White,BLEND_Translucent);
+    };
 #include "SeedSporeStartMenu.inl"
+#include "SeedSporeScenesHUD.inl"
     auto PathArrow=[&](FVector2D Q,FVector2D D,FLinearColor Tint,float ScaleFX)
     {
         const FVector2D N(-D.Y,D.X);
@@ -401,16 +416,6 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Art(TEXT("Sprig"),X+D*.26f,Top-D*.03f,D*.48f,D*.48f);
     };
 
-    auto Portrait=[&](FString Id,float X,float T,float Size,bool Seed=false)
-    {
-        FString Name=Id.IsEmpty()?FString(TEXT("Keeper")):FString(Seed?TEXT("Kernel"):TEXT("Crown"))+Id;
-        if(!Icons.Contains(Name))
-        {
-            FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/T_Icon%s.T_Icon%s"),Name==TEXT("Keeper")?TEXT("Garden"):TEXT("Nursery"),*Name,*Name);
-            Icons.Add(Name,LoadObject<UTexture2D>(nullptr,*Path));
-        }
-        if(auto* Tex=Icons[Name].Get()) DrawTexture(Tex,Pixel(X*S),Pixel(T*S),Pixel(Size*S),Pixel(Size*S),0,0,1,1,FLinearColor::White,BLEND_Translucent);
-    };
     if(PC->TourTime>=0)
     {
         auto DrawTour=[&](){
@@ -1181,9 +1186,9 @@ void ASeedSporeDefenseHUD::DrawHUD()
     };
     if(M->FullGrove() && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen)
     {
-        const auto At=Screen(M->HeartBase+SeedSporeBoard::Cell*FVector(0.,-4.40,.68));
+        const auto At=Screen(M->HeartBase+SeedSporeBoard::Cell*FVector(0.,-3.45,.61));
         const float CX=At.X,CY=FMath::Max(102.f,float(At.Y));
-        if(CX>=63 && CX<=W-63 && At.Y<H-28 && Screen(M->HeartBase+SeedSporeBoard::Cell*FVector(0,4.4,0)).Y>100)
+        if(CX>=63 && CX<=W-63 && At.Y<H-28 && Screen(M->HeartBase+SeedSporeBoard::Cell*FVector(0,3.45,0)).Y>100)
         {
             const float U=FMath::Clamp(Now-M->HeartChangedAt,0.f,1.f);
             const float Pulse=PC->ReducedMotion?0:FMath::Sin(U*PI)*6;
@@ -1235,13 +1240,16 @@ void ASeedSporeDefenseHUD::DrawHUD()
     const bool IsAir=M->AirWave();
     const float BankX=W*.5f-180;
     const float StockX=WaveX+135;
-    GroveTrim(ETrim::Bank,StockX,12,231,49);
-    Hit(-1,StockX,12,231,49);
-    Art(TEXT("Gold"),StockX+17,24,25,25);
-    Txt(FString::FromInt(M->GetGold()),StockX+48,24,72,Gold,1.17f,true);
-    Rect(StockX+127,25,1,23,Brass);
-    Art(TEXT("Heart"),StockX+141,24,26,26);
-    Txt(FString::FromInt(M->GetLives()),StockX+171,24,43,Cream,1.17f,true);
+    constexpr float HalfBank=107.f;
+    GroveTrim(ETrim::Bank,StockX,12,2*HalfBank,49);
+    Hit(-1,StockX,12,2*HalfBank,49);
+    for(int I=0;I<2;++I)
+    {
+        const float L=StockX+I*HalfBank;
+        Art(I?TEXT("Heart"):TEXT("Gold"),L+15,24,25,25);
+        Txt(FString::FromInt(I?M->GetLives():M->GetGold()),L+43,24,53,I?Cream:Gold,1.17f,true);
+    }
+    Rect(StockX+HalfBank-.5f,25,1,23,Brass);
     if(!Planting && !M->IsGameOver())
     {
         Button(60,FString::Printf(TEXT("Speed  %dx"),M->PlaySpeed()),W-388,19,103,M->PlaySpeed()>1);
@@ -1448,7 +1456,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
 
     // A fixed command card keeps the same slots when switching selection.
     auto Slot=[&](int Col,int Row){return FVector2D(Cmd+Col*88,Y-11+Row*57);};
-    const bool UseBar=Mobile || M->CanBeginDefense() || Selected || (!PC->MineOpen && !Enemy && !Stone && Planting);
+    const bool UseBar=M->IsGameOver() || Mobile || M->CanBeginDefense() || Selected || (!PC->MineOpen && !Enemy && !Stone && Planting);
     if(!UseBar)
     {
     Art(TEXT("Dock"),Cmd-14,Y-22,379,136);
@@ -1510,7 +1518,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         ButtonText(Name,X+7,T+(Key==1?18:31),70,Hot||Bright?Cream:Gold,Mobile?1.f:.9f,true);
     };
     FString Hint=M->GetLastActionMessage();
-    if(M->IsGameOver()) Action(20,TEXT("Play again"),0,0,true);
+    if(M->IsGameOver())return;
     else if(Enemy)
     {
         if(!Mobile) Action(5,TEXT("Keeper"),0,0);

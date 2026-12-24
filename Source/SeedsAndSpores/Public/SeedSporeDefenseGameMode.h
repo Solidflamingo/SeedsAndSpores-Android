@@ -29,6 +29,8 @@ public:
     void RefreshPath();
     TSet<FIntPoint> Rim;
     TSet<FIntPoint> NoPlant;
+    TSet<FVector> PavedTiles;
+    void SeatSpore(ASeedSporeTower* Plant) const;
     bool FullGrove() const {return ActiveRoutePlayer==1 && ModeName==TEXT("Classic");}
     FVector HutCenter(int Index) const;
     double HutYaw(int Index) const;
@@ -137,7 +139,8 @@ public:
     int32 GetLives() const { return Lives; }
     int32 GetGold() const { return Gold; }
     void AwardCombatGold(int32 Amount) { Gold+=Amount; GoldEarnedTotal+=Amount; }
-    double RoundDamage=0;
+    double RoundDamage=0,RunDamage=0;
+    int32 BugsDefeated=0,ClearedWaves=0;
     static constexpr float IntroSeconds=3.f;
     float IntroLeft=0;
     FString IntroTip;
@@ -178,6 +181,7 @@ public:
     TArray<TWeakObjectPtr<ASeedSporeTower>> CastPlants;
 #endif
 #if !UE_BUILD_SHIPPING
+    void EndReviewRun(){CurrentWaveNumber=17;ClearedWaves=16;BugsDefeated=126;RunDamage=54321;Lives=0;bGameOver=true;}
     bool SetReviewPlant(ASeedSporeTower* Plant,const FString& Id){return InitializeTowerFromRecord(Plant,Id);}
 #endif
 private:

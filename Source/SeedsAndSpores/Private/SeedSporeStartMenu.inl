@@ -121,7 +121,7 @@
         }
         const float CX=PC->FromRun?(W-D)*.5f:L;
         const float StartY=PC->FromRun?(H-320)*.5f:Top+221;
-        const float B=StartY+Shift;
+        const float B=StartY+Shift-(PC->Front==EPage::Solo?74.f:0.f);
         auto MenuButton=[&](int Id,int Row,const TCHAR* Label,const TCHAR* Pic,bool Highlight=false,const FString& Sub=FString())
         {
             const float Arrival=Intro?FMath::SmoothStep(.30f,.98f,Age-Row*.055f):1.f;
@@ -188,11 +188,24 @@
         case EPage::Entering:
         case EPage::Solo:
         case EPage::Multi:
-            Header(Multi?TEXT("Multiplayer"):TEXT("Single Player"));
+            if(Multi)Header(TEXT("Multiplayer"));
             MenuButton(3005,1,TEXT("Classic"),TEXT("Sprig"),!Multi,TEXT("42 waves"));
             MenuButton(3006,2,TEXT("Race"),TEXT("Sparkle"),false,TEXT("50 waves"));
-            Txt(Multi?(PC->MultiChoice==3005?TEXT("Classic multiplayer is coming soon"):PC->MultiChoice==3006?TEXT("Race multiplayer is coming soon"):TEXT("Online play is coming soon")):TEXT("Choose a mode"),CX,B+40,D,Cream,1.14f,true);
-            Back();break;
+            if(Multi)Txt((PC->MultiChoice==3005?TEXT("Classic multiplayer is coming soon"):PC->MultiChoice==3006?TEXT("Race multiplayer is coming soon"):TEXT("Online play is coming soon")),CX,B+40,D,Cream,1.14f,true);
+            if(Multi)Back();
+            else
+            {
+                MenuButton(3018,3,TEXT("History"),TEXT("Book"));
+                const bool Over=Hit(3004,CX+105,B+364,D-210,53);
+                LeafKey(0,CX+105,B+364,D-210,51,Over);
+                ButtonText(TEXT("Back"),CX+105,B+378,D-210,Cream,1.2f,true);
+            }
+            break;
+        case EPage::History:
+        {
+#include "SeedSporeRunBookHUD.inl"
+            break;
+        }
         case EPage::Options:
             Header(TEXT("Settings"));
             for(int J=0;J<4;++J)
@@ -272,7 +285,8 @@
         }
 #endif
         if(Entering){DrawLanding();return;}
-        Txt(TEXT("1.12.9"),W-78,H-42,56,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        if(PC->Front==EPage::History)return;
+        Txt(TEXT("1.12.10"),W-92,H-42,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Age<.78f)
             Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.78f,Age)));
         return;

@@ -15,7 +15,7 @@ for o in s.objects:
   o.rotation_euler=(0,0,-.08)
   o.scale=(1,1,1)
 bpy.context.view_layer.update()
-# Project each Blender mesh with the actual 77 degree world yaw, 51 degree camera
+# Project each Blender mesh with the 77 degree world yaw and the original 51 degree sizing reference
 # and the full idle sway. Size the crown independently of the pot, without stretching.
 from math import sqrt, radians, sin, cos
 pitch=radians(51)
@@ -63,7 +63,7 @@ for k in limits:
  width,z,pw,ph,top,bottom,cap=limits[k]
  if d[k]['family']:
   tier=grades.index(d[k]['grade'])
-  target=(.468,.595,.80,1.00,1.51,2.16)[tier]
+  target=(.468,.595,.868,1.04,1.51,2.16)[tier]
   # Ancient canopies spread over neighbouring beds. The root stays on its tile.
   capw,caph,capz=(1.64,2.85,3.05) if tier==5 else (1.25,2.18,2.34)
   scale=min(target/sqrt(pw*ph),capw/pw,caph/ph,capz/z)

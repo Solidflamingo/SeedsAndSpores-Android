@@ -62,6 +62,12 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
     Limb(TEXT("BootR"),TEXT("Boot"),FVector(0,16,39));
     Limb(TEXT("Sleeve"),TEXT("Sleeve"),FVector(0,-32,74));
     Limb(TEXT("Spade"),TEXT("Spade"),FVector(0,32,74));
+    HeldTool=Limbs[3]->GetStaticMesh();
+    LooseTool=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DroppedSpade"));
+    LooseTool->SetupAttachment(SceneRoot);
+    LooseTool->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    LooseTool->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Trails/SM_RangerTool.SM_RangerTool")));
+    LooseTool->SetVisibility(false);
 
     CameraComponent = CreateDefaultSubobject<UCameraComponent>(TEXT("TopDownCamera"));
     CameraComponent->SetupAttachment(SceneRoot);
@@ -125,14 +131,14 @@ void ASeedSporeDefensePawn::FocusRoute(const TArray<FVector>& Route)
         if(auto* PC=Cast<APlayerController>(GetController()))PC->GetViewportSize(W,H);
         const double Aspect=H>0?double(W)/H:1.85;
         CameraComponent->SetOrthoWidth(FMath::Min(double(SeedSporeBoard::MaxViewWidth),
-            SeedSporeBoard::FramingUnit*FMath::Max(13.4,7.0*Aspect)));
+            SeedSporeBoard::FramingUnit*1.08*FMath::Max(13.4,7.0*Aspect)));
         // Leave the cavern portrait a full cell inside the left edge, even on tablets.
-        const double Offset=FMath::Max(1.08,8.05-.5*GetViewWidth()/SeedSporeBoard::Cell);
+        const double Offset=FMath::Max(.72,7.98-.5*GetViewWidth()/SeedSporeBoard::Cell);
         LookAtPoint(Route[1]+(Ahead*.32-Inward*Offset)*SeedSporeBoard::Cell);
     }
     else
     {
-        CameraComponent->SetOrthoWidth(2020.0f);
+        CameraComponent->SetOrthoWidth(float(9.5*SeedSporeBoard::Cell));
         LookAtPoint(OpeningView-Ahead*235-Inward*365);
     }
 }
@@ -201,6 +207,24 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     SetActorLocation(Next);
 }
 
+// Temporary cinematic pose. Keep the walking target, gait and facing intact.
+void ASeedSporeDefensePawn::ScoopSeed(FVector Feet,float Stride,float Wind,float DigIn,float Throw,float Face,float Jump,float Cast)
+{
+    SetActorLocation(Feet);
+    constexpr double Unit=SeedSporeBoard::Cell;
+    const float Lift=FMath::Abs(Stride)*.052f+Throw*.078f+Jump;
+    Keeper->SetRelativeLocation(FVector(Unit*(DigIn*.075f-Throw*.032f+Cast*.12f),0,Unit*(Lift-.044f*DigIn)));
+    Keeper->SetRelativeRotation(FRotator(-10*DigIn+9*Throw+6*Wind-21*Cast,Face,6*Wind-5*DigIn+3*Stride+12*Jump));
+    for(int I=0;I<2;++I)
+    {
+        const float Side=I?1.f:-1.f;
+        Limbs[I]->SetRelativeLocation(FVector(0,16*Side,39+9*FMath::Max(0.f,Stride*Side)));
+        Limbs[I]->SetRelativeRotation(FRotator(35*Stride*Side+17*DigIn-Jump*(44+Side*22),0,0));
+    }
+    Limbs[2]->SetRelativeRotation(FRotator(29*DigIn-22*Throw+17*Stride+Jump*66,0,-9));
+    Limbs[3]->SetRelativeRotation(FRotator(61*Wind+57*DigIn+110*Throw-13*Stride+44*Cast,-9*DigIn+17*Jump,4+9*Throw+20*Jump));
+}
+
 void ASeedSporeDefensePawn::PanCamera(FVector Direction, float DeltaSeconds)
 {
     if(!Direction.IsNearlyZero())
@@ -230,4 +254,29 @@ void ASeedSporeDefensePawn::Zoom(float Factor)
 {
     CameraComponent->SetOrthoWidth(FMath::Clamp(CameraComponent->OrthoWidth * Factor, SeedSporeBoard::MinViewWidth, SeedSporeBoard::MaxViewWidth));
     LookAtPoint(Focus);
+}
+
+void ASeedSporeDefensePawn::Kneel(float Drop,float Bend)
+{
+    const double Unit=Keeper->GetRelativeScale3D().X;
+    Keeper->SetRelativeLocation(FVector(0,0,-25.*Unit*Bend));
+    Keeper->SetRelativeRotation(FRotator(-24*Bend,70,0));
+    Limbs[3]->SetStaticMesh(Drop>0?Limbs[2]->GetStaticMesh():HeldTool);
+    LooseTool->SetVisibility(Drop>0);
+    if(Drop>0)
+    {
+        const FVector Arm=FRotator(0,70,0).RotateVector(FVector(0,32,74))*Unit;
+        const FRotator Spin(-92*Drop,70+47*Drop,0);
+        const FVector Centre=LooseTool->GetStaticMesh()->GetBounds().Origin;
+        const FVector Floor=FVector(-75,37,13)*Unit+FVector(0,0,SeedSporeBoard::SoilTop);
+        FVector At=FMath::Lerp(Arm+FRotator(0,70,0).RotateVector(Centre)*Unit,Floor,Drop);
+        At.Z+=Unit*26*sin(PI*Drop);
+        LooseTool->SetRelativeTransform(FTransform(Spin,At-Spin.RotateVector(Centre)*Unit,FVector(Unit)));
+    }
+    for(int I=0;I<2;++I)
+    {
+        Limbs[I]->SetRelativeLocation(FVector(-16*Bend,I?16:-16,39+6*Bend));
+        Limbs[I]->SetRelativeRotation(FRotator(-72*Bend,0,0));
+        Limbs[I+2]->SetRelativeRotation(FRotator(57*Bend,0,I?8:-8));
+    }
 }

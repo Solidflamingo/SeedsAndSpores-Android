@@ -50,7 +50,13 @@ if(M->bSchool && !GuideOpen)
         MenuRound(X,T,Width,96,16,Gold);
         MenuRound(X+2,T+2,Width-4,92,14,Ink);
         Txt(Stage.Title,X+18,T+10,Width-223,Gold,1.48f,true);
-        Txt(Stage.Tip,X+18,T+53,Width-223,Cream,1.13f,true);
+        FString FirstLine,SecondLine;
+        if(Stage.Tip.Split(TEXT("\n"),&FirstLine,&SecondLine))
+        {
+            Txt(FirstLine,X+18,T+40,Width-223,Cream,1.13f,true);
+            Txt(SecondLine,X+18,T+64,Width-223,Cream,1.13f,true);
+        }
+        else Txt(Stage.Tip,X+18,T+53,Width-223,Cream,1.13f,true);
         const bool Hot=Hit(Id,X+Width-183,T+17,161,62);
         LeafKey(3,X+Width-183,T+17,161,62,Hot);
         ButtonText(TEXT("Next"),X+Width-174,T+33,143,Ink,1.34f,true);

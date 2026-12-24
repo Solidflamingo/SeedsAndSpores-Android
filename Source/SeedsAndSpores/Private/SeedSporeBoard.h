@@ -34,10 +34,10 @@ namespace SeedSporeBoard
     constexpr double Cell = SourceCell * TileScale;
     // Preserve camera framing in world units so growing the board also grows it on screen.
     constexpr double FramingUnit = Cell / BoardGrowth;
-    // Keep the projected canopy out of the next lane at the 60 degree camera pitch.
+    // Keep the projected canopy out of the next lane at the gameplay camera pitch.
     constexpr double HedgeWidth = Cell;
     constexpr double SoilTop = Cell*7.8/128.;
-    constexpr double CameraDownAngle = 51.;
+    constexpr double CameraDownAngle = 42.;
     constexpr double TowerWidth = 115.0 * ModelScale;
     constexpr float PestScale=1.30f * 1.20f * float(ModelScale);
     constexpr double CreepWidth = 100.8*PestScale;

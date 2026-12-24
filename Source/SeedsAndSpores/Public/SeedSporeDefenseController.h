@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "SeedSporeRunBook.h"
 #include "SeedSporeDefenseController.generated.h"
 
 class AStaticMeshActor;
@@ -48,6 +49,12 @@ public:
         return ReducedMotion?1:FMath::Min(3,int(FMath::Fmod(TourTime,6.4f)/1.65f));
     }
     bool FirstGroveDemo() const {return TourTime<6.4f;}
+    enum class EScene : uint8 { None, Arrival, Defeat, Results, Inspect, Retry };
+    EScene Scene=EScene::None;
+    float SceneAge=0, SceneWidth=0;
+    FVector SceneFrom=FVector::ZeroVector,KeeperStart=FVector::ZeroVector;
+    void Stage(EScene Next);
+    void AnimateScene(float Dt);
     bool Fusing() const {return !FusionSeeds.IsEmpty();}
     bool UsesReducedMotion() const { return ReducedMotion; }
     void WaveNotice(FString Caption){WaveAt=FPlatformTime::Seconds();WaveCaption=MoveTemp(Caption);}
@@ -86,8 +93,19 @@ public:
     int32 GetUpgradeBranch() const { return UpgradeBranch; }
 
 private:
-    enum class EFront : uint8 { Playing, Title, Solo, Multi, Options, Pause, Leave, Entering };
+    enum class EFront : uint8 { Playing, Title, Solo, History, Multi, Options, Pause, Leave, Entering };
     EFront Front=EFront::Playing;
+    UPROPERTY(Transient)
+    TObjectPtr<USeedSporeRunBook> Book;
+    UPROPERTY(Transient)
+    TObjectPtr<class UTexture2D> MazePhoto;
+    bool Recorded=false,NewBest=false,BookSaved=false,PhotoLarge=false;
+    int32 RunPage=0,PlantPage=0;
+    double TallyAt=0;
+    void LoadBook();
+    void ShowRun(int32 Index);
+    void LogRun(class ASeedSporeDefenseGameMode* Game);
+    bool TakePhoto(class ASeedSporeDefenseGameMode* Game,const FString& Slot);
     bool FromRun=false, ReducedMotion=false, ShowPathArrows=true;
     int32 MultiChoice=0;
     int32 TourPage=0, MazeSlide=0;
@@ -103,7 +121,13 @@ private:
     bool BeginFusion(class ASeedSporeDefenseGameMode* Game,int Count);
     void PlayFusion(class ASeedSporeDefenseGameMode* Game,ASeedSporeDefensePawn* Camera,float Dt);
     TArray<TWeakObjectPtr<ASeedSporeTower>> FusionSeeds;
-    int FusionRecipe=INDEX_NONE,FusionBeat=0;
+    enum class EMergeShow : uint8 { Bud, Bloom, OneShot, Ancient };
+    EMergeShow MergeShow=EMergeShow::Bud;
+    int FusionRecipe=INDEX_NONE;
+    FVector KeeperHome=FVector::ZeroVector;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<class UInstancedStaticMeshComponent>> FusionMeshes;
+    void PrepareFusionMeshes(ASeedSporeDefensePawn* KeeperPawn);
     float FusionTime=0.f,RevealTime=-1.f;
     FVector FusionOrigin=FVector::ZeroVector;
     bool LessonBloom() const {return Fusing() && RevealTime>=0.f;}

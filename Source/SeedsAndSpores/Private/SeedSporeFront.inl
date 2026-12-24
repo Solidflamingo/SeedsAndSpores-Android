@@ -1,5 +1,6 @@
 void ASeedSporeDefenseController::MenuBack()
 {
+    if(Scene!=EScene::None){ClickCommand(3000,{});return;}
     if(!PendingUpgrade.IsEmpty()){PendingUpgrade.Reset();return;}
     if(PendingRecipe!=INDEX_NONE){PendingRecipe=INDEX_NONE;return;}
     if(Front==EFront::Playing)
@@ -36,7 +37,7 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
             bContact[0]=bContact[1]=bSteer=bGesture=false;
             DisableInput(this);
         }
-        else Audio->GardenSound(TEXT("GroveStart"));
+        else Stage(EScene::Arrival);
         return;
     }
     const auto Prev=Front;
@@ -56,6 +57,15 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         return;
     }
     else if(Front==EFront::Title && Key==3001) Front=EFront::Solo;
+    else if(Front==EFront::Solo && Key==3018){ShowRun(0);Front=EFront::History;}
+    else if(Front==EFront::History)
+    {
+        if(Key==3004){if(PhotoLarge)PhotoLarge=false;else {Front=EFront::Solo;MazePhoto=nullptr;}}
+        else if(Key==3020 || Key==3021)ShowRun(RunPage+(Key==3020?-1:1));
+        else if(Key==3022 && MazePhoto)PhotoLarge=!PhotoLarge;
+        else if(Key==3023 || Key==3024)PlantPage=FMath::Max(0,PlantPage+(Key==3023?-1:1));
+        else return;
+    }
     else if(Front==EFront::Title && Key==3002){Front=EFront::Multi;MultiChoice=0;}
     else if((Front==EFront::Pause || Front==EFront::Title) && Key==3003) Front=EFront::Options;
     else if(Front==EFront::Pause && Key==3008) Front=EFront::Leave;

@@ -14,7 +14,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
     const bool TitlePage=PC->Front==Page::Title;
     // Default to the speed the player gets from tapping Speed once.
     if(!Intro && M->bSchool && PC->Front==Page::Playing && !M->InBuildPhase() && PC->SchoolSpeed && FParse::Param(FCommandLine::Get(),TEXT("SchoolFastCheck")))M->CombatSpeed=4;
-    if(!Intro && M->bSchool && PC->LessonBloom() && PC->RevealTime>.70f && PC->RevealTime<1.2f)
+    if(!Intro && M->bSchool && PC->LessonBloom() && PC->RevealTime>.95f && PC->RevealTime<1.45f)
     {
         static int SeenWave=-1;
         if(SeenWave!=M->GetCurrentWave())
@@ -24,7 +24,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Shot),true,false);
         }
     }
-    if(PC->FusionSeeds.Num()==3 && PC->FusionTime>.58f && PC->FusionTime<.89f)
+    if(PC->FusionSeeds.Num()==3 && PC->FusionTime>1.02f && PC->FusionTime<1.19f)
     {
         static int InFlight=-1;
         if(InFlight!=M->GetCurrentWave())
@@ -33,6 +33,20 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             const FString Shot=FString::Printf(TEXT("%sFlight%d.png"),FParse::Param(FCommandLine::Get(),TEXT("PhoneLesson"))?TEXT("Phone"):TEXT("School"),InFlight);
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Shot),true,false);
         }
+    }
+    if(PC->FusionSeeds.Num()==3)
+    {
+        static int SeenShots[5]={};
+        const int Round=M->GetCurrentWave();
+        const float T=PC->FusionTime;
+        const float Times[]={.74f,5.57f,6.48f};
+        for(int I=0;I<3 && Round>=0 && Round<5;++I)
+            if(T>=Times[I] && !(SeenShots[Round]&(1<<I)))
+            {
+                SeenShots[Round]|=1<<I;
+                const FString Shot=FString::Printf(TEXT("SchoolFusion%d_%d.png"),Round,I);
+                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Shot),true,false);
+            }
     }
     const int Action=TitlePage?3017:PC->Front!=Page::Playing?0:Intro?97+PC->TourPage:
         GuideOpen?31:PC->PendingRecipe!=INDEX_NONE?184:PC->NextLesson(M).Key;
@@ -122,7 +136,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                     {
                         // Both ground waves must double back under hut one. The last
                         // wave must also turn right again below the second corridor.
-                        const FIntPoint Turns[]={{2,0},{2,3},{-1,3},{-1,5},{1,5},{1,6}};
+                        const FIntPoint Turns[]={{2,0},{2,3},{-1,3},{-1,5},{0,5},{0,6}};
                         const int RequiredTurns=N==2?4:6;
                         int Turn=0;
                         for(const auto& Waypoint:M->Ground)

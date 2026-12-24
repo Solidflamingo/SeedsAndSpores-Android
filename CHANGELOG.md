@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.12.10
+
+Android version code 42
+
+### The keeper and the grove
+
+- The keeper springs out of the first hut as the camera pulls back. Protect Your Grove fades into the playing controls.
+- On defeat the camera returns to the grove. The last animal flees, the keeper drops the shovel and kneels, and the score counts up.
+- Play Again brings the keeper back to their feet and fades into a fresh run. Return to Menu leaves the board. Check Garden lets you pan, zoom and inspect the final maze. Tap Menu to return to the results.
+- Single Player now has a local History page for completed runs. Browse each maze photo, wave reached, damage, bugs defeated and final seeds, plants and spores. Tap the photo to enlarge it.
+- Each point of damage earns one point. Each defeated bug adds 10 and each cleared wave adds 100. Personal bests are tracked per mode. Tutorial runs are excluded.
+
+### Combining and planting
+
+- The keeper scoops up the actual ingredients one at a time. They fly back to the chosen tile, where vines, soil and a new plant rise together. The name appears in the title lettering before the camera pulls back.
+- Simple merges, recipes, one-shot combinations and Ancient upgrades have different timing and effects. Fourteen new sound effects cover the combinations and keeper scenes.
+- Rare seeds are 8.5% larger and Epic seeds are 4% larger. Corrected hedge and spore placement and fixed an overlap that could block Move on a combined plant.
+- Reworded the first white-arrow lesson and moved guided planting away from the outer wall.
+
+### Board and controls
+
+- A lower 42-degree camera angle shows more depth. The starting view is a little wider and farther right.
+- Expanded the main board from 39 by 30 to 41 by 32 tiles at the same tile size. The animal grove now fits a 7 by 7 clearing with additional lanterns and woodland details.
+- Gold and lives now use equal space in the top bar.
+
 ## 1.12.9
 
 Android version code 41
@@ -67,7 +92,7 @@ Android version code 39
 * Planting music fades into combat over 2.2 seconds. The return to the garden takes 2 seconds. The new instrumentals loop during longer phases.
 
 ### Learn by building a maze
-* The opening explains how seeds attack before showing how the other four become hedges. Swipe through the example to see an open gap and a second bend change the bugs’ route.
+* The opening explains how seeds attack before showing how the other four become hedges. Swipe through the example to see an open gap and a second bend change the bugsÃ¢â‚¬â„¢ route.
 * Follow 25 individual planting prompts to wrap a maze around the first hut. Remove a hedge to open a shortcut, then learn to redirect the bugs through a series of turns.
 * Practice uses the first five normal waves and their usual combat rules. Only Common and Uncommon seeds appear. Snap Pea now sits closer to the flight path to help defend wave four.
 * Inspect Bluebell to learn damage, range, XP and moving. Try Speed during combat. Spend 20 earned gold in the Shop and see the Uncommon chance rise from 0% to 30%.
@@ -92,7 +117,7 @@ Android version code 38
 
 ### The Heart Grove
 * Classic now has six huts. After the last hut, bugs turn right and travel nine tiles to the grove entrance. The road enters the middle of the seven-tile frontage and continues under the roots.
-* The new Heart Tree fills a protected 7×7 garden. A ruby heart sits in the crown above twisting branches, trailing vines and twelve smaller trees.
+* The new Heart Tree fills a protected 7Ãƒâ€”7 garden. A ruby heart sits in the crown above twisting branches, trailing vines and twelve smaller trees.
 * Fourteen lanterns light the branches and fourteen tiny wisps drift around the grove. Reduced motion keeps the decorations still.
 * The opening view shows the cavern and first checkpoint. Tap the enemy portrait at the cavern to inspect the next wave and its difficulty.
 
@@ -187,7 +212,7 @@ Android version code 33
 
 ### Combat
 * Barrage attacks now send a visible shot to each bug they target. Separate arcs make a burst of sunflower shots easier to follow. The lead hit gets the full bloom and smaller hits shed a pair of petals.
-* Splash attacks lob a round pod that bursts outward to the attack’s outer damage radius. Poison, frost and other attacks have distinct colors. Splash damage still comes from the same area hit.
+* Splash attacks lob a round pod that bursts outward to the attackÃ¢â‚¬â„¢s outer damage radius. Poison, frost and other attacks have distinct colors. Splash damage still comes from the same area hit.
 * All eight burning varieties have flickering 3D flames while bugs are in reach. Slowing plants grow ice crystals and throw icy shots. Poison that slows uses both green and frost cues.
 * Poison plants give off a green mist. Auras rise from the source plant, with different colors for damage, speed, armor loss and slow. Reduced motion keeps the source markers steady.
 * Refined recoil, timing, flight paths and impact effects. Raised flower launch points with their new stems. Attack rates and damage values are unchanged.
@@ -307,7 +332,7 @@ Android version code 26
 ### Planting and progression
 
 * Enlarged the right side seed portraits, made the selected seed stand out and rebalanced the space for Keep, pair and Special combine when several choices are available.
-* The plant panel shows level, XP progress and individual abilities. Each ten XP grants a level, up to level 13. Combining plants carries over the ingredients’ XP.
+* The plant panel shows level, XP progress and individual abilities. Each ten XP grants a level, up to level 13. Combining plants carries over the ingredientsÃ¢â‚¬â„¢ XP.
 * Replaced the extra Swap and Other path buttons with an upgrade preview. Check the result, stats, effects and cost before confirming. Branches appear inside the preview.
 * Move and Upgrade sit beside the plant card. Selecting a hedge puts Remove beside its details, clear of wave and tutorial messages.
 * New effects mark moving a plant, gaining a level, combining plants and buying upgrades. The biggest celebration remains the lucky five seed combination.

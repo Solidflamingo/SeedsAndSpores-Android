@@ -346,10 +346,10 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             const int Steps[]={0,6,17,39,50,61,78,86};
             Check(Ground.Num()==87,TEXT("Classic covers 86 tile steps"));
             const auto GridSpan=(GardenBounds.GetSize()-FVector(200.))/SeedSporeBoard::Cell;
-            Check(FMath::IsNearlyEqual(GridSpan.X,38.,.01) && FMath::IsNearlyEqual(GridSpan.Y,29.,.01),TEXT("Classic 39 by 30 tiles"));
-            for(int X=-4;X<=4;++X)for(int Y=-4;Y<=4;++Y)
-                Check(!CanPlaceTower({},HeartBase+FVector(X,Y,0)*SeedSporeBoard::Cell,Why),TEXT("Protected 9x9 Animal Grove"));
-            Check(Ground.Num()>85 && SeedSporeBoard::Snap(Ground[85]).Equals(HeartBase-FVector(4*SeedSporeBoard::Cell,0,0),.01),TEXT("Middle tile at grove entrance"));
+            Check(FMath::IsNearlyEqual(GridSpan.X,40.,.01) && FMath::IsNearlyEqual(GridSpan.Y,31.,.01),TEXT("Classic 41 by 32 tiles"));
+            for(int X=-3;X<=3;++X)for(int Y=-3;Y<=3;++Y)
+                Check(!CanPlaceTower({},HeartBase+FVector(X,Y,0)*SeedSporeBoard::Cell,Why),TEXT("Protected 7x7 Animal Grove"));
+            Check(Ground.Num()>85 && SeedSporeBoard::Snap(Ground[85]).Equals(HeartBase-FVector(3*SeedSporeBoard::Cell,0,0),.01),TEXT("Middle tile at grove entrance"));
             Check((ActiveRoute.Last()-ActiveRoute[6]).Equals(FVector(8*SeedSporeBoard::Cell,0,0),.01),TEXT("Straight final approach"));
             for(int K=1;K<ActiveRoute.Num();++K)
             {

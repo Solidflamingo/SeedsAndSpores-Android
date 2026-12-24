@@ -11,8 +11,8 @@ namespace GroveLesson
             {{-2,1},{-1,2},{1,1},{0,2},{1,2}},
             {{-3,2},{0,4},{3,3},{2,4},{-4,3}},
             {{-5,4},{3,0},{3,1},{3,2},{1,4}},
-            {{1,2},{3,-1},{-2,5},{-6,5},{-2,4}},
-            {{0,6},{-1,6},{3,-2},{-2,3},{-2,6}}
+            {{1,2},{3,-1},{-2,5},{-5,5},{-2,4}},
+            {{-1,6},{-3,6},{3,-2},{-2,3},{-2,6}}
         };
         const auto Tile=Plan[Round][Index];
         return SeedSporeBoard::Snap(Game->GetActiveRoute()[1]+FVector(Tile.X,Tile.Y,0)*SeedSporeBoard::Cell);
@@ -71,7 +71,7 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
         if(SchoolRouteSeen!=Round)
         {
             static const TCHAR* const Watch[]={
-                TEXT("Seeds block the stones. Bugs must go around them."),
+                TEXT("Your plants and hedges change the bugs' path.\nMake it longer to give your plants more time to attack!"),
                 TEXT("See the gap below the hut? Bugs squeeze through it."),
                 TEXT("Bugs double back between your plants. More time to shoot!"),
                 TEXT("Moths fly straight over hedges. Plants that hit air can stop them."),

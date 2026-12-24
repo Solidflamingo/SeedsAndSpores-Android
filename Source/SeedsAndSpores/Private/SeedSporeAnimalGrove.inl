@@ -9,7 +9,7 @@ void ASeedSporeDefenseGameMode::PrepareSanctuary()
     NextCall=NextGroveFrame=0;
     LastCall=INDEX_NONE;
     if(!FullGrove())return;
-    constexpr double U=SeedSporeBoard::Cell;
+    constexpr double U=SeedSporeBoard::Cell*GroveScale;
     auto Model=[](const TCHAR* Key){
         const auto Path=FString::Printf(TEXT("/Game/Art/Gameplay/Sanctuary/SM_%s.SM_%s"),Key,Key);
         return LoadObject<UStaticMesh>(nullptr,*Path);
@@ -47,7 +47,7 @@ void ASeedSporeDefenseGameMode::PrepareSanctuary()
 void ASeedSporeDefenseGameMode::UpdateSanctuary(const ASeedSporeDefenseController* Viewer,float Width)
 {
     if(Woodland.Num()!=9 || !Viewer)return;
-    constexpr double U=SeedSporeBoard::Cell;
+    constexpr double U=SeedSporeBoard::Cell*GroveScale;
     const double T=GetWorld()->GetTimeSeconds();
     const bool Still=Viewer->UsesReducedMotion();
     const int LessonLoss=Viewer->GroveDemoLoss();
@@ -129,6 +129,15 @@ void ASeedSporeDefenseGameMode::UpdateSanctuary(const ASeedSporeDefenseControlle
             Roll=FMath::SmoothStep(0.,.42,Age)*81.;
             Feet.Z-=U*FMath::SmoothStep(.21,.84,Age)*.23;
             Jog=0;
+        }
+        if(!I && !Count && Viewer->Scene==ASeedSporeDefenseController::EScene::Defeat)
+        {
+            const double Seconds=Viewer->SceneAge;
+            const double Run=FMath::SmoothStep(1.25,2.89,Seconds);
+            Feet=HeartBase+U*FVector(.4-6.7*Run,-.75*(1.-Run),.035+(Still?0.:.18*FMath::Abs(sin(Seconds*14))));
+            Turn=90+((Seconds<1.25)?35*sin(Seconds*16):0);
+            Alpha=1.-FMath::SmoothStep(.89,1.,Run);
+            Roll=0; Jog=1; Size=1.49;
         }
         const double Lift=Hop*Jog*(I%6==2?.112:.043);
         const double Bob=Still?0:sin(T*3.+Phase);

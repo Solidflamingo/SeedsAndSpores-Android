@@ -108,17 +108,19 @@
             {
                 ButtonText(A.Name,X+8,T+(PC->bRelocating?28:13),Width-16,Cream,1.36f,true);
                 if(!PC->bRelocating)Txt(TEXT("15 gold"),X+8,T+44,Width-16,Gold,1.17f,true);
-                continue;
             }
-            if(A.Id==1)
+            else if(A.Id==1)
             {
                 ButtonText(A.Name,X+12,T+Height*.5f-15,Width-24,Gold,1.68f,true);
                 if(CoachPlant)Canvas->Canvas->PopTransform();
                 continue;
             }
-            if(A.Id==9 || A.Id==17) Portrait(A.Picture,X+(Width-D)*.5f,T+8,D);
-            else Art(A.Picture,X+(Width-D)*.5f,T+8,D,D);
-            ButtonText(A.Name,X+11,T+D+11,Width-22,Big?Gold:Cream,Big?1.52f:1.13f,true);
+            else
+            {
+                if(A.Id==9 || A.Id==17) Portrait(A.Picture,X+(Width-D)*.5f,T+8,D);
+                else Art(A.Picture,X+(Width-D)*.5f,T+8,D,D);
+                ButtonText(A.Name,X+11,T+D+11,Width-22,Big?Gold:Cream,Big?1.52f:1.13f,true);
+            }
             X+=Width+10*Factor;
         }
     }

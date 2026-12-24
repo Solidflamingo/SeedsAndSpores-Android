@@ -1,3 +1,99 @@
+// All five meshes use the board's world coordinates and normal depth testing.
+// The beds stay put. Only the crowns and the root balls travel.
+namespace SeedFusion
+{
+    enum EPart { Roots, Tendrils, Earth, Dust, Leaf, NumParts };
+    constexpr double Beat=1.48, Bite=.66, Launch=.87, Descent=1.44;
+    constexpr double Cell=SeedSporeBoard::Cell;
+    struct FParticles
+    {
+        TArray<FTransform> Items[NumParts];
+        void Add(EPart Type,FVector At,double Scale,FRotator Spin={0,0,0})
+        {
+            if(Scale>.001)Items[Type].Emplace(Spin.Quaternion(),At,FVector(Scale*Cell/100.));
+        }
+        void Puff(FVector At,double Age,double Power)
+        {
+            if(Age<0. || Age>1.18)return;
+            for(int I=0;I<13;++I)
+            {
+                const double T=(Age-.023*(I%4))/(.76+.11*(I%3));
+                if(T<0. || T>=1.)continue;
+                const double A=I*2.4;
+                const FVector D(cos(A),sin(A),0);
+                const double R=Power*(.16+(.50+.07*(I%5))*(1.-FMath::Square(1.-T)));
+                const double Size=Power*(.87+.13*(I%4))*FMath::SmoothStep(0.,.22,T)*(1.-FMath::SmoothStep(.30,1.,T));
+                Add(Dust,At+Cell*(R*D+FVector(0,0,.035+Power*T*(.26+.09*(I%3)))),Size,FRotator(0,75*I+T*40,25*T));
+                const double Flight=T*1.53;
+                if(Flight<1.)
+                    Add(Earth,At+Cell*Power*(D*(.10+Flight*(.62+.09*(I%4)))+FVector(0,0,(1.4+.47*(I%5))*Flight*(1.-Flight))),
+                        Power*(.55+.19*(I%4))*(1.-Flight*Flight),FRotator(340*Flight,75*I,440*Flight));
+            }
+        }
+        void Grow(FVector At,double Age)
+        {
+            for(int I=0;I<6;++I)
+            {
+                const double T=Age-.045*(I%3);
+                const double Grow=FMath::SmoothStep(0.,.52,T);
+                const double Fold=FMath::SmoothStep(.65,1.42,T);
+                Add(Tendrils,At-FVector(0,0,.028*Cell),(.84+.17*(I%3))*Grow*(1.-Fold),
+                    FRotator(0,I*60+103*Grow+38*Fold,0));
+            }
+            for(int I=0;I<17;++I)
+            {
+                const double T=(Age-.40-.03*(I%4))/(1.13+.13*(I%4));
+                if(T<0 || T>1)continue;
+                const double A=I*2.4+.82*T;
+                const double R=(.76+.15*(I%4))*sin(T*PI*.63);
+                Add(Leaf,At+FVector(R*cos(A),R*sin(A),(.68+.18*(I%4))*sin(PI*T))*Cell,
+                    (.6+.18*(I%3))*(1.-T*T),FRotator(I*17+T*390,T*141+33*I,T*300));
+            }
+        }
+        void Render(const TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Batches)
+        {
+            for(int I=0;I<NumParts;++I)
+            {
+                auto* Batch=Batches[I].Get();
+                auto& Draw=Items[I];
+                // Keep dynamic buffers across frames, including the quiet frames between scoops.
+                const int N=Batch->GetInstanceCount();
+                if(!Draw.Num()){Batch->SetVisibility(false);continue;}
+                if(N<Draw.Num())
+                {
+                    Batch->ClearInstances();
+                    const int Capacity=I==Leaf?35:I==Tendrils?6:I==Roots?4:13;
+                    while(Draw.Num()<Capacity)Draw.Emplace(FQuat::Identity,Draw[0].GetLocation(),FVector::ZeroVector);
+                    Batch->AddInstances(Draw,false,true,false);
+                }
+                else
+                {
+                    while(Draw.Num()<N)Draw.Emplace(FQuat::Identity,Draw[0].GetLocation(),FVector::ZeroVector);
+                    Batch->BatchUpdateInstancesTransforms(0,Draw,true,true,true);
+                }
+                Batch->SetVisibility(true);
+            }
+        }
+    };
+}
+
+void ASeedSporeDefenseController::PrepareFusionMeshes(ASeedSporeDefensePawn* KeeperPawn)
+{
+    if(!FusionMeshes.IsEmpty())return;
+    for(const TCHAR* Piece:{TEXT("Root"),TEXT("Shoot"),TEXT("Clod"),TEXT("Dust"),TEXT("Leaf")})
+    {
+        auto* Mesh=NewObject<UInstancedStaticMeshComponent>(KeeperPawn);
+        Mesh->SetAbsolute(true,true,true);
+        const FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/Nursery/SM_Fusion%s.SM_Fusion%s"),Piece,Piece);
+        Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+        Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Mesh->SetCanEverAffectNavigation(false);
+        Mesh->SetCastShadow(false);
+        Mesh->RegisterComponent();
+        FusionMeshes.Add(Mesh);
+    }
+}
+
 // The game uses an orthographic camera tilted toward the garden. Framing is
 // relative to the crown, with the same screen centre on tablets and phones.
 void ASeedSporeDefenseController::FocusSeed()
@@ -51,9 +147,22 @@ bool ASeedSporeDefenseController::BeginFusion(ASeedSporeDefenseGameMode* Game,in
     if(Parts.Num()<2 || Parts[0]!=Choice)return false;
     for(auto* Part:Parts)FusionSeeds.Add(Part);
     FusionRecipe=Count?INDEX_NONE:ViewedRecipe;
+    static const TMap<FString,int32> BloomStages={
+#include "SeedSporeBloomTiers.inl"
+    };
+    const auto* Row=Game->GetReferenceData()->FindTowerRecord(Product);
+    FString Grade;
+    if(Row)Row->TryGetStringField(TEXT("grade"),Grade);
+    const int Rank=SeedSporeGrades::Keys.IndexOfByKey(Grade);
+    const bool DraftRecipe=!Count && Game->Draft.Contains(Choice);
+    if(Rank==5 || BloomStages.FindRef(Product)>=6)MergeShow=EMergeShow::Ancient;
+    else if(DraftRecipe)MergeShow=EMergeShow::OneShot;
+    else if(!Count || Rank>=3 || Count==4)MergeShow=EMergeShow::Bloom;
+    else MergeShow=EMergeShow::Bud;
     RewardSite=Choice->GetActorLocation();
     CancelCameraEase();
-    FusionTime=0;RevealTime=-1;FusionBeat=0;
+    FusionTime=0;RevealTime=-1;KeeperHome=Cam->GetActorLocation();
+    PrepareFusionMeshes(Cam);
     CameraFrom=Cam->GetFocus();
     FromWidth=ReturnWidth=Cam->GetViewWidth();
     FusionOrigin=CameraFrom;
@@ -67,76 +176,169 @@ bool ASeedSporeDefenseController::BeginFusion(ASeedSporeDefenseGameMode* Game,in
 void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASeedSporeDefensePawn* Cam,float Dt)
 {
     constexpr double Unit=SeedSporeBoard::Cell;
-    constexpr double Beat=.88;
     const int Count=FusionSeeds.Num();
     auto* Result=FusionSeeds[0].Get();
     auto Sound=[&](FName Id){if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(Id);};
     auto Finish=[&](bool Success)
     {
         for(auto Seed:FusionSeeds)if(Seed.IsValid())Seed->PresentSeed({},0,0);
+        for(auto& Mesh:FusionMeshes)Mesh->SetVisibility(false);
+        Cam->SetActorLocation(KeeperHome);
+        Cam->MoveKeeper(0.f);
         FusionSeeds.Reset();
         FusionRecipe=INDEX_NONE;
         RevealTime=-1.f;
         EnableInput(this);
         CameraFrom=Cam->GetFocus();
         FromWidth=Cam->GetViewWidth();
+        if(Success)ReturnWidth=FMath::Max(ReturnWidth,FromWidth*1.32f);
         CameraTo=Success?RewardSite-FVector(0,.042*ReturnWidth+Result->CrownHeight()*.35,0):FusionOrigin;
         ReturnTime=0.f;
-        // The cinematic owns this reward. Do not play the old HUD popup again.
         RewardAt=SeedRewardAt=-100.;
         MergeOrigins.Reset();
     };
     if(!Result || Game->IsGameOver()){Finish(false);return;}
+    SeedFusion::FParticles FX;
     const float Step=FMath::Min(.08f,Dt);
+    const double Before=FusionTime;
     FusionTime+=Step;
     const double Time=FusionTime;
-    const double JoinAt=Beat*(Count-1);
-    const double CloseWidth=Unit*5.65;
+    const double RecallAt=SeedFusion::Beat*Count;
+    const bool Ancient=MergeShow==EMergeShow::Ancient;
+    const bool Volley=MergeShow==EMergeShow::OneShot;
+    const bool Bud=MergeShow==EMergeShow::Bud;
+    const double Duration=SeedFusion::Descent+(Ancient?.58:Volley?.28:Bud?0.:.15);
+    const double MidWidth=6.15*Unit;
+    int32 PixelsX=0,PixelsY=0;
+    GetViewportSize(PixelsX,PixelsY);
+    const double Aspect=double(PixelsX)/FMath::Max(1,PixelsY);
     auto Frame=[&](FVector Point,double Width)
     {
         Cam->Zoom(float(Width/Cam->GetViewWidth()));
         Cam->LookAtPoint(Point);
     };
+    const FVector Landing=RewardSite+FVector(0,.08,.11)*Unit;
+    const FVector Stance(-.76,-.055,0.);
+    const FVector CastStance(-1.98,.42,0.);
+    auto Walk=[&](FVector A,FVector B,double T,double Wind,double Press,double Toss)
+    {
+        const double S=FMath::SmoothStep(0.,1.,T);
+        const double Run=sin(PI*S);
+        const float Stride=Run*sin(4*PI*S);
+        const double Heading=(B-A).Rotation().Yaw;
+        const float Face=-11.+FMath::FindDeltaAngleDegrees(-11.,Heading)*Run;
+        Cam->ScoopSeed(FMath::Lerp(A,B,S),Stride,Wind,Press,Toss,Face);
+    };
     if(RevealTime<0)
     {
         for(auto Seed:FusionSeeds)if(!Seed.IsValid()){Finish(false);return;}
-        // Each source gets its own shot. Follow the lifting crown, then leave
-        // it orbiting the recipient until the last ingredient has arrived.
-        const double Join=FMath::SmoothStep(JoinAt+.05,JoinAt+.54,Time);
-        FVector Goal=RewardSite-FVector(0,.39*Unit,0);
-        double Width=CloseWidth;
-        for(int I=1;I<Count;++I)
+        // The receiving seed is dug up last. Every root leaves the frame before recall.
+        for(int J=0;J<Count;++J)
         {
-            auto* Seed=FusionSeeds[I].Get();
-            const FVector Start=Seed->GetActorLocation();
-            const double Age=Time-(I-1)*Beat;
-            if(Age<=0)continue;
-            if(Age>=.24 && I>FusionBeat){FusionBeat=I;Sound(TEXT("VineLift"));}
-            const double Lift=FMath::SmoothStep(.20,.48,Age);
-            const double Travel=FMath::SmoothStep(.39,.88,Age);
-            const double Angle=.6+2*PI*(I-1)/(Count-1)+.94*(Time-JoinAt)+1.3*Join;
-            const FVector Orbit=FVector(cos(Angle)*.84,sin(Angle)*.84,.78+.12*sin(Angle*2.))*(1.-Join);
-            const FVector Point=FMath::Lerp(Start,RewardSite+Orbit*Unit,Travel)+
-                FVector(0,0,Unit*(.54*Lift*(1.-Travel)+.37*sin(PI*Travel)));
-            const double Size=(1.+.17*Lift-.52*Travel)*(1.-.97*Join);
-            Seed->PresentSeed(Point-Start,Size,12.*sin(PI*Lift)+Travel*(70.+Age*85.));
-            if(Age<Beat)
+            auto* Seed=FusionSeeds[(J+1)%Count].Get();
+            const double StartTime=J*SeedFusion::Beat;
+            const double Age=Time-StartTime;
+            if(Age<0.)continue;
+            if(Before<StartTime+SeedFusion::Bite && Age>=SeedFusion::Bite)Sound(TEXT("SpadeBite"));
+            if(Before<StartTime+SeedFusion::Launch && Age>=SeedFusion::Launch)Sound(TEXT("RootVault"));
+            const FVector Stem=Seed->StemBase();
+            const FVector Site=Seed->GetActorLocation();
+            const double Height=Seed->CrownHeight();
+            const double Width=FMath::Max(MidWidth,(1.68+.81*Height/Unit)*Aspect*Unit);
+            const auto Focal=[&](const ASeedSporeTower* Part)
             {
-                const double Cut=FMath::SmoothStep(0.,.31,Age);
-                const FVector Last=I==1?FusionOrigin:Goal;
-                const double Span=FVector::Dist2D(Start,RewardSite);
-                const double Zoom=FMath::Min(3.*Unit,.24*Span);
-                const FVector Follow=Point-FVector(0,.42*Unit+.80*(Point.Z-Start.Z),0);
-                Goal=FMath::Lerp(Last,FMath::Lerp(Follow,Goal,FMath::SmoothStep(.60,.88,Age)),Cut);
-                Width=FMath::Lerp(I==1?double(FromWidth):CloseWidth,CloseWidth,Cut)
-                    +Zoom*(.52*sin(PI*Cut)+sin(PI*Travel));
+                return Part->GetActorLocation()-FVector(.21*Unit,.51*Unit+.31*Part->CrownHeight(),0);
+            };
+            if(Age<SeedFusion::Beat)
+            {
+                const auto* Prior=J?FusionSeeds[J].Get():nullptr;
+                const FVector Last=Prior?Prior->GetActorLocation()+Stance*Unit:KeeperHome;
+                const double Wind=FMath::SmoothStep(.28,.49,Age)*(1.-FMath::SmoothStep(.49,.67,Age));
+                const double Press=FMath::SmoothStep(.46,.71,Age)*(1.-FMath::SmoothStep(.83,1.,Age));
+                const double Toss=FMath::SmoothStep(.83,1.04,Age)*(1.-FMath::SmoothStep(1.14,1.44,Age));
+                Walk(Last,Site+Stance*Unit,Age/.48,Wind,Press,Toss);
+                const double Pan=FMath::SmoothStep(0.,.51,Age);
+                const double PriorWidth=Prior?FMath::Max(MidWidth,(1.68+.81*Prior->CrownHeight()/Unit)*Aspect*Unit):FromWidth;
+                const double Sweep=FMath::Min(Unit*2.,.19*FVector::Dist2D(Last,Site))*sin(PI*Pan);
+                Frame(FMath::Lerp(Prior?Focal(Prior):FusionOrigin,Focal(Seed),Pan),FMath::Lerp(PriorWidth,Width,Pan)+Sweep);
             }
+            const double Pull=FMath::Clamp((Age-.84)/.58,0.,1.);
+            const double S=FMath::SmoothStep(0.,1.,Pull);
+            const double Anticipation=FMath::SmoothStep(.63,.80,Age)*(1.-S);
+            const double Lift=Pull*(.56+Pull*1.18);
+            FVector Pos=Stem+FVector(.39*S*Unit,.04*S*Unit,Lift*(Width/Aspect+Unit)*.76);
+            double Size=1.-.12*Anticipation-.28*S;
+            double Spin=J%2?-98*S:98*S,Pitch=9*Anticipation-47*S;
+            FX.Puff(Stem,Age-.84,.70);
+            if(Pull>=1. && Time<RecallAt)
+            {
+                Seed->PresentSeed(FVector(0,0,Unit*6),.0001f,0);
+                continue;
+            }
+            if(Time>=RecallAt)
+            {
+                // Descend from above, fan out long enough to read each ingredient,
+                // then sweep the roots together at the centre of the destination bed.
+                const double Return=(Time-RecallAt)*SeedFusion::Descent/Duration;
+                const double Delay=Volley?.036*J:.10*J;
+                const double Fall=FMath::SmoothStep(Delay,.67+Delay,Return);
+                const double Close=FMath::SmoothStep(.94,SeedFusion::Descent,Return);
+                const double Sweep=FMath::SmoothStep(.19,1.43,Return);
+                const double A=PI*.08+2*PI*J/Count+(Ancient?5.7*Sweep:.42*Fall+1.08*Close);
+                const double Orbit=(1.-Close)*(1.02+.31*(1.-Fall));
+                const double Drop=(1.-Fall)*5.6;
+                // Ordinary pairs pop together. A one-shot catches the whole
+                // hand in a fan. Ancient ingredients cross in a high spiral.
+                const double Fan=2.*J/(Count-1.)-1.;
+                const double X=Volley?(Fan*1.07+.15)*(1.-Close):cos(A)*Orbit;
+                const double Y=Volley?.08*(1.-Close):sin(A)*Orbit*.57;
+                const double Crest=Volley?.40*(1.-Fan*Fan):Ancient?.30+.22*cos(A):0.;
+                const double Z=Drop+(.69+Crest+.22*sin(PI*Close))*(1.-Close);
+                Pos=Landing+FVector(X,Y,Z)*Unit;
+                if(Ancient || Volley)
+                {
+                    for(int K=1;K<=5;++K)
+                    {
+                        const double B=A-.17*K;
+                        const FVector Trail=Volley?FVector(X+.045*K*Fan,Y,Z+.083*K):FVector(Orbit*cos(B),Orbit*sin(B)*.57,Z-.055*K);
+                        FX.Add(SeedFusion::Leaf,Landing+Trail*Unit,(.78-.11*K)*Fall*(1.-Close),FRotator(48*K,87*K+Return*225,33*K));
+                    }
+                }
+                Size=FMath::Min(.96,1.10*Unit/FMath::Max(.25*Unit,Height))*(1.-.998*Close);
+                Spin=(J%2?-1:1)*(136*(1.-Fall)+88*Close);
+                Pitch=24*(1.-Fall)+18*Close;
+            }
+            Seed->PresentSeed(Pos-Stem,Size,Spin,Pitch);
+            if(Pull>0.)FX.Add(SeedFusion::Roots,Pos,Size*FMath::SmoothStep(0.,.14,Pull),FRotator(Pitch,77+Spin,0));
         }
-        const double Surge=FMath::SmoothStep(JoinAt-.17,JoinAt+.10,Time);
-        if(Surge>0)Result->PresentSeed(FVector(0,0,.24*Unit*Surge*(1.-Join)),1.+.19*Surge-1.15*Join,Join*108.);
-        Frame(Goal,Width-Unit*.70*Join);
-        if(Join<1)return;
-
+        if(Time<RecallAt){FX.Render(FusionMeshes);return;}
+        if(Before<RecallAt)Sound(TEXT("SeedRecall"));
+        const double Return=(Time-RecallAt)*SeedFusion::Descent/Duration;
+        const double Ease=FMath::SmoothStep(0.,.55,Return);
+        const double Closing=FMath::SmoothStep(.92,SeedFusion::Descent,Return);
+        const double Width=FMath::Max(MidWidth,(1.68+.81*Result->CrownHeight()/Unit)*Aspect*Unit);
+        const double MergeWidth=FMath::Max(6.4,Aspect*3.64)*Unit;
+        Frame(RewardSite-FVector(.21*Unit*(1.-Ease),FMath::Lerp(.51*Unit+.31*Result->CrownHeight(),(.94-.49*Closing)*Unit,Ease),0),
+            FMath::Lerp(Width,MergeWidth,Ease)-Closing*.85*Unit);
+        // Keep the boots' contact shadows on the soil. The keeper springs up
+        // with the shovel cocked, then swings forward as the roots converge.
+        const double Crouch=FMath::SmoothStep(.32,.59,Return)*(1.-FMath::SmoothStep(.59,.74,Return));
+        const double Leap=FMath::Clamp((Return-.59)/.85,0.,1.);
+        const double Jump=4.*Leap*(1.-Leap)*(Ancient?1.10:Volley?.94:Bud?.63:.81);
+        const double Wind=FMath::SmoothStep(.48,.85,Return)*(1.-FMath::SmoothStep(.99,1.28,Return));
+        const double Slam=FMath::SmoothStep(.99,1.31,Return);
+        const double Yaw=Ancient?360.*FMath::SmoothStep(.59,1.23,Return):0.;
+        const FVector Boots=RewardSite+(FMath::Lerp(Stance,CastStance,Ease)+FVector(.29*Jump,0,0))*Unit;
+        Cam->ScoopSeed(Boots,-sin(PI*Ease)*cos(PI*Ease*3.),0,Crouch,Wind,Yaw-11,Jump,Slam);
+        FX.Puff(RewardSite+CastStance*Unit,Return-.59,.43);
+        const double CastAt=RecallAt+Duration*.685;
+        if(Before<CastAt && Time>=CastAt)Sound(TEXT("ShovelCast"));
+        if(Return<SeedFusion::Descent)
+        {
+            FX.Grow(Landing,Return-SeedFusion::Descent+.25);
+            FX.Render(FusionMeshes);
+            return;
+        }
         // Only mutate the board once, at impact. Never consume a different
         // ingredient if the preview became invalid during the shot.
         for(auto Seed:FusionSeeds)Seed->PresentSeed({},0,0);
@@ -157,16 +359,44 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         RevealTime=0;
         RewardName=Result->GetBotanicalDisplayName();
         RewardSite=Result->GetActorLocation();
+        Sound(TEXT("SoilBurst"));
     }
     const double Age=RevealTime;
     RevealTime+=Step;
-    if(Age<.21 && RevealTime>=.21)Sound(TEXT("SproutAscend"));
-    const double Rise=FMath::SmoothStep(.02,.39,Age);
-    const double Bounce=FMath::SmoothStep(.30,.42,Age)*(1-FMath::SmoothStep(.42,.70,Age));
-    Result->PresentSeed(FVector(0,0,.095*Unit*Bounce),.04+.96*Rise+.16*Bounce,(-1.+Rise)*42.+Bounce*7.);
+    if(Age<.40 && RevealTime>=.40)
+        Sound(Ancient?TEXT("AncientAwaken"):Volley?TEXT("PetalVolley"):Bud?TEXT("BudSpring"):TEXT("CanopyOpen"));
+    const FVector Feet=RewardSite+CastStance*Unit;
+    if(Age<.28)
+        Cam->ScoopSeed(Feet,0,0,0,0,-11,0,1.-FMath::SmoothStep(0.,.28,Age));
+    else
+        Walk(Feet,KeeperHome,(Age-.28)/1.10,0,0,0);
+    const double Rise=FMath::SmoothStep(.19,.73,Age);
+    const double Bounce=FMath::SmoothStep(.51,.78,Age)*(1.-FMath::SmoothStep(.78,1.18,Age));
     const double Height=Result->CrownHeight();
-    const double RevealWidth=FMath::Max(Unit*5.4,Height*3.62);
-    Frame(RewardSite-FVector(0,FMath::Lerp(.39*Unit,.18*Unit+.285*Height,Rise),0),
-          FMath::Lerp(Unit*4.95,RevealWidth,FMath::SmoothStep(0.,.74,Age)));
-    if(RevealTime>=1.52f)Finish(true);
+    // The juvenile stem begins below the soil. Ease it out of the same hole as
+    // the roots before settling back to the mesh's natural offset.
+    const FVector Buried=Landing-Result->StemBase()-FVector(0,0,.16*Unit);
+    Result->PresentSeed(Buried*(1.-Rise)+FVector(0,0,.116*Unit*Bounce),
+        .001+.999*Rise+.115*Bounce,(-1.+Rise)*36.+Bounce*5.,-8.*Bounce);
+    FX.Grow(Landing,Age+.25);
+    FX.Puff(Landing,Age,Ancient?1.54:Bud?.92:1.26);
+    if(Ancient || Volley)
+    {
+        const double T=FMath::Clamp((Age-.45)/1.62,0.,1.);
+        const double Burst=sin(T*PI);
+        for(int I=0;I<18;++I)
+        {
+            const double A=I*2.4+(Ancient?4.6:-1.2)*T;
+            const double R=(1.+.21*(I%4))*FMath::SmoothStep(0.,.48,T);
+            const double H=Ancient?T*(1.52+.26*(I%5)):(.53+.19*(I%4))*Burst;
+            FX.Add(SeedFusion::Leaf,Landing+FVector(R*cos(A),R*sin(A)*.65,H)*Unit,
+                Burst*(1.+.18*(I%3)),FRotator(I*17+T*440,T*172+33*I,T*268));
+        }
+    }
+    FX.Render(FusionMeshes);
+    const double RevealWidth=FMath::Max(5.22*Unit,Aspect*(1.54*Unit+.98*Height));
+    const double Focus=FMath::SmoothStep(.02,.92,Age);
+    const double Width=FMath::Lerp((FMath::Max(6.4,Aspect*3.64)-.85)*Unit,RevealWidth,Focus);
+    Frame(RewardSite-FVector(0,FMath::Lerp(.45*Unit,.042*Width+.29*Height-.09*Unit,Focus),0),Width);
+    if(RevealTime>=2.45f)Finish(true);
 }

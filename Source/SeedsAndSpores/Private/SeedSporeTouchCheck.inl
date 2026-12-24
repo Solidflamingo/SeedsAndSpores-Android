@@ -19,6 +19,59 @@
                     if(Panel->CommandAt(FVector2D(x,y))==Cmd){Tap(FVector(x,y,0));return true;}
             return false;
         };
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenCombinedMove")))
+        {
+            if(CaptureTime<.48f)return;
+            const auto Origin=M->GetActiveRoute()[1]+FVector(5,5,0)*SeedSporeBoard::Cell;
+            const FVector Target=Origin+FVector(1,0,0)*SeedSporeBoard::Cell;
+            if(CaptureStage==0)
+            {
+                M->AwardCombatGold(30);
+                auto* Hybrid=GetWorld()->SpawnActor<ASeedSporeTower>(Origin,FRotator::ZeroRotator);
+                for(const auto& Key:M->GetReferenceData()->GetTowerIds())
+                    if(!M->GetUpgradeTargets(Key).IsEmpty() && M->SetReviewPlant(Hybrid,Key) && Hybrid->IsHybrid())break;
+                SelectedWorldTower=Hybrid;
+                int N=0;
+                for(const TCHAR* Id:{TEXT("n000"),TEXT("n001"),TEXT("n002"),TEXT("n003"),TEXT("n004"),TEXT("n005"),
+                    TEXT("n008"),TEXT("n009"),TEXT("n00A"),TEXT("n00C"),TEXT("n00E"),TEXT("n00F")})
+                {
+                    const FVector P=Origin+FVector(N%6-3,N/6-2,0)*SeedSporeBoard::Cell;
+                    auto* Spore=GetWorld()->SpawnActor<ASeedSporeTower>(P,FRotator::ZeroRotator);
+                    if(!M->SetReviewPlant(Spore,Id) || !Spore->IsSpore())UE_LOG(LogTemp,Error,TEXT("Spore setup failed"));
+                    ++N;
+                }
+                Cam->LookAtPoint(Origin-FVector(0,SeedSporeBoard::Cell,0));
+                Cam->Zoom(10*SeedSporeBoard::Cell/Cam->GetViewWidth());
+                CaptureStage=1;
+            }
+            else if(CaptureStage==1)Shot(TEXT("MovePlantReady"));
+            else if(CaptureStage==2)
+            {
+                bool Upgrade=false;
+                for(int y=10;y<H;y+=8)for(int x=10;x<W;x+=8)Upgrade|=Panel->CommandAt(FVector2D(x,y))==17;
+                if(!Upgrade || !Press(63) || !bRelocating)UE_LOG(LogTemp,Error,TEXT("Combined move command unavailable"));
+                ++CaptureStage;
+            }
+            else if(CaptureStage==3)
+            {
+                FVector2D Aim;
+                ProjectWorldLocationToScreen(Target,Aim,true);
+                Tap(FVector(Aim,0));
+                ++CaptureStage;
+            }
+            else if(CaptureStage==4)
+            {
+                if(!SelectedWorldTower.IsValid() || FVector::Dist2D(SelectedWorldTower->GetActorLocation(),Target)>1. || M->GetGold()!=25)
+                    {UE_LOG(LogTemp,Error,TEXT("Combined move failed %s"),*Feedback);}
+                else UE_LOG(LogTemp,Display,TEXT("Combined move verified %s"),*SelectedWorldTower->GetTowerId());
+                bBuilding=true;
+                ++CaptureStage;
+            }
+            else if(CaptureStage==5)Shot(TEXT("MovedSporeGrid"));
+            else FPlatformMisc::RequestExit(false);
+            CaptureTime=0;
+            return;
+        }
         if(CaptureTime>60)
         {
             UE_LOG(LogTemp,Error,TEXT("GardenCheck touch timeout stage=%d rolls=%d"),CaptureStage,M->GetRollsLeft());

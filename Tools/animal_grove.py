@@ -171,8 +171,9 @@ for j in range(37):
     last=(x,y)
     if j%3:bank(x,y,29,8)
 def lamp(x,y,z,s):
-    rod('92522c',(x,y,z-20*s),(x,y,z+2*s),14*s,10*s,7)
-    rod('ffdf86',(x,y,z-16*s),(x,y,z+3*s),12*s,10*s,7)
+    rod('92522c',(x,y,z-20*s),(x,y,z-15*s),14*s,14*s,7)
+    rod('ffdf86',(x,y,z-16*s),(x,y,z+3*s),13*s,12*s,7)
+    ell('fff9e9',x,y,z-6*s,13.5*s,13.5*s,9*s,n=8)
     rod('206751',(x,y,z+2*s),(x,y,z+15*s),17*s,1*s,7)
     for i in range(4):
         a=tau*i/4;xx=x+11*s*cos(a);yy=y+11*s*sin(a)
@@ -232,6 +233,33 @@ for _ in range(145):
         a=tau*k/3
         rod(random.choice(['579245','b5d961','70a545']),(x,y,1),(x+7*cos(a),y+7*sin(a),random.uniform(7,15)),2.6,.3,4)
     if random.random()<.23:bloom(x,y,11,.9)
+# Swags of seed lanterns follow the rails, leaving the west entrance clear.
+# Reuse the animal palette so the critters still share one atlas.
+original=len(palette)
+for ax,ay,bx,by in [(-223,382,184,386),(-164,-391,160,-392),(382,-255,414,65)]:
+    for xx,yy in ((ax,ay),(bx,by)):
+        rod('714329',(xx,yy,0),(xx,yy,107),6,4,7)
+        lamp(xx,yy,123,1.18)
+    prev=(ax,ay,101)
+    for k in range(1,17):
+        t=k/16
+        xx=ax+(bx-ax)*t;yy=ay+(by-ay)*t
+        zz=101-32*4*t*(1-t)
+        rod('583822',prev,(xx,yy,zz),1.65,n=5)
+        if k in (3,8,13):
+            rod('583822',(xx,yy,zz),(xx,yy,zz-12),1.3,n=5)
+            lamp(xx,yy,zz-15,.89 if k!=8 else 1.06)
+        prev=(xx,yy,zz)
+# A small colony of spotted mushrooms beside the gate and spring.
+for x,y in [(-367,-118),(-371,122),(214,333),(329,-209),(138,370)]:
+    for j in range(3):
+        a=j*2.4;s=1.12-j*.24
+        px=x+cos(a)*19;py=y+sin(a)*16
+        rod('fff1cf',(px,py,1),(px,py,19*s),5*s,4*s,7)
+        piece(rose if j==1 else sun,(px,py,16*s),[(0,13),(6,12),(12,6),(13,2)],8,(s,s,s))
+        for k in range(3):
+            ell('fff9e9',px+6*s*cos(2*k),py+6*s*sin(2*k),27*s,2.5*s,2.5*s,1.7*s,n=5)
+assert len(palette)==original
 finish('Meadow')
 # Palette texels sampled from cell centres on every mesh.
 size=256

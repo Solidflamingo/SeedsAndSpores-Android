@@ -10,7 +10,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSanctuary")))
     const double T=Frame/30.;
     const double Look=FMath::SmoothStep(2.25,4.15,T);
     const double Close=FMath::SmoothStep(8.55,10.65,T);
-    const double Extent=24.7-Look*8.8-Close*5.4;
+    const double Extent=15.8-Look*3.5-Close*2.2;
     Cam->Zoom(Extent*U/Cam->GetViewWidth());
     Cam->LookAtPoint(Hub+FVector(-1.12-1.05*Look+1.8*Close,-.85-.042*Extent+1.25*Look+.45*Close,0)*U);
     if(!CaptureStage)
@@ -36,7 +36,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSanctuary")))
     }
     if(IsValid(Visitor) && Frame>=81 && Frame<=151)
     {
-        Visitor->SetActorLocation(Hub-FVector(U*(2.95+(151-Frame)*6./70.),0,-.076*U));
+        Visitor->SetActorLocation(Hub-FVector(U*(1.95+(151-Frame)*6./70.),0,-.076*U));
         if(Frame==151){M->NotifyCreepLeaked(Visitor);Visitor->Destroy();Visitor=nullptr;}
     }
     if(Frame==218)M->BuyLife();

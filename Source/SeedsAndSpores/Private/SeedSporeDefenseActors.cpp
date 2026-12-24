@@ -411,7 +411,7 @@ void ASeedSporeCreep::ReceiveHit(float Damage,ASeedSporeTower* Source)
 
     const float Applied=FMath::Min(Damage,Health);
     if(Source) Source->DamageDealt+=Applied;
-    if(auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>()) Mode->RoundDamage+=Applied;
+    if(auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>()) {Mode->RoundDamage+=Applied;Mode->RunDamage+=Applied;}
     Health -= Damage;
     if (Health <= 0.0f)
     {
@@ -760,7 +760,7 @@ bool ASeedSporeTower::CanReachRemainingRoute(const ASeedSporeCreep& Bug) const
     return false;
 }
 
-void ASeedSporeTower::PresentSeed(FVector Offset,float Scale,float Twist)
+void ASeedSporeTower::PresentSeed(FVector Offset,float Scale,float Twist,float Pitch)
 {
     // Move only the visible crown. Board coordinates, collision and the recipe stay intact.
     InSeedFlight=Scale>0.f;
@@ -768,9 +768,9 @@ void ASeedSporeTower::PresentSeed(FVector Offset,float Scale,float Twist)
     BloomTime=0.f;
     Kernel->SetVisibility(false);
     MeshComponent->SetVisibility(true);
-    MeshComponent->SetRelativeLocation(RestOffset+Offset);
+    MeshComponent->SetWorldLocation(StemBase()+Offset);
     MeshComponent->SetRelativeScale3D(RestScale*(InSeedFlight?Scale:1.f));
-    MeshComponent->SetWorldRotation(FRotator(0,(bSpore?90:77)+Twist,0));
+    MeshComponent->SetWorldRotation(FRotator(Pitch,(bSpore?90:77)+Twist,0));
 }
 
 void ASeedSporeTower::Tick(float DeltaSeconds)

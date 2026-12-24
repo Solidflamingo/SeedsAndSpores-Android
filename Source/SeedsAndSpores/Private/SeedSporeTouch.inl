@@ -3,6 +3,13 @@
 // Normal gameplay bindings stay disabled until the intro is dismissed.
 bool ASeedSporeDefenseController::InputKey(const FInputKeyEventArgs& Params)
 {
+    if(Scene!=EScene::None && !Params.Key.IsTouch() && Params.Key!=EKeys::LeftMouseButton &&
+       Params.Key!=EKeys::Escape && Params.Key!=EKeys::Android_Back &&
+       !(Scene==EScene::Results && Params.Key==EKeys::Enter) &&
+       !(Scene==EScene::Inspect && (Params.Key==EKeys::MouseScrollUp || Params.Key==EKeys::MouseScrollDown ||
+          Params.Key==EKeys::RightMouseButton || Params.Key==EKeys::W || Params.Key==EKeys::A ||
+          Params.Key==EKeys::S || Params.Key==EKeys::D || Params.Key==EKeys::Up || Params.Key==EKeys::Down ||
+          Params.Key==EKeys::Left || Params.Key==EKeys::Right)) && Params.Event!=IE_Released)return true;
     if(Front==EFront::Playing && TourTime<0)
     {
         const auto* Game=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
@@ -193,7 +200,7 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
     const FVector2D Previous=Fingers[I];
     const FVector2D Next(Position);
     Fingers[I]=Next;
-    if(TourTime>=0 || Fusing())return;
+    if(TourTime>=0 || Fusing() || (Scene!=EScene::None && Scene!=EScene::Inspect))return;
     if (!bContact[0] || Previous==Next) return;
     auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());
     const auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());
