@@ -184,8 +184,24 @@ void ASeedSporeCreep::Tick(float DeltaSeconds)
         for(int32 I:{NextCheckpoint-1,NextCheckpoint})
         {
             if(I<1 || I+1>=Checks.Num())continue;
-            const auto Hut=SeedSporeBoard::Snap(Checks[I]);
-            const auto PathPoint=bFlying?Checks[I]:Hut;
+            const auto Hut=Mode->HutCenter(I);
+            if(Mode->FullGrove())
+            {
+                // Stay on the lane centreline until the pest reaches the covered gate.
+                const FVector Delta=DisplayPoint()-Hut;
+                const double Edge=FMath::Max(FMath::Abs(Delta.X),FMath::Abs(Delta.Y))/SeedSporeBoard::Cell;
+                if(Edge>1.35)continue;
+                const double Duck=1.-FMath::SmoothStep(.58,1.08,Edge);
+                // Draw the bug into the root in the last half tile below the canopy.
+                const double Sink=1.-FMath::SmoothStep(.52,1.,Edge);
+                VisualShift.X-=Delta.X*Sink*.51;
+                VisualShift.Y-=Delta.Y*Sink*.51;
+                Inside=Edge<.58;
+                PassageScale=1.-.48*Duck;
+                VisualShift.Z-=Duck*(Delta.Z+13.);
+                break;
+            }
+            const auto PathPoint=bFlying?Checks[I]:SeedSporeBoard::Snap(Checks[I]);
             const double D=FVector::DistSquared2D(DisplayPoint(),PathPoint)/FMath::Square(SeedSporeBoard::Cell);
             if(D>2.25)continue;
             const double Radius=FMath::Sqrt(D);
@@ -512,24 +528,28 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
     const FString Grade=Record.GetStringField(TEXT("grade"));
     bSpore=Data.IsSporeRecord(Record);
     bHybrid=Family.IsEmpty() && !bSpore;
-    MeshComponent->SetRelativeLocation(FVector(0,0,bSpore?0:SeedSporeBoard::SoilTop));
     MeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     MeshComponent->SetCastShadow(!bSpore);
     Tier=FMath::Max(0,SeedSporeGrades::Keys.IndexOfByKey(Grade));
-    // The root remains in the build cell. Only the canopy overhangs.
-    // Fit by the seed body. Petals and crests extend past it without shrinking the face.
-    static const TMap<FString,float> CrownSpans={
+    // Uniform mesh scale from its full crown, independent of adjacent tiles.
+    struct FPlantFit {float Width, Forward;};
+    static const TMap<FString,FPlantFit> CrownSpans={
 #include "SeedSporeGrowth.inl"
     };
-    VisualWidth=CrownSpans.FindRef(TowerId)*(bHybrid?SeedSporeBoard::TileScale:SeedSporeBoard::SeedScale);
+    const FPlantFit Fit=CrownSpans.FindRef(TowerId);
+    VisualWidth=Fit.Width*SeedSporeBoard::Cell;
+    RestOffset=bSpore?FVector::ZeroVector:FVector(0,Fit.Forward*SeedSporeBoard::Cell,SeedSporeBoard::SoilTop);
+    MeshComponent->SetRelativeLocation(RestOffset);
+    if(bSpore)MeshComponent->SetWorldRotation(FRotator(0,90,0));
     static const TMap<FString,int32> Stages={
 #include "SeedSporeBloomTiers.inl"
     };
     BloomStage=Stages.FindRef(TowerId);
     if(bSpore)
     {
-        VisualWidth=(BloomStage>=4?130.2f:116.55f)*SeedSporeBoard::FootprintGrowth;
-        VisualHeight=(BloomStage>=4?24.15f:19.95f)*SeedSporeBoard::FootprintGrowth;
+        VisualWidth=float(SeedSporeBoard::Cell)*.98f;
+        // Widen the walkable patch with its tile without lifting spores above bugs.
+        VisualHeight=BloomStage>=4?27.77f:22.94f;
     }
     SeedSporeBoard::Fit(MeshComponent,VisualWidth);
     RestScale=MeshComponent->GetRelativeScale3D();
@@ -558,7 +578,8 @@ void ASeedSporeTower::ConfigureAbilities(const USeedSporeDataSubsystem& Data, co
         {TEXT("Amethyst"),FColor(213,132,255)}, {TEXT("Topaz"),FColor(255,196,48)},
         {TEXT("h015"),FColor(231,122,255)}, {TEXT("h018"),FColor(54,254,213)},
         {TEXT("n005"),FColor(126,254,255)}, {TEXT("h029"),FColor(255,69,28)},
-        {TEXT("n001"),FColor(255,96,126)}, {TEXT("n002"),FColor(186,107,255)},
+        {TEXT("n000"),FColor(235,188,97)}, {TEXT("n003"),FColor(205,133,255)},
+        {TEXT("n00A"),FColor(109,228,250)}, {TEXT("n001"),FColor(255,96,126)}, {TEXT("n002"),FColor(186,107,255)},
         {TEXT("n008"),FColor(163,255,66)}, {TEXT("n009"),FColor(132,211,255)},
         {TEXT("n00F"),FColor(93,164,255)}, {TEXT("n00C"),FColor(255,87,38)},
         {TEXT("h01O"),FColor(255,161,63)}, {TEXT("h02U"),FColor(255,67,38)},
@@ -706,7 +727,7 @@ void ASeedSporeTower::Tick(float DeltaSeconds)
         const float Lift=Age<.44f?FMath::Sin(PI*FMath::Clamp(Age/.44f,0.f,1.f))*SeedSporeBoard::Cell*.83f:
             12*FMath::Sin(PI*FMath::Clamp((Age-.44f)/.16f,0.f,1.f));
         const FVector Offset=Still?FVector::ZeroVector:(TransplantFrom-GetActorLocation())*(1-Slide)+FVector(0,0,Lift);
-        MeshComponent->SetRelativeLocation(Offset+FVector(0,0,bSpore?0:SeedSporeBoard::SoilTop));
+        MeshComponent->SetRelativeLocation(Offset+RestOffset);
         if(LandingDue && Age>=.44f)
         {
             LandingDue=false;
@@ -765,9 +786,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
         MeshComponent->SetWorldRotation(FRotator(Kick*AimDirection.Y+Idle*.55*FMath::Cos(Breeze*.71),
             77+Idle*SwayDegrees*FMath::Cos(.71*Phase),Lean+Kick*AimDirection.X));
     }
-    if(!FMath::IsNearlyEqual(CanopyFit,DesiredFit))
-        CanopyFit=FMath::FInterpTo(CanopyFit,DesiredFit,DeltaSeconds,10.f);
-    if(Bounce>0 || BloomTime>0 || BeamTime>0 || CanopyFit!=1.f)
+    if(Bounce>0 || BloomTime>0 || BeamTime>0)
     {
         BloomTime=FMath::Max(0.f,BloomTime-DeltaSeconds);
         const bool Germinating=BloomTime>.43f && Kernel->GetStaticMesh()!=nullptr;
@@ -783,7 +802,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
         float T=FMath::Min(1.f,BloomTime/.51f);
         float Recoil=bSpore?.046f*Swing:.105f*Swing+Bounce*FMath::Cos(Phase*1.35);
         float Grow=1.f-.88f*T*T+.26f*FMath::Sin(PI*T);
-        MeshComponent->SetRelativeScale3D(RestScale*(CanopyFit*FMath::Max(.04f,Grow-Recoil*.42f)));
+        MeshComponent->SetRelativeScale3D(RestScale*FMath::Max(.04f,Grow-Recoil*.42f));
     }
     auto* Mode = GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if (!Mode || Mode->IsGameOver() || Mode->InBuildPhase() || !Mode->GetActiveCreepCount())

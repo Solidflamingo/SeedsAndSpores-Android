@@ -26,3 +26,7 @@ Run `python Tools/bloom_tiers.py` when changing visual stages. It checks all pla
 
 Blender runs Tools/nursery.py to generate the complete Nursery.blend and the matching meshes and portraits. Run Tools/nursery_palette.py after Blender, then import through Tools/import_nursery.py in the Unreal Python commandlet. The field guide and command frames are generated with Tools/grove_ui.py and imported with Tools/import_grove_ui.py.
 
+
+## Harvest assets
+
+Run Blender with Tools/nursery.py before Tools/growth_check.py in the saved Nursery.blend with -- --fit-only. Run Tools/nursery_palette.py and the Unreal script Tools/import_nursery.py. Keep the generated growth and mouth tables with their matching meshes. Tools/potting_huts.py also exports the cavern and its burrow texture for Tools/import_potting_huts.py. Run Tools/button_words.py on a workstation with Cooper Black installed for the button word artwork. The Nunito license is in Content/Data/Type/OFL.txt.

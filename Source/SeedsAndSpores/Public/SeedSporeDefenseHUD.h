@@ -64,7 +64,10 @@ private:
     int32 InputRolls=INDEX_NONE;
     bool InputBuild=false;
     double LastReveal=-1;
+    FString CompletedGoal;
+    double GoalReadyAt=-10;
     double LuckyAt=-10;
+    FString DrawType;
     TWeakObjectPtr<ASeedSporeTower> LastDrawSeed;
     TWeakObjectPtr<ASeedSporeTower> DrawSelection;
     int32 DrawPage=INDEX_NONE;

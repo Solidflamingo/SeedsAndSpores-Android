@@ -15,9 +15,9 @@ def wash(freq):
 def mix(a,b,t):
     return (1-t[...,None])*np.array(a,'f')+t[...,None]*np.array(b,'f')
 v=wash(6)*.51+wash(14)*.31+wash(37)*.16+wash(80)*.075+wash(141)*.031
-m=np.clip(.28+v*1.4,0,1)
-grass=mix((78,122,66),(137,151,65),np.clip(.46+v*.81+wash(10)*.16,0,1))
-earth=mix((147,105,62),(175,137,85),np.clip(.68+wash(12)*.24,0,1))
+m=np.clip(.22+v*.93,0,1)
+grass=mix((70,114,75),(137,157,84),np.clip(.46+v*.81+wash(10)*.16,0,1))
+earth=mix((143,112,71),(183,144,88),np.clip(.68+wash(12)*.24,0,1))
 paint=mix(grass,earth,m)
 paint*=(1+wash(3)*.026+wash(39)*.027+wash(134)*.022+wash(482)*.014)[...,None]
 def dab(x,y,rx,ry,a,col,w):
@@ -30,7 +30,16 @@ def dab(x,y,rx,ry,a,col,w):
     part=w*(1-d[i,j,None]**2)
     z=((i-r+y)%N,(j-r+x)%N)
     paint[z]+=(col-paint[z])*part
-for k in range(1820):
+# Subtle banks of directional brushwork under clover and seed heads.
+grain=wash(18)
+for i in range(3400):
+    x,y=rng.integers(0,N,2)
+    a=grain[y,x]*.5+.27
+    c=paint[y,x].copy()
+    w=rng.uniform(12,38)
+    dab(x,y,w,6,a,c*np.array([1.08,1.08,1.02]),.62)
+    dab(x,y+6,w*.74,3,a,c*.87,.48)
+for k in range(1050):
     x,y=rng.integers(0,N,2)
     col=paint[y,x].copy()
     for t in range(3):

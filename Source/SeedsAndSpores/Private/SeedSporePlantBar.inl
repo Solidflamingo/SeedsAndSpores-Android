@@ -8,8 +8,7 @@
         const bool NewSeed=N>0 && Age<1.35f && M->Draft.Last().IsValid();
         // A vertical stem holds the five choices in planting order.
         Hit(-1,X-117,Top,169,5*Step);
-        Line(FVector2D(X,Top+.5f*Step),FVector2D(X,Top+4.5f*Step),Ink,10);
-        Line(FVector2D(X,Top+.5f*Step),FVector2D(X,Top+4.5f*Step),Brass,3);
+        GroveTrim(ETrim::Vine,X-39,Top+.28f*Step,78,4.46f*Step);
         for(int I=0;I<5;++I)
         {
             const float CY=Top+(I+.5f)*Step;
@@ -20,7 +19,7 @@
             const bool Needed=Plant && PC->TrackedRecipe>=0 && Wanted.Contains(Plant->GetTowerId());
             const bool Down=Hit(Plant?10+I:-1,X-(Chosen?218:145),Top+I*Step,Chosen?277:204,Step);
             const float Pulse=Fresh && !PC->ReducedMotion?FMath::Sin(FMath::Clamp(Age/.45f,0.f,1.f)*PI):0.f;
-            const float CX=X-(Chosen?68.f:0.f)-Pulse*9-(Down&&!PC->ReducedMotion?5.f:0.f);
+            const float CX=X-(CoachChoice?12.f:0.f)-(Chosen?68.f:0.f)-Pulse*9-(Down&&!PC->ReducedMotion?5.f:0.f);
             const float D=Size+(Chosen?7.f:0.f)+Pulse*5;
             if(Chosen || (Down && Plant))
             {
@@ -28,50 +27,45 @@
                 Line(FVector2D(CX-D*.55,CY-6),FVector2D(CX-D*.64,CY),Gold,4);
                 Line(FVector2D(CX-D*.55,CY+6),FVector2D(CX-D*.64,CY),Gold,4);
             }
-            if(!Plant) Art(TEXT("Socket"),CX-D*.5f,CY-D*.5f,D,D);
+            if(!Plant) GroveTrim(ETrim::Socket,CX-D*.47f,CY-D*.47f,D*.94f,D*.94f);
             if(Plant)
             {
                 const int RankIndex=FMath::Clamp(Plant->GrowthTier(),0,5);
                 const auto Hue=SeedTints[RankIndex];
                 if(RankIndex>=2) Art(TEXT("Glint"),CX-D*.72f,CY-D*.79f,D*1.44f,D*1.44f,Hue.CopyWithNewOpacity(.52f+Pulse*.4f));
-                const float TileD=Step-7+Pulse*2+(Chosen?9:0);
+                const float TutorialLift=CoachChoice && !PC->ReducedMotion && (!CoachDecision || Chosen)?
+                    4.f*FMath::Square(.5f+.5f*FMath::Sin(4.3f*Now-I*.54f)):0.f;
+                const float TileD=Step-7+Pulse*2+(Chosen?9:0)+TutorialLift;
                 const float TileTop=CY-TileD*.5f-1;
                 if(Chosen)
                 {
                     const auto Selection=LuckySeeds.Contains(Plant)?Violet:Gold;
-                    MenuRound(CX-TileD*.5f-6,TileTop-6,TileD+12,TileD+12,16,Selection.CopyWithNewOpacity(.7f*DrawPulse));
-                    MenuRound(CX-TileD*.5f-3,TileTop-3,TileD+6,TileD+6,14,Selection);
-                    const float Mark=CX+TileD*.5f+26;
-                    MenuRound(Mark-17,CY-17,34,34,17,Selection);
+                    GroveTrim(ETrim::Rim,CX-TileD*.5f-7,TileTop-7,TileD+14,TileD+14,Selection.CopyWithNewOpacity(DrawPulse));
+                    const float Mark=CX+TileD*.5f+25;
+                    GroveTrim(ETrim::Tick,Mark-26,CY-26,52,52);
                     Line({Mark-9,CY},{Mark-2,CY+7},Ink,4);
                     Line({Mark-2,CY+7},{Mark+10,CY-7},Ink,4);
                 }
                 if(LuckySeeds.Contains(Plant))
                 {
                     Art(TEXT("Glint"),CX-D,CY-D,D*2,D*2,Violet.CopyWithNewOpacity(DrawPulse));
-                    MenuRound(CX-TileD*.5f-4,TileTop-4,TileD+8,TileD+8,14,Violet);
+                    GroveTrim(ETrim::Rim,CX-TileD*.5f-6,TileTop-6,TileD+12,TileD+12,Violet);
                 }
                 else if(Finishers.Contains(Plant->GetTowerId()))
                 {
                     const float GlowFX=PC->ReducedMotion?1.f:.8f+.2f*FMath::Sin(Now*5);
                     Art(TEXT("Glint"),CX-D,CY-D,D*2,D*2,Mint.CopyWithNewOpacity(GlowFX));
-                    MenuRound(CX-TileD*.5f-4,TileTop-4,TileD+8,TileD+8,14,Mint.CopyWithNewOpacity(GlowFX));
+                    GroveTrim(ETrim::Rim,CX-TileD*.5f-6,TileTop-6,TileD+12,TileD+12,Mint.CopyWithNewOpacity(GlowFX));
                     GroundArc(Plant->GetActorLocation(),73,Mint.CopyWithNewOpacity(GlowFX),3);
                 }
+                const float TagY=CY-16,TagX=CX-TileD*.5f-44;
+                GroveTrim(ETrim::Label,TagX-56,TagY-2,123,36,Hue);
+                Txt(SeedSporeGrades::Labels[RankIndex],TagX-47,TagY+4,90,Ink,1.04f,true);
                 SeedTile(Plant->GetTowerId(),CX-TileD*.5f,TileTop,TileD,false,Chosen||Down,true);
-                const float TagY=CY-13,TagX=CX-TileD*.5f-39;
-                Round(TagX-46,TagY,92,28,11,Hue);
-                Round(TagX-44,TagY+2,88,24,9,Ink);
-                Txt(SeedSporeGrades::Labels[RankIndex],TagX-43,TagY+4,86,Hue,1.f,true);
                 if(Needed && !LuckySeeds.Contains(Plant))
                 {
                     MenuRound(TagX-46,TagY+27,92,23,10,Mint);
                     Txt(TEXT("Pinned"),TagX-45,TagY+28,90,Ink,.94f,true);
-                }
-                else if(Chosen)
-                {
-                    MenuRound(TagX-46,TagY+28,92,20,9,LuckySeeds.Contains(Plant)?Lavender:Gold);
-                    Txt(TEXT("Selected"),TagX-45,TagY+29,90,Ink,.88f,true);
                 }
                 if(LuckySeeds.Contains(Plant))
                 {
@@ -127,8 +121,8 @@
             else if(I==N && PC->IsBuilding())
             {
                 const auto Tone=Mint.CopyWithNewOpacity(.38f+.5f*DrawPulse);
-                MenuRound(CX-D*.5f,CY-D*.5f,D,D,D*.5f,Tone);
-                MenuRound(CX-D*.5f+3,CY-D*.5f+3,D-6,D-6,D*.5f-3,Ink);
+                GroveTrim(ETrim::Rim,CX-D*.5f,CY-D*.5f,D,D,Tone);
+                GroveTrim(ETrim::Inset,CX-D*.5f,CY-D*.5f,D,D);
                 Art(TEXT("Sprig"),CX-19,CY-19,38,38);
                 MenuRound(CX-141,CY-16,102,32,12,Ink);
                 Txt(FString::Printf(TEXT("%d of 5"),N+1),CX-140,CY-12,100,Mint,1.06f,true);

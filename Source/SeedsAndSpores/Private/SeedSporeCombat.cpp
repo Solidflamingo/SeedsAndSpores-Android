@@ -272,8 +272,15 @@ ASeedSporeTower::FStats ASeedSporeTower::StatsFromSources(bool SignalAura,TConst
     {
         S.DamageSource=nullptr;
         S.DamageAura=0;
-        S.BaseLow=S.BaseHigh=TowerId==TEXT("n002")?160.f:TowerId==TEXT("n003")?50.f*Wave:TowerId==TEXT("n00C")?20.f*Wave:S.Low;
-        if(!bAttackEnabled)S.BaseLow=S.BaseHigh=S.Low;
+        // A weapon's natural damage roll is not a level bonus.
+        S.BaseLow=S.Low;
+        S.BaseHigh=S.High;
+        if(bAttackEnabled)
+        {
+            if(TowerId==TEXT("n002"))S.BaseLow=S.BaseHigh=160.f;
+            if(TowerId==TEXT("n003"))S.BaseLow=S.BaseHigh=50.f*Wave;
+            if(TowerId==TEXT("n00C"))S.BaseLow=S.BaseHigh=20.f*Wave;
+        }
     }
     if(S.Interval>0)S.BaseRate=1.f/(S.Interval*(1.f+S.Speed));
     return S;

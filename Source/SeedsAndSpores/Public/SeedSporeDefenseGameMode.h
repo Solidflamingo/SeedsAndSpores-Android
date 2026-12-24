@@ -15,6 +15,8 @@ class SEEDSANDSPORES_API ASeedSporeDefenseGameMode : public AGameModeBase
     GENERATED_BODY()
 
 public:
+    int32 DowngradePrice(ASeedSporeTower* Plant) const;
+    bool DowngradeSeed(ASeedSporeTower* Plant);
     bool CanMerge(ASeedSporeTower* Plant,int32 Count,FString& Output) const;
     bool MatchRecipe(ASeedSporeTower* Plant,int32 Index,TArray<ASeedSporeTower*>& Used,FString& Output,bool PreviewDraft=false) const;
     TArray<int32> MatchingRecipes(ASeedSporeTower* Plant) const;
@@ -26,6 +28,10 @@ public:
     TMap<int32,double> HutPulses;
     void RefreshPath();
     TSet<FIntPoint> Rim;
+    TSet<FIntPoint> NoPlant;
+    bool FullGrove() const {return ActiveRoutePlayer==1 && ModeName==TEXT("Classic");}
+    FVector HutCenter(int Index) const;
+    double HutYaw(int Index) const;
     double VisualStepAlpha() const { return FMath::Clamp(CombatRemainder*60.,0.,1.); }
     int32 CombatSpeed=1;
     void CycleSpeed() { if(!bIntermission && !bGameOver) CombatSpeed=CombatSpeed==4?1:CombatSpeed*2; }
@@ -69,7 +75,7 @@ public:
     void CycleChance(int32 Direction);
     void ArmChance();
     FString ChanceTarget() const;
-    int32 ChancePrice() const {return ChanceIndex<8?175:125;}
+    int32 ChancePrice() const {return 175;}
     bool ChanceUsed() const {return bUsedExtraChance;}
     FString ChanceArmed() const {return Armed;}
     int32 ChanceIndex=0;
@@ -122,6 +128,7 @@ public:
     bool IsGameOver() const { return bGameOver; }
     bool IsTestWave() const { return bTestWave; }
     bool HasWon() const { return bWon; }
+    int GradePercent(int Level,int Grade) const;
     int32 GetQualityLevel() const { return QualityLevel; }
     int32 GetExtraChanceLevel() const { return ExtraChanceLevel; }
     int32 GetActiveRoutePlayer() const { return ActiveRoutePlayer; }
@@ -156,7 +163,7 @@ private:
     void PrepareRound();
     void ResetRun();
     bool InitializeTowerFromRecord(ASeedSporeTower* Tower, const FString& TowerId);
-    bool RollTowerId(FString& OutTowerId, bool& bBonusHit, int32 ForcedRoll = 0);
+    bool RollTowerId(FString& OutTowerId, bool& bBonusHit, int32 ForcedRoll = 0, int32 PromotionRoll = 799);
     void SelectRoute(int32 PlayerNumber);
     void StartNextWave();
     void StartTestWave(int32 TestIndex);

@@ -14,14 +14,14 @@ namespace SeedSporeBoard
     constexpr double SourceCell = 128.0;
     // Independent visual scales relative to the 1.10.9 board.
     constexpr double BaseScale = 1.323;
-    constexpr double FootprintGrowth = 1.15;
+    constexpr double FootprintGrowth = 1.15 * 1.10 * 1.20;
+    constexpr float MinViewWidth = 525.f;
+    constexpr float MaxViewWidth = 6200.f;
     constexpr double TileScale = BaseScale * 1.05 * FootprintGrowth;
-    constexpr double SeedScale = BaseScale * 1.10 * 1.07 * FootprintGrowth;
     constexpr double Cell = SourceCell * TileScale;
     // Keep the projected canopy out of the next lane at the 51 degree camera pitch.
     constexpr double HedgeWidth = Cell;
     constexpr double SoilTop = Cell*7.8/128.;
-    constexpr double HedgeHeight = Cell * .54;
     constexpr double CameraDownAngle = 51.;
     constexpr double TowerWidth = 115.0;
     constexpr float PestScale=1.30f;

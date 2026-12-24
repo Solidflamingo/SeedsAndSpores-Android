@@ -60,8 +60,8 @@
         Txt(M->GetDifficultyName(),L+255,T+25,172,Mint,1.07f,true);
         auto Nav=[&](int Key,float X,float V,const FString& Label){
             bool Hot=Hit(Key,L+X,T+V,139,54);
-            MenuRound(L+X,T+V,139,54,15,Key<0?Ink:Hot?Cream:Gold);
-            Txt(Label,L+X+6,T+V+16,127,Key<0?Dim:Ink,1.15f,true);
+            LeafKey(Key<0?7:3,L+X,T+V,139,54,Hot);
+            ButtonText(Label,L+X+6,T+V+16,127,Key<0?Dim:Ink,1.15f,true);
         };
         Nav(31,958,12,TEXT("Close"));
         for(int J=0;J<6;++J)

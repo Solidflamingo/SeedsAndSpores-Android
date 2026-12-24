@@ -3,6 +3,8 @@ Each mesh is centred on a single route tile. Shared boundary sites give continuo
 stonework in either direction, including corners. The route is never read from the mesh.
 """
 from pathlib import Path
+import sys
+hut="--hut" in sys.argv
 tools=Path(__file__).resolve().parent
 exec((tools/'garden_mesh.py').read_text().split('# Oversized')[0])
 out=out.parent/'Trails'
@@ -37,7 +39,7 @@ def cobble(seed,sites):
     ct=ct.lerp(seed,.42)
     z=random.uniform(4.78,6.69)
     shade=random.choices([1,2,3,4,5,6,8],[13,21,7,10,15,12,6])[0]
-    top=palette[shade]
+    top=palette[random.choice([9,10,12,15,9,10,9])] if hut else palette[shade]
     # The face of each stone tilts independently. Three bevel bands soften the ledge.
     slope=Vector((random.uniform(-.044,.044),random.uniform(-.044,.044)))
     base=len(verts)
@@ -84,7 +86,7 @@ for j in range(4):
     for i in range(4):
         if i in (0,3) or j in (0,3):
             rim[i,j]=Vector((i*32-48+fixed.uniform(-8,8),j*32-48+fixed.uniform(-8,8)))
-for kind in range(8):
+for kind in range(1 if hut else 8):
     random.seed(kind+141)
     inner=[Vector((x+random.uniform(-8,8),y+random.uniform(-8,8))) for x in (-16,16) for y in (-16,16)]
     if kind%3==1:inner=[Vector(t) for t in [(-15,-18),(16,-14),(2,16)]]
@@ -92,8 +94,8 @@ for kind in range(8):
     sites=list(rim.values())+inner
     neighbours=[p+Vector((x,y)) for x in (-128,0,128) for y in (-128,0,128) for p in sites]
     for p in sites:cobble(p,[q for q in neighbours if (p-q).length_squared<75**2])
-    name='SM_Sett'+str(kind)
+    name='SM_SettCourt' if hut else 'SM_Sett'+str(kind)
     save(name)
     obj=bpy.data.objects[name]
     obj.location=(kind%4*1.28,kind//4*1.28,0)
-bpy.ops.wm.save_as_mainfile(filepath=str(out.parents[1]/'Source'/'GardenPaving.blend'))
+bpy.ops.wm.save_as_mainfile(filepath=str(out.parents[1]/'Source'/('CourtStones.blend' if hut else 'GardenPaving.blend')))

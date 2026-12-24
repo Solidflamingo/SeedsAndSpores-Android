@@ -148,11 +148,11 @@ public:
     int32 BloomLevel() const {return BloomStage;}
     bool IsSpore() const {return bSpore;}
     bool IsHybrid() const {return bHybrid;}
-    float CrownWidth() const {return VisualWidth*CanopyFit;}
-    float CrownHeight() const {return VisualHeight*CanopyFit;}
+    float CrownWidth() const {return VisualWidth;}
+    float CrownHeight() const {return VisualHeight;}
     int32 GrowthTier() const {return Tier;}
     FLinearColor PollenColor() const {return Pollen;}
-    float ShootHeight() const {return MuzzleHeight*CanopyFit;}
+    float ShootHeight() const {return MuzzleHeight;}
     FVector ShotOrigin() const;
     float BlastRadius() const {return FMath::Max3(Splash,HalfSplash,QuarterSplash);}
     float HeatRadius() const {return BurningNow>0?BurnRange:0;}
@@ -222,7 +222,7 @@ private:
     FName ImpactVoice;
     int32 Tier=0, BloomStage=0;
     float VisualWidth=115, VisualHeight=140;
-    float CanopyFit=1.f,DesiredFit=1.f;
+    FVector RestOffset=FVector::ZeroVector;
     uint64 LastSwayFrame=0;
     float SwayRate=1, SwayDegrees=1, Bounce=0;
     FLinearColor Pollen=FLinearColor::White;

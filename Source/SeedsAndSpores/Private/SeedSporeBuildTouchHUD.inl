@@ -20,7 +20,7 @@
             if(!It->IsHidden()) Occupied.Add(Key(It->GetActorLocation()));
         auto Open=[&](FVector Site)
         {
-            return Soil.IsInsideXY(Site) && !M->Rim.Contains(FIntPoint(FMath::RoundToInt32(Site.X/Step),FMath::RoundToInt32(Site.Y/Step)));
+            return Soil.IsInsideXY(Site) && !M->Rim.Contains(Key(Site)) && !M->NoPlant.Contains(Key(Site));
         };
         for(int I=-NX;I<=NX;++I) for(int J=-NY;J<=NY;++J)
         {

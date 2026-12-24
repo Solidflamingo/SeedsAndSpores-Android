@@ -51,6 +51,7 @@ public:
     const FJsonObject* GetWaveRecord(int32 Index) const;
     const FJsonObject* GetRecipeRecord(int32 Index) const;
     const FJsonObject* GetRouteRecord(int32 Index) const;
+    const FString* PreviousSeed(const FString& Id) const {return PairMerges.FindKey(Id);}
     bool TryResolveEqualMerge(const FString& SourceTowerId, int32 TowerCount, FString& OutTargetId) const;
 
 private:

@@ -123,17 +123,11 @@
             const bool Over=Arrival>.45f && Hit(Id,CX,T,D,80);
             const bool Held=Mobile?(PC->bContact[0] && PC->TouchCommand==Id && !PC->bGesture):Over && PC->IsInputKeyDown(EKeys::LeftMouseButton);
             const float V=T+(Held?4:Over?-2:0);
-            const auto Rim=Highlight?C(TEXT("ffdb79")):Over?Mint:C(TEXT("ba8951"));
-            const auto Fill=Highlight?C(Over?TEXT("ffcf58"):TEXT("eaa337")):C(Over?TEXT("296554"):TEXT("123d36"));
             const auto Letter=Highlight?C(TEXT("352617")):Cream;
-            MenuRound(CX+Inset,V+6,D-2*Inset,78,26,Tint(C(TEXT("071d1c"))));
-            MenuRound(CX+Inset,V,D-2*Inset,78,26,Tint(Rim));
-            MenuRound(CX+Inset+2,V+2,D-2*Inset-4,74,24,Tint(Highlight?C(TEXT("ab562c")):C(TEXT("092b2c"))));
-            MenuRound(CX+Inset+3,V+3,D-2*Inset-6,66,23,Tint(Fill));
-            Rect(CX+24+Inset,V+5,D-48-2*Inset,2,Tint(Cream.CopyWithNewOpacity(.3f)));
+            LeafKey(Highlight?3:0,CX+Inset,V,D-2*Inset,78,Over,Arrival);
             MenuRound(CX+14+Inset,V+10,55,55,27,Tint(Ink.CopyWithNewOpacity(Highlight?.9f:.55f)));
             Art(Pic,CX+23+Inset,V+18,37,37,Tint(FLinearColor::White));
-            Txt(Label,CX+85,V+(Sub.IsEmpty()?22:12),D-140,Tint(Letter),1.58f);
+            ButtonText(Label,CX+85,V+(Sub.IsEmpty()?22:12),D-140,Tint(Letter),1.58f);
             if(!Sub.IsEmpty())Txt(Sub,CX+86,V+43,D-125,Highlight?Ink:Mint,1.0f);
             const float End=CX+D-33-Inset+(Over?4:0);
             Line({End-6,V+28},{End+3,V+37},Tint(Letter),3);
@@ -142,8 +136,8 @@
         auto Header=[&](const TCHAR* Label){Txt(Label,CX,B-4,D,Gold,1.55f,true);};
         auto Back=[&](){
             const bool Over=Hit(3004,CX+105,B+277,D-210,53);
-            MenuRound(CX+105,B+277,D-210,51,22,Over?C(TEXT("2b6d54")):Ink);
-            Txt(TEXT("Back"),CX+105,B+291,D-210,Cream,1.2f,true);
+            LeafKey(0,CX+105,B+277,D-210,51,Over);
+            ButtonText(TEXT("Back"),CX+105,B+291,D-210,Cream,1.2f,true);
         };
         switch(PC->Front)
         {
@@ -155,9 +149,8 @@
                 const float Alpha=Intro?FMath::SmoothStep(.47f,1.14f,Age):1.f;
                 const float QuitY=B+277+8*(1-Alpha);
                 const bool Over=Alpha>.45f && Hit(3015,CX+91,QuitY,215,54);
-                MenuRound(CX+91,QuitY,215,54,21,(Over?Mint:Brass).CopyWithNewOpacity(Alpha));
-                MenuRound(CX+93,QuitY+2,211,50,19,(Over?C(TEXT("2b6d54")):Ink).CopyWithNewOpacity(Alpha));
-                Txt(TEXT("Quit"),CX+91,QuitY+14,215,Cream.CopyWithNewOpacity(Alpha),1.32f,true);
+                LeafKey(6,CX+91,QuitY,215,54,Over,Alpha);
+                ButtonText(TEXT("Quit"),CX+91,QuitY+14,215,Cream.CopyWithNewOpacity(Alpha),1.32f,true);
             }
             break;
         case EPage::Entering:
@@ -178,16 +171,16 @@
                 if(J>=2)
                 {
                     const bool Over=Hit(J==2?3014:3016,CX,T,D,54);
-                    MenuRound(CX+250,T+6,134,42,19,Over?C(TEXT("39795c")):C(TEXT("235647")));
-                    Txt((J==2?!PC->ReducedMotion:PC->ShowPathArrows)?TEXT("On"):TEXT("Off"),CX+250,T+16,134,Gold,1.18f,true);
+                    LeafKey(2,CX+250,T+6,134,42,Over);
+                    ButtonText((J==2?!PC->ReducedMotion:PC->ShowPathArrows)?TEXT("On"):TEXT("Off"),CX+250,T+16,134,Gold,1.18f,true);
                     continue;
                 }
                 for(int K=0;K<2;++K)
                 {
                     const float U=CX+155+K*178;
                     const bool Over=Hit(3010+J*2+K,U-5,T,66,54);
-                    MenuRound(U,T+4,54,46,20,Over?C(TEXT("39795c")):C(TEXT("235647")));
-                    Txt(K?TEXT("+"):TEXT("-"),U,T+10,54,Cream,1.65f,true);
+                    LeafKey(0,U,T+4,54,46,Over);
+                    ButtonText(K?TEXT("+"):TEXT("-"),U,T+10,54,Cream,1.65f,true);
                 }
                 for(int K=0;K<5;++K)MenuRound(CX+219+K*22,T+14,16,26,7,K<(J?Audio->EffectsLevel:Audio->MusicLevel)?Gold:C(TEXT("42564a")));
             }
@@ -247,7 +240,7 @@
         }
 #endif
         if(Entering){DrawLanding();return;}
-        Txt(TEXT("1.11.4"),W-78,H-42,56,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.12.0"),W-78,H-42,56,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Age<.78f)
             Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.78f,Age)));
         return;

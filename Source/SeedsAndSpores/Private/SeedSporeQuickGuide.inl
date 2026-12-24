@@ -9,14 +9,14 @@
             Txt(TEXT("Damage test    Use your current plants. No lives at risk."),W*.5f-248,76,496,Gold,1.07f,true);
         }
         const bool Over=Hit(96,LaunchX,LaunchY-4,LaunchWidth,LaunchHeight+8);
+        if(CoachAction==96)LiftControl(LaunchX+LaunchWidth*.5f,LaunchY+LaunchHeight*.5f,.071f);
         const float Shine=PC->ReducedMotion?.6f:.5f+.5f*FMath::Sin(Now*4);
         MenuRound(LaunchX-7,LaunchY-7,LaunchWidth+14,LaunchHeight+14,26,Gold.CopyWithNewOpacity(.18f+.4f*Shine));
-        MenuRound(LaunchX,LaunchY+5,LaunchWidth,LaunchHeight,21,Ink);
-        MenuRound(LaunchX-2,LaunchY-2,LaunchWidth+4,LaunchHeight+4,23,Cream);
-        MenuRound(LaunchX,LaunchY,LaunchWidth,LaunchHeight,21,Over?Cream:Gold);
+        LeafKey(3,LaunchX,LaunchY,LaunchWidth,LaunchHeight,Over);
         Motion(EFx::Leaves,{LaunchX+LaunchWidth-9,LaunchY+5},45,LoopFX);
         Art(TEXT("Arrow"),LaunchX+13,LaunchY+11,36,36,Ink);
-        Txt(M->PendingTest!=INDEX_NONE?TEXT("Start test"):TEXT("Start wave"),LaunchX+51,LaunchY+13,160,Ink,1.48f,true);
+        ButtonText(M->PendingTest!=INDEX_NONE?TEXT("Start test"):TEXT("Start wave"),LaunchX+51,LaunchY+13,160,Ink,1.48f,true);
+        if(CoachAction==96)Canvas->Canvas->PopTransform();
     }
     if(Teaching && !GuideOpen && !PC->ShopOpen)
     {
@@ -26,7 +26,6 @@
         const bool ReadyForWave=FinalTip && M->CanBeginDefense();
         if(VisitGuide && !PC->InventoryOpen)
         {
-            Spotlight(31,31);
             GuideArrow({W-188,78},{0,-1});
             MenuRound(W-558,169,516,104,20,Gold);
             MenuRound(W-555,172,510,98,17,Ink);
@@ -35,17 +34,14 @@
         }
         const float TargetY=VisitShop?ShopY:GardenY;
         const bool ChoosingTip=!FinalTip && M->Draft.Num()==5;
-        const bool InspectTip=ChoosingTip && (!Selected || PC->TouchDetails.Get()!=Selected);
+        const bool InspectTip=ChoosingTip && !CoachDecision;
         const bool PlantTip=!FinalTip && !ChoosingTip && PC->IsBuilding();
         if(!VisitGuide && !ReadyForWave && (FinalTip || ChoosingTip || PlantTip) && !PC->InventoryOpen)
         {
             const bool Decide=ChoosingTip && !InspectTip;
-            const float SpanFX=FinalTip?548:Decide?434:ChoosingTip?510:790;
+            const float SpanFX=FinalTip?548:Decide?480:ChoosingTip?510:790;
             const float X=FinalTip?GardenX+GardenWidth+85:InspectTip?W-375-SpanFX:Decide?GardenX+GardenWidth+45:(W-SpanFX)*.5f;
-            const float TopFX=FinalTip?FMath::Min(H-120,TargetY+GardenHeight*.5f-54):Decide?Y-207:75;
-            if(FinalTip)Spotlight(VisitShop?75:64,VisitShop?75:64);
-            else if(InspectTip)Spotlight(10,14);
-            else if(Decide)Spotlight(6,9);
+            const float TopFX=FinalTip?FMath::Min(H-120,TargetY+GardenHeight*.5f-54):Decide?PlantCardTop-194:75;
             if(FinalTip)GuideArrow({GardenX+GardenWidth+10,TargetY+GardenHeight*.5f},{-1,0});
             if(InspectTip)GuideArrow({X+SpanFX+74,TopFX+43},{1,0});
             if(Decide)
@@ -88,20 +84,13 @@
 #endif
             }
             Txt(TitleFX,X+InsetFX,TopFX+(PlantTip?16:12),SpanFX-InsetFX-15,Gold,1.72f,true);
-            const FString BodyFX=VisitShop?TEXT("Raise seed rarity for better rolls."):FinalTip?TEXT("Select a recipe to preview the plant."):InspectTip?TEXT("Compare stats before choosing."):
+            const FString BodyFX=VisitShop?TEXT("Raise seed rarity for better rolls."):FinalTip?TEXT("Select a recipe to preview the plant."):InspectTip?TEXT("The card below shows each seed's stats."):
                 Decide?TEXT("The rest of the seeds will become maze hedges."):TEXT("Keep one. The rest become hedges that redirect ground bugs.");
             Txt(BodyFX,X+InsetFX,TopFX+(PlantTip?59:63),SpanFX-InsetFX-15,Cream,1.27f,true);
             if(!FinalTip)M->ViewedTips|=ChoosingTip?4:2;
-            if(FinalTip)
-            {
-                const float GX=GardenX,GY=TargetY;
-                const float ShineFX=PC->ReducedMotion?0:5*FMath::Sin(Now*5);
-                Motion(EFx::Daisy,{GX+GardenWidth-6,GY+3},35+ShineFX,LoopFX);
-            }
         }
         if(ReadyForWave && !PC->InventoryOpen)
         {
-            Spotlight(96,96);
             GuideArrow({LaunchX+LaunchWidth*.5f,LaunchY-14},{0,1});
             MenuRound(W*.5f-314,213,628,68,24,Ink);
             Txt(TEXT("Start the wave to defend your grove!"),W*.5f-297,228,594,Gold,1.6f,true);

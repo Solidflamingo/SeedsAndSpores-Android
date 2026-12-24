@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.12.0
+
+Android version code 32
+
+### Classic grove
+* Bugs crawl out of a mossy cavern in the western border. Broken pickets, egg clutches, roots and roaming beetles surround the entrance.
+* Four open planting tiles lead to the first checkpoint. Each checkpoint is a vegetable hut growing out of a fenced soil bed on the four protected tiles inside its turn. The main loop spans 28 by 13 steps.
+* The cobbled lanes stay straight and fixed. Hut entrances face the incoming cobbles. Gaps in the fences follow the route as the maze changes.
+* The board spans 47 by 36 cells. Tiles are 32% larger with wider zoom limits. Rounded boxwood hedges have five variations.
+
+### Planting and rewards
+* At rarity level 8, a normal roll has a 9% chance of Mythic and a 1% chance of Ancient. Seed boosts target Mythic seeds. Spores are excluded.
+* After planting five, select an Uncommon or better seed to downgrade it one tier before choosing. Confirm the price to update your available combinations. Prices are 5, 10, 20, 35 and 50 gold from Uncommon to Ancient.
+* Completing a pinned recipe gives a short visual and sound cue. Ancient reveals have a distinct bloom.
+* Seed and plant sizes now use their actual model proportions. Seed beds show rarity and sprouts. Combined plants use soil, pottery, wood or water bases. Spore patches fill most of a tile.
+* Redesigned all 48 seed forms and 59 plants with matching portraits and new sprouting stages. The eight seed families have different expressions, from the laughing Sunflower to the sleepy Edelweiss.
+
+* Carrot takes the place of Oyster. The new orchard includes Carrot Cannon, Carrot Battery, Snap Pea, Sugar Pine, Midnight Fig, Starfruit and other new crop designs. Updated names and portraits follow the same recipe ingredients and combat stats.
+* All twelve walkable spore patches have their own fungal designs, including Earthstar, Turkey Tail and Lion's Mane.
+
+### Controls
+* Nunito descriptions and uppercase button lettering in the Lucky title style. Raised controls throughout the menus and HUD. Shop, Garden and Plant use centered text without icons. Long combination labels wrap to show the seed name.
+* The five seed portraits share a vine. The selected portrait moves forward with a gold check. Plant stays in the lower right.
+* Refreshed the Garden, Shop, Field Guide and plant stats. The damage type opens a compact comparison, with plant level and XP beside the name.
+* Tutorial highlights follow the controls and keep the five seeds visible while you choose.
+
 ## 1.11.4
 
 Android version code 31
@@ -84,7 +110,7 @@ Android version code 26
 ### Planting and progression
 
 * Enlarged the right side seed portraits, made the selected seed stand out and rebalanced the space for Keep, pair and Special combine when several choices are available.
-* The plant panel shows level, XP progress and individual abilities. Each ten XP grants a level, up to level 13. Combining plants carries over the ingredientsâ€™ XP.
+* The plant panel shows level, XP progress and individual abilities. Each ten XP grants a level, up to level 13. Combining plants carries over the ingredientsÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¾ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ XP.
 * Replaced the extra Swap and Other path buttons with an upgrade preview. Check the result, stats, effects and cost before confirming. Branches appear inside the preview.
 * Move and Upgrade sit beside the plant card. Selecting a hedge puts Remove beside its details, clear of wave and tutorial messages.
 * New effects mark moving a plant, gaining a level, combining plants and buying upgrades. The biggest celebration remains the lucky five seed combination.

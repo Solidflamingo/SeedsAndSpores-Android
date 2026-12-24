@@ -6,25 +6,25 @@
         Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S,Ink.CopyWithNewOpacity(.78f));
         Hit(76,0,0,W,H);
         Hit(-1,X,T,1040,540);
-        Frame(X,T,1040,540,C(TEXT("123533")),Gold);
-        Art(TEXT("Bough"),X-8,T-12,119,59);
-        Art(TEXT("Bough"),X+932,T+506,115,55);
-        Art(TEXT("Gold"),X+40,T+28,44,44);
-        Txt(TEXT("Garden shop"),X+99,T+(ShopLesson?15:31),344,Gold,1.8f);
-        if(ShopLesson)Txt(TEXT("Upgrade rarity first for better seeds on future rolls."),X+100,T+56,539,Mint,1.02f);
+        GroveTrim(ETrim::Book,X-11,T-8,1062,556);
+        Art(TEXT("Gold"),X+54,T+29,43,43);
+        Txt(TEXT("Garden shop"),X+111,T+(ShopLesson?15:31),344,Gold,1.8f);
+        if(ShopLesson)Txt(TEXT("Upgrade rarity first for better seeds on future rolls."),X+111,T+56,539,Mint,1.02f);
         Txt(FString::Printf(TEXT("%d gold"),M->GetGold()),X+669,T+35,175,Mint,1.38f,true);
         auto KeyButton=[&](int Key,float BX,float BY,float Width,FString Name,bool Active)
         {
             const bool Pressed=Hit(Active?Key:-1,BX,BY,Width,54) && Active;
-            Frame(BX,BY,Width,54,Pressed?C(TEXT("966433")):Active?C(TEXT("22614b")):Ink,Active?Gold:Brass);
-            Txt(Name,BX+6,BY+16,Width-12,Active?Cream:Dim,1.1f,true);
+            LeafKey(Key==76?6:Active?Key==2?3:2:7,BX,BY,Width,54,Pressed);
+            ButtonText(Name,BX+6,BY+16,Width-12,Active?(Key==2?Ink:Cream):Dim,1.1f,true);
         };
-        KeyButton(76,X+864,T+20,142,TEXT("Close"),true);
+        KeyButton(76,X+849,T+23,142,TEXT("Close"),true);
         const bool Show=PC->ShopNoteUntil>Now;
         auto Card=[&](int Key,int I,FString Pic,FString Name,FString Rank,FString Desc,FString More,int Price)
         {
             const float L=X+32+I*330;
-            Frame(L,T+96,316,223,I==0?C(TEXT("255642")):C(TEXT("193e37")),I==0?Gold:Brass);
+            if(I==0)GroveTrim(ETrim::Plant,L-1,T+95,318,228);
+            if(I==2)Rect(L-8,T+114,1,178,Brass);
+
             if(I==2 && M->GetQualityLevel()<8)
             {
                 Motion(EFx::Growth,{L+158,T+156},92,.48f);
@@ -40,7 +40,7 @@
             KeyButton(Key,L+24,T+244,268,Price?FString::Printf(TEXT("%s   %dg"),Key==25?TEXT("Buy life"):TEXT("Upgrade"),Price):FString(TEXT("Max level")),Price>0 && M->GetGold()>=Price);
         };
         Card(25,1,TEXT("Heart"),TEXT("Life"),FString::Printf(TEXT("%d of 50"),M->GetLives()),TEXT("+1 life"),TEXT(""),M->GetLives()<50?10:0);
-        Card(2,0,TEXT("Sprig"),TEXT("Seed rarity"),FString::Printf(TEXT("Level %d of 8"),M->GetQualityLevel()),TEXT("Better odds for rarer seeds"),TEXT(""),M->GetQualityUpgradeCost());
+        Card(2,0,TEXT("Sprig"),TEXT("Seed rarity"),FString::Printf(TEXT("Level %d of 8"),M->GetQualityLevel()),M->GetQualityLevel()==8?TEXT("Mythic 9%    Ancient 1%"):TEXT("Find rarer seeds more often"),TEXT(""),M->GetQualityUpgradeCost());
         const int BL=M->GetExtraChanceLevel();
         auto BoostRate=[&](int Level){
             const auto* Odds=M->GetReferenceData()->GetExtraChanceRecord(Level);
@@ -48,7 +48,7 @@
         };
         const double Rate=BoostRate(BL);
         const FString OddsText=BL<5?FString::Printf(TEXT("%.1f%%  to  %.1f%% per roll"),100*Rate,100*BoostRate(BL+1)):FString::Printf(TEXT("%.1f%% per roll"),100*Rate);
-        Card(3,2,TEXT("Sparkle"),TEXT("Boost odds"),FString::Printf(TEXT("Level %d of 5"),BL),TEXT("Better chance for your target"),OddsText,M->GetExtraChanceUpgradeCost());
+        Card(3,2,TEXT("Sparkle"),TEXT("Boost odds"),FString::Printf(TEXT("Level %d of 5"),BL),TEXT("Roll your chosen Mythic more often"),OddsText,M->GetExtraChanceUpgradeCost());
         if(M->GetQualityLevel()==8)
         {
             const bool Used=M->ChanceUsed();
@@ -62,7 +62,7 @@
             KeyButton(28,X+438,T+402,72,TEXT("Next"),!Used);
             Rect(X+528,T+353,1,133,Brass);
             Txt(FString::Printf(TEXT("%.1f%% chance in five rolls"),100*(1-FMath::Pow(1.-Rate,5.))),X+541,T+350,453,Gold,1.24f,true);
-            Txt(TEXT("At most one extra hit per round"),X+541,T+382,453,Cream,1.f,true);
+            Txt(TEXT("Up to one boosted seed this round"),X+541,T+382,453,Cream,1.f,true);
             const FString Label=Used?(M->ChanceArmed().IsEmpty()?TEXT("Boost used"):TEXT("Boost active")):
                 !Allowed?FString::Printf(TEXT("Before planting   %dg"),M->ChancePrice()):FString::Printf(TEXT("Boost this round    %dg"),M->ChancePrice());
             KeyButton(29,X+594,T+424,343,Label,Allowed && M->GetGold()>=M->ChancePrice());
@@ -70,24 +70,24 @@
         else
         {
             const int LevelFX=M->GetQualityLevel();
-            const auto& BeforeFX=M->GetReferenceData()->GetQualityLevelRecord(LevelFX)->GetObjectField(TEXT("percent"));
-            const auto& AfterFX=M->GetReferenceData()->GetQualityLevelRecord(LevelFX+1)->GetObjectField(TEXT("percent"));
-            const TCHAR* GradesFX[]={TEXT("Chipped"),TEXT("Flawed"),TEXT("Normal"),TEXT("Flawless"),TEXT("Perfect")};
             Txt(TEXT("Seed odds after upgrade"),X+34,T+345,515,Cream,1.16f);
             Txt(FString::Printf(TEXT("Level %d to %d"),LevelFX,LevelFX+1),X+800,T+346,196,Gold,1.04f,true);
             int VisibleFX=0;
-            for(auto GradeFX:GradesFX)
-                if(BeforeFX->GetNumberField(GradeFX)>0 || AfterFX->GetNumberField(GradeFX)>0)++VisibleFX;
+            for(int J=0;J<6;++J)
+                if(M->GradePercent(LevelFX,J) || M->GradePercent(LevelFX+1,J))++VisibleFX;
             const float StepFX=987.f/FMath::Max(1,VisibleFX);
             int SlotFX=0;
-            for(int J=0;J<5;++J)
+            for(int J=0;J<6;++J)
             {
-                const int Prev=BeforeFX->GetNumberField(GradesFX[J]),Next=AfterFX->GetNumberField(GradesFX[J]);
+                const int Prev=M->GradePercent(LevelFX,J),Next=M->GradePercent(LevelFX+1,J);
                 if(!Prev && !Next)continue;
                 const float L=X+32+StepFX*SlotFX++,SpanFX=StepFX-14;
                 const auto HueFX=SeedTints[J];
-                MenuRound(L,T+386,SpanFX,118,16,Ink);
-                MenuRound(L+12,T+401,SpanFX-24,32,12,HueFX.CopyWithNewOpacity(.13f));
+                if(SlotFX>1)Rect(L-7,T+408,1,72,Brass);
+                const float Span=FMath::Min(190.f,SpanFX-12);
+                const float Rail=L+(SpanFX-Span)*.5f;
+                MenuRound(Rail,T+488,Span,6,3,Ink);
+                if(Next>0)MenuRound(Rail,T+488,FMath::Max(6.f,Span*Next*.01f),6,3,HueFX);
                 Txt(SeedSporeGrades::Labels[J],L+10,T+405,SpanFX-20,HueFX,1.18f,true);
                 const float MidFX=L+SpanFX*.5f;
                 if(Prev==Next) Txt(FString::Printf(TEXT("%d%%"),Next),L,T+451,SpanFX,Cream,1.23f,true);

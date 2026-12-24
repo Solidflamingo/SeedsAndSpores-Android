@@ -10,6 +10,24 @@ if refresh:
     # Retain UV positions for previously imported meshes.
     palette[:]=(out/'palette.txt').read_text().split()
     exec('def save('+source.split('def save(')[1].split("dark=")[0].replace('    mesh.update()','    mesh.update()\n    for f in mesh.polygons: f.use_smooth=True').replace('    bpy.ops.export_scene.fbx(', '    if name[3:] in refresh:bpy.ops.export_scene.fbx('))
+# Share a single hand-painted atlas. Project local colour across whole crowns so
+# veins, flecks and root shadows continue across polygon boundaries.
+export_mesh=save
+old_writer=source.split('def save(')[1].split("dark=")[0]
+a=old_writer.index('        for j,i in enumerate(face.loop_indices):')
+b=old_writer.index('    ob=bpy.data.objects',a)
+old_writer=old_writer[:a]+"""        for i in face.loop_indices:
+            co=mesh.vertices[mesh.loops[i].vertex_index].co
+            side=.85*co.y+.26*co.x
+            rise=co.z-.22*co.x
+            uv.data[i].uv=(u+.026*max(-1,min(1,side/span)),v+.026*max(-1,min(1,2*(rise-zmin)/height-1)))
+""" + old_writer[b:]
+old_writer=old_writer.replace("    mesh.update()","""    mesh.update()
+    for f in mesh.polygons:f.use_smooth=True
+    span=max(max(abs(v.x),abs(v.y)) for v in verts)+.001
+    zmin=min(v.z for v in verts)
+    height=max(v.z for v in verts)-zmin+.001""").replace("    bpy.ops.export_scene.fbx(","    if not refresh or name[3:] in refresh:bpy.ops.export_scene.fbx(")
+exec("def save("+old_writer)
 upgraded={'h04Y','h02U','h02W','h02L','h02P','h02O','h05E'}
 grades=['Chipped','Flawed','Normal','Flawless','Perfect','Great']
 rim=['ded8ba','7dd76b','ffcf57','e39cff','fa7923','ef5363']
@@ -75,17 +93,16 @@ def leafbase(z,r,n=7):
         a=tau*i/n
         blade([jade,sea,lime][i%3],(0,0,z),(r*cos(a),r*sin(a),z+11+(i%3)*8),r*.27,6,4,.1,(0,0,1))
 def hybrid_bud(k):
-    for side in [-1,1]:
-        oval(leather,(-1,side*11,13),(14,13,18),(-side*.52,0,0))
-        blade(lime,(0,0,7),(1,side*32,25),8,4)
-    if k in upgraded:
-        for side in [-1,1]:
-            blade(gold,(4,side*6,7),(9,side*32,34),7,6)
-            blade(cream,(2,side*6,9),(6,side*37,20),5,3)
-            dot(h,(9,side*32,34),4)
-    begin=len(verts)
-    crown(k,True)
-    for j in range(begin,len(verts)):verts[j]=verts[j]*.385+V((0,0,.035))
+    # A closed flower with a glimpse of its own colour between the folded sepals.
+    style,col,tip=forms[k]
+    lobes=4+tiers[k]%4
+    size=20+tiers[k]*.6
+    oval(col,(0,0,28),(size*.75,size,size*1.21),n=13)
+    for i in range(lobes):
+        a=i*tau/lobes
+        b=V((cos(a),sin(a),0))
+        blade(jade if i%2 else leaf,(0,0,1),b*size+V((0,0,36)),13,7,3,normal=(cos(a),sin(a),-.35))
+        oval(tip,b*size*.46+V((0,0,45)),(7,7,11),(0,.25,a))
 def crown(k,small=False):
     if k=='n00H':
         royal_keeper()
@@ -322,6 +339,10 @@ exec((tools/'grove_seeds.py').read_text())
 exec((tools/'bloom_tiers.py').read_text().split("if __name__")[0])
 exec((tools/'grove_legends.py').read_text())
 exec((tools/'grove_spores.py').read_text())
+exec((tools/'signature_plants.py').read_text())
+exec((tools/'orchard_cast.py').read_text())
+exec((tools/'kitchen_cast.py').read_text())
+exec((tools/'spore_caps.py').read_text())
 forms['n00H']=('tree',jade,gold)
 for key,u in units.items():
     family=u['family'] or key
@@ -344,36 +365,12 @@ for key,u in units.items():
     hybrid_bud(family);save('SM_Kernel'+key)
     random.seed(family)
     young=False
-    r=39
-    ring('41323a',0,r,10,n=10)
-    ring('f3c454',8,r+1,5,n=10)
-    ring(sea,13,r-4,6,n=10)
-    leafbase(17,r+5)
-    crown(key)
-    if key not in ('h01O','h02U','h016','h03X'):flourish(key)
-    legend(key,tiers[key])
-    rank=tiers[key]
-    # Upright upgrades grow a trunk collar and paired, swept outer leaves.
-    if rank>=3:
-        ring(gold,15,43,5,n=16)
-        for side in (-1,1):
-            for j in range(1+rank//4):
-                root=(-11,side*21,18)
-                tip=(-22-j*10,side*(64+rank*2-j*8),40+rank*2+j*26)
-                blade([jade,leaf,lime][j],root,tip,12+rank*.5,10,4,.14,curl=side*8)
-                if rank>=6:
-                    stalk(gold,[root,(-2,side*54,35+j*14),tip],2.1,.6)
-            if rank>=7:
-                # A pair of outlying buds carries the species colour.
-                bud=(-25,side*(75+rank),88+rank*3)
-                stalk(pine,[(-16,0,26),(-34,side*62,63),bud],6,2)
-                oval(c,bud,(11,10,16),(-side*.5,0,0))
-                jewel(V(bud)+V((7,0,7)),6,h)
-        if rank>=9:
-            for j in range(7):
-                a=(j-3)*.42
-                b=V((-45,0,105))+ray(a)*94
-                jewel(b,6 if j%2 else 9,gold if j%2 else h)
+    if key in signature_ids:
+        signature(key)
+        save('SM_Crown'+key)
+        continue
+    if key in varieties:harvest(key)
+    else:orchard_cast(key,tiers[key])
     save('SM_Crown'+key)
 assert len(palette)<=256
 assert len(mouths)==48
@@ -392,11 +389,11 @@ studio=studio.replace('    ob.hide_render=False',"""    local=cam.rotation_euler
     ob.hide_render=False""")
 if refresh:
     studio=studio.replace("    keeper=ob.name==", "    if ob.name[3:] not in refresh:continue\\n    keeper=ob.name==".replace('\\n',chr(10)))
-exec(studio)
+if not os.environ.get("GROVE_GEOMETRY_ONLY"):exec(studio)
+else:scene=bpy.context.scene
 for i,ob in enumerate([o for o in scene.objects if o.type=='MESH']):
     ob.hide_render=False
     ob.location=(2.1*(i%16),-2.4*(i//16),0)
     ob.rotation_euler[2]=-pi/2
 scene.camera=None
 bpy.ops.wm.save_as_mainfile(filepath=str(tools.parents[1]/'Source'/'Nursery.blend'),compress=True)
-

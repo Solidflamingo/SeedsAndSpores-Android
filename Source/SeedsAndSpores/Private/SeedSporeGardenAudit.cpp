@@ -17,7 +17,7 @@
 // check. The wave, creep movement, shots and damage use the live game systems.
 ASeedSporeTower* ASeedSporeDefenseGameMode::PreviewMaze()
 {
-    const FVector Start=SeedSporeBoard::Snap(ActiveRoute[0]);
+    const FVector Start=SeedSporeBoard::Snap(FullGrove()?ActiveRoute[1]:ActiveRoute[0]);
     const int32 InitialLength=Ground.Num();
     const TMap<FIntPoint,FString> Towers={
         {{3,-2},TEXT("h00T")},{{3,1},TEXT("h01O")},{{3,4},TEXT("h03W")},
@@ -113,6 +113,18 @@ void ASeedSporeDefenseGameMode::PreviewCast(FVector Center,int32 Sheet)
         auto* Plant=GetWorld()->SpawnActor<ASeedSporeTower>(Center+FVector(X,Y,0),FRotator::ZeroRotator);
         if(Plant && InitializeTowerFromRecord(Plant,Id))CastPlants.Add(Plant);
     };
+    if(Sheet>=40)
+    {
+        const TCHAR* Crops[]={TEXT("e000"),TEXT("e001"),TEXT("e002"),TEXT("e003"),TEXT("e004"),TEXT("e005"),
+            TEXT("h04Y"),TEXT("h04W"),TEXT("h02N"),TEXT("h057"),TEXT("h04V"),TEXT("h05C"),
+            TEXT("h00Y"),TEXT("h03V"),TEXT("h00T"),TEXT("h03W"),TEXT("h04S"),TEXT("h05B")};
+        const TCHAR* Spores[]={TEXT("n000"),TEXT("n001"),TEXT("n002"),TEXT("n003"),TEXT("n004"),TEXT("n005"),
+            TEXT("n008"),TEXT("n009"),TEXT("n00A"),TEXT("n00C"),TEXT("n00E"),TEXT("n00F")};
+        if(Sheet==42)return;
+        for(int I=0;I<(Sheet==40?18:12);++I)
+            Place(Sheet==40?Crops[I]:Spores[I],(I%6-2)*SeedSporeBoard::Cell,(I/6-1)*SeedSporeBoard::Cell);
+        return;
+    }
     if(Sheet==0 || Sheet==1)
     {
         const TArray<FString> Families={TEXT("Emerald"),TEXT("Amethyst"),TEXT("Ruby"),TEXT("Sapphire"),
@@ -228,10 +240,21 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             if(ActiveRoute.IsValidIndex(NextStop) && SeedSporeBoard::Snap(Step)==SeedSporeBoard::Snap(ActiveRoute[NextStop])) ++NextStop;
         if(I==1 && ModeName==TEXT("Classic") && ActiveRoute.Num()==9)
         {
-            Check(Ground.Num()==85 && Ground[5]==ActiveRoute[1] && Ground[20]==ActiveRoute[2] &&
-                Ground[33]==ActiveRoute[3] && Ground[44]==ActiveRoute[4] && Ground[52]==ActiveRoute[5] &&
-                Ground[60]==ActiveRoute[6] && Ground[78]==ActiveRoute[7] && Ground.Last()==ActiveRoute.Last(),
-                TEXT("Fern Spiral visits all seven huts across 84 tiles"));
+            const int Steps[]={0,6,19,47,60,73,93,115,122};
+            Check(Ground.Num()==123,TEXT("Classic covers 122 tile steps"));
+            for(int K=1;K<=8;++K)
+            {
+                Check(Ground.IsValidIndex(Steps[K]) && Ground[Steps[K]].Equals(ActiveRoute[K],.001),TEXT("Classic checkpoint spacing"));
+                if(K==8)continue;
+                static const FIntPoint Sides[]={{-1,1},{1,-1},{-1,-1},{-1,1},{1,1},{1,-1},{-1,1}};
+                const auto Side=Sides[K-1];
+                Check(HutCenter(K).Equals(SeedSporeBoard::Snap(ActiveRoute[K])+FVector(Side.X,Side.Y,0)*(.5*SeedSporeBoard::Cell),.01),TEXT("Court inside turn"));
+                for(int X:{0,Side.X})for(int Y:{0,Side.Y})
+                    Check(!CanPlaceTower({},ActiveRoute[K]+FVector(X,Y,0)*SeedSporeBoard::Cell,Why),TEXT("Protected hut footprint"));
+            }
+            Check(!CanPlaceTower({},ActiveRoute[0],Why),TEXT("Protected gate"));
+            for(int K=1;K<=4;++K)Check(CanPlaceTower({},Ground[K],Why),TEXT("Four open entrance tiles"));
+            Check(!CanPlaceTower({},Ground[5],Why),TEXT("First hut begins after four open tiles"));
         }
         Check(ActiveRoute.Num()==9 && NextStop==9 && !CanPlaceTower(FString(),ActiveRoute[1],Why),FString::Printf(TEXT("Route %d"),I));
     }
@@ -257,11 +280,11 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         if(!Ground.IsValidIndex(4)) { Check(false,TEXT("No lane to test")); continue; }
         const auto Initial=Ground;
         const auto Road=PavingSnapshot();
-        // The twentieth cell can now be a protected hut. Exercise the open approach.
-        const FVector SiteOnRoad=SeedSporeBoard::Snap(Initial[4]);
+        const int RoadIndex=FullGrove()?2:4;
+        if(!Initial.IsValidIndex(RoadIndex)){Check(false,TEXT("Missing road"));continue;}
+        const FVector SiteOnRoad=SeedSporeBoard::Snap(Initial[RoadIndex]);
         FString Problem;
-        Check(!Rim.IsEmpty() && CanPlaceTower(FString(),SeedSporeBoard::Snap(Initial[4]),Problem),TEXT("Open entrance lane"));
-        if(Lane==1) Check(CanPlaceTower(FString(),SeedSporeBoard::Snap(Initial[0])+FVector(384,512,0),Problem),TEXT("Open soil south of gate"));
+        Check(!Rim.IsEmpty() && CanPlaceTower({},SiteOnRoad,Problem),TEXT("Open maze lane"));
         if(!Rim.IsEmpty())
         {
             const auto P=*Rim.begin();
@@ -300,7 +323,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             ++Diagonals;
             Check(FVector(A.X,B.Y,10)!=SiteOnRoad && FVector(B.X,A.Y,10)!=SiteOnRoad,TEXT("Diagonal clears corner"));
         }
-        Check(Diagonals>0 && PathLength(Detour)>PathLength(Initial) && !Detour.Contains(Initial[4]) && Road==PavingSnapshot(),TEXT("Diagonal detour with fixed road"));
+        Check(Diagonals>0 && PathLength(Detour)>PathLength(Initial) && !Detour.Contains(Initial[RoadIndex]) && Road==PavingSnapshot(),TEXT("Diagonal detour with fixed road"));
         MakeRock(Draft.Last().Get());
         Draft.Reset();
         RefreshPath();
@@ -361,6 +384,19 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             Check(RollTowerId(Draw,Bonus,Roll) && !Bonus && Draw==Table[Roll-1]->AsString(),TEXT("Normal roll"));
     }
     QualityLevel=8;
+    for(int Slots:{80,83,84,85,86,87,88})
+    {
+        Armed=Slots==80?FString():FString(TEXT("h00V"));
+        ExtraChanceLevel=FMath::Max(0,Slots-83);
+        int Promoted=0;
+        for(int R=1;R<=Slots;++R)
+        {
+            if(RollTowerId(Draw,Bonus,R,Slots-1) && Data->FindTowerRecord(Draw)->GetStringField(TEXT("grade"))==TEXT("Great"))
+                ++Promoted;
+            Check(RollTowerId(Draw,Bonus,R,Slots) && Data->FindTowerRecord(Draw)->GetStringField(TEXT("grade"))!=TEXT("Great"),TEXT("Ancient roll boundary"));
+        }
+        Check(Promoted==8 && GradePercent(8,5)==1 && GradePercent(8,4)==9,TEXT("One percent Ancient"));
+    }
     Armed=TEXT("h00V");
     for(ExtraChanceLevel=0;ExtraChanceLevel<=5;++ExtraChanceLevel)
     {
@@ -428,8 +464,8 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             const auto Actual=Body->GetStaticMesh()->GetBounds().BoxExtent*Body->GetRelativeScale3D()*2.;
             const FVector2D Size(FMath::Max(Actual.X,Actual.Y),Actual.Z);
             if(Model->IsSpore())
-                Check(Size.X<=SeedSporeBoard::Cell && Size.Y<28.35,TEXT("Flat spore ")+Key);
-            else Check(Size.X>135 && Size.Y>170,TEXT("Combination scale ")+Key);
+                Check(Size.X>=SeedSporeBoard::Cell*.975 && Size.X<=SeedSporeBoard::Cell && Size.Y<28.35,TEXT("Flat spore ")+Key);
+            else Check(Size.X*Size.Y>SeedSporeBoard::Cell*SeedSporeBoard::Cell*.16,TEXT("Combination scale ")+Key);
             CombinationSizes.Add(Key,Size);
         }
         {
@@ -442,6 +478,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             Check((Model->IsHybrid() || Model->IsSpore())==Family.IsEmpty(),TEXT("Size class ")+Key);
             auto Extent=Body->GetStaticMesh()->GetBounds().BoxExtent*Body->GetRelativeScale3D()*2.;
             FVector2D Dimensions(FMath::Max(Extent.X,Extent.Y),Extent.Z);
+            Check(Dimensions.X>0 && Dimensions.X<=SeedSporeBoard::Cell*(Model->IsSpore()?1.:.95),TEXT("Crown within tile ")+Key);
             if(!Family.IsEmpty())
             {
                 auto& Sizes=GradeSizes.FindOrAdd(Family);
@@ -456,7 +493,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         const int Rank=FCString::Atoi(*Entry.Key.Right(1));
         if(Rank==0)continue;
         const auto Prior=SeedSizes.FindRef(Entry.Key.LeftChop(1)+FString::FromInt(Rank-1));
-        Check(Prior.X>0 && Entry.Value.X>Prior.X*1.10 && Entry.Value.Y>Prior.Y*1.10,TEXT("Seed growth ")+Entry.Key);
+        Check(Prior.X>0 && Entry.Value.X*Entry.Value.Y>Prior.X*Prior.Y*1.21,TEXT("Seed growth ")+Entry.Key);
     }
     Check(CombinationSizes.Num()==71,TEXT("Combination models"));
     int32 ProgressionChecks=0;
@@ -480,7 +517,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         if(CombinationSizes.Contains(Src) && CombinationSizes.Contains(Target))
         {
             auto Before=CombinationSizes[Src],After=CombinationSizes[Target];
-            Check(After.X>Before.X && After.Y>Before.Y,TEXT("Upgrade growth ")+Src+TEXT(" to ")+Target);
+            Check(After.X*After.Y>Before.X*Before.Y*1.05,TEXT("Upgrade growth ")+Src+TEXT(" to ")+Target);
             ++ProgressionChecks;
         }
         InitializeTowerFromRecord(Model,Src);
@@ -576,8 +613,9 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         Nearby->SetActorLocation(SiteA+FVector(SeedSporeBoard::Cell,0,0));
         Gold=100;
         const float Before=Mythic->CrownWidth();
+        Check(!DowngradeSeed(Mythic),TEXT("Cannot downgrade kept plants"));
         Check(Mythic->GrowthTier()==4 && MovePlant(Mythic,SiteA,Problem,true),TEXT("Mythic move"));
-        Check(Mythic->DesiredFit==1.f && FMath::IsNearlyEqual(Before,Mythic->CrownWidth()),TEXT("Mythic retains full size"));
+        Check(FMath::IsNearlyEqual(Before,Mythic->CrownWidth()),TEXT("Mythic retains full size"));
         ResetRun();
     }
     // Silver Ragwort uses three distinct seeds. Neither side can pull from the other.
@@ -626,8 +664,32 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     Gold=500;
     ArmChance();ArmChance();
     Check(Gold==325 && Armed==TEXT("h00V"),TEXT("Perfect price and limit"));
-    PrepareRound(); ChanceIndex=8;ArmChance();
-    Check(Gold==200 && Armed==TEXT("n000"),TEXT("Slate price"));
+    PrepareRound();
+    TSet<FString> Boosts;
+    for(int I=0;I<8;++I)
+    {
+        CycleChance(1);
+        Boosts.Add(ChanceTarget());
+        const auto* Type=Data->FindTowerRecord(ChanceTarget());
+        Check(Type && !Data->IsSporeRecord(*Type) && Type->GetStringField(TEXT("grade"))==TEXT("Perfect"),TEXT("Only Mythic seeds can be boosted"));
+    }
+    Check(Boosts.Num()==8 && ChanceIndex==0,TEXT("Eight boost choices"));
+    ResetRun();
+    {
+        auto* Pick=Spawn(TEXT("h03V"),0);
+        Draft.Add(Pick);
+        for(int Slot=1;Slot<5;Slot++)Draft.Add(Spawn(TEXT("h000"),Slot));
+        Check(!DowngradeSeed(Pick),TEXT("No change while rolling"));
+        RollsLeft=0;Gold=34;
+        Check(!DowngradeSeed(Pick) && Gold==34,TEXT("Downgrade affordability"));
+        Gold=70;
+        for(int Cost:{35,20,10,5})
+        {
+            const int Rank=Pick->GrowthTier();
+            Check(DowngradePrice(Pick)==Cost && DowngradeSeed(Pick) && Pick->GrowthTier()==Rank-1,TEXT("One tier per downgrade"));
+        }
+        Check(!DowngradeSeed(Pick) && Gold==0 && Draft.Num()==5 && !WaveReady,TEXT("Common floor and draft intact"));
+    }
     ResetRun();
     BuyLife();Check(Gold==0 && Lives==26,TEXT("Life purchase"));
     // Compare spawned defenses with the original object fields, including explicit zero.

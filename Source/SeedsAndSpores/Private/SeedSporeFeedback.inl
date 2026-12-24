@@ -61,7 +61,9 @@
                     const float Lift=PC->ReducedMotion?0:Age*27;
                     const FVector2D Spot(FMath::Clamp(double(At.X),120.,double(W-265)),FMath::Clamp(double(At.Y)-90-Lift,135.,double(Y-65)));
                     if(Grade>=4 && !PC->ReducedMotion && Age<.85f)
-                        Motion(EFx::Wreath,Spot,183,Age/.85f);
+                        Motion(EFx::Wreath,Spot,Grade==5?226:183,Age/.85f);
+                    if(Grade==5 && !PC->ReducedMotion && Age<.96f)
+                        Motion(EFx::OrchidBloom,Spot+FVector2D(0,-16*Age),191,Age/.96f);
                     Word(Ranks[Grade-2],Spot,(90+13*Grade)*RewardPop(Age),1-FMath::SmoothStep(.56f,1.f,Age));
                 }
             }

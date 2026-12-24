@@ -4,12 +4,12 @@
         const FPageInfo PagesFX[]={
             {TEXT("The goal"),TEXT("Protect the Heart Tree"),TEXT("Bugs visit seven huts in order, then head for the tree."),TEXT("You start with 25 lives. At zero lives, the grove falls."),TEXT("Survive 42 Classic waves. Damage tests measure your firepower.")},
             {TEXT("Controls"),TEXT("Explore your garden"),Mobile?TEXT("Drag to look around. Pinch to zoom."):TEXT("Pan with WASD or the screen edges. Scroll to zoom."),TEXT("Moving the view won't interrupt planting."),TEXT("Select a plant, hedge or bug to inspect it. Use Speed during a wave.")},
-            {TEXT("Planting"),TEXT("Five seeds, one choice"),TEXT("Choose Plant and pick open tiles. The Keeper reveals one seed at a time."),TEXT("Tap a portrait on the right for stats. After five, keep one or combine."),TEXT("Unused seeds become hedges. Press Start wave at the bottom right.")},
+            {TEXT("Planting"),TEXT("Five seeds, one choice"),TEXT("Choose Plant and pick open tiles. The Keeper reveals one seed at a time."),TEXT("After five, keep or combine. Downgrade costs gold and lowers a seed one tier."),TEXT("Unused seeds become hedges. Press Start wave at the bottom right.")},
             {TEXT("Hedge mazes"),TEXT("Longer paths give plants more shots"),TEXT("Ground bugs take the shortest path. Flying bugs ignore hedges."),TEXT("Plant in a line. Keep one seed. The rest turn into hedges."),TEXT("Leave one end open. Switch ends on the next hedge to make a zigzag.")},
             {TEXT("Paths and gaps"),TEXT("Close shortcuts, keep an exit"),TEXT("Bugs can move diagonally when both side tiles are clear."),TEXT("One gap can cut a maze short. Check the arrows before the wave."),TEXT("Select a hedge and tap Remove. Keep a route to every hut.")},
             {TEXT("Combining"),TEXT("Match seeds to grow stronger"),TEXT("Combine two or four identical rolls when offered to raise rarity."),TEXT("Special combine uses only this draw. Garden recipes use kept plants."),TEXT("A glowing seed may finish a recipe. Keep it, then select it to combine.")},
             {TEXT("Spore traps"),TEXT("Put spores where bugs walk"),TEXT("Basic spores use ingredients from the same five rolls."),TEXT("Advanced spores use your garden. The Spores tab lists recipes."),TEXT("Bugs walk over spores. Replacing a hedge with one can open a shortcut.")},
-            {TEXT("Shop and gold"),TEXT("Buy better odds"),TEXT("Earn gold from kills and cleared waves. Shop even during combat."),TEXT("Seed rarity improves future rolls for this run. A life costs 10 gold."),TEXT("At rarity 8, buy a boost before planting. It can trigger once in five rolls.")},
+            {TEXT("Shop and gold"),TEXT("Buy better odds"),TEXT("Earn gold from kills and cleared waves. Shop even during combat."),TEXT("Seed rarity improves future rolls for this run. A life costs 10 gold."),TEXT("At rarity 8, boost a Mythic seed before planting. Spores come from recipes.")},
             {TEXT("Combat"),TEXT("Watch the next wave"),TEXT("Flying bugs ignore hedges. Check that your plants can target air."),TEXT("Select a bug to see how many lives it costs if it reaches the tree."),TEXT("Tap the wave number for HP, armour, weaknesses and lives at risk.")},
             {TEXT("Garden"),TEXT("Find the seed you need"),TEXT("Open Garden to see your plants and possible recipes."),TEXT("Dim portraits show missing seeds. Select a recipe to see their names."),TEXT("Pin a recipe to mark the seeds you need as you plant.")},
             {TEXT("Plant growth"),TEXT("Strengthen your defenses"),TEXT("Each kill earns 1 XP. Level up every 10 XP. Combined plants inherit all XP."),TEXT("Open Plants and tap an upgrade to see its stats and cost."),TEXT("Select a plant and tap Move (15 gold). Pick soil or a hedge.")}
@@ -21,8 +21,8 @@
         {
             const float V=T+39*I;
             const bool Over=Hit(160+I,GX+29,V,210,39);
-            MenuRound(GX+29,V,210,37,11,Lesson==I?C(TEXT("30644b")):Over?C(TEXT("29433a")):Ink);
-            Txt(PagesFX[I].Name,GX+44,V+7,183,Lesson==I?Gold:Cream,1.11f);
+            LeafKey(Lesson==I?2:0,GX+29,V,210,37,Over);
+            ButtonText(PagesFX[I].Name,GX+44,V+7,183,Lesson==I?Gold:Cream,1.11f);
         }
         Rect(GX+249,T+5,1,421,Brass);
         Txt(PageFX.Heading,L,T+5,680,Gold,1.45f,true);

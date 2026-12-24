@@ -56,9 +56,9 @@
                 const float U=X+23+I*288;
                 const bool Hot=Hit(I?(Enough?184:-1):185,U,T+Height-81,278,62);
                 const bool Bright=I?Enough:Hot;
-                MenuRound(U,T+Height-81,278,62,17,Bright?(Hot?Cream:Gold):C(TEXT("305047")));
+                LeafKey(Bright?3:I?7:6,U,T+Height-81,278,62,Hot);
                 const FString Label=I?(Enough?FString::Printf(TEXT("Confirm  %dg"),Cost):FString::Printf(TEXT("Needs %dg"),Cost)):FString(TEXT("Cancel"));
-                Txt(Label,U+7,T+Height-67,264,Bright?Ink:Cream,1.42f,true);
+                ButtonText(Label,U+7,T+Height-67,264,Bright?Ink:Cream,1.42f,true);
             }
             return;
         }

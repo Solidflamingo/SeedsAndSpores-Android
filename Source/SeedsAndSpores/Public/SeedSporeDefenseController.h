@@ -181,6 +181,8 @@ private:
     int32 PendingRecipe=INDEX_NONE;
     FString PendingUpgrade, UpgradeSource;
     TWeakObjectPtr<ASeedSporeTower> PendingPlant;
+    TWeakObjectPtr<ASeedSporeTower> LowerSeed;
+    double LowerUntil=0;
     void RequestCombine();
     bool OrderAttack();
     void PickDefense(FVector2D Mouse);

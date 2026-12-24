@@ -29,7 +29,7 @@
         {
             auto PairText=[&](float Low,float High){
                 const FString A=Compact(Low),B=Compact(High);
-                return A==B?A:A+TEXT("Ã¢â‚¬â€œ")+B;
+                return A==B?A:A+TEXT(" to ")+B;
             };
             SplitMetric(X,Span*.35f,TEXT("Damage"),PairText(Stats.BaseLow,Stats.BaseHigh),PairText(Stats.Low-Stats.BaseLow,Stats.High-Stats.BaseHigh));
         }
