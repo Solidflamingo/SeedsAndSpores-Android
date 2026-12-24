@@ -29,12 +29,12 @@ namespace
         {TEXT("RecipeBud"), TEXT("/Game/Audio/SFX/RecipeBud.RecipeBud")},
         {TEXT("SeedPouch"), TEXT("/Game/Audio/SFX/SeedPouch.SeedPouch")},
         {TEXT("GrowthDew"), TEXT("/Game/Audio/SFX/GrowthDew.GrowthDew")},
-        {TEXT("EpicBurst"), TEXT("/Game/Audio/SFX/EpicBurst.EpicBurst")},
-        {TEXT("MythicBurst"), TEXT("/Game/Audio/SFX/MythicBurst.MythicBurst")},
+        {TEXT("PullEpic"), TEXT("/Game/Audio/SFX/PullEpic.PullEpic")},
+        {TEXT("PullMythic"), TEXT("/Game/Audio/SFX/PullMythic.PullMythic")},
         {TEXT("WavePress"), TEXT("/Game/Audio/SFX/WavePress.WavePress")},
         {TEXT("EpicSprout"), TEXT("/Game/Audio/SFX/EpicSprout.EpicSprout")},
         {TEXT("MythicBloom"), TEXT("/Game/Audio/SFX/MythicBloom.MythicBloom")},
-        {TEXT("AncientCanopy"), TEXT("/Game/Audio/SFX/AncientCanopy.AncientCanopy")},
+        {TEXT("PullAncient"), TEXT("/Game/Audio/SFX/PullAncient.PullAncient")},
         {TEXT("RoyalBloom"), TEXT("/Game/Audio/SFX/RoyalBloom.RoyalBloom")},
         {TEXT("LeafRise"), TEXT("/Game/Audio/SFX/LeafRise.LeafRise")},
         {TEXT("GardenStart"), TEXT("/Game/Audio/SFX/GardenStart.GardenStart")},
@@ -143,11 +143,32 @@ void USeedSporeAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
             false);
     }
     if(AmbienceComponent) AmbienceComponent->bIsUISound=true;
-    // Optional, so a missing cue never silences the normal game loop.
-    if(auto* Theme=LoadObject<USoundWave>(nullptr,TEXT("/Game/Audio/Music/BriarRush.BriarRush"),nullptr,LOAD_NoWarn|LOAD_Quiet))
+    PlantTracks.Reset();
+    for(const TCHAR* Track:{TEXT("DewdropHollow"),TEXT("BrambleWaltz")})
     {
-        Theme->bLooping=true;
-        BossComponent=UGameplayStatics::CreateSound2D(&InWorld,Theme,1.f,1.f,0.f,nullptr,false,false);
+        const FString Path=FString::Printf(TEXT("/Game/Audio/Music/%s.%s"),Track,Track);
+        if(auto* Theme=LoadObject<USoundWave>(nullptr,*Path))
+        {
+            Theme->bLooping=true;
+            PlantTracks.Add(Theme);
+        }
+    }
+    BattleTracks.Reset();
+    LastBattle=INDEX_NONE;
+    MusicRandom.Initialize(int32(FPlatformTime::Cycles()));
+    for(const TCHAR* Track:{TEXT("BriarRush"),TEXT("ThistleDash"),TEXT("AcornGuard")})
+    {
+        const FString Path=FString::Printf(TEXT("/Game/Audio/Music/%s.%s"),Track,Track);
+        if(auto* Theme=LoadObject<USoundWave>(nullptr,*Path))
+        {
+            Theme->bLooping=true;
+            BattleTracks.Add(Theme);
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Grove battle tracks loaded %d"),BattleTracks.Num());
+    if(!BattleTracks.IsEmpty())
+    {
+        BossComponent=UGameplayStatics::CreateSound2D(&InWorld,BattleTracks[0],1.f,1.f,0.f,nullptr,false,false);
         if(BossComponent) BossComponent->bIsUISound=true;
     }
 #if !UE_BUILD_SHIPPING
@@ -174,16 +195,41 @@ void USeedSporeAudioSubsystem::SetBossMusic(bool Active)
     if(TitleMusic || !BossComponent || !MusicComponent || BossPlaying==Active) return;
     BossPlaying=Active;
     if(AmbienceComponent)AmbienceComponent->AdjustVolume(1.35f,Active?.64f:1.f,EAudioFaderCurve::SCurve);
-    // Leave a quiet bed running underneath so the grove resumes in place.
-    MusicComponent->AdjustVolume(2.2f,Active?.001f:1.f,EAudioFaderCurve::SCurve);
-    if(Active) BossComponent->FadeIn(2.2f,1.f,0.f,EAudioFaderCurve::SCurve);
-    else BossComponent->FadeOut(1.6f,0.f,EAudioFaderCurve::SCurve);
+    if(Active && BattleTracks.Num())
+    {
+        // A separate random stream keeps music choices independent of seed rolls.
+        const int Count=BattleTracks.Num();
+        LastBattle=LastBattle<0?MusicRandom.RandRange(0,Count-1):
+            Count>1?(LastBattle+MusicRandom.RandRange(1,Count-1))%Count:0;
+        MusicComponent->FadeOut(2.2f,0.f,EAudioFaderCurve::SCurve);
+        BossComponent->SetSound(BattleTracks[LastBattle]);
+        BossComponent->FadeIn(2.2f,1.f,0.f,EAudioFaderCurve::SCurve);
+        UE_LOG(LogTemp,Display,TEXT("Grove battle music %s"),*BattleTracks[LastBattle]->GetName());
+    }
+    else
+    {
+        BossComponent->FadeOut(1.6f,0.f,EAudioFaderCurve::SCurve);
+        if(PlantTracks.Num())PlantTrack=(PlantTrack+1)%PlantTracks.Num();
+        StartPlantTrack(1.65f);
+    }
+}
+
+void USeedSporeAudioSubsystem::StartPlantTrack(float FadeSeconds)
+{
+    if(!MusicComponent || TitleMusic)return;
+    if(PlantTracks.IsValidIndex(PlantTrack))
+    {
+        MusicComponent->SetSound(PlantTracks[PlantTrack]);
+        UE_LOG(LogTemp,Display,TEXT("Grove planting music %s"),*PlantTracks[PlantTrack]->GetName());
+    }
+    MusicComponent->FadeIn(FadeSeconds,1.f,0.f,EAudioFaderCurve::SCurve);
 }
 
 void USeedSporeAudioSubsystem::SetMenuMusic(bool Title)
 {
     if(BossComponent) BossComponent->Stop();
     BossPlaying=false;
+    PlantTrack=0;
     TitleMusic=Title;
     OpeningFilter=false;
     if(MusicComponent) MusicComponent->Stop();
@@ -195,7 +241,7 @@ void USeedSporeAudioSubsystem::SetMenuMusic(bool Title)
         if(MusicComponent) MusicComponent->bIsUISound=true;
     }
     ApplyLevels();
-    if(!Title && MusicComponent) MusicComponent->FadeIn(.85f,1.f,0.f,EAudioFaderCurve::SCurve);
+    if(!Title) StartPlantTrack(.85f);
     if(!Title && AmbienceComponent){AmbienceComponent->bIsUISound=false;AmbienceComponent->FadeIn(1.1f,1.f,0.f,EAudioFaderCurve::SCurve);}
 }
 
@@ -377,7 +423,7 @@ void USeedSporeAudioSubsystem::GardenSound(FName Name)
     const bool Green=Name==TEXT("GreenReveal");
     const bool Reveal=Name==TEXT("Reveal") || Green || Epic || Rare;
     const bool Highest=Name==TEXT("PrimordialReveal"),Mythic=Name==TEXT("AncientReveal");
-    const FName Bloom=Highest?TEXT("AncientCanopy"):Mythic?TEXT("MythicBurst"):TEXT("EpicBurst");
+    const FName Bloom=Highest?TEXT("PullAncient"):Mythic?TEXT("PullMythic"):TEXT("PullEpic");
     if(auto* Entry=Sounds.Find(Epic?Bloom:Rare?FName(TEXT("RareBud")):Reveal?FName(TEXT("DewSelect")):Name))
     {
         auto* World=GetWorld();
@@ -391,17 +437,6 @@ void USeedSporeAudioSubsystem::GardenSound(FName Name)
             return;
         }
         NextCue.Add(Name,UiTime+(Name==TEXT("GrowthDew")?.85:.075));
-        if(Epic && !Highest)
-        {
-            if(auto* Impact=Sounds.Find(Mythic?TEXT("SoilThump"):TEXT("RootPop")))
-                UGameplayStatics::PlaySound2D(World,Impact->Get(),(Mythic?.39f:.42f)*EffectsLevel/5.f,Mythic?.82f:1.12f);
-            if(Mythic)
-                if(auto* Burst=Sounds.Find(TEXT("PlantSurge")))
-                    UGameplayStatics::PlaySound2D(World,Burst->Get(),.35f*EffectsLevel/5.f,.93f);
-        }
-        if(Highest)
-            if(auto* Shimmer=Sounds.Find(TEXT("EpicSprout")))
-                UGameplayStatics::PlaySound2D(World,Shimmer->Get(),.32f*EffectsLevel/5.f,1.12f);
-        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("HedgeRise")?.22f:Name==TEXT("VineLift")?.91f:Name==TEXT("VineLand")?.97f:Name==TEXT("LuckyBloom")?.82f:Name==TEXT("VineFusion")?.81f:Name==TEXT("SproutAscend")?.76f:Name==TEXT("PlantSurge")?.78f:Name==TEXT("GrowthDew")?.58f:Name==TEXT("RecipeBud")?.68f:Name==TEXT("LeafJournal")?1.08f:Name==TEXT("SeedPouch")?1.25f:Name==TEXT("WavePress")?.84f:Name==TEXT("BudClick")?.88f:Name==TEXT("LogoBloom")?.38f:Highest?.76f:Mythic?.51f:Epic?.91f:Rare?.41f:Reveal?.38f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Rare?1.05f:Green?1.28f:1.f):FMath::FRandRange(.95f,1.04f));
+        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("HedgeRise")?.22f:Name==TEXT("VineLift")?.91f:Name==TEXT("VineLand")?.97f:Name==TEXT("LuckyBloom")?.82f:Name==TEXT("VineFusion")?.81f:Name==TEXT("SproutAscend")?.76f:Name==TEXT("PlantSurge")?.78f:Name==TEXT("GrowthDew")?.58f:Name==TEXT("RecipeBud")?.68f:Name==TEXT("LeafJournal")?1.08f:Name==TEXT("SeedPouch")?1.25f:Name==TEXT("WavePress")?.84f:Name==TEXT("BudClick")?.88f:Name==TEXT("LogoBloom")?.38f:Highest?1.12f:Mythic?1.02f:Epic?.88f:Rare?.41f:Reveal?.38f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Rare?1.05f:Green?1.28f:1.f):FMath::FRandRange(.95f,1.04f));
     }
 }

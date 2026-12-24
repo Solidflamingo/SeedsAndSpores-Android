@@ -226,6 +226,13 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         int NextStop=0;
         for(const auto& Step:Ground)
             if(ActiveRoute.IsValidIndex(NextStop) && SeedSporeBoard::Snap(Step)==SeedSporeBoard::Snap(ActiveRoute[NextStop])) ++NextStop;
+        if(I==1 && ModeName==TEXT("Classic") && ActiveRoute.Num()==9)
+        {
+            Check(Ground.Num()==85 && Ground[5]==ActiveRoute[1] && Ground[20]==ActiveRoute[2] &&
+                Ground[33]==ActiveRoute[3] && Ground[44]==ActiveRoute[4] && Ground[52]==ActiveRoute[5] &&
+                Ground[60]==ActiveRoute[6] && Ground[78]==ActiveRoute[7] && Ground.Last()==ActiveRoute.Last(),
+                TEXT("Fern Spiral visits all seven huts across 84 tiles"));
+        }
         Check(ActiveRoute.Num()==9 && NextStop==9 && !CanPlaceTower(FString(),ActiveRoute[1],Why),FString::Printf(TEXT("Route %d"),I));
     }
     // Compare mesh type, position, orientation and scale before and after a detour.

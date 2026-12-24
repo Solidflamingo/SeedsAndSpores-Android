@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.11.4
+
+Android version code 31
+
+### Fern Spiral
+* Classic now starts on Fern Spiral. The first hut is five tiles from the entrance, followed by a longer loop through seven huts to the Heart Tree.
+* The Keeper starts halfway between huts one and two, just to the right of the path.
+* Ground bugs, flying bugs, checkpoint huts, cobbles and the camera tour use the new route.
+
+### First game
+* The tutorial dims the background and highlights Plant, the five seed portraits, Keep and Combine, Garden, Shop, Field Guide and Start Wave.
+* Open the Field Guide to compare short and long hedge mazes before starting wave one. Later visits open on the damage chart.
+* The selected seed's stats stay readable while choosing. Completed tutorials stay completed across restarts.
+
+### Combat and audio
+* Inspect plant bonuses and enemy effects to see their sources. Plant cards separate base damage from bonuses.
+* Planting rotates between two relaxing tracks. Battles use three tracks including Thistle Dash and Acorn Guard.
+* Epic, Mythic and Ancient seed reveals have distinct sounds.
+
+### Performance
+* The menu reads animation data in 512 KiB chunks instead of loading both clips into memory together.
+* Combat reuses aura sources across attacks. More static scenery is grouped for visibility checks, and offscreen effects and animation updates do less work.
+
 ## 1.11.3
 
 Android version code 30
@@ -61,7 +84,7 @@ Android version code 26
 ### Planting and progression
 
 * Enlarged the right side seed portraits, made the selected seed stand out and rebalanced the space for Keep, pair and Special combine when several choices are available.
-* The plant panel shows level, XP progress and individual abilities. Each ten XP grants a level, up to level 13. Combining plants carries over the ingredients’ XP.
+* The plant panel shows level, XP progress and individual abilities. Each ten XP grants a level, up to level 13. Combining plants carries over the ingredientsâ€™ XP.
 * Replaced the extra Swap and Other path buttons with an upgrade preview. Check the result, stats, effects and cost before confirming. Branches appear inside the preview.
 * Move and Upgrade sit beside the plant card. Selecting a hedge puts Remove beside its details, clear of wave and tutorial messages.
 * New effects mark moving a plant, gaining a level, combining plants and buying upgrades. The biggest celebration remains the lucky five seed combination.

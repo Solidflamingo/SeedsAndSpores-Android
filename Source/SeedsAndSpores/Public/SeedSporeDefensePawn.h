@@ -27,7 +27,7 @@ public:
     float GetViewWidth() const;
     void StopPlanting(){bWalking=false;Dig=0;}
     void FacePlant(const FVector& Site);
-    void PlantSeed() {Dig=0.38f;}
+    void PlantSeed() {Dig=0.4f;}
     void Zoom(float Factor);
 
 private:

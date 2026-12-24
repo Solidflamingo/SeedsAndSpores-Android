@@ -247,7 +247,7 @@
         }
 #endif
         if(Entering){DrawLanding();return;}
-        Txt(TEXT("1.11.3"),W-78,H-42,56,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.11.4"),W-78,H-42,56,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Age<.78f)
             Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.78f,Age)));
         return;
@@ -276,4 +276,4 @@
         }
     }
 #endif
-    if(TriedMenu){MenuBytes.Empty();FrameOffsets.Empty();MenuFrame=nullptr;Wordmark=nullptr;BeforeLanding=nullptr;LastFrame=INDEX_NONE;TriedMenu=false;}
+    if(TriedMenu){MenuFile.Reset();MenuClip=INDEX_NONE;MenuBytes.Empty();FrameOffsets.Empty();MenuFrame=nullptr;Wordmark=nullptr;BeforeLanding=nullptr;LastFrame=INDEX_NONE;TriedMenu=false;}

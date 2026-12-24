@@ -1,5 +1,6 @@
 #include "SeedSporeDefenseHUD.h"
 #include "Misc/ScopeExit.h"
+#include "HAL/FileManager.h"
 #include "SeedSporeGrades.h"
 #include "Engine/Canvas.h"
 #include "Components/LineBatchComponent.h"
@@ -36,6 +37,15 @@ void ASeedSporeDefenseHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
     Super::EndPlay(EndPlayReason);
 }
 
+void ASeedSporeDefenseHUD::InspectEffect(int32 Key)
+{
+    if(Key==2056 && InspectedEffects.Num()){EffectIndex=(EffectIndex+1)%InspectedEffects.Num();return;}
+    InspectedEffects.Reset();
+    EffectIndex=0;
+    if(Key>=2050 && Key<2056)
+        for(const auto& Item:VisibleEffects)if(Item.Group==Key-2050)InspectedEffects.Add(Item);
+}
+
 void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
 {
     if(Id==183){++LinkPage;return;}
@@ -49,7 +59,23 @@ void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
         return;
     }
     if(Id==36){WaveBook=GuideOpen=true;WavePage=INDEX_NONE;return;}
-    if(Id==31){GuideOpen=!GuideOpen;WaveBook=false;return;}
+    if(Id==31)
+    {
+        GuideOpen=!GuideOpen;
+        WaveBook=false;
+        if(GuideOpen)
+        {
+            Section=4;
+            auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+            if(Rules && Rules->WaitingForGarden && (Rules->ViewedTips&56)==24)
+            {
+                Section=0;
+                Lesson=3;
+                Rules->ViewedTips|=32;
+            }
+        }
+        return;
+    }
     if(WaveBook)
     {
         if(Id>=190 && Id<=195)WaveSelection=WavePage*6+Id-190;
@@ -62,6 +88,8 @@ void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
         if(Section>=2 || Id>33) Sheet=FocusEntry=0;
         Section=Id-32;
     }
+    if(Id==196)Section=4;
+    if(Section==4)return;
     if(Id>=52 && Id<58) GradeIndex=Id-52;
     if(Id==37 || Id==38)
     {
@@ -251,7 +279,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         MenuRound(L+3,V+3,1164,145,25,Ink);
         Art(TreeFX?TEXT("Heart"):TEXT("Bug"),L+32,V+38,74,74);
         Txt(TreeFX?TEXT("Zero lives means game over"):TEXT("Defend your grove with plants"),L+114,V+19,832,Gold,2.15f,true);
-        Txt(TreeFX?TEXT("Each bug that reaches your tree costs lives. You start with 25."):TEXT("Bugs visit the huts in order, then attack your tree."),L+114,V+86,832,Cream,1.58f,true);
+        Txt(TreeFX?TEXT("Each bug that reaches your tree costs lives. You start with 25."):TEXT("Bugs pass through seven huts to reach your Heart Tree."),L+114,V+86,832,Cream,1.58f,true);
         const float BX=L+966,BY=V+33;
         Hit(-1,0,0,W,H);
         const bool OverNext=Hit(97+int(TreeFX),BX,BY,180,85);
@@ -1209,56 +1237,6 @@ void ASeedSporeDefenseHUD::DrawHUD()
     }
     const float Welcome=float(FPlatformTime::Seconds()-PC->PlantPromptAt);
     if(Welcome<.52f)Rect(-150,-150,W+300,H+300,Ink.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.52f,Welcome)));
-    if(TipVisible && !M->WaitingForGarden && Welcome<6.f && !PC->IsBuilding() && M->Draft.IsEmpty() && PC->WaveAt<PC->PlantPromptAt && !GuideOpen && !PC->InventoryOpen && !PC->ShopOpen)
-    {
-        M->ViewedTips|=1;
-        const float Opacity=1-FMath::SmoothStep(5.4f,6.f,Welcome);
-        if(const auto* TargetButton=Buttons.FindByPredicate([](const auto& Pair){return Pair.Value==1;}))
-        {
-            const auto Corner=(TargetButton->Key.Min-SafeOrigin)/S;
-            const auto Bounds=TargetButton->Key.GetSize()/S;
-            const float BeatFX=PC->ReducedMotion?.55f:.5f+.5f*FMath::Sin(Welcome*6.f);
-            const auto GlowFX=Gold.CopyWithNewOpacity(Opacity*(.17f+.16f*BeatFX));
-            const float RadiusFX=Mobile?14:2;
-            MenuRound(Corner.X,Corner.Y,Bounds.X,Bounds.Y,RadiusFX,GlowFX);
-            for(int J=0;J<2;++J)
-            {
-                const float Pad=J?3:6+BeatFX*3;
-                const auto RimFX=(J?Gold:C(TEXT("ffae18"))).CopyWithNewOpacity(Opacity*(J?1.f:.38f));
-                const float ThickFX=J?4:7;
-                const float LFX=Corner.X-Pad,RFX=Corner.X+Bounds.X+Pad,TFX=Corner.Y-Pad,BFX=Corner.Y+Bounds.Y+Pad;
-                Line({LFX,TFX},{RFX,TFX},RimFX,ThickFX);
-                Line({LFX,BFX},{RFX,BFX},RimFX,ThickFX);
-                Line({LFX,TFX},{LFX,BFX},RimFX,ThickFX);
-                Line({RFX,TFX},{RFX,BFX},RimFX,ThickFX);
-            }
-            const float MidFX=Corner.X+Bounds.X*.35f-13*BeatFX, TipFX=Corner.Y-20-17*BeatFX;
-            for(int J=0;J<2;++J)
-            {
-                const float StrokeFX=J?13.f:20.f;
-                const auto HueFX=(J?Gold:Ink).CopyWithNewOpacity(Opacity);
-                Line({MidFX-60,TipFX-60},{MidFX,TipFX},HueFX,StrokeFX);
-                Line({MidFX-41,TipFX},{MidFX,TipFX},HueFX,StrokeFX);
-                Line({MidFX,TipFX-41},{MidFX,TipFX},HueFX,StrokeFX);
-            }
-        }
-        const float X=W*.5f-356,Baseline=72-(PC->ReducedMotion?0:20*(1-FMath::SmoothStep(0.f,.22f,Welcome)));
-        MenuRound(X,Baseline,712,106,22,Gold.CopyWithNewOpacity(Opacity));
-        MenuRound(X+2,Baseline+2,708,102,20,Ink.CopyWithNewOpacity(Opacity));
-        Txt(TEXT("Start planting!"),X,Baseline+10,712,Gold.CopyWithNewOpacity(Opacity),1.93f,true);
-        Txt(TEXT("Your plants shoot bugs. Make the bugs take the long way."),X+12,Baseline+61,688,Cream.CopyWithNewOpacity(Opacity),1.32f,true);
-        if(Welcome<3.65f)
-        {
-            const float AlphaFX=1-FMath::SmoothStep(3.f,3.65f,Welcome);
-            const float TravelFX=PC->ReducedMotion?.5f:FMath::SmoothStep(.08f,.78f,FMath::Frac(Welcome/1.55f));
-            const float L=W*.5f-130,TopFX=Baseline+111;
-            MenuRound(L,TopFX,260,39,18,Ink.CopyWithNewOpacity(.88f*AlphaFX));
-            Line({L+17,TopFX+19},{L+77,TopFX+19},Mint.CopyWithNewOpacity(.62f*AlphaFX),2);
-            for(int K:{-1,1}) Line({L+69,TopFX+19+K*6},{L+77,TopFX+19},Gold.CopyWithNewOpacity(AlphaFX),2);
-            MenuRound(L+12+TravelFX*50,TopFX+11,16,16,8,Cream.CopyWithNewOpacity(AlphaFX));
-            Txt(Mobile?TEXT("Drag to pan"):TEXT("WASD to pan"),L+85,TopFX+8,162,Cream.CopyWithNewOpacity(AlphaFX),1.11f,true);
-        }
-    }
 #include "SeedSporeUpgradePreview.inl"
     if(PC->PendingRecipe!=INDEX_NONE)
     {
@@ -1300,7 +1278,151 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
     }
 #include "SeedSporeInventory.inl"
+    // Use the live command bounds so cutouts follow safe areas and both control layouts.
+    auto Spotlight=[&](int First,int Last)
+    {
+        FBox2D Focus(ForceInit);
+        for(const auto& Pair:Buttons)
+            if(Pair.Value>=First && Pair.Value<=Last)
+                Focus+=Pair.Key;
+        if(!Focus.bIsValid)return;
+        const auto A=(Focus.Min-SafeOrigin)/S,B=(Focus.Max-SafeOrigin)/S;
+        const float PulseFX=PC->ReducedMotion?.55f:.5f+.5f*FMath::Sin(Now*4.5f);
+        const float PadFX=4+3*PulseFX;
+        const float L=A.X-PadFX,R=B.X+PadFX,T=A.Y-PadFX,D=B.Y+PadFX;
+        const auto Shade=FLinearColor(0,0,0,First==1?.60f:.72f);
+        const float SX=-SafeOrigin.X/S-2,SY=-SafeOrigin.Y/S-2;
+        const float EX=W-SX+2,EY=H-SY+2;
+        // Keep the selected seed's stats legible while the choice buttons pulse.
+        const float InfoY=First==6?FMath::Min(T,Y-116):T;
+        const auto LeftShade=First==6?Shade.CopyWithNewOpacity(.18f):Shade;
+        Rect(SX,SY,EX-SX,InfoY-SY,Shade);
+        if(InfoY<T)Rect(L,InfoY,EX-L,T-InfoY,Shade);
+        Rect(SX,D,EX-SX,EY-D,Shade);
+        Rect(SX,InfoY,L-SX,D-InfoY,LeftShade);
+        Rect(R,T,EX-R,D-T,Shade);
+        const auto Glow=Gold.CopyWithNewOpacity(.42f+.48f*PulseFX);
+        const float Thick=2+2*PulseFX;
+        Rect(L,T,R-L,Thick,Glow); Rect(L,D-Thick,R-L,Thick,Glow);
+        Rect(L,T+Thick,Thick,D-T-2*Thick,Glow); Rect(R-Thick,T+Thick,Thick,D-T-2*Thick,Glow);
+        MenuRound(A.X,A.Y,B.X-A.X,B.Y-A.Y,15,Gold.CopyWithNewOpacity(.025f+.13f*PulseFX));
+    };
+    if(TipVisible && !M->WaitingForGarden && !PC->IsBuilding() && M->Draft.IsEmpty() && PC->WaveAt<PC->PlantPromptAt && !GuideOpen && !PC->InventoryOpen && !PC->ShopOpen)
+    {
+        M->ViewedTips|=1;
+        const float Opacity=1.f;
+        if(const auto* TargetButton=Buttons.FindByPredicate([](const auto& Pair){return Pair.Value==1;}))
+        {
+            const auto Corner=(TargetButton->Key.Min-SafeOrigin)/S;
+            const auto Bounds=TargetButton->Key.GetSize()/S;
+            const float BeatFX=PC->ReducedMotion?.55f:.5f+.5f*FMath::Sin(Welcome*6.f);
+            Spotlight(1,1);
+            const float MidFX=Corner.X+Bounds.X*.35f-13*BeatFX, TipFX=Corner.Y-20-17*BeatFX;
+            for(int J=0;J<2;++J)
+            {
+                const float StrokeFX=J?13.f:20.f;
+                const auto HueFX=(J?Gold:Ink).CopyWithNewOpacity(Opacity);
+                Line({MidFX-60,TipFX-60},{MidFX,TipFX},HueFX,StrokeFX);
+                Line({MidFX-41,TipFX},{MidFX,TipFX},HueFX,StrokeFX);
+                Line({MidFX,TipFX-41},{MidFX,TipFX},HueFX,StrokeFX);
+            }
+        }
+        const float X=W*.5f-356,Baseline=72-(PC->ReducedMotion?0:20*(1-FMath::SmoothStep(0.f,.22f,Welcome)));
+        MenuRound(X,Baseline,712,106,22,Gold.CopyWithNewOpacity(Opacity));
+        MenuRound(X+2,Baseline+2,708,102,20,Ink.CopyWithNewOpacity(Opacity));
+        Txt(TEXT("Start planting!"),X,Baseline+10,712,Gold.CopyWithNewOpacity(Opacity),1.93f,true);
+        Txt(TEXT("Your plants shoot bugs. Make the bugs take the long way."),X+12,Baseline+61,688,Cream.CopyWithNewOpacity(Opacity),1.32f,true);
+        if(Welcome<3.65f)
+        {
+            const float AlphaFX=1-FMath::SmoothStep(3.f,3.65f,Welcome);
+            const float TravelFX=PC->ReducedMotion?.5f:FMath::SmoothStep(.08f,.78f,FMath::Frac(Welcome/1.55f));
+            const float L=W*.5f-130,TopFX=Baseline+111;
+            MenuRound(L,TopFX,260,39,18,Ink.CopyWithNewOpacity(.88f*AlphaFX));
+            Line({L+17,TopFX+19},{L+77,TopFX+19},Mint.CopyWithNewOpacity(.62f*AlphaFX),2);
+            for(int K:{-1,1}) Line({L+69,TopFX+19+K*6},{L+77,TopFX+19},Gold.CopyWithNewOpacity(AlphaFX),2);
+            MenuRound(L+12+TravelFX*50,TopFX+11,16,16,8,Cream.CopyWithNewOpacity(AlphaFX));
+            Txt(Mobile?TEXT("Drag to pan"):TEXT("WASD to pan"),L+85,TopFX+8,162,Cream.CopyWithNewOpacity(AlphaFX),1.11f,true);
+        }
+    }
 #include "SeedSporeQuickGuide.inl"
+    if(!Enemy || GuideOpen)InspectedEffects.Reset();
+    if(InspectedEffects.IsValidIndex(EffectIndex))
+    {
+        const auto& E=InspectedEffects[EffectIndex];
+        const float L=Mobile?Left+167+CardShift:Dock,Top=Y-216;
+        Buttons.Reset();
+        Hit(198,-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S);
+        MenuRound(L,Top,406,137,16,BadgeColors[E.Group]);
+        MenuRound(L+2,Top+2,402,133,14,Ink);
+        if(!E.Id.IsEmpty())Portrait(E.Id,L+9,Top+27,73);
+        Txt(E.Name,L+90,Top+11,295,BadgeColors[E.Group],1.17f);
+        Txt(E.Plant,L+90,Top+40,296,Cream,1.08f);
+        Txt(E.Detail,L+90,Top+69,300,Cream,1.f);
+        Txt(TEXT("At inspection"),L+90,Top+101,141,Dim,.92f);
+        if(InspectedEffects.Num()>1)
+        {
+            Hit(2056,L+221,Top+92,182,48);
+            MenuRound(L+229,Top+96,164,33,10,C(TEXT("315847")));
+            Txt(FString::Printf(TEXT("Next    %d of %d"),EffectIndex+1,InspectedEffects.Num()),L+232,Top+102,158,Gold,1.f,true);
+        }
+        return;
+    }
+    if(BuffOpen)
+    {
+        const auto* Buff=Buffs.FindByPredicate([&](const FBuffChip& B){return B.Key==BuffOpen;});
+        if(!Buff || GuideOpen)BuffOpen=0;
+        else
+        {
+            const float L=FMath::Min(ChipX,W-388.f),Top=FMath::Max(10.f,ChipY-123.f);
+            Buttons.Reset();
+            Hit(198,-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S);
+            MenuRound(L,Top,374,115,17,Buff->Tint);
+            MenuRound(L+2,Top+2,370,111,15,Ink);
+            Icon(Buff->Source,L+9,Top+20,72);
+            Txt(Buff->Label+TEXT("  ")+Buff->Value,L+91,Top+12,272,Buff->Tint,1.18f);
+            Txt(Buff->Source->GetBotanicalDisplayName(),L+91,Top+43,272,Cream,1.05f);
+            FString Detail=BuffOpen==2040?FString::Printf(TEXT("Level %d    %d XP"),Selected->PlantLevel(),Selected->GetKills()):
+                BuffOpen==2043?FString::Printf(TEXT("Attack speed    %.1fs left"),Stats.HasteLeft):
+                BuffOpen==2042?TEXT("Increases attacks per second"):TEXT("Increases damage per attack");
+            Txt(Detail,L+91,Top+75,270,Dim,.98f);
+            return;
+        }
+    }
+    if(MatchupOpen && (!Selected || Stats.Type.IsEmpty() || GuideOpen))MatchupOpen=false;
+    if(MatchupOpen && M->GetReferenceData())
+    {
+        const auto* Table=M->GetReferenceData();
+        const float L=FMath::Clamp(Left+166+CardShift,12.f,W-474.f);
+        const float Top=FMath::Max(12.f,Y-406.f);
+        Buttons.Reset();
+        Hit(198,-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S);
+        Hit(-1,L,Top,462,306);
+        MenuRound(L,Top,462,306,20,Brass);
+        MenuRound(L+2,Top+2,458,302,18,Ink);
+        Txt(CombatLabel(Stats.Type,Attacks)+TEXT(" damage"),L+20,Top+13,338,Gold,1.36f);
+        Hit(198,L+365,Top,97,52);
+        Txt(TEXT("Close"),L+365,Top+16,86,Cream,1.04f,true);
+        for(int Side=0;Side<2;++Side)
+        {
+            const float U=L+14+Side*219;
+            const auto Tint=Side?C(TEXT("ffb29c")):Mint;
+            Txt(Side?TEXT("Weak against"):TEXT("Strong against"),U+6,Top+50,200,Tint,1.09f);
+            int N=0;
+            for(const auto& Defence:Defences)
+            {
+                float Factor=1;
+                Table->TryGetDamageMultiplier(Stats.Type.ToLower(),Defence.Key,Factor);
+                const int Percent=FMath::RoundToInt(Factor*100);
+                if(Side?Percent>=100:Percent<=100)continue;
+                const float V=Top+80+N++*30;
+                MenuRound(U,V,214,27,8,C(Side?TEXT("482e29"):TEXT("1e4839")));
+                Txt(Defence.Label,U+9,V+2,110,Cream,1.f);
+                Txt(FString::Printf(TEXT("%d%%"),Percent),U+127,V+2,78,Tint,1.f,true);
+            }
+            if(!N)Txt(TEXT("None"),U+8,Top+84,190,Dim);
+        }
+        return;
+    }
     if(!GuideOpen || !M->GetReferenceData())return;
 #if !UE_BUILD_SHIPPING
     // The guide pauses the world. Drive the visual check using display time while open.
@@ -1323,7 +1445,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             else Catalog[Kind==TEXT("Slate") && Id!=TEXT("n00H")?3:2].Add(Id);
         }
     }
-    const auto& List=Section<2?Starts[GradeIndex]:Catalog[Section];
+
     float GX=W*.5f-494,GY=H*.5f-296;
     Hit(-1,0,0,W,H);
     Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S,FLinearColor(.003f,.012f,.017f,.8f));
@@ -1336,10 +1458,37 @@ void ASeedSporeDefenseHUD::DrawHUD()
         for(const TCHAR* Key:{TEXT("h002"),TEXT("h001"),TEXT("h003"),TEXT("h005"),TEXT("h000"),TEXT("h009"),TEXT("h00X"),TEXT("h00O"),TEXT("h03R"),TEXT("h015"),TEXT("h02K")})
             if(!Icons.Contains(FString(TEXT("Crown"))+Key))Portrait(Key,-300,-300,1);
     }
-    if(Section)Txt(FString::Printf(TEXT("%d varieties"),List.Num()),GX+612,GY+27,202,Dim,1.03f,true);
+    Button(196,TEXT("Damage chart"),GX+645,GY+22,185,Section==4);
     Button(31,TEXT("Close"),GX+841,GY+22,118);
     const TCHAR* Tabs[]={TEXT("How to play"),TEXT("Seeds"),TEXT("Plants"),TEXT("Spores")};
     for(int I=0;I<4;I++)Button(32+I,Tabs[I],GX+29+I*151,GY+76,146,I==Section);
+    if(Section==4)
+    {
+        const float L=GX+29,Top=GY+129;
+        Txt(TEXT("Plant attack"),L,Top,125,Gold,1.08f,true);
+        Txt(TEXT("Bug defence"),L+130,Top,792,Gold,1.08f,true);
+        for(int J=0;J<int(UE_ARRAY_COUNT(Defences));++J)
+            Txt(Defences[J].Label,L+130+J*99,Top+28,96,Cream,1.07f,true);
+        for(int I=0;I<int(UE_ARRAY_COUNT(Attacks));++I)
+        {
+            const float RowY=Top+58+I*44;
+            AttackBadge(Attacks[I].Key,L+4,RowY+7,117);
+            for(int J=0;J<int(UE_ARRAY_COUNT(Defences));++J)
+            {
+                float Factor=1;
+                Data->TryGetDamageMultiplier(Attacks[I].Key,Defences[J].Key,Factor);
+                const int Percent=FMath::RoundToInt(Factor*100);
+                const float CellX=L+130+J*99;
+                MenuRound(CellX,RowY,94,39,8,C(Percent>100?TEXT("22573f"):Percent<100?TEXT("512f2a"):TEXT("183530")));
+                Txt(FString::Printf(TEXT("%d%%"),Percent),CellX,RowY+7,94,Percent>100?Mint:Percent<100?C(TEXT("ffb29c")):Cream,1.12f,true);
+            }
+        }
+        Txt(TEXT("100% is full damage before armour. Read across your plant's row."),L,Top+376,925,Cream,1.12f,true);
+        Txt(TEXT("Green deals extra damage"),L+95,Top+407,355,Mint,1.04f,true);
+        Txt(TEXT("Red deals less damage"),L+475,Top+407,355,C(TEXT("ffb29c")),1.04f,true);
+        return;
+    }
+    const auto& List=Section<2?Starts[GradeIndex]:Catalog[Section];
 #include "SeedSporeLessons.inl"
     const int32 Pages=(List.Num()+11)/12;
     if(Section<2)

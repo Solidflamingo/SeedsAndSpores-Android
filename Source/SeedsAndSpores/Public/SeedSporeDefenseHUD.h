@@ -13,6 +13,12 @@ public:
     virtual void DrawHUD() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     int32 CommandAt(FVector2D Point) const;
+    bool MatchupOpen=false;
+    int32 BuffOpen=0;
+    struct FEffectInfo { int32 Group; FString Name,Plant,Id,Detail; };
+    TArray<FEffectInfo> VisibleEffects, InspectedEffects;
+    int32 EffectIndex=0;
+    void InspectEffect(int32 Key);
     bool GuideOpen=false, WaveBook=false;
     int32 WavePage=0, WaveSelection=INDEX_NONE;
     void GuideCommand(int32 Id);
@@ -38,6 +44,8 @@ private:
     UPROPERTY(Transient)
     TArray<TObjectPtr<class UTexture2D>> CornerMasks;
     double TrackAt=0;
+    TUniquePtr<FArchive> MenuFile;
+    int32 MenuClip=INDEX_NONE, WindowAt=-1;
     TArray<uint8> MenuBytes;
     TArray<int32> FrameOffsets;
     int32 LastFrame=INDEX_NONE;

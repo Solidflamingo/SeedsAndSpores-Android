@@ -58,6 +58,11 @@ ASeedSporeCreep::ASeedSporeCreep()
 
 #include "SeedSporePestMotion.inl"
 
+int32 ASeedSporeCreep::GetPestFaceId() const
+{
+    return PestIndex ? PestIndex : PestForUnit(UnitCode);
+}
+
 FSeedSporeBugStats::FSeedSporeBugStats(const FJsonObject& UnitData)
 {
     const FString Code=UnitData.GetStringField(TEXT("id"));
@@ -203,7 +208,7 @@ void ASeedSporeCreep::Tick(float DeltaSeconds)
         PestTime+=DeltaSeconds*SpeedFactor*(Mode?FMath::Sqrt(float(Mode->CombatSpeed)):1.f);
         // Interpolate the body only. Damage, pathfinding and targeting use the fixed step.
         PoseOffset=GetActorTransform().InverseTransformVector(VisualShift);
-        if(!Inside)PosePest();
+        if(!Inside && (!Mode || Mode->InAnimationView(DisplayPoint())))PosePest();
         if(PestTime>=NextChirp)
         {
             NextChirp=PestTime+4.5f;
@@ -269,11 +274,20 @@ void ASeedSporeCreep::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
     }
 }
 
-void ASeedSporeCreep::Slow(float Factor, float Duration)
+void ASeedSporeCreep::RecordArea(ASeedSporeTower* Source,FName Kind,float Amount)
+{
+    if(!Source || Amount<=0)return;
+    const double Until=GetWorld()->GetTimeSeconds()+1.6;
+    for(auto& Event:RecentAreas)
+        if(Event.Owner.Get()==Source && Event.Kind==Kind){Event.Amount=Amount;Event.Until=Until;return;}
+    RecentAreas.Add(FRecentArea{Source,Kind,Amount,Until});
+}
+
+void ASeedSporeCreep::Slow(float Factor, float Duration,ASeedSporeTower* Source)
 {
     if (Duration <= 0.f || Factor >= 1.f) return;
-    float& Left = Slows.FindOrAdd(FMath::Max(0.f, Factor));
-    Left = FMath::Max(Left,Duration);
+    auto& State=Slows.FindOrAdd(FMath::Max(0.f,Factor));
+    if(Duration>=State.Left){State.Left=Duration;State.Owner=Source;}
 }
 
 void ASeedSporeCreep::ApplyPoison(ASeedSporeTower* Source,float Rate,float Seconds,bool Stack)
@@ -292,15 +306,20 @@ void ASeedSporeCreep::ApplyPoison(ASeedSporeTower* Source,float Rate,float Secon
     Poisons.Add(FPoison{Source,Rate,Seconds});
 }
 
-void ASeedSporeCreep::ReduceArmor(float Amount,float Seconds,bool Hold)
+void ASeedSporeCreep::ReduceArmor(float Amount,float Seconds,bool Hold,ASeedSporeTower* Source)
 {
     float& Remaining=Hold?HoldLeft:HitLeft;
     float& Penalty=Hold?HoldPenalty:HitPenalty;
-    if(Amount>=Penalty){ Penalty=Amount; Remaining=Seconds; }
+    if(Amount>=Penalty){ Penalty=Amount; Remaining=Seconds; (Hold?HoldOwner:HitOwner)=Source; }
 }
 
 void ASeedSporeCreep::UpdateEffects(float DeltaSeconds, TConstArrayView<ASeedSporeTower*> AuraSources)
 {
+    if(RecentAreas.Num())
+    {
+        const double Now=GetWorld()->GetTimeSeconds();
+        RecentAreas.RemoveAllSwap([Now](const FRecentArea& E){return E.Until<=Now;},EAllowShrinking::No);
+    }
     AreaFlash=FMath::Max(0.f,AreaFlash-DeltaSeconds);
     HeatFlash=FMath::Max(0.f,HeatFlash-DeltaSeconds);
     if(FlameLeft>0 && (FlameLeft-=DeltaSeconds)<=0) FlameCount=0;
@@ -320,10 +339,11 @@ void ASeedSporeCreep::UpdateEffects(float DeltaSeconds, TConstArrayView<ASeedSpo
     SpeedFactor=1.f;
     for(auto It=Slows.CreateIterator();It;++It)
     {
-        if((It.Value()-=DeltaSeconds)<=0) It.RemoveCurrent();
+        if((It.Value().Left-=DeltaSeconds)<=0) It.RemoveCurrent();
         else SpeedFactor=FMath::Min(SpeedFactor,It.Key());
     }
-    AuraPenalty=0;
+    AuraPenalty=AuraSlow=0;
+    ArmorEmitter.Reset();SlowEmitter.Reset();
     for(auto* Tower:AuraSources)
     {
         for(const auto& Aura:Tower->Auras)
@@ -332,7 +352,8 @@ void ASeedSporeCreep::UpdateEffects(float DeltaSeconds, TConstArrayView<ASeedSpo
             if(FVector::DistSquared2D(GetActorLocation(),Tower->GetActorLocation())>FMath::Square(Aura.Radius)) continue;
             Tower->PetalPulse=.23f;
             Tower->PetalHue=Aura.Slow>0?FLinearColor(.19f,.76f,1.f):FLinearColor(.84f,.27f,1.f);
-            AuraPenalty=FMath::Max(AuraPenalty,Aura.Armor);
+            if(Aura.Armor>AuraPenalty){AuraPenalty=Aura.Armor;ArmorEmitter=Tower;}
+            if(Aura.Slow>AuraSlow){AuraSlow=Aura.Slow;SlowEmitter=Tower;}
             SpeedFactor=FMath::Min(SpeedFactor,1.f-Aura.Slow);
         }
     }
@@ -389,7 +410,7 @@ void ASeedSporeCreep::Die(bool bLeaked)
             if(It->IsAlive() && FVector::DistSquared2D(Here,It->GetActorLocation())<=FMath::Square(FlameRadius))
             {
                 It->HeatFlash=.48f;
-                Caster->SpellDamage(*It,FlamePower);
+                Caster->SpellDamage(*It,FlamePower,TEXT("Wildfire"));
             }
     }
     if (ASeedSporeDefenseGameMode* GameMode = Cast<ASeedSporeDefenseGameMode>(UGameplayStatics::GetGameMode(this)))
@@ -695,7 +716,7 @@ void ASeedSporeTower::Tick(float DeltaSeconds)
     }
 }
 
-void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSporeCreep*> TargetsInPlay)
+void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSporeCreep*> TargetsInPlay,TConstArrayView<ASeedSporeTower*> Sources)
 {
     BeamTime = FMath::Max(0.f, BeamTime - DeltaSeconds);
     EffectAge+=DeltaSeconds;
@@ -712,14 +733,15 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
         if(!Enemy || !Enemy->IsAlive()) {Pending.RemoveAtSwap(I);continue;}
         if(Impact.Primary) LastImpact=Enemy->GetActorLocation()+FVector(0,0,40*SeedSporeBoard::PestScale);
         if(Impact.Delay>0) continue;
-        if(Impact.Duration>0) Enemy->Slow(Impact.Factor,Impact.Duration);
+        if(Impact.Duration>0) Enemy->Slow(Impact.Factor,Impact.Duration,this);
         if(Impact.Primary)
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->BotanicalSound(ImpactVoice,LastImpact,true,VoicePitch);
         if(PoisonRate>0) Enemy->ApplyPoison(this,PoisonRate,SlowSeconds,bStackPoison);
-        if(ArmorPenalty>0) Enemy->ReduceArmor(ArmorPenalty,ArmorSeconds,false);
-        if(Impact.Primary && TowerId==TEXT("n003")) Enemy->ReduceArmor(12.f,2.5f,true);
+        if(ArmorPenalty>0) Enemy->ReduceArmor(ArmorPenalty,ArmorSeconds,false,this);
+        if(Impact.Primary && TowerId==TEXT("n003")) Enemy->ReduceArmor(12.f,2.5f,true,this);
         if(BlastRadius()>0)
         {
+            Enemy->RecordArea(this,TEXT("Splash"),Impact.Power);
             Enemy->AreaFlash=.28f;
             Enemy->AreaHue=PoisonRate>0?FLinearColor(.43f,1.f,.12f):Impact.Duration>0?FLinearColor(.27f,.78f,1.f):Pollen;
             PetalPulse=.27f;
@@ -728,11 +750,13 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
         Enemy->ReceiveHit(Impact.Power,this);
         Pending.RemoveAtSwap(I);
     }
+    auto* AnimationMode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     const double Phase=GetWorld()->GetTimeSeconds()*SwayRate+GetActorLocation().X*.014+GetActorLocation().Y*.023;
     const float Swing=FMath::Sin(PI*FMath::Clamp((.31f-BeamTime)/.31f,0.f,1.f));
     const float Kick=Swing*(6.f+BloomStage*.42f);
-    if(!bSpore)
+    if(!bSpore && (!AnimationMode || AnimationMode->InAnimationView(GetActorLocation())) && LastSwayFrame!=GFrameCounter)
     {
+        LastSwayFrame=GFrameCounter;
         const auto* PC=::Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController());
         const double Time=GetWorld()->GetTimeSeconds();
         const double Breeze=Time*1.68+GetActorLocation().X*.003+GetActorLocation().Y*.002;
@@ -785,7 +809,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
                 }
                 It->HeatFlash=.34f;
                 BurningNow=.34f;
-                SpellDamage(It,BurnPerSecond*PulseTimer);
+                SpellDamage(It,BurnPerSecond*PulseTimer,TEXT("Burn"));
             }
         }
     }
@@ -829,7 +853,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
         const int Index=Candidates.IndexOfByKey(Mark);
         if(Index>0) {Candidates.RemoveAt(Index);Candidates.Insert(Mark,0);}
     }
-    const auto Weapon=CombatStats(true);
+    const auto Weapon=StatsFromSources(true,Sources);
     const bool bHold = TowerId == TEXT("n002");
     const bool bAncient = TowerId == TEXT("n003");
     LastInterval=Weapon.Interval;
@@ -873,7 +897,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
     };
     auto* Main=Candidates[0];
     QueueHit(Main,Shot,true);
-    if(bHold || bAncient) Main->Slow(0,bHold?1.5f:2.5f);
+    if(bHold || bAncient) Main->Slow(0,bHold?1.5f:2.5f,this);
     for(int32 Index=1; Index<FMath::Min(MaxTargets,Candidates.Num()); ++Index)
     {
         auto* Other=Candidates[Index];

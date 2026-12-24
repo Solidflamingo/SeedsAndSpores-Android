@@ -88,14 +88,17 @@ void ASeedSporeDefensePawn::FocusRoute(const TArray<FVector>& Route)
     }
     const FVector Ahead=Route.Num()>2?(Route[2]-Route[1]).GetSafeNormal2D():FVector::RightVector;
     const FVector Inward=Route.Num()>2?(Route[1]-Route[0]).GetSafeNormal2D():FVector::ForwardVector;
+    const auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+    const bool Spiral=Route.Num()>2 && Rules && Rules->GetActiveRoutePlayer()==1 && Rules->GetModeName()==TEXT("Classic");
     const FVector OpeningView=Route.Num()>2?Route[1]+Ahead*88+Inward*84:Route[0];
     FVector Center=Route.Num()>2?SeedSporeBoard::Snap(Route[1])+Ahead*SeedSporeBoard::Cell*.86-Inward*SeedSporeBoard::Cell*1.08:Route[0];
+    if(Spiral)Center=(Route[1]+Route[2])*.5+Inward*SeedSporeBoard::Cell*1.5;
     Center.Z=SeedSporeBoard::SoilZ;
     Keeper->SetRelativeRotation(FRotator(0,68,0));
     bWalking = false;
     SetActorLocationAndRotation(Center, FRotator::ZeroRotator);
     CameraComponent->SetOrthoWidth(2020.0f);
-    LookAtPoint(OpeningView-Ahead*235-Inward*365);
+    LookAtPoint(Spiral?Center-Ahead*SeedSporeBoard::Cell*.42:OpeningView-Ahead*235-Inward*365);
 }
 
 void ASeedSporeDefensePawn::MoveTo(const FVector& Destination)
@@ -115,7 +118,7 @@ void ASeedSporeDefensePawn::FacePlant(const FVector& Site)
 void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
 {
     const FVector Here = GetActorLocation();
-    const double Step = 626.4 * DeltaSeconds;
+    const double Step = 845.64 * DeltaSeconds;
     FVector Next=Here;
     if(bWalking)
     {
@@ -133,7 +136,7 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Step"));
     Dig=FMath::Max(0.f,Dig-DeltaSeconds);
     const float Stride=WalkBlend*FMath::Cos(Gait), Lift=WalkBlend*FMath::Sin(Gait);
-    const float Scoop=FMath::Sin(Dig/.38f*PI);
+    const float Scoop=FMath::Sin(Dig/.4f*PI);
     const auto* PC=Cast<ASeedSporeDefenseController>(GetController());
     const float Rest=PC && PC->UsesReducedMotion()?0.f:(1.f-WalkBlend)*(1.f-Scoop);
     const double Time=GetWorld()->GetTimeSeconds();

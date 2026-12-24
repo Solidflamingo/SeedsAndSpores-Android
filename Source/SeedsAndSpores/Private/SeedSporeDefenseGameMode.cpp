@@ -244,6 +244,20 @@ void ASeedSporeDefenseGameMode::SelectRoute(int32 PlayerNumber)
     {
         ActiveRoutePlayer = PlayerNumber;
         ActiveRoute = *Route;
+        // Fern Spiral uses the original Classic entrance and footprint. Ground and
+        // flying bugs, hut markers and the fixed cobbles all read this same route.
+        if(PlayerNumber==1 && ModeName==TEXT("Classic"))
+        {
+            const double Step=SeedSporeBoard::Cell;
+            const int32 GateX=FMath::RoundToInt((*Route)[0].X/Step);
+            const int32 GateY=FMath::RoundToInt((*Route)[0].Y/Step);
+            static const FIntPoint Spiral[]={
+                {0,0},{5,0},{5,15},{18,15},{18,4},{10,4},{10,12},{28,12},{28,18}
+            };
+            ActiveRoute.Reset(UE_ARRAY_COUNT(Spiral));
+            for(const auto& Tile:Spiral)
+                ActiveRoute.Emplace((GateX+Tile.X)*Step,(GateY+Tile.Y)*Step,(*Route)[0].Z);
+        }
         for (auto Flag : Flags) if (Flag.IsValid()) Flag->Destroy();
         Flags.Reset();
         HutPulses.Reset();
@@ -293,7 +307,7 @@ void ASeedSporeDefenseGameMode::DressLane()
         const int32 Index=Scenery.Num();
         FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/SM_%s.SM_%s"),Index==15 || FCString::Strncmp(Name,TEXT("Sett"),4)==0?TEXT("Trails"):Index>=7 && Index<15?TEXT("Edging"):TEXT("Garden"),Name,Name);
         // Cluster stationary foliage once. Animated pieces retain their stable instance indices.
-        const bool Foliage=Index>=7 && Index<=10;
+        const bool Foliage=Index>=4 && Index<=18;
         UInstancedStaticMeshComponent* Part=nullptr;
         if(Foliage)
         {
@@ -761,7 +775,7 @@ void ASeedSporeDefenseGameMode::BeginDefense()
         StartTestWave(Index);
         return;
     }
-    if(WaitingForGarden && ViewedTips==31)
+    if(WaitingForGarden && ViewedTips==63 && !FParse::Param(FCommandLine::Get(),TEXT("GardenLessonCheck")))
     {
         GConfig->SetBool(TEXT("Garden"),TEXT("QuickGuideComplete"),true,GGameUserSettingsIni);
         GConfig->Flush(false,GGameUserSettingsIni);
@@ -1509,12 +1523,13 @@ bool ASeedSporeDefenseGameMode::TryUpgradePlacedTower(ASeedSporeTower* SelectedT
 
 void ASeedSporeDefenseGameMode::CycleMode()
 {
-    if (!InBuildPhase() || CurrentWaveNumber != 0)
+    if (!InBuildPhase() || CurrentWaveNumber != 0 || RollsLeft!=5 || WaveReady)
     {
-        LastActionMessage = TEXT("Choose Classic or Race before the first wave.");
+        LastActionMessage = TEXT("Choose Classic or Race before planting.");
         return;
     }
     ModeName = ModeName == TEXT("Classic") ? TEXT("Race") : TEXT("Classic");
+    if(ActiveRoutePlayer==1)SelectRoute(1);
     FinalWave = DataSubsystem.IsValid() ? DataSubsystem->GetFinalWaveForMode(ModeName) : 0;
     LastActionMessage = FString::Printf(TEXT("%s selected. Place five seeds."), *ModeName);
 }
@@ -1703,9 +1718,9 @@ void ASeedSporeDefenseGameMode::BeginWaveIntro()
     else if(CurrentUnitData->GetBoolField(TEXT("flies")))
         IntroTip=TEXT("They fly over hedges. Use plants that attack air.");
     else if(Magic<.999f)
-        IntroTip=FString::Printf(TEXT("Their armor blocks %d%% of magic damage."),FMath::RoundToInt(100*(1-Magic)));
+        IntroTip=FString::Printf(TEXT("Their defence blocks %d%% of Pollen damage."),FMath::RoundToInt(100*(1-Magic)));
     else if(Magic>1.001f)
-        IntroTip=FString::Printf(TEXT("Weak to magic! Magic attacks deal %d%% more damage."),FMath::RoundToInt(100*(Magic-1)));
+        IntroTip=FString::Printf(TEXT("Pollen attacks deal %d%% more damage."),FMath::RoundToInt(100*(Magic-1)));
     else if(CurrentWaveNumber==1) IntroTip=TEXT("Stop the bugs before they reach the Heart Tree.");
     else if(Bug.MoveSpeed>=320)IntroTip=TEXT("Fast bugs! Slow them down near your strongest plants.");
     else IntroTip=FString::Printf(TEXT("Each bug that reaches the tree costs %d %s."),Bug.LeakPoints,Bug.LeakPoints==1?TEXT("life"):TEXT("lives"));
@@ -1904,6 +1919,10 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     const auto* Viewer=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController());
+    // Orthographic landscape view with a margin for camera tilt, movement and tall plants.
+    const auto* CameraPawn=Viewer?Cast<ASeedSporeDefensePawn>(Viewer->GetPawn()):nullptr;
+    ViewCentre=CameraPawn?CameraPawn->GetFocus():FVector::ZeroVector;
+    AnimationRadius=CameraPawn?CameraPawn->GetViewWidth()*.7+SeedSporeBoard::Cell*2.:1.e30;
     for(auto It=HutPulses.CreateIterator();It;++It)
     {
         const int32 Index=It.Key();
@@ -1929,26 +1948,28 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
         const double Lift=Grow+.14*sin(PI*FMath::Clamp((Age-.30)/.34,0.,1.));
         Leaf->SetRelativeScale3D(Bud.FullScale*FVector(Grow,Grow,Lift));
     }
-    if(!bGameOver && Viewer && !Viewer->UsesReducedMotion())
+    if(!bGameOver && Viewer && !Viewer->UsesReducedMotion() && GetWorld()->GetTimeSeconds()>=NextWind)
     {
         const double Time=GetWorld()->GetTimeSeconds();
+        // Only decorative sway, butterflies, chimney puffs and sails use this cadence.
+        NextWind=Time+1./32.;
         if(Scenery.Num()>=40 && ActiveRoute.Num()>=3)
         {
             // Move only the small instanced details. The village never participates in navigation.
             for(int K=0;K<Scenery[27]->GetInstanceCount();++K)
             {
                 FTransform Hub;
-                if(Scenery[27]->GetInstanceTransform(K,Hub,true))
+                if(Scenery[27]->GetInstanceTransform(K,Hub,true) && InAnimationView(Hub.GetLocation()))
                 {
                     Hub.SetRotation(FRotator(Time*18.+K*28,0,0).Quaternion());
-                    Scenery[27]->UpdateInstanceTransform(K,Hub,true,K+1==Scenery[27]->GetInstanceCount(),true);
+                    Scenery[27]->UpdateInstanceTransform(K,Hub,true,true,true);
                 }
             }
             const FVector Gate=SeedSporeBoard::Snap(ActiveRoute[0]);
             const auto East=(SeedSporeBoard::Snap(ActiveRoute[1])-Gate).GetSafeNormal2D();
             const auto South=(SeedSporeBoard::Snap(ActiveRoute[2])-SeedSporeBoard::Snap(ActiveRoute[1])).GetSafeNormal2D();
             const auto Stack=Gate+SeedSporeBoard::Cell*(7.35*East-2.94*South)+FRotator(0,-9,0).RotateVector(FVector(108,-48,399)*1.08);
-            for(int K=0;K<Scenery[38]->GetInstanceCount();++K)
+            if(InAnimationView(Stack)) for(int K=0;K<Scenery[38]->GetInstanceCount();++K)
             {
                 const double T=FMath::Frac(Time*.255+K/3.);
                 const FVector P=Stack+FVector(110*T*T+9*FMath::Sin(Time+K),0,190*T);
@@ -1963,15 +1984,12 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
             }
         }
         // Skip sub-degree wind animation outside the camera, including a margin for zoom and tilt.
-        const auto* Eye=Cast<ASeedSporeDefensePawn>(Viewer->GetPawn());
-        const FVector FocusAt=Eye?Eye->GetFocus():FVector::ZeroVector;
-        const double VisibleExtent=Eye?Eye->GetViewWidth()*1.35+SeedSporeBoard::Cell:1.e30;
         for(int32 I=HedgeLeaves.Num()-1;I>=0;--I)
         {
             auto* Leaves=HedgeLeaves[I].Get();
             if(!Leaves){ HedgeLeaves.RemoveAtSwap(I); continue; }
             const FVector P=Leaves->GetComponentLocation();
-            if(FMath::Abs(P.X-FocusAt.X)>VisibleExtent || FMath::Abs(P.Y-FocusAt.Y)>VisibleExtent)continue;
+            if(!InAnimationView(P))continue;
             const double Wind=Time*1.68+P.X*.003+P.Y*.002;
             const double Yaw=90.*FMath::RoundToDouble(Leaves->GetRelativeRotation().Yaw/90.);
             const double Lean=.88*FMath::Sin(Wind)+.26*FMath::Sin(Wind*1.61);
@@ -2016,7 +2034,7 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
         for(auto* Plant:Plants)
         {
             if(bGameOver)break;
-            if(IsValid(Plant))Plant->AdvanceCombat(float(Step),Bugs);
+            if(IsValid(Plant))Plant->AdvanceCombat(float(Step),Bugs,Sources);
         }
     }
     if(bGameOver) CombatSpeed=1;

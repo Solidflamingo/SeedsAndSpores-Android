@@ -41,6 +41,13 @@ public:
     TArray<TWeakObjectPtr<ASeedSporeTower>> Draft;
     TArray<TWeakObjectPtr<class AStaticMeshActor>> Rocks;
     TArray<TWeakObjectPtr<class UStaticMeshComponent>> HedgeLeaves;
+    FVector ViewCentre=FVector::ZeroVector;
+    double AnimationRadius=1.e30;
+    bool InAnimationView(const FVector& Point) const
+    {
+        return FMath::Abs(Point.X-ViewCentre.X)<=AnimationRadius && FMath::Abs(Point.Y-ViewCentre.Y)<=AnimationRadius;
+    }
+    double NextWind=0;
     struct FHedgeBud
     {
         TWeakObjectPtr<UStaticMeshComponent> Mesh;
@@ -82,7 +89,7 @@ public:
     uint8 ViewedTips=0;
     bool WaveReady=false;
     int32 PendingTest=INDEX_NONE;
-    bool CanBeginDefense() const {return WaveReady && InBuildPhase() && (!WaitingForGarden || (ViewedTips&24)==24);}
+    bool CanBeginDefense() const {return WaveReady && InBuildPhase() && (!WaitingForGarden || (ViewedTips&56)==56);}
     void BeginDefense();
     int32 GetRollsLeft() const { return RollsLeft; }
     const TArray<FVector>& GetActiveRoute() const { return ActiveRoute; }

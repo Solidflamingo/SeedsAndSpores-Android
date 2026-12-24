@@ -89,11 +89,7 @@
         const FSeedSporeBugStats Bug(*R.Unit);
         float Bonus=0;
         Data->TryGetDifficultyArmorBonus(M->GetDifficultyName(),M->GetModeName(),R.Number,Bonus);
-        FString Kind=Bug.ArmorType;
-        if(Kind==TEXT("large"))Kind=TEXT("Heavy");
-        if(Kind==TEXT("none"))Kind=TEXT("Unarmored");
-        if(Kind==TEXT("fort"))Kind=TEXT("Fortified");
-        if(!Kind.IsEmpty())Kind[0]=FChar::ToUpper(Kind[0]);
+        const FString Kind=CombatLabel(Bug.ArmorType,Defences);
         const float RX=L+461;
         Txt(Title(R),RX+6,T+22,463,Gold,1.64f);
         MenuRound(RX,T+77,637,238,20,Ink);
@@ -118,7 +114,7 @@
             if(!Data->TryGetDamageMultiplier(Key,Bug.ArmorType,Mult))continue;
             const int Delta=FMath::RoundToInt(100*(Mult-1));
             if(!Delta)continue;
-            FString Type=Key;Type[0]=FChar::ToUpper(Type[0]);
+            const FString Type=CombatLabel(Key,Attacks);
             (Delta>0?Weak:Resists).Add({Type,Delta});
         }
         auto Matchups=[&](TArray<FMatchup>& List,bool Strong){

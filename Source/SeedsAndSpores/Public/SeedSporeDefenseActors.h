@@ -35,19 +35,23 @@ public:
     FLinearColor AreaHue=FLinearColor::White;
     bool Exposed() const {return GetArmor()<Armor;}
     bool CanHold() const {return !Stunned() && Acquisition>=251.f;}
-    void Slow(float Factor, float Duration);
+    void Slow(float Factor, float Duration,ASeedSporeTower* Source=nullptr);
+    void RecordArea(ASeedSporeTower* Source,FName Kind,float Amount);
+    friend class ASeedSporeDefenseHUD;
     float GetHealthFraction() const { return FMath::Clamp(Health / MaxHealth, 0.f, 1.f); }
     bool IsFlying() const { return bFlying; }
 
     bool IsAlive() const { return bAlive; }
     FVector DisplayPoint() const {return GetActorLocation()+VisualShift;}
     bool InsideHut() const {return bInsideHut;}
+    int32 GetPestFaceId() const;
+    float GetMaxHealth() const { return MaxHealth; }
     float GetCurrentHealth() const { return Health; }
     int32 GetGoldReward() const { return GoldReward; }
     int32 GetLeakPoints() const { return LeakPoints; }
     float GetArmor() const { return Armor - AuraPenalty - HitPenalty - HoldPenalty; }
     void ApplyPoison(ASeedSporeTower* Source, float Rate, float Seconds, bool Stack);
-    void ReduceArmor(float Amount, float Seconds, bool Hold);
+    void ReduceArmor(float Amount, float Seconds, bool Hold,ASeedSporeTower* Source=nullptr);
     const FString& GetArmorType() const { return ArmorType; }
     const FString& GetTargetedAs() const { return TargetedAs; }
 
@@ -70,7 +74,12 @@ private:
     friend class ASeedSporeDefenseGameMode;
     struct FPoison { TWeakObjectPtr<ASeedSporeTower> Source; float Rate, Left; };
     TArray<FPoison> Poisons;
-    TMap<float,float> Slows;
+    struct FSlowState { float Left=0; TWeakObjectPtr<ASeedSporeTower> Owner; };
+    TMap<float,FSlowState> Slows;
+    TWeakObjectPtr<ASeedSporeTower> HitOwner,HoldOwner,ArmorEmitter,SlowEmitter;
+    float AuraSlow=0;
+    struct FRecentArea { TWeakObjectPtr<ASeedSporeTower> Owner; FName Kind; float Amount; double Until; };
+    TArray<FRecentArea,TInlineAllocator<2>> RecentAreas;
     float AuraPenalty=0, HitPenalty=0, HitLeft=0, HoldPenalty=0, HoldLeft=0;
     void UpdateEffects(float DeltaSeconds, TConstArrayView<ASeedSporeTower*> AuraSources={});
     friend class ASeedSporeTower;
@@ -214,6 +223,7 @@ private:
     int32 Tier=0, BloomStage=0;
     float VisualWidth=115, VisualHeight=140;
     float CanopyFit=1.f,DesiredFit=1.f;
+    uint64 LastSwayFrame=0;
     float SwayRate=1, SwayDegrees=1, Bounce=0;
     FLinearColor Pollen=FLinearColor::White;
     bool bHybrid=false, bSpore=false;
@@ -235,7 +245,7 @@ private:
     float BurnPerSecond = 0.f;
     float BurnRange = 0.f;
     float PulseTimer = 0.f;
-    void AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSporeCreep*> TargetsInPlay={});
+    void AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSporeCreep*> TargetsInPlay={}, TConstArrayView<ASeedSporeTower*> Sources={});
     friend class ASeedSporeCreep;
     friend class ASeedSporeDefenseGameMode;
     struct FGardenAura { float Radius, Damage, Speed, Armor, Slow; FString Filter; };
@@ -250,7 +260,7 @@ private:
     float Mana=0,MaxMana=0,ManaRegen=0,Haste=0;
     void Trigger(ASeedSporeCreep* Target, int Roll);
     void Cast(const FString& Id, ASeedSporeCreep* Target, int Level);
-    void SpellDamage(ASeedSporeCreep* Victim,float Power);
+    void SpellDamage(ASeedSporeCreep* Victim,float Power,FName Area=NAME_None);
     void Mark(const FString& Effect, FVector Point, FLinearColor Tint, float Radius=0);
     void UpdateRank();
     int LastRank=-1;
@@ -260,8 +270,13 @@ public:
     {
         float Speed=0,Boost=0,Interval=0,Low=0,High=0;
         FString Target,Type;
+        float BaseLow=0,BaseHigh=0,BaseRate=0,DamageAura=0,SpeedAura=0,HasteLeft=0;
+        // Used only while drawing the live card, never stored between frames.
+        ASeedSporeTower* DamageSource=nullptr;
+        ASeedSporeTower* SpeedSource=nullptr;
     };
     FStats CombatStats(bool SignalAura=false) const;
+    FStats StatsFromSources(bool SignalAura,TConstArrayView<ASeedSporeTower*> Sources) const;
     FString TraitText() const;
     static FString Signature(const FString& Id);
     double DamageDealt=0;

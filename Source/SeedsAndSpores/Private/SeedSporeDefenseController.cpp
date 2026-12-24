@@ -2,6 +2,7 @@
 #if PLATFORM_ANDROID
 #include "Android/AndroidPlatformFramePacer.h"
 #include "Android/AndroidPlatformMisc.h"
+#include "HAL/IConsoleManager.h"
 #endif
 #include "SeedSporeDataSubsystem.h"
 #include "Dom/JsonObject.h"
@@ -120,15 +121,35 @@ void ASeedSporeDefenseController::PaceAndroid(float DeltaSeconds)
         if(DeltaSeconds<=0.f || DeltaSeconds>.1f || !FApp::HasFocus())return;
         ++WindowFrames;
         WindowSeconds+=DeltaSeconds;
-        if(WindowSeconds<4.)return;
+        if(WindowSeconds<2.)return;
         const double Delivered=WindowFrames/WindowSeconds;
         WindowFrames=0;
         WindowSeconds=0;
-        SlowWindows=Delivered<AndroidTarget*.85?SlowWindows+1:0;
+        SlowWindows=Delivered<AndroidTarget*.93?SlowWindows+1:0;
         StableWindows=Delivered>AndroidTarget*.97?StableWindows+1:0;
         UE_LOG(LogTemp,Verbose,TEXT("Grove pacing target %d measured %.1f"),AndroidTarget,Delivered);
-        if(AndroidTarget>60 && SlowWindows>=2)Limit=AndroidTarget-1;
-        else if(AndroidTarget<120 && StableWindows>=10)StableWindows=0;
+        // Lower scene cost before sacrificing refresh rate. Canvas HUD and touch coordinates stay native.
+        auto SetSceneScale=[this](int32 Percent){
+            static IConsoleVariable* Scale=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
+            if(!Scale)return false;
+            Scale->Set(float(Percent),ECVF_SetByCode);
+            ScenePercent=Percent;
+            SlowWindows=StableWindows=0;
+            UE_LOG(LogTemp,Display,TEXT("Grove Android scene %d%%"),Percent);
+            return true;
+        };
+        if(SlowWindows>=2)
+        {
+            if(ScenePercent>84 && SetSceneScale(ScenePercent-8))return;
+            if(AndroidTarget<=60)return;
+            Limit=AndroidTarget-1;
+        }
+        else if(StableWindows>=20 && AndroidTarget<120)StableWindows=0;
+        else if(StableWindows>=10 && AndroidTarget==120 && ScenePercent<100)
+        {
+            SetSceneScale(ScenePercent+8);
+            return;
+        }
         else return;
     }
     // Request exact display divisors only, avoiding uneven 90 fps cadence on a 60/120 display.
@@ -645,7 +666,9 @@ void ASeedSporeDefenseController::CycleMode()
 {
     if (ASeedSporeDefenseGameMode* GameMode = GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())
     {
+        const FString PreviousMode=GameMode->GetModeName();
         GameMode->CycleMode();
+        if(PreviousMode!=GameMode->GetModeName())CenterLane();
     }
 }
 
@@ -785,6 +808,17 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     }
     auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());
     if(!Keeper) return;
+    if(Key==197 || Key==198 || (Key>=2040 && Key<=2043) || (Key>=2050 && Key<=2056))
+    {
+        if(auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD()))
+        {
+            Panel->MatchupOpen=Key==197 && SelectedWorldTower.IsValid();
+            Panel->BuffOpen=Key>=2040 && Key<=2043 && SelectedWorldTower.IsValid()?Key:0;
+            Panel->InspectEffect(Key);
+        }
+        if(auto* Sound=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Sound->GardenSound(TEXT("Tap"));
+        return;
+    }
     if(Key==5||Key==4) {MineOpen=false;SwapOpen=false;}
     if(Key>0 && Key!=96)
     {
@@ -929,7 +963,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     if(Key==67){TouchCancel();return;}
     if(Key==64){ToggleInventory();return;}
     if(InventoryOpen && (Key==65 || Key==66)){GoalPage=0;InventoryPage=FMath::Max(0,InventoryPage+(Key==65?-1:1));return;}
-    if((Key>=160 && Key<=170) || (Key>=180 && Key<=183) || (Key>=190 && Key<=195))
+    if((Key>=160 && Key<=170) || (Key>=180 && Key<=183) || (Key>=190 && Key<=196))
     {
         if(auto* Guide=Cast<ASeedSporeDefenseHUD>(GetHUD());Guide && Guide->GuideOpen)Guide->GuideCommand(Key);
         return;
@@ -1282,6 +1316,19 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         else if(CaptureStage==6 && CaptureTime>.4f)FPlatformMisc::RequestExit(false);
         return;
     }
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenChartCheck")))
+    {
+        if(CaptureTime<.65f)return;
+        if(CaptureStage==0){ClickCommand(31,{});CaptureStage=1;CaptureTime=0;}
+        else if(CaptureStage==1)Shot(TEXT("ChartOnOpen"));
+        else if(CaptureStage==2){ClickCommand(34,{});CaptureStage=3;CaptureTime=0;}
+        else if(CaptureStage==3)Shot(TEXT("AfterChart"));
+        else if(CaptureStage==4){ClickCommand(31,{});CaptureStage=5;CaptureTime=0;}
+        else if(CaptureStage==5){ClickCommand(31,{});CaptureStage=6;CaptureTime=0;}
+        else if(CaptureStage==6)Shot(TEXT("ChartOnReopen"));
+        else FPlatformMisc::RequestExit(false);
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenHutReview")))
     {
         const auto At=SeedSporeBoard::Snap(M->GetActiveRoute()[1]);
@@ -1301,6 +1348,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             if(!It->IsAlive())continue;
             const double D=FVector::Dist2D(It->GetActorLocation(),At)/SeedSporeBoard::Cell;
             if(D>2.)continue;
+            if(FParse::Param(FCommandLine::Get(),TEXT("GardenEnemyReview")))SelectedEnemy=*It;
             if(CaptureStage==1){M->CombatSpeed=1;Shot(TEXT("HutApproach"));}
             else if(CaptureStage==2 && D<.69)Shot(TEXT("HutEnter"));
             else if(CaptureStage==3 && M->HutPulses.Contains(1) && It->InsideHut())Shot(TEXT("HutInside"));
@@ -1336,6 +1384,69 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         }
         if(CaptureStage==3 && CaptureTime>.5f)Shot(TEXT("CornerWide"));
         if(CaptureStage==4 && CaptureTime>.5f)FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenMusicRotation")))
+    {
+        if(CaptureTime<2.45f)return;
+        if(CaptureStage>=8){FPlatformMisc::RequestExit(false);return;}
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->SetBossMusic(CaptureStage%2==0);
+        ++CaptureStage;CaptureTime=0;
+        return;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenStatusCheck")))
+    {
+        if(CaptureTime<.42f)return;
+        if(!CaptureStage)
+        {
+            auto* Plant=M->PreviewMaze();
+            auto* Bug=GetWorld()->SpawnActor<ASeedSporeCreep>(M->GetActiveRoute()[0],FRotator::ZeroRotator);
+            Bug->InitializeCreep(*M->GetReferenceData()->GetWaveRecord(0)->GetObjectField(TEXT("standard")),M->Ground);
+            Bug->Slow(.7f,2,Plant);Bug->Slow(0,1,Plant);Bug->ReduceArmor(3,4,false,Plant);
+            Bug->ApplyPoison(Plant,6,4,true);Bug->ApplyPoison(Plant,6,4,true);
+            Bug->RecordArea(Plant,TEXT("Burn"),10);Bug->RecordArea(Plant,TEXT("Splash"),15);
+            SelectedEnemy=Bug;CaptureStage=1;CaptureTime=0;
+        }
+        else if(CaptureStage==1)Shot(TEXT("EnemyEffects"));
+        else if(CaptureStage==2){ClickCommand(2052,{});CaptureStage=3;CaptureTime=0;}
+        else if(CaptureStage==3)Shot(TEXT("EnemyPoison"));
+        else if(CaptureStage==4){ClickCommand(198,{});ClickCommand(2055,{});CaptureStage=5;CaptureTime=0;}
+        else if(CaptureStage==5)Shot(TEXT("EnemySplash"));
+        else FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenBuffCheck")))
+    {
+        if(CaptureTime<.55f)return;
+        if(!CaptureStage)
+        {
+            SelectedWorldTower=M->PreviewMaze();
+            for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+                if(It->CombatStats().SpeedSource){SelectedWorldTower=*It;if(It->CombatStats().DamageSource)break;}
+            if(SelectedWorldTower.IsValid())SelectedWorldTower->InheritKills(32);
+            CaptureStage=1;CaptureTime=0;
+        }
+        else if(CaptureStage==1)Shot(TEXT("BuffRow"));
+        else if(CaptureStage==2){ClickCommand(2042,{});CaptureStage=3;CaptureTime=0;}
+        else if(CaptureStage==3)Shot(TEXT("BuffSource"));
+        else FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenMatchupCheck")))
+    {
+        if(CaptureTime<.55f)return;
+        if(!CaptureStage)
+        {
+            M->PreviewMaze();
+            for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+                if(!It->CombatStats().Type.IsEmpty()){SelectedWorldTower=*It;if(It->CombatStats().Type==TEXT("Pierce"))break;}
+            CaptureStage=1;CaptureTime=0;
+        }
+        else if(CaptureStage==1){ClickCommand(197,{});CaptureStage=2;CaptureTime=0;}
+        else if(CaptureStage==2)Shot(TEXT("PlantMatchups"));
+        else if(CaptureStage==3){ClickCommand(CastChecked<ASeedSporeDefenseHUD>(GetHUD())->CommandAt(FVector2D(12,12)),{});CaptureStage=4;CaptureTime=0;}
+        else if(CaptureStage==4)Shot(TEXT("PlantAfterDismiss"));
+        else FPlatformMisc::RequestExit(false);
         return;
     }
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenPace")))
@@ -1958,7 +2069,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             ClickCommand(80,{});
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide/RecipeInspect.png")),true,false);
         }
-        if(CaptureStage>=4 && CaptureStage<=8 && CaptureTime>.65f)
+        if(CaptureStage>=4 && CaptureStage<=11 && CaptureTime>.65f)
         {
             if(CaptureStage==4){StartNextWave();ClickCommand(64,{});}
             if(CaptureStage==5 && CaptureTime<1.2f)
@@ -1970,17 +2081,48 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             if(CaptureStage==6){StartNextWave();ClickCommand(75,{});}
             if(CaptureStage==7){StartNextWave();ClickCommand(76,{});}
             UE_LOG(LogTemp,Display,TEXT("Lesson stage=%d waiting=%d garden=%d shop=%d viewed=%d"),CaptureStage,M->WaitingForGarden,InventoryOpen,ShopOpen,M->ViewedTips);
-            if(CaptureStage==8){FPlatformMisc::RequestExit(false);return;}
+            if(CaptureStage==8)
+            {
+                if(M->CanBeginDefense()) UE_LOG(LogTemp,Error,TEXT("Wave available before Field guide"));
+                ClickCommand(31,{});
+            }
+            if(CaptureStage==9)
+            {
+                ClickCommand(31,{});
+                CaptureStage=10;CaptureTime=0;
+                return;
+            }
+            if(CaptureStage==10)
+            {
+                Shot(TEXT("StartSpotlight"));
+                return;
+            }
+            if(CaptureStage==11)
+            {
+                ClickCommand(96,{});
+                UE_LOG(LogTemp,Display,TEXT("Lesson launch wave=%d viewed=%d intro=%d"),M->GetCurrentWave(),M->ViewedTips,int(M->QuickGuide));
+                CaptureStage=12;CaptureTime=0;return;
+            }
             Shot(*FString::Printf(TEXT("Lesson%d"),CaptureStage));
             return;
         }
-        if(CaptureStage>=4 && CaptureStage<=8)return;
+        if(CaptureStage==12)
+        {
+            if(CaptureTime>5)
+            {
+                UE_LOG(LogTemp,Display,TEXT("Lesson live bugs=%d"),M->GetActiveCreepCount());
+                FPlatformMisc::RequestExit(false);
+            }
+            return;
+        }
+        if(CaptureStage>=4 && CaptureStage<=11)return;
     }
     if(CaptureStage==0 && CaptureTime>3) Shot(TEXT("Opening"));
     else if(CaptureStage==1 && CaptureTime>.5)
     {
         ClickCommand(1,FVector2D::ZeroVector);
-        const auto P=SeedSporeBoard::Snap(M->GetActiveRoute()[1]);
+        const auto& Lane=M->GetActiveRoute();
+        const auto P=SeedSporeBoard::Snap(Lane[1]+(Lane[2]-Lane[1])*.33);
         for(auto Offset:{FVector(-2,3,0),FVector(-1,3,0),FVector(0,3,0),FVector(1,3,0),FVector(3,2,0)})
             Orders.Add(SeedSporeBoard::Snap(P+Offset*SeedSporeBoard::Cell));
         if(bTouchMode) PlantStand=GetPawn()->GetActorLocation();

@@ -44,11 +44,15 @@ void ASeedSporeTower::Mark(const FString& Effect,FVector Point,FLinearColor Tint
     Arcs.Reset();
 }
 
-void ASeedSporeTower::SpellDamage(ASeedSporeCreep* Victim,float Power)
+void ASeedSporeTower::SpellDamage(ASeedSporeCreep* Victim,float Power,FName Area)
 {
     auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if(Mode && IsValid(Victim) && Victim->IsAlive())
-        Victim->ReceiveHit(Mode->CalculateTowerDamage(Power,TEXT("spells"),Victim->GetArmorType(),Victim->GetArmor()),this);
+    {
+        const float Amount=Mode->CalculateTowerDamage(Power,TEXT("spells"),Victim->GetArmorType(),Victim->GetArmor());
+        if(!Area.IsNone())Victim->RecordArea(this,Area,Amount);
+        Victim->ReceiveHit(Amount,this);
+    }
 }
 
 // v7.9 attack events, script lines 9793 to 10918. One mutually exclusive roll per shot.
@@ -83,7 +87,7 @@ void ASeedSporeTower::Trigger(ASeedSporeCreep* Target,int Roll)
     }
     else if((TowerId==TEXT("h01N") || TowerId==TEXT("h02V")) && Roll==1 && Target->CanHold())
     {
-        Target->Slow(0,1.5f);
+        Target->Slow(0,1.5f,this);
         Mark(TEXT("Rooted"),At,Green,66);
     }
     else if(TowerId==TEXT("h035"))
@@ -91,7 +95,7 @@ void ASeedSporeTower::Trigger(ASeedSporeCreep* Target,int Roll)
         if(Roll==1) Grant(Mode->GetCurrentWave()/2);
         if(Roll==2 && Target->CanHold())
         {
-            Target->Slow(0,Target->UnitCode==TEXT("h02S") || Target->UnitCode==TEXT("h02T")?1.f:2.f);
+            Target->Slow(0,Target->UnitCode==TEXT("h02S") || Target->UnitCode==TEXT("h02T")?1.f:2.f,this);
             Mark(TEXT("Stunned"),At,Amber,65);
         }
     }
@@ -138,7 +142,7 @@ void ASeedSporeTower::Cast(const FString& Id,ASeedSporeCreep* Target,int Level)
     const FLinearColor Blue(.12f,.8f,1), Violet(.8f,.4f,1), Gold(1,.65f,.12f);
     if(Base==TEXT("ACfa"))
     {
-        Target->ReduceArmor(-Stat(TEXT("Ufa2")),Stat(TEXT("adur")),false);
+        Target->ReduceArmor(-Stat(TEXT("Ufa2")),Stat(TEXT("adur")),false,this);
         Mark(TEXT("Armor break"),At,Violet,75);
         return;
     }
@@ -152,7 +156,7 @@ void ASeedSporeTower::Cast(const FString& Id,ASeedSporeCreep* Target,int Level)
             Target->VenomInterval=Interval;
             Target->VenomOwner=this;
             Target->VenomPower=Stat(TEXT("Esh1"));
-            Target->Slow(1-Stat(TEXT("Esh2")),Seconds);
+            Target->Slow(1-Stat(TEXT("Esh2")),Seconds,this);
         }
         SpellDamage(Target,Stat(TEXT("Esh5")));
         Mark(TEXT("Venom"),At,FLinearColor(.5f,1,.12f),58);
@@ -193,24 +197,33 @@ void ASeedSporeTower::Cast(const FString& Id,ASeedSporeCreep* Target,int Level)
         if(!IsValid(Enemy) || !Enemy->IsAlive()) continue;
         if(Remaining--<=0 || Budget<=0) break;
         if(Fork) Arcs.Add(Enemy->GetActorLocation());
-        if(Frost) Enemy->Slow(.8f,Stat(TEXT("adur"),4));
-        if(Base==TEXT("AHtc")) Enemy->Slow(.5f,Stat(TEXT("adur"),3));
+        if(Frost) Enemy->Slow(.8f,Stat(TEXT("adur"),4),this);
+        if(Base==TEXT("AHtc")) Enemy->Slow(.5f,Stat(TEXT("adur"),3),this);
         const float Hit=FMath::Min(Budget,Power+(Frost && Enemy==Target?Stat(TEXT("Ufn2")):0.f));
         Budget-=Hit;
         PetalPulse=Enemy->AreaFlash=.32f;
         PetalHue=Enemy->AreaHue=Frost?Blue:Fork?Violet:Fan?FLinearColor(.43f,1.f,.12f):Gold;
-        SpellDamage(Enemy,Hit);
+        SpellDamage(Enemy,Hit,Fork?TEXT("Lightning"):Frost?TEXT("Frost"):Fan?TEXT("Thorns"):Line?TEXT("Shockwave"):TEXT("Quake"));
     }
 }
 
 ASeedSporeTower::FStats ASeedSporeTower::CombatStats(bool SignalAura) const
 {
+    // Inspection may happen between combat steps, including after a move.
+    TArray<ASeedSporeTower*,TInlineAllocator<16>> Sources;
+    for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+        if(!It->Auras.IsEmpty())Sources.Add(*It);
+    return StatsFromSources(SignalAura,Sources);
+}
+
+ASeedSporeTower::FStats ASeedSporeTower::StatsFromSources(bool SignalAura,TConstArrayView<ASeedSporeTower*> Sources) const
+{
     FStats S;
     const auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     const int Wave=Mode?FMath::Min(Mode->GetFinalWave(),Mode->GetCurrentWave()+int(Mode->InBuildPhase())):1;
-    for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+    for(auto* It:Sources)
     {
-        if(Mode && Mode->Draft.Contains(*It) && *It!=this) continue;
+        if(!IsValid(It) || (Mode && Mode->Draft.Contains(It) && It!=this)) continue;
         const float Dist=FVector::DistSquared2D(GetActorLocation(),It->GetActorLocation());
         for(const auto& Aura:It->Auras)
         {
@@ -220,15 +233,20 @@ ASeedSporeTower::FStats ASeedSporeTower::CombatStats(bool SignalAura) const
                 It->PetalPulse=.30f;
                 It->PetalHue=Aura.Speed>0?FLinearColor(.26f,1.f,.5f):FLinearColor(1.f,.65f,.15f);
             }
-            S.Speed=FMath::Max(S.Speed,Aura.Speed);
-            S.Boost=FMath::Max(S.Boost,Aura.Damage);
+            if(Aura.Speed>S.Speed){S.Speed=Aura.Speed;S.SpeedSource=It;}
+            if(Aura.Damage>S.Boost){S.Boost=Aura.Damage;S.DamageSource=It;}
         }
     }
+    S.SpeedAura=S.Speed;
+    S.DamageAura=S.Boost;
+    S.HasteLeft=Haste;
     S.Speed+=Haste>0?1.f:0.f;
     S.Boost+=.1f*(PlantLevel()-1);
     S.Interval=Cooldown/(1.f+S.Speed);
-    S.Low=(Damage+(DamageSides>0?DamageDice:0))*(1.f+S.Boost);
-    S.High=(Damage+DamageSides*DamageDice)*(1.f+S.Boost);
+    S.BaseLow=Damage+(DamageSides>0?DamageDice:0);
+    S.BaseHigh=Damage+DamageSides*DamageDice;
+    S.Low=S.BaseLow*(1.f+S.Boost);
+    S.High=S.BaseHigh*(1.f+S.Boost);
     if(TowerId==TEXT("n002") || TowerId==TEXT("n003") || TowerId==TEXT("n00C"))
     {
         S.Speed=S.Boost=0;
@@ -249,6 +267,15 @@ ASeedSporeTower::FStats ASeedSporeTower::CombatStats(bool SignalAura) const
         S.Type.Reset();
         S.Target=BurnPerSecond>0?TEXT("Area burn"):TEXT("Support");
     }
+    if(S.Speed<=0){S.SpeedSource=nullptr;S.SpeedAura=S.HasteLeft=0;}
+    if(S.Boost<=0)
+    {
+        S.DamageSource=nullptr;
+        S.DamageAura=0;
+        S.BaseLow=S.BaseHigh=TowerId==TEXT("n002")?160.f:TowerId==TEXT("n003")?50.f*Wave:TowerId==TEXT("n00C")?20.f*Wave:S.Low;
+        if(!bAttackEnabled)S.BaseLow=S.BaseHigh=S.Low;
+    }
+    if(S.Interval>0)S.BaseRate=1.f/(S.Interval*(1.f+S.Speed));
     return S;
 }
 

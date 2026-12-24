@@ -46,7 +46,7 @@ public:
     virtual void Tick(float DeltaSeconds) override;
 #if PLATFORM_ANDROID
     void PaceAndroid(float DeltaSeconds);
-    int32 AndroidTarget=0;
+    int32 AndroidTarget=0, ScenePercent=100;
     int32 StableWindows=0;
     int32 SlowWindows=0;
     int32 WindowFrames=0;
@@ -174,7 +174,7 @@ private:
     FBox2D RecipeWindow=FBox2D(ForceInit);
     bool RecipeMouse=false;
     float RecipeOffset=0,RecipeLimit=0,RecipeScale=1,DragOrigin=0;
-    static constexpr float PlantDuration=.25f;
+    static constexpr float PlantDuration=.2f;
     TArray<TWeakObjectPtr<ASeedSporeTower>> InventorySlots;
     void ToggleInventory();
     int32 ViewedRecipe=INDEX_NONE;

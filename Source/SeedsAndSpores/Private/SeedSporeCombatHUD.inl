@@ -15,8 +15,28 @@
     {
         const auto DamageText=Stats.High-Stats.Low>.01f?Amount(Stats.Low)+TEXT(" to ")+Amount(Stats.High):Amount(Stats.High);
         const FString Rate=Stats.Interval>0?FString::Printf(TEXT("%g per sec"),FMath::RoundToFloat(100.f/Stats.Interval)/100.f):TEXT("Always on");
-        Metric(X,T,Span*.35f,Stats.Interval>0?TEXT("Damage"):TEXT("Burn per sec"),DamageText,Stats.Boost>0?Mint:Cream);
-        Metric(X+Span*.35f,T,Span*.4f,Stats.Interval>0?TEXT("Attack speed"):TEXT("Effect"),Rate,Stats.Speed>0?Mint:Cream);
+        auto SplitMetric=[&](float L,float Width,const FString& Label,const FString& BaseValue,const FString& Increase){
+            Txt(Label,L,T,Width,Dim,.78f,true);
+            const FString Add=TEXT("+")+Increase;
+            const float Fraction=float(BaseValue.Len())/(BaseValue.Len()+Add.Len());
+            const float Space=FMath::Min(Width-4,10.f*(BaseValue.Len()+Add.Len())+6);
+            const float Start=L+(Width-Space)*.5f;
+            Txt(BaseValue,Start,T+15,(Space-4)*Fraction,Cream,1.04f,true);
+            Txt(Add,Start+(Space-4)*Fraction+4,T+15,(Space-4)*(1-Fraction),Mint,1.04f,true);
+        };
+        auto Compact=[](float Value){return FString::Printf(TEXT("%g"),FMath::RoundToFloat(Value*100.f)/100.f);};
+        if(Stats.BaseRate>0 && Stats.High>Stats.BaseHigh+.001f)
+        {
+            auto PairText=[&](float Low,float High){
+                const FString A=Compact(Low),B=Compact(High);
+                return A==B?A:A+TEXT("Ã¢â‚¬â€œ")+B;
+            };
+            SplitMetric(X,Span*.35f,TEXT("Damage"),PairText(Stats.BaseLow,Stats.BaseHigh),PairText(Stats.Low-Stats.BaseLow,Stats.High-Stats.BaseHigh));
+        }
+        else Metric(X,T,Span*.35f,Stats.Interval>0?TEXT("Damage"):TEXT("Burn per sec"),DamageText,Cream);
+        if(Stats.Speed>0 && Stats.BaseRate>0)
+            SplitMetric(X+Span*.35f,Span*.4f,TEXT("Attacks per sec"),Compact(Stats.BaseRate),Compact(1.f/Stats.Interval-Stats.BaseRate));
+        else Metric(X+Span*.35f,T,Span*.4f,Stats.Interval>0?TEXT("Attack speed"):TEXT("Effect"),Rate,Cream);
         Metric(X+Span*.75f,T,Span*.25f,TEXT("Range"),Amount(Reach),Cream);
         for(float At:{.35f,.75f}) Rect(X+Span*At,T+3,1,27,Brass.CopyWithNewOpacity(.65f));
     };
@@ -28,6 +48,8 @@
     {
         if(It->IsHidden())continue;
         const auto Origin=It->GetActorLocation();
+        // Preserve long-range effects even if the caster is outside the camera.
+        if(It->EffectAge>.57f && !M->InAnimationView(Origin))continue;
         const float AgeLevel=Now-It->GrowthTime;
         if(AgeLevel>=0 && AgeLevel<1.05f && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen)
         {
@@ -89,7 +111,7 @@
         if(Center.Y>96 && Center.Y<Y)
             Txt(It->EffectText,Center.X-67,Center.Y-54-29*A,134,Tint,1.02f,true);
     }
-    const FLinearColor BadgeColors[]={Gold,Sky,C(TEXT("9dfa44")),Orchid,C(TEXT("ff632d"))};
+    const FLinearColor BadgeColors[]={Gold,Sky,C(TEXT("9dfa44")),Orchid,C(TEXT("ff864a")),C(TEXT("7ff5df"))};
     auto StatusGlyph=[&](int Code,FVector2D A,float K)
     {
         auto Stroke=[&](float X1,float Y1,float X2,float Y2,float Width,FLinearColor Color){
@@ -128,6 +150,12 @@
             }
             Stroke(2,-5,-2,1,2,Ink);
         }
+        else if(Code==5)
+        {
+            Round(A.X-6*K,A.Y-6*K,12*K,12*K,6*K,Ink);
+            Round(A.X-4*K,A.Y-4*K,8*K,8*K,4*K,BadgeColors[5]);
+            Round(A.X-2*K,A.Y-2*K,4*K,4*K,2*K,Ink);
+        }
         else
         {
             Round(A.X-5*K,A.Y-2*K,10*K,8*K,4*K,Ink);
@@ -137,6 +165,7 @@
     };
     for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It) if(It->IsAlive() && !It->InsideHut())
     {
+        if(!M->InAnimationView(It->DisplayPoint()))continue;
         const auto P=Screen(It->DisplayPoint()+FVector(0,0,99*SeedSporeBoard::PestScale));
         const float Bar=M->IsTestWave()?42:20;
         const float LifeWidth=2*Bar*It->GetHealthFraction();

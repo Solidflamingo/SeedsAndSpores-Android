@@ -79,7 +79,7 @@
                     const FVector Site=Center+FVector(X*SeedSporeBoard::Cell,0,0);
                     ++EdgeTests;
                     if(!ProjectWorldLocationToScreen(Site+FVector(Offset,0,0),Pixel,true) ||
-                       !ScreenGround(Pixel,Hit) || SeedSporeBoard::Snap(Hit)!=Site) ++Misses;
+                       !ScreenGround(Pixel,Hit) || !SeedSporeBoard::Snap(Hit).Equals(Site,.001)) ++Misses;
                 }
             UE_LOG(LogTemp,Display,TEXT("GardenCheck tile edge checks=%d misses=%d"),EdgeTests,Misses);
             ProjectWorldLocationToScreen(M->GetActiveRoute()[1],CheckAnchor,true);

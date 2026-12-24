@@ -68,6 +68,13 @@ private:
     TObjectPtr<UAudioComponent> MusicComponent;
     UPROPERTY(Transient)
     TObjectPtr<UAudioComponent> BossComponent;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<class USoundWave>> BattleTracks;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<class USoundWave>> PlantTracks;
+    int32 LastBattle=INDEX_NONE,PlantTrack=0;
+    void StartPlantTrack(float FadeSeconds);
+    FRandomStream MusicRandom;
     bool BossPlaying=false;
     bool TitleMusic=false;
     bool OpeningFilter=false;

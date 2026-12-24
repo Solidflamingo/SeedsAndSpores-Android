@@ -2,7 +2,7 @@
     {
         struct FPageInfo {const TCHAR* Name;const TCHAR* Heading;const TCHAR* A;const TCHAR* B;const TCHAR* D;};
         const FPageInfo PagesFX[]={
-            {TEXT("The goal"),TEXT("Protect the Heart Tree"),TEXT("Bugs visit the huts in order, then head for the tree."),TEXT("You start with 25 lives. At zero lives, the grove falls."),TEXT("Survive 42 Classic waves. Damage tests measure your firepower.")},
+            {TEXT("The goal"),TEXT("Protect the Heart Tree"),TEXT("Bugs visit seven huts in order, then head for the tree."),TEXT("You start with 25 lives. At zero lives, the grove falls."),TEXT("Survive 42 Classic waves. Damage tests measure your firepower.")},
             {TEXT("Controls"),TEXT("Explore your garden"),Mobile?TEXT("Drag to look around. Pinch to zoom."):TEXT("Pan with WASD or the screen edges. Scroll to zoom."),TEXT("Moving the view won't interrupt planting."),TEXT("Select a plant, hedge or bug to inspect it. Use Speed during a wave.")},
             {TEXT("Planting"),TEXT("Five seeds, one choice"),TEXT("Choose Plant and pick open tiles. The Keeper reveals one seed at a time."),TEXT("Tap a portrait on the right for stats. After five, keep one or combine."),TEXT("Unused seeds become hedges. Press Start wave at the bottom right.")},
             {TEXT("Hedge mazes"),TEXT("Longer paths give plants more shots"),TEXT("Ground bugs take the shortest path. Flying bugs ignore hedges."),TEXT("Plant in a line. Keep one seed. The rest turn into hedges."),TEXT("Leave one end open. Switch ends on the next hedge to make a zigzag.")},
