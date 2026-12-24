@@ -42,7 +42,7 @@
             else if(Practice && Bought)Txt(TEXT("Upgraded"),L+24,T+249,268,Mint,1.34f,true);
             else KeyButton(Key,L+24,T+244,268,Price?FString::Printf(TEXT("%s   %dg"),Key==25?TEXT("Buy life"):TEXT("Upgrade"),Price):FString(TEXT("Max level")),Price>0 && M->GetGold()>=Price);
         };
-        Card(25,1,TEXT("Heart"),TEXT("Life"),FString::Printf(TEXT("%d of 50"),M->GetLives()),Practice?TEXT("Recover 1 lost life"):TEXT("+1 life"),TEXT(""),M->GetLives()<50?10:0);
+        Card(25,1,TEXT("Heart"),TEXT("Life"),FString::Printf(TEXT("%d of 50"),M->GetLives()),TEXT("+1 animal = +1 life"),TEXT(""),M->GetLives()<50?10:0);
         Card(2,0,TEXT("Sprig"),TEXT("Seed rarity"),FString::Printf(TEXT("Level %d of 8"),M->GetQualityLevel()),M->GetQualityLevel()==8?TEXT("Mythic 9%    Ancient 1%"):TEXT("Find rarer seeds more often"),TEXT(""),M->GetQualityUpgradeCost());
         const int BL=M->GetExtraChanceLevel();
         auto BoostRate=[&](int Level){
@@ -58,7 +58,7 @@
             Txt(Bought?TEXT("Better odds!"):TEXT("Grow stronger seeds"),HelpX,T+109,304,Gold,1.33f,true);
             Txt(Bought?FString::Printf(TEXT("Uncommon is now %d%%."),Uncommon):TEXT("Rarer seeds hit harder."),HelpX,T+154,304,Cream,1.11f,true);
             Txt(Bought?TEXT("Low on lives?"):TEXT("They also unlock new"),HelpX,T+190,304,Cream,1.09f,true);
-            Txt(Bought?TEXT("Buy a life here later."):TEXT("plant combinations."),HelpX,T+218,304,Cream,1.09f,true);
+            Txt(Bought?TEXT("Bring an animal back."):TEXT("plant combinations."),HelpX,T+218,304,Cream,1.09f,true);
             Txt(Bought?TEXT("Close to keep planting."):TEXT("Tap Upgrade for 20 gold."),HelpX,T+265,304,Mint,1.08f,true);
             if(Bought)
             {

@@ -37,6 +37,9 @@ public:
     void CycleSpeed() { if((!bIntermission || Coach==ECoach::Speed) && !bGameOver) CombatSpeed=CombatSpeed==4?1:CombatSpeed*2; }
     FBox GardenBounds=FBox(ForceInit);
     FBox SceneryBounds=FBox(ForceInit);
+    int AnimalCount=-1;
+    float HeartChangedAt=-10.f;
+    int HeartDelta=0;
     FVector HeartBase=FVector::ZeroVector;
     UPROPERTY(Transient)
     TArray<TObjectPtr<class UInstancedStaticMeshComponent>> Scenery;
@@ -172,6 +175,19 @@ public:
     bool SetReviewPlant(ASeedSporeTower* Plant,const FString& Id){return InitializeTowerFromRecord(Plant,Id);}
 #endif
 private:
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<class UStaticMeshComponent>> Woodland;
+    UPROPERTY(Transient)
+    TMap<int32,TObjectPtr<UStaticMeshComponent>> ChangingPets;
+    UPROPERTY(Transient)
+    TObjectPtr<class UMaterialInterface> AnimalFade;
+    double PetTime[50]{};
+    double NextCall=0, NextGroveFrame=0;
+    int LastCall=INDEX_NONE;
+    bool ShowingDemo=false;
+    FRandomStream Wildlife{19477};
+    void PrepareSanctuary();
+    void UpdateSanctuary(const class ASeedSporeDefenseController* Viewer,float Width);
     void AuditGarden();
     bool LoadRoutes(USeedSporeDataSubsystem* Data);
     void FitArenaBoard();

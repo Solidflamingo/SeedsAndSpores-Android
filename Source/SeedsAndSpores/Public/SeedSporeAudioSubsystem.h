@@ -49,6 +49,7 @@ public:
     void PlayWaveStart();
 
     UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
+    void GroveCue(FName Name,float Gain,float Pitch=1.f);
     void PlayCreepLeak(FVector Location);
 
     void PlayGold();

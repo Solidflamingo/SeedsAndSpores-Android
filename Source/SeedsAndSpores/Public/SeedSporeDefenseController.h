@@ -42,6 +42,12 @@ public:
     void CelebrateTower(ASeedSporeTower* Tower,bool Special,const TArray<ASeedSporeTower*>& Ingredients);
     double WaveAt=-10;
     FString WaveCaption;
+    int GroveDemoLoss() const
+    {
+        if(TourPage!=2 || TourTime<0)return -1;
+        return ReducedMotion?1:FMath::Min(3,int(FMath::Fmod(TourTime,6.4f)/1.65f));
+    }
+    bool FirstGroveDemo() const {return TourTime<6.4f;}
     bool UsesReducedMotion() const { return ReducedMotion; }
     void WaveNotice(FString Caption){WaveAt=FPlatformTime::Seconds();WaveCaption=MoveTemp(Caption);}
     int32 CleanWaves=0;

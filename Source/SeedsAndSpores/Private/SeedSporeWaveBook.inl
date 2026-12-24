@@ -115,7 +115,7 @@
             Txt(FString::Printf(TEXT("Each bug has %d health."),FMath::RoundToInt(Bug.Health)),RX+87,T+330,530,Gold,1.32f);
             Txt(TEXT("Your seeds shoot it. At zero health, it stops."),RX+87,T+366,530,Cream,1.14f);
             Art(TEXT("Heart"),RX+19,T+423,48,48);
-            Txt(TEXT("Protect the Heart Tree"),RX+87,T+414,530,Gold,1.32f);
+            Txt(TEXT("Protect the Animal Grove"),RX+87,T+414,530,Gold,1.32f);
             Txt(FString::Printf(TEXT("Each bug that gets through costs you %d %s."),Bug.LeakPoints,
                 Bug.LeakPoints==1?TEXT("life"):TEXT("lives")),RX+87,T+450,530,Cream,1.14f);
             Txt(TEXT("Tap Close to plant your first seed."),RX+10,T+508,617,Mint,1.28f,true);

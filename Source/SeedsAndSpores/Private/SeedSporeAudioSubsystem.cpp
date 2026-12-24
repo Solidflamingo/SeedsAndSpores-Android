@@ -19,6 +19,13 @@ namespace
     const FAudioCueAsset AudioCueAssets[] =
     {
         {TEXT("Music"), TEXT("/Game/Audio/Music/BrambleWaltz.BrambleWaltz")},
+        {TEXT("GrovePeep"), TEXT("/Game/Audio/SFX/GrovePeep.GrovePeep")},
+        {TEXT("GroveChick"), TEXT("/Game/Audio/SFX/GroveChick.GroveChick")},
+        {TEXT("GroveDuck"), TEXT("/Game/Audio/SFX/GroveDuck.GroveDuck")},
+        {TEXT("GrovePiglet"), TEXT("/Game/Audio/SFX/GrovePiglet.GrovePiglet")},
+        {TEXT("GroveLamb"), TEXT("/Game/Audio/SFX/GroveLamb.GroveLamb")},
+        {TEXT("GroveReturn"), TEXT("/Game/Audio/SFX/GroveReturn.GroveReturn")},
+        {TEXT("GroveLeave"), TEXT("/Game/Audio/SFX/GroveLeave.GroveLeave")},
         {TEXT("CoinCatch"), TEXT("/Game/Audio/SFX/CoinCatch.CoinCatch")},
         {TEXT("GroveFinaleFX"), TEXT("/Game/Audio/SFX/GroveFinaleFX.GroveFinaleFX")},
         {TEXT("LogoBloom"), TEXT("/Game/Audio/SFX/LogoBloom.LogoBloom")},
@@ -456,9 +463,17 @@ void USeedSporeAudioSubsystem::PlayWaveStart()
     Play2D(TEXT("WaveStart"));
 }
 
+void USeedSporeAudioSubsystem::GroveCue(FName Name,float Gain,float Pitch)
+{
+    if(EffectsLevel<=0 || !GetWorld())return;
+    if(const auto* Sound=Sounds.Find(Name))
+        UGameplayStatics::PlaySound2D(GetWorld(),Sound->Get(),Gain*EffectsLevel/5.f,Pitch);
+}
+
 void USeedSporeAudioSubsystem::PlayCreepLeak(FVector Location)
 {
-    PlayAtLocation(TEXT("CreepLeak"), Location);
+    if(Sounds.Contains(TEXT("GroveLeave")))GroveCue(TEXT("GroveLeave"),.60f);
+    else PlayAtLocation(TEXT("CreepLeak"), Location);
 }
 
 void USeedSporeAudioSubsystem::GardenSound(FName Name)

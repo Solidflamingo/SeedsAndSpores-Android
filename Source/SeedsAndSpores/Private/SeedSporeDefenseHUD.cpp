@@ -528,12 +528,12 @@ void ASeedSporeDefenseHUD::DrawHUD()
             PC->ProjectWorldLocationToScreen(M->HeartBase,HeartAt,true);
             HeartAt=(HeartAt-SafeOrigin)/S;
             const float TimeFX=PC->ReducedMotion?2.28f:FMath::Fmod(PC->TourTime,6.4f);
-            const int Cost=FMath::Min(3,int(TimeFX/1.65f));
+            const int Cost=PC->GroveDemoLoss();
             const float Since=TimeFX-Cost*1.65f;
             const float Impact=Cost>0 && !PC->ReducedMotion?1-FMath::SmoothStep(0.f,.52f,Since):0.f;
-            const float Badge=W-294, RowTop=HeartAt.Y-162;
+            const float Badge=W-294, RowTop=FMath::Max(12.f,float(HeartAt.Y)-162);
             MenuRound(Badge,RowTop,272,124,22,Ink);
-            Txt(TEXT("Heart Tree"),Badge+10,RowTop+9,252,Gold,1.46f,true);
+            Txt(TEXT("Animal Grove"),Badge+10,RowTop+9,252,Gold,1.46f,true);
             Art(TEXT("Heart"),Badge+62-Impact*6,RowTop+55-Impact*6,49+12*Impact,49+12*Impact);
             Txt(FString::FromInt(25-Cost),Badge+118,RowTop+47,92,Impact>.3f?C(TEXT("ff8963")):Cream,2.25f,true);
             if(Cost<3)
@@ -548,8 +548,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
             if(Cost>0 && Since<1.12f)
             {
                 const float Rise=PC->ReducedMotion?0:Since*62;
-                Art(TEXT("Glint"),HeartAt.X-119,HeartAt.Y-205,238,238,FLinearColor(1,.14f,.05f,.85f*Impact));
-                Txt(TEXT("-1"),HeartAt.X-88,HeartAt.Y-173-Rise,176,C(TEXT("ff9671")),2.25f,true);
+                Art(TEXT("Glint"),HeartAt.X-119-2.5*SeedSporeBoard::Cell*W/Gardener->GetViewWidth(),HeartAt.Y-110,238,238,FLinearColor(1,.14f,.05f,.85f*Impact));
+                Txt(TEXT("-1"),HeartAt.X-88-2.5*SeedSporeBoard::Cell*W/Gardener->GetViewWidth(),HeartAt.Y-102-Rise,176,C(TEXT("ff9671")),2.25f,true);
             }
         }
         else if(!Welcome)
@@ -588,8 +588,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
             TEXT("A hedge blocks the path. Ground bugs walk around it."),
             TEXT("Leave the next gap on the opposite side so bugs zigzag."),
             TEXT("Longer paths give seeds more time to shoot. Flying bugs fly over hedges.")};
-        Txt(Welcome?TEXT("Welcome to Seeds and Spores TD!"):MazeFX?Titles[Layout]:TreeFX?TEXT("Zero lives means game over"):TEXT("Protect your Heart Tree"),L+114,V+(MazeFX?10:19),832,Gold,2.05f,true);
-        Txt(Welcome?TEXT("Grow a garden to defend your Heart Tree. Tap Next to begin."):MazeFX?Copy[Layout]:TreeFX?TEXT("Each bug that reaches your tree costs lives. You start with 25."):TEXT("Bugs visit six huts. Stop them before they reach the tree."),L+114,V+(MazeFX?61:86),832,Cream,1.52f,true);
+        Txt(Welcome?TEXT("Welcome to Seeds and Spores TD!"):MazeFX?Titles[Layout]:TreeFX?TEXT("Each animal is one life"):TEXT("Protect your Animal Grove"),L+114,V+(MazeFX?10:19),832,Gold,2.05f,true);
+        Txt(Welcome?TEXT("Protect the animals in your grove. Tap Next to begin."):MazeFX?Copy[Layout]:TreeFX?TEXT("Bugs in the grove cost lives. Lose all 25 and the game ends."):TEXT("Bugs pass through six huts. Stop them before they reach the grove."),L+114,V+(MazeFX?61:86),832,Cream,1.52f,true);
         const float BX=L+966,BY=V+33;
         Hit(-1,0,0,W,H);
         if(MazeFX)for(int J=0;J<4;++J)
@@ -1170,6 +1170,22 @@ void ASeedSporeDefenseHUD::DrawHUD()
     auto DrawEntrance=[&](){
 #include "SeedSporeCavernHUD.inl"
     };
+    if(M->FullGrove() && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen)
+    {
+        const auto At=Screen(M->HeartBase+SeedSporeBoard::Cell*FVector(0.,-4.40,.68));
+        const float CX=At.X,CY=FMath::Max(102.f,float(At.Y));
+        if(CX>=63 && CX<=W-63 && At.Y<H-28 && Screen(M->HeartBase+SeedSporeBoard::Cell*FVector(0,4.4,0)).Y>100)
+        {
+            const float U=FMath::Clamp(Now-M->HeartChangedAt,0.f,1.f);
+            const float Pulse=PC->ReducedMotion?0:FMath::Sin(U*PI)*6;
+            const auto Accent=U<.65f?(M->HeartDelta<0?Red:Mint):Gold;
+            MenuRound(CX-62,CY-28,124,56,25,Accent);
+            MenuRound(CX-59,CY-25,118,50,22,Ink);
+            Art(TEXT("Heart"),CX-44-Pulse,CY-16-Pulse,33+2*Pulse,33+2*Pulse);
+            Txt(FString::FromInt(M->GetLives()),CX-10,CY-16,59,Cream,1.7f,true);
+            if(U<1)Txt(FString::Printf(TEXT("%+d"),M->HeartDelta),CX+61,CY-14-30*U,66,Accent.CopyWithNewOpacity(1-U*U),1.72f,true);
+        }
+    }
     DrawEntrance();
     using CoachStep=ASeedSporeDefenseGameMode::ECoach;
     const bool Teaching=M->Coach==CoachStep::Off && M->QuickGuide && Planting && M->GetCurrentWave()==0;

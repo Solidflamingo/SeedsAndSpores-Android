@@ -223,21 +223,6 @@
                 Detail(16+Copse.RandRange(0,2),Bank(Center+1.53,Y),1.6,Y*13.);
         }
     }
-    // A low bed of colour at the tree, set back from the last bend.
-    for(int I=0;I<10;++I)
-    {
-        const double Angle=PI*(I/9.-.5);
-        const auto P=HeartBase+Unit*2.26*(LastStep*FMath::Cos(Angle)+Across*FMath::Sin(Angle));
-        if(!GardenBounds.IsInsideXY(P))
-            Detail(35+(I/3)%3,P,1.29,LastStep.Rotation().Yaw+90.+FMath::RadiansToDegrees(Angle));
-    }
-    for(int I=0;I<15;++I)
-    {
-        const double Arc=PI*(I/14.-.5);
-        const auto P=HeartBase+Unit*3.34*(LastStep*FMath::Cos(Arc)+Across*FMath::Sin(Arc));
-        if(Outside(P) && !InClearing(P,1.35))
-            Detail(I%4==1?21:35+(I/3)%3,P,1.14,Across.Rotation().Yaw+FMath::RadiansToDegrees(Arc));
-    }
     // Little orchard clearings between the southern boundary and the forest.
     const double Width=(B.X-A.X)/Unit;
     for(int J=0;J<6;++J)

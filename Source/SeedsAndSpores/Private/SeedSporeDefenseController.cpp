@@ -227,12 +227,12 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
             if(TourPage==(Mode->bSchool?-1:0)){TourReturn=KeeperPawn->GetFocus();TourWidth=KeeperPawn->GetViewWidth();}
             int32 ViewX=0,ViewY=0;
             GetViewportSize(ViewX,ViewY);
-            const float Width=TourPage<0?float(SeedSporeBoard::Cell*26.):TourPage==2?float(SeedSporeBoard::Cell*FMath::Max(17.,12.5*ViewX/FMath::Max(1,ViewY))):
+            const float Width=TourPage<0?float(SeedSporeBoard::Cell*26.):TourPage==2?float(SeedSporeBoard::Cell*FMath::Max(17.,15.0*ViewX/FMath::Max(1,ViewY))):
                 float(SeedSporeBoard::Cell*FMath::Max(11.,6.*ViewX/FMath::Max(1,ViewY)));
             KeeperPawn->Zoom(Width/KeeperPawn->GetViewWidth());
         }
         TourTime+=FMath::Min(DeltaSeconds,.075f);
-        // Hold the entrance behind the maze example, then cut to the tree.
+        // Hold the entrance behind the maze example, then cut to the grove.
         if(TourPage<0)
         {
             // Slow, continuous tour of the entrance and the first bend. Next is player-paced.
@@ -243,7 +243,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         else if(TourPage<=1)
             KeeperPawn->LookAtPoint((Route[0]+Route[1])*.5);
         else if(TourPage==2)
-            KeeperPawn->LookAtPoint(Mode->HeartBase+FVector(-.32,-1.04,0)*SeedSporeBoard::Cell-FVector(0,.042*KeeperPawn->GetViewWidth(),0));
+            KeeperPawn->LookAtPoint(Mode->HeartBase+FVector(-1.4,1.6,0)*SeedSporeBoard::Cell-FVector(0,.042*KeeperPawn->GetViewWidth(),0));
         else
         {
             KeeperPawn->Zoom(TourWidth/KeeperPawn->GetViewWidth());
@@ -1387,6 +1387,9 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
     auto* M=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if(!M || M->GetActiveRoute().IsEmpty()) return;
     CaptureTime+=DeltaSeconds;
+#if WITH_EDITOR
+#include "SeedSporeSanctuaryPreview.inl"
+#endif
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenPan")))
     {
         auto* PawnView=CastChecked<ASeedSporeDefensePawn>(GetPawn());
