@@ -16,6 +16,7 @@
 #include "SeedSporeAudioSubsystem.h"
 #include "SeedSporeDefenseHUD.h"
 #include "UnrealClient.h"
+#include "ImageUtils.h"
 #include "Engine/GameViewportClient.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -1378,6 +1379,45 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         CaptureTime=0;
         ++CaptureStage;
     };
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))
+    {
+        static FDelegateHandle Listener;
+        static TUniquePtr<FArchive> File;
+        static int Count=0;
+        if(!CaptureStage && CaptureTime>.8f)
+        {
+            M->PreviewMaze();
+            CaptureStage=1;CaptureTime=0;
+        }
+        if(CaptureStage)
+        {
+            auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+            Cam->Zoom(22.2*SeedSporeBoard::Cell/Cam->GetViewWidth());
+            Cam->LookAtPoint(M->GetActiveRoute()[1]+FVector(5.3,4.9,0)*SeedSporeBoard::Cell);
+        }
+        if(CaptureStage==1 && CaptureTime>1.3f)
+        {
+            File.Reset(IFileManager::Get().CreateFileWriter(*(FPaths::ProjectSavedDir()/TEXT("Graduation.frames"))));
+            Listener=UGameViewportClient::OnScreenshotCaptured().AddLambda([](int32 W,int32 H,const TArray<FColor>& Pixels){
+                TArray64<uint8> JPG;
+                if(W!=1024 || H!=576 || !FImageUtils::CompressImage(JPG,TEXT("jpg"),FImageView(Pixels.GetData(),W,H),73))
+                {UE_LOG(LogTemp,Error,TEXT("Invalid graduation frame %d %d"),W,H);FPlatformMisc::RequestExit(false);return;}
+                int32 Size=JPG.Num();
+                *File << Size;File->Serialize(JPG.GetData(),Size);
+                ++Count;
+            });
+            CaptureStage=2;
+        }
+        if(Count>=240)
+        {
+            UGameViewportClient::OnScreenshotCaptured().Remove(Listener);
+            File.Reset();
+            UE_LOG(LogTemp,Display,TEXT("Graduation frames=%d time=%.2fs"),Count,CaptureTime);
+            FPlatformMisc::RequestExit(false);
+        }
+        else if(CaptureStage==2)FScreenshotRequest::RequestScreenshot(false);
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenScaleReview")))
     {
         // Six seed grades across, followed by plants in upgrade order and walkable spores.
@@ -1569,7 +1609,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenMusicRotation")))
     {
         if(CaptureTime<2.45f)return;
-        if(CaptureStage>=8){FPlatformMisc::RequestExit(false);return;}
+        if(CaptureStage>=14){FPlatformMisc::RequestExit(false);return;}
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->SetBossMusic(CaptureStage%2==0);
         ++CaptureStage;CaptureTime=0;
         return;

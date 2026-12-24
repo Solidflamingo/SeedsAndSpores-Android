@@ -80,6 +80,7 @@ private:
     float TourWidth=2020.f;
     int32 SchoolPick=-1, SchoolInspect=-1, SchoolExplained=-1;
     bool SawCavern=false, InviteTutorial=false, InviteRecorded=false;
+    bool SchoolGarden=false, SchoolShop=false, SchoolGuide=false, SchoolSpeed=false;
     struct FLesson
     {
         int32 Key;

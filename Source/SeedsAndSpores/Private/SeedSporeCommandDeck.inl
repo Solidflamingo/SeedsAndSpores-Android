@@ -61,6 +61,7 @@
         const float Extra=(Rows-1)*30.f;
         const float X=Left+166+CardShift,T=Y-54-Extra;
         PlantCardTop=T;
+        if(LessonTarget==2705)LessonStats=FBox2D(SafeOrigin+FVector2D(X,T)*S,SafeOrigin+FVector2D(X+440,T+161+Extra)*S);
         if(M->Coach==CoachStep::Stats)DimBoard();
         if(CoachDecision)
         {

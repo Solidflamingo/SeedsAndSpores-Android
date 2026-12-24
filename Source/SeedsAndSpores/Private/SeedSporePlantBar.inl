@@ -37,6 +37,8 @@
                     4.f*FMath::Square(.5f+.5f*FMath::Sin(4.3f*Now-I*.54f)):0.f;
                 const float TileD=Step-7+Pulse*2+(Chosen?9:0)+TutorialLift;
                 const float TileTop=CY-TileD*.5f-1;
+                if(LessonTarget==10+I)LessonPortrait=FBox2D(SafeOrigin+FVector2D(CX-TileD*.5f,TileTop)*S,
+                    SafeOrigin+FVector2D(CX+TileD*.5f,TileTop+TileD)*S);
                 if(Chosen)
                 {
                     const auto Selection=LuckySeeds.Contains(Plant)?Violet:Gold;

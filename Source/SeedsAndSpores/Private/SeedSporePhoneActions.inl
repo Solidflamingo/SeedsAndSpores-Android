@@ -104,6 +104,12 @@
             }
             LeafKey(A.Id==9?5:A.Id==1?2:6,X,T,Width,Height,Hot);
             const float D=Big?49:FMath::Min(38.f,Width-8);
+            if(A.Id==63)
+            {
+                ButtonText(A.Name,X+8,T+(PC->bRelocating?28:13),Width-16,Cream,1.36f,true);
+                if(!PC->bRelocating)Txt(TEXT("15 gold"),X+8,T+44,Width-16,Gold,1.17f,true);
+                continue;
+            }
             if(A.Id==1)
             {
                 ButtonText(A.Name,X+12,T+Height*.5f-15,Width-24,Gold,1.68f,true);

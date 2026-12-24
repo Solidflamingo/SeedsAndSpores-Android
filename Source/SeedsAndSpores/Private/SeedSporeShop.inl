@@ -1,5 +1,7 @@
     if(PC->ShopOpen && !GuideOpen && !M->IsGameOver())
     {
+        const bool Practice=M->bSchool && !PC->SchoolShop;
+        const bool Bought=M->GetQualityLevel()>0;
         const bool ShopLesson=M->WaitingForGarden && (M->ViewedTips&8);
         if(ShopLesson) M->ViewedTips|=16;
         const float X=W*.5f-520,T=H*.5f-270;
@@ -16,7 +18,7 @@
             LeafKey(Key==76?6:Active?Key==2?3:2:7,BX,BY,Width,Depth,Pressed);
             ButtonText(Name,BX+10,BY+Depth*.5f-10,Width-20,Active?(Key==2?Ink:Cream):Dim,1.1f,true);
         };
-        KeyButton(76,X+866,T+18,142,TEXT("Close"),true);
+        if(!Practice || Bought)KeyButton(76,X+866,T+18,142,TEXT("Close"),true);
         const bool Show=PC->ShopNoteUntil>Now;
         auto Card=[&](int Key,int I,FString Pic,FString Name,FString Rank,FString Desc,FString More,int Price)
         {
@@ -36,9 +38,10 @@
             Txt(Rank,L+110,T+154,193,Mint,1.f);
             Txt(Desc,L+15,T+(More.IsEmpty()?198:182),286,Cream,1.02f,true);
             Txt(More,L+15,T+209,286,Dim,.99f,true);
-            KeyButton(Key,L+24,T+244,268,Price?FString::Printf(TEXT("%s   %dg"),Key==25?TEXT("Buy life"):TEXT("Upgrade"),Price):FString(TEXT("Max level")),Price>0 && M->GetGold()>=Price);
+            if(Practice && Bought)Txt(TEXT("Upgraded"),L+24,T+249,268,Mint,1.34f,true);
+            else KeyButton(Key,L+24,T+244,268,Price?FString::Printf(TEXT("%s   %dg"),Key==25?TEXT("Buy life"):TEXT("Upgrade"),Price):FString(TEXT("Max level")),Price>0 && M->GetGold()>=Price);
         };
-        Card(25,1,TEXT("Heart"),TEXT("Life"),FString::Printf(TEXT("%d of 50"),M->GetLives()),TEXT("+1 life"),TEXT(""),M->GetLives()<50?10:0);
+        if(!Practice)Card(25,1,TEXT("Heart"),TEXT("Life"),FString::Printf(TEXT("%d of 50"),M->GetLives()),TEXT("+1 life"),TEXT(""),M->GetLives()<50?10:0);
         Card(2,0,TEXT("Sprig"),TEXT("Seed rarity"),FString::Printf(TEXT("Level %d of 8"),M->GetQualityLevel()),M->GetQualityLevel()==8?TEXT("Mythic 9%    Ancient 1%"):TEXT("Find rarer seeds more often"),TEXT(""),M->GetQualityUpgradeCost());
         const int BL=M->GetExtraChanceLevel();
         auto BoostRate=[&](int Level){
@@ -47,7 +50,19 @@
         };
         const double Rate=BoostRate(BL);
         const FString OddsText=BL<5?FString::Printf(TEXT("%.1f%%  to  %.1f%% per roll"),100*Rate,100*BoostRate(BL+1)):FString::Printf(TEXT("%.1f%% per roll"),100*Rate);
-        Card(3,2,TEXT("Sparkle"),TEXT("Boost odds"),FString::Printf(TEXT("Level %d of 5"),BL),TEXT("Roll your chosen Mythic more often"),OddsText,M->GetExtraChanceUpgradeCost());
+        if(Practice)
+        {
+            const int Uncommon=M->GradePercent(1,1);
+            Txt(Bought?TEXT("Your odds have improved"):TEXT("Find stronger seeds"),X+434,T+112,544,Gold,1.57f,true);
+            Txt(Bought?FString::Printf(TEXT("Each new seed now has a %d%% chance to be Uncommon."),Uncommon):
+                TEXT("This upgrade improves the odds for future seeds."),X+424,T+162,564,Cream,1.18f,true);
+            Txt(Bought?TEXT("Seeds already in your garden stay the same."):
+                TEXT("Spend gold from battles to increase your chances."),X+424,T+198,564,Cream,1.16f,true);
+            Txt(Bought?TEXT("Tap Close to return to your maze."):TEXT("Tap Upgrade under Seed rarity."),X+414,T+256,564,Mint,1.26f,true);
+            if(Bought)GuideArrow({X+852,T+42},{1,0});
+            else GuideArrow({X+342,T+271},{-1,0});
+        }
+        else Card(3,2,TEXT("Sparkle"),TEXT("Boost odds"),FString::Printf(TEXT("Level %d of 5"),BL),TEXT("Roll your chosen Mythic more often"),OddsText,M->GetExtraChanceUpgradeCost());
         if(M->GetQualityLevel()==8)
         {
             const bool Used=M->ChanceUsed();
@@ -68,8 +83,8 @@
         }
         else
         {
-            const int LevelFX=M->GetQualityLevel();
-            Txt(TEXT("Seed odds after upgrade"),X+34,T+345,515,Cream,1.16f);
+            const int LevelFX=Practice?0:M->GetQualityLevel();
+            Txt(Practice && Bought?TEXT("Before and after your upgrade"):TEXT("Seed odds after upgrade"),X+34,T+345,515,Cream,1.16f);
             Txt(FString::Printf(TEXT("Level %d to %d"),LevelFX,LevelFX+1),X+800,T+346,196,Gold,1.04f,true);
             int VisibleFX=0;
             for(int J=0;J<6;++J)
@@ -99,6 +114,7 @@
                 }
             }
         }
+        if(Practice)Buttons.RemoveAll([&](const auto& B){return B.Value!=LessonTarget || B.Key.GetSize().X>400*S;});
         if(ShopLesson && !PC->ReducedMotion)Motion(EFx::Daisy,{X+332,T+108},48,LoopFX);
         if(Show)
         {

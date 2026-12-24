@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.12.7
+
+Android version code 39
+
+### Music that changes with the round
+* Dewdrop Lane and Lilypond join the planting music. Bramble Brigade, Hornet Hop and Root Rally join the combat music.
+* The game shuffles four planting tracks and six battle tracks separately. Each set plays through before reshuffling, with no back-to-back repeats across a shuffle. Music choices never change your seed rolls.
+* Planting music fades into combat over 2.2 seconds. The return to the garden takes 2 seconds. The new instrumentals loop during longer phases.
+
+### Learn by building a maze
+* The opening explains how seeds attack before showing how the other four become hedges. Swipe through the example to see an open gap and a second bend change the bugs’ route.
+* Follow 25 individual planting prompts to wrap a maze around the first hut. Remove a hedge to open a shortcut, then learn to redirect the bugs through a series of turns.
+* Practice uses the first five normal waves and their usual combat rules. Only Common and Uncommon seeds appear. Snap Pea now sits closer to the flight path to help defend wave four.
+* Inspect Bluebell to learn damage, range, XP and moving. Try Speed during combat. Spend 20 earned gold in the Shop and see the Uncommon chance rise from 0% to 30%.
+* Open Garden to see which ingredients you own. A green ring marks the missing Common Edelweiss. Pin Silver Ragwort to spot that seed when it appears in wave four.
+* Make Snap Pea in one roll on wave three. Combine seeds saved across waves into Silver Ragwort on wave four. Merge two matching Poppies on wave five.
+* Open the Field guide for maze examples. After wave five, watch an eight-second loop of a staged wave 39 defense with a larger maze and more plants.
+
+### Clearer controls
+* Tutorial arrows and dimming follow the specific tile, portrait or button. The Garden arrows leave the recipe picture visible.
+* The cavern shows a smaller enemy portrait and difficulty label. The first enemy preview explains waves, health, movement and lost lives without covering the enemy name.
+* Move shows its 15 gold cost under the button label.
+
 ## 1.12.6
 
 Android version code 38

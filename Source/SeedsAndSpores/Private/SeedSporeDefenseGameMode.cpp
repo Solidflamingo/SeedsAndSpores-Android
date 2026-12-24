@@ -1590,14 +1590,14 @@ bool ASeedSporeDefenseGameMode::RollTowerId(FString& OutTowerId, bool& bBonusHit
     bBonusHit = false;
     if(bSchool)
     {
-        // Watermoss and Poppy stay on the board until Amethyst completes Bloodroot.
+        // After the first shop purchase, show both Common and Uncommon seeds.
         // Snap Pea uses only wave three. Wave five teaches a same-grade pair.
         static const TCHAR* const Lessons[][5]={
-            {TEXT("h001"),TEXT("h002"),TEXT("h000"),TEXT("h03U"),TEXT("h003")},
-            {TEXT("h003"),TEXT("h00T"),TEXT("e000"),TEXT("h001"),TEXT("h002")},
-            {TEXT("h000"),TEXT("h03T"),TEXT("h005"),TEXT("h003"),TEXT("h002")},
-            {TEXT("h001"),TEXT("h005"),TEXT("e000"),TEXT("h00H"),TEXT("h002")},
-            {TEXT("h00M"),TEXT("h003"),TEXT("h00M"),TEXT("h000"),TEXT("h002")}
+            {TEXT("h005"),TEXT("h002"),TEXT("h000"),TEXT("h001"),TEXT("h003")},
+            {TEXT("h00A"),TEXT("e000"),TEXT("h004"),TEXT("h00B"),TEXT("h002")},
+            {TEXT("h008"),TEXT("h03T"),TEXT("h005"),TEXT("h003"),TEXT("h002")},
+            {TEXT("h03S"),TEXT("h005"),TEXT("e001"),TEXT("h000"),TEXT("h002")},
+            {TEXT("h005"),TEXT("h00A"),TEXT("h005"),TEXT("h000"),TEXT("h002")}
         };
         if(CurrentWaveNumber<0 || CurrentWaveNumber>=UE_ARRAY_COUNT(Lessons) || RollsLeft<1 || RollsLeft>5)return false;
         OutTowerId=Lessons[CurrentWaveNumber][5-RollsLeft];

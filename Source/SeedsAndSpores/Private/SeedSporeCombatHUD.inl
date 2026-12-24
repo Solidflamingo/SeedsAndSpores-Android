@@ -245,6 +245,18 @@
     {
         if(!M->InAnimationView(It->DisplayPoint()))continue;
         const auto P=Screen(It->DisplayPoint()+FVector(0,0,99*SeedSporeBoard::PestScale));
+#if WITH_EDITOR
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))
+        {
+            // Keep the footage free of status text and only show damage where a shot has landed.
+            if(It->GetHealthFraction()<.99f)
+            {
+                Round(P.X-12,P.Y-9,24,5,2,Ink);
+                Rect(P.X-11,P.Y-8,22*It->GetHealthFraction(),3,Red);
+            }
+            continue;
+        }
+#endif
         const float Bar=M->IsTestWave()?42:20;
         const float LifeWidth=2*Bar*It->GetHealthFraction();
         Round(P.X-Bar-2,P.Y-5,2*Bar+4,9,4,Ink);

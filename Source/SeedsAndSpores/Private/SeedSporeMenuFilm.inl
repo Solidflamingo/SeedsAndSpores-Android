@@ -1,7 +1,7 @@
 // Decode only the current video frame. The same staged data works on Android and Win64.
 void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
 {
-    if(!TriedMenu)
+    if(!TriedMenu && Frame<1290)
     {
         TriedMenu=true;
         const FString Folder=FPaths::ProjectContentDir()/TEXT("Data");
@@ -10,10 +10,10 @@ void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
             Wordmark=FImageUtils::ImportBufferAsTexture2D(Logo);
 
     }
-    if(LastFrame==Frame || Frame<0 || Frame>=1290)return;
+    if(LastFrame==Frame || Frame<0 || Frame>=1530)return;
     // Only one clip plays at a time. BeforeLanding retains the last decoded texture.
-    const int32 Clip=Frame>=960?1:0;
-    const int32 LocalFrame=Frame-Clip*960;
+    const int32 Clip=Frame>=1290?2:Frame>=960?1:0;
+    const int32 LocalFrame=Frame-(Clip==2?1290:Clip*960);
     if(MenuClip!=Clip)
     {
         PendingFilm=TFuture<TArray64<uint8>>();
@@ -22,7 +22,7 @@ void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
         FrameOffsets.Add(0);
         WindowAt=-1;
         MenuFile.Reset(IFileManager::Get().CreateFileReader(*(FPaths::ProjectContentDir()/TEXT("Data")/
-            (Clip?TEXT("Landing.frames"):TEXT("Dewdrop.frames")))));
+            (Clip==2?TEXT("Graduation.frames"):Clip?TEXT("Landing.frames"):TEXT("Dewdrop.frames")))));
     }
     if(!MenuFile || MenuFile->IsError())return;
     if(PendingFilm.IsValid() && !PendingFilm.IsReady())return;

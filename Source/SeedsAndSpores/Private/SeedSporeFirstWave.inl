@@ -1,15 +1,17 @@
-    auto Spotlight=[&](float CX,float CY,float RX,float RY,bool Round)
+    auto Spotlight=[&](float CX,float CY,float RX,float RY,bool Round,float Opacity=.71f,float Corner=0.f)
     {
         const float MinX=-SafeOrigin.X/S-2,MinY=-SafeOrigin.Y/S-2;
         const float MaxX=MinX+ShadeWidth+4,MaxY=MinY+ShadeHeight+4;
-        const FLinearColor Shade(.003f,.011f,.012f,.71f);
+        const FLinearColor Shade(.003f,.011f,.012f,Opacity);
         if(CY-RY>MinY)Rect(MinX,MinY,MaxX-MinX,CY-RY-MinY,Shade);
         if(CY+RY<MaxY)Rect(MinX,CY+RY,MaxX-MinX,MaxY-CY-RY,Shade);
-        const int Count=Round?72:1;
+        const int Count=Round?72:Corner>0?48:1;
         for(int K=0;K<Count;++K)
         {
             const float Band=2*RY/Count;
-            const float DX=Round?RX*FMath::Sqrt(1.f-FMath::Square((2*K+1.f)/Count-1)):RX;
+            const float Cut=FMath::Max(0.f,Corner-Band*(FMath::Min(K,Count-1-K)+.5f));
+            const float DX=Round?RX*FMath::Sqrt(1.f-FMath::Square((2*K+1.f)/Count-1)):
+                RX-Corner+FMath::Sqrt(FMath::Max(0.f,Corner*Corner-Cut*Cut));
             const float Top=CY-RY+Band*K;
             if(CX-DX>MinX)Rect(MinX,Top,CX-DX-MinX,Band,Shade);
             if(CX+DX<MaxX)Rect(CX+DX,Top,MaxX-CX-DX,Band,Shade);

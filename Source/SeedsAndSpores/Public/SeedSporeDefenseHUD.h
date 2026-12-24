@@ -50,6 +50,7 @@ private:
     double TrackAt=0;
     TUniquePtr<FArchive> MenuFile;
     int32 MenuClip=INDEX_NONE, WindowAt=-1;
+    double GraduationAt=-1.;
     TArray<uint8> MenuBytes;
     TArray<int32> FrameOffsets;
     bool TabletFilm=false, HidMenuWorld=false;

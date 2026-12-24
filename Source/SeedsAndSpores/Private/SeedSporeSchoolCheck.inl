@@ -5,26 +5,28 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
     static double Since=FPlatformTime::Seconds(),Last=Since;
     static int Steps=0,Swipes=0,LastShot=-1;
     const double Time=FPlatformTime::Seconds();
-    if(Time-Last>55 || Steps>100 || Time-Since>245)
+    if(Time-Last>95 || Steps>100 || Time-Since>350)
     {
         UE_LOG(LogTemp,Error,TEXT("School stalled: round %d rolls %d key %d reason %s"),M->GetCurrentWave(),M->GetRollsLeft(),PC->NextLesson(M).Key,*PC->SiteError);
         FPlatformMisc::RequestExit(false);
     }
     const bool Intro=PC->TourTime>=0;
     const bool TitlePage=PC->Front==Page::Title;
-    if(!Intro && M->bSchool && PC->Front==Page::Playing && !M->InBuildPhase())M->CombatSpeed=4;
+    // Default to the speed the player gets from tapping Speed once.
+    if(!Intro && M->bSchool && PC->Front==Page::Playing && !M->InBuildPhase() && PC->SchoolSpeed && FParse::Param(FCommandLine::Get(),TEXT("SchoolFastCheck")))M->CombatSpeed=4;
     const int Action=TitlePage?3017:PC->Front!=Page::Playing?0:Intro?97+PC->TourPage:
         GuideOpen?31:PC->PendingRecipe!=INDEX_NONE?184:PC->NextLesson(M).Key;
-    if(Action && Time-Last>(TitlePage?2.6:Intro?.49:Action==96?1.85:.42))
+    const bool Watching=Action==2703 && !M->IsGameOver() && (GraduationAt<0 || Time-GraduationAt<8.45);
+    if(!Watching && Action && Time-Last>(TitlePage?2.6:Intro?.49:Action==96?1.85:.42))
     {
-        const auto* Match=Buttons.FindByPredicate([&](const auto& B){return B.Value==Action && (Action!=31 || B.Key.GetSize().X<700);});
+        const auto* Match=Buttons.FindByPredicate([&](const auto& B){return B.Value==Action && CommandAt(B.Key.GetCenter())==Action && (Action!=31 || B.Key.GetSize().X<700);});
         if(Match && CommandAt(Match->Key.GetCenter())==Action)
         {
             const auto P=Match->Key.GetCenter();
-            if(LastShot!=Steps && (Steps==0 || Steps==6 || Steps==8 || Steps==9 || Steps==10 || Steps==17 || Action==184 || Steps==19 || Action==2704 || Action==9 || Action==2703 || Action==96 || Steps==12 || Steps==20 || Steps==22))
+            if(LastShot!=Steps)
             {
                 LastShot=Steps;
-                const FString Shot=FString::Printf(TEXT("School%d.png"),Steps);
+                const FString Shot=FString::Printf(TEXT("%s%d.png"),FParse::Param(FCommandLine::Get(),TEXT("PhoneLesson"))?TEXT("Phone"):TEXT("School"),Steps);
                 FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Shot),true,false);
                 Last=Time-(TitlePage?2.5:Intro?.39:Action==96?1.75:.32);
             }
@@ -35,20 +37,26 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                 {
                     const int N=M->GetCurrentWave();
                     if(M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School lost lives before wave %d"),N+1);
-                    static const TCHAR* const Expected[]={TEXT("h03U"),TEXT("h00T"),TEXT("h03X"),TEXT("h01O"),TEXT("h00R")};
+                    static const TCHAR* const Expected[]={TEXT("h001"),TEXT("e000"),TEXT("h03X"),TEXT("h01A"),TEXT("h00C")};
                     if(N>4 || !M->CoachPlant.IsValid() || M->CoachPlant->GetTowerId()!=Expected[N])
                         UE_LOG(LogTemp,Error,TEXT("School unexpected plant on wave %d"),N+1);
-                    if(N==4)for(int Row=0;Row<5;++Row)
+                    if(N==4)
                     {
-                        const auto At=M->GetActiveRoute()[1]+FVector(1-Row%2,3+2*Row,0)*SeedSporeBoard::Cell;
-                        if(!M->Ground.ContainsByPredicate([&](const FVector& Spot){return FVector::Dist2D(Spot,At)<10;}))
-                            UE_LOG(LogTemp,Error,TEXT("School path skipped gap %d"),Row);
+                        const FIntPoint Turns[]={{-2,2},{-2,3},{2,3},{2,5},{0,5}};
+                        int Turn=0;
+                        for(const auto& Waypoint:M->Ground)
+                        {
+                            if(FVector::Dist2D(Waypoint,M->GetActiveRoute()[2])<10)break;
+                            const auto At=M->GetActiveRoute()[1]+FVector(Turns[Turn].X,Turns[Turn].Y,0)*SeedSporeBoard::Cell;
+                            if(FVector::Dist2D(Waypoint,At)<10 && ++Turn==UE_ARRAY_COUNT(Turns))break;
+                        }
+                        if(Turn!=UE_ARRAY_COUNT(Turns))UE_LOG(LogTemp,Error,TEXT("School missed maze turn %d"),Turn);
                     }
                 }
                 ++Steps;Last=Time;
                 if(Action==2703)
                 {
-                    if(M->GetCurrentWave()!=5 || M->IsGameOver())UE_LOG(LogTemp,Error,TEXT("School defense failed"));
+                    if(!PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || M->GetQualityLevel()!=1 || M->GetCurrentWave()!=5 || M->IsGameOver() || !MenuFrame || MenuClip!=2 || LastFrame<1290 || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
                     FPlatformMisc::RequestExit(false);
                 }
                 else if(PC->bTouchMode)

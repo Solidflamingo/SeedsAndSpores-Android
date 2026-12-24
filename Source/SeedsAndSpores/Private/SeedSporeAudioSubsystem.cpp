@@ -147,7 +147,7 @@ void USeedSporeAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
     }
     if(AmbienceComponent) AmbienceComponent->bIsUISound=true;
     PlantTracks.Reset();
-    for(const TCHAR* Track:{TEXT("DewdropHollow"),TEXT("BrambleWaltz")})
+    for(const TCHAR* Track:{TEXT("DewdropHollow"),TEXT("BrambleWaltz"),TEXT("DewdropLane"),TEXT("Lilypond")})
     {
         const FString Path=FString::Printf(TEXT("/Game/Audio/Music/%s.%s"),Track,Track);
         if(auto* Theme=LoadObject<USoundWave>(nullptr,*Path))
@@ -157,9 +157,11 @@ void USeedSporeAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
         }
     }
     BattleTracks.Reset();
-    LastBattle=INDEX_NONE;
+    PlantQueue.Reset();
+    BattleQueue.Reset();
+    PlantTrack=LastBattle=INDEX_NONE;
     MusicRandom.Initialize(int32(FPlatformTime::Cycles()));
-    for(const TCHAR* Track:{TEXT("BriarRush"),TEXT("ThistleDash"),TEXT("AcornGuard")})
+    for(const TCHAR* Track:{TEXT("BriarRush"),TEXT("ThistleDash"),TEXT("AcornGuard"),TEXT("BrambleBrigade"),TEXT("HornetHop"),TEXT("RootRally")})
     {
         const FString Path=FString::Printf(TEXT("/Game/Audio/Music/%s.%s"),Track,Track);
         if(auto* Theme=LoadObject<USoundWave>(nullptr,*Path))
@@ -168,7 +170,7 @@ void USeedSporeAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
             BattleTracks.Add(Theme);
         }
     }
-    UE_LOG(LogTemp,Display,TEXT("Grove battle tracks loaded %d"),BattleTracks.Num());
+    UE_LOG(LogTemp,Display,TEXT("Grove battle tracks loaded %d, planting tracks loaded %d"),BattleTracks.Num(),PlantTracks.Num());
     if(!BattleTracks.IsEmpty())
     {
         BossComponent=UGameplayStatics::CreateSound2D(&InWorld,BattleTracks[0],1.f,1.f,0.f,nullptr,false,false);
@@ -193,6 +195,20 @@ void USeedSporeAudioSubsystem::FadeMenuMusic()
     if(AmbienceComponent) AmbienceComponent->FadeOut(4.9f,0.f,EAudioFaderCurve::SCurve);
 }
 
+// Each phase has its own shuffle. Keep the last track across refills so the
+// boundary between two passes sounds as varied as the rest of the game.
+int32 USeedSporeAudioSubsystem::NextTrack(TArray<int32>& Queue,int32 Count,int32 Previous)
+{
+    if(Count<=0)return INDEX_NONE;
+    if(Queue.IsEmpty())
+    {
+        for(int32 I=0;I<Count;++I)Queue.Add(I);
+        for(int32 I=Count-1;I>0;--I)Queue.Swap(I,MusicRandom.RandRange(0,I));
+        if(Count>1 && Queue.Last()==Previous)Queue.Swap(Count-1,MusicRandom.RandRange(0,Count-2));
+    }
+    return Queue.Pop(EAllowShrinking::No);
+}
+
 void USeedSporeAudioSubsystem::SetBossMusic(bool Active)
 {
     if(TitleMusic || !BossComponent || !MusicComponent || BossPlaying==Active) return;
@@ -201,9 +217,7 @@ void USeedSporeAudioSubsystem::SetBossMusic(bool Active)
     if(Active && BattleTracks.Num())
     {
         // A separate random stream keeps music choices independent of seed rolls.
-        const int Count=BattleTracks.Num();
-        LastBattle=LastBattle<0?MusicRandom.RandRange(0,Count-1):
-            Count>1?(LastBattle+MusicRandom.RandRange(1,Count-1))%Count:0;
+        LastBattle=NextTrack(BattleQueue,BattleTracks.Num(),LastBattle);
         MusicComponent->FadeOut(2.2f,0.f,EAudioFaderCurve::SCurve);
         BossComponent->SetSound(BattleTracks[LastBattle]);
         BossComponent->FadeIn(2.2f,1.f,0.f,EAudioFaderCurve::SCurve);
@@ -211,15 +225,15 @@ void USeedSporeAudioSubsystem::SetBossMusic(bool Active)
     }
     else
     {
-        BossComponent->FadeOut(1.6f,0.f,EAudioFaderCurve::SCurve);
-        if(PlantTracks.Num())PlantTrack=(PlantTrack+1)%PlantTracks.Num();
-        StartPlantTrack(1.65f);
+        BossComponent->FadeOut(2.f,0.f,EAudioFaderCurve::SCurve);
+        StartPlantTrack(2.f);
     }
 }
 
 void USeedSporeAudioSubsystem::StartPlantTrack(float FadeSeconds)
 {
     if(!MusicComponent || TitleMusic)return;
+    PlantTrack=NextTrack(PlantQueue,PlantTracks.Num(),PlantTrack);
     if(PlantTracks.IsValidIndex(PlantTrack))
     {
         MusicComponent->SetSound(PlantTracks[PlantTrack]);
@@ -232,7 +246,6 @@ void USeedSporeAudioSubsystem::SetMenuMusic(bool Title)
 {
     if(BossComponent) BossComponent->Stop();
     BossPlaying=false;
-    PlantTrack=0;
     TitleMusic=Title;
     OpeningFilter=false;
     if(MusicComponent) MusicComponent->Stop();
@@ -244,7 +257,7 @@ void USeedSporeAudioSubsystem::SetMenuMusic(bool Title)
         if(MusicComponent) MusicComponent->bIsUISound=true;
     }
     ApplyLevels();
-    if(!Title) StartPlantTrack(.85f);
+    if(!Title) StartPlantTrack(1.6f);
     if(!Title && AmbienceComponent){AmbienceComponent->bIsUISound=false;AmbienceComponent->FadeIn(1.1f,1.f,0.f,EAudioFaderCurve::SCurve);}
 }
 

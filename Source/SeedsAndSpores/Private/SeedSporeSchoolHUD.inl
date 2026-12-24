@@ -41,8 +41,8 @@ if(M->bSchool && !GuideOpen)
             // Show the actual ingredients on the board, in the same order each time.
             static const TCHAR* const Ids[][4]={
                 {TEXT("h03T"),TEXT("h002"),TEXT("h003"),TEXT("h03X")},
-                {TEXT("h03U"),TEXT("h00T"),TEXT("h00H"),TEXT("h01O")},
-                {TEXT("h00M"),TEXT("h00M"),TEXT(""),TEXT("h00R")}
+                {TEXT("h001"),TEXT("e000"),TEXT("h000"),TEXT("h01A")},
+                {TEXT("h005"),TEXT("h005"),TEXT(""),TEXT("h00C")}
             };
             for(int I=0;I<4;++I)
             {
@@ -69,6 +69,28 @@ if(M->bSchool && !GuideOpen)
     }
     if(Id==2703)
     {
+        Buttons.Reset();
+        Hit(-1,-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight);
+        if(!M->IsGameOver())
+        {
+            if(GraduationAt<0)GraduationAt=MotionClock;
+            const double Age=MotionClock-GraduationAt;
+            StreamMenu(1290+int32(FMath::Fmod(Age,8.)*30.));
+            if(MenuFrame && MenuClip==2)
+            {
+                // Show the complete film and leave a separate caption band on every aspect ratio.
+                Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,Ink);
+                const float FW=FMath::Min(W,(H-90)*16/9);
+                const float FH=FW*9/16;
+                const float Fade=PC->ReducedMotion?1.f:FMath::Min(1.f,float(FMath::Min(FMath::Fmod(Age,8.),8.-FMath::Fmod(Age,8.))/.20));
+                DrawTexture(MenuFrame,(W-FW)*.5f*S,(H-FH-90)*.5f*S,FW*S,FH*S,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(Fade),BLEND_Translucent);
+                Txt(TEXT("There are endless combinations of mazes and plants. Experiment and have fun!"),20,H-60,W-294,Gold,1.36f,true);
+                const bool Over=Hit(Id,W-246,H-76,224,62);
+                LeafKey(3,W-246,H-76,224,62,Over);
+                ButtonText(TEXT("Main menu"),W-246,H-61,224,Ink,1.38f,true);
+                return;
+            }
+        }
         DimBoard();
         const float L=W*.5f-346,T=H*.5f-122;
         MenuRound(L,T,692,244,24,Gold);
@@ -80,6 +102,8 @@ if(M->bSchool && !GuideOpen)
         ButtonText(TEXT("Main menu"),L+210,T+171,272,Ink,1.55f,true);
         return;
     }
+    if(Id==2705)Aim=LessonStats;
+    if(LessonPortrait.bIsValid)Aim=LessonPortrait;
     const bool OnMap=Id>=2700 && Id<=2702;
     const bool OnBar=Id>=10 && Id<=14;
     if(OnMap)
@@ -111,58 +135,49 @@ if(M->bSchool && !GuideOpen)
         const auto Center=(Aim.GetCenter()-SafeOrigin)/S;
         const auto Half=Aim.GetSize()/(2*S);
         const bool Tile=Id==2700;
-        const bool Compare=Id==6 || Id==7 || Id==9 || Id==96;
-        if(OnBar)
+        if(OnBar && LessonPortrait.bIsValid)
         {
-            const float Radius=Half.Y+4+LessonPulse*3;
-            DimBoard();
+            // Follow the actual portrait, including the selected and newly planted offsets.
             const auto* Pick=M->Draft[Id-10].Get();
-            MenuRound(W-61-Radius,Center.Y-Radius,Radius*2,Radius*2,Radius,Gold);
-            SeedTile(Pick->GetTowerId(),W-61-Radius+4,Center.Y-Radius+4,2*Radius-8,false,false,true);
-        }
-        else if(!Tile && !Compare)
-        {
-            const float R=Id==2720?1.25f:1.f;
-            Spotlight(Center.X,Center.Y,(Half.X+2)*R,(Half.Y+2)*R,OnMap || Id==2720);
-        }
-        if(Compare)
-        {
-            if(Selected && Id!=96 && Id!=6)
+            const float D=2*Half.Y+4*LessonPulse;
+            DimBoard();
+            const bool PinnedPick=PC->TrackedRecipe>=0 && Wanted.Contains(Pick->GetTowerId());
+            GroveTrim(ETrim::Rim,Center.X-D*.5f-6,Center.Y-D*.5f-6,D+12,D+12,PinnedPick?Mint:Gold);
+            if(PinnedPick)
             {
-                const auto Spot=Screen(Selected->GetActorLocation());
-                GuideArrow({Spot.X+AxisX.Size()*SeedSporeBoard::Cell*.55,Spot.Y-12},{-1,0});
+                MenuRound(Center.X-D*.5f-114,Center.Y+15,97,26,11,Mint);
+                Txt(TEXT("Pinned"),Center.X-D*.5f-114,Center.Y+16,97,Ink,1.04f,true);
             }
-            const float ShadeTop=-SafeOrigin.Y/S-2;
-            // Keep the plant information legible when teaching the decision.
-            const float Bottom=FMath::Min(PlantCardTop-6,float(Center.Y-Half.Y)-6);
-            Rect(-SafeOrigin.X/S-2,ShadeTop,ShadeWidth+4,Bottom-ShadeTop,Ink.CopyWithNewOpacity(.28f));
+            SeedTile(Pick->GetTowerId(),Center.X-D*.5f,Center.Y-D*.5f,D,false,false,true);
+            GuideArrow({Center.X-D*.5f-14,Center.Y-(PinnedPick?15:0)},{1,0});
         }
-        if(Id==2720)GuideArrow({Center.X+Half.X+12,Center.Y},{-1,0});
-        else if(OnBar)GuideArrow({W-76-Half.Y,Center.Y},{1,0});
-        else if(OnMap)GuideArrow({Center.X+Half.X+14,Center.Y},{-1,0});
-        else GuideArrow({Center.X,Center.Y-Half.Y-12},{0,1});
+        else if(OnMap || Id==2720)
+        {
+            if(!Tile)Spotlight(Center.X,Center.Y,Half.X+5,Half.Y+5,true);
+            GuideArrow({Center.X+Half.X+10,Center.Y},{-1,0});
+        }
+        else
+        {
+            // Only this control stays lit. The entire dock used to sit below the shade.
+            const bool Header=Id==31 || Id==60;
+            const float RY=Header?19.5f:Half.Y-(Id==96?4.f:0.f);
+            Spotlight(Center.X,Center.Y,Half.X,RY,false,Id==96?.50f:.71f,16.f);
+            if(Header)GuideArrow({Center.X,Center.Y+RY+12},{0,-1});
+            else GuideArrow({Center.X,Center.Y-RY-12},{0,1});
+        }
         Buttons.Emplace(Aim,Id);
     }
-    // Keep the current wave badge, seed rail and prompt disjoint as the camera moves.
-    float BannerW=Id==96?418.f:FMath::Min(674.f,W-490);
-    const float T=Id==2720?H*.53f:Id==96?H*.43f:74.f;
-    float L=Id==96?18.f:(W-BannerW)*.5f;
-    if(Id!=2720 && Id!=96)
-    {
-        for(const auto& B:Buttons)if(B.Value==2720)
-        {
-            const auto Far=(B.Key.Max-SafeOrigin)/S;
-            const auto Near=(B.Key.Min-SafeOrigin)/S;
-            if(Near.Y<T+104 && Far.Y>T && Far.X+14>L && Far.X<W*.5f)
-            {
-                L=Far.X+14;
-                BannerW=FMath::Min(BannerW,W-222-L);
-            }
-        }
-    }
-    MenuRound(L,T,BannerW,102,17,Gold);
-    MenuRound(L+2,T+2,BannerW-4,98,15,Ink);
+    const auto Anchor=Aim.bIsValid?(Aim.GetCenter()-SafeOrigin)/S:FVector2D(W*.5f,H*.5f);
+    const bool Low=Id==64 || Id==75 || Id==2705 || Id==96 || Id==61 || Id==1 || Id==6 || Id==7 || Id==9;
+    const float BannerW=FMath::Min(Id==96?520.f:650.f,W-350);
+    const float L=Low?FMath::Clamp(float(Anchor.X)-BannerW*.5f,20.f,W-BannerW-20.f):(W-BannerW)*.5f;
+    const float Extra=Id==2705?32.f:0.f;
+    const float T=(Id==31 || Id==60)?156.f:Low?FMath::Max(66.f,float((Aim.Min.Y-SafeOrigin.Y)/S)-197.f-Extra):
+        Id==2720?H*.57f:OnMap && Anchor.Y<195?H-233.f:69.f;
+    MenuRound(L,T,BannerW,102+Extra,17,Gold);
+    MenuRound(L+2,T+2,BannerW-4,98+Extra,15,Ink);
     Txt(Stage.Title,L+14,T+10,BannerW-28,Gold,1.62f,true);
     Txt(Stage.Tip,L+14,T+56,BannerW-28,Cream,1.2f,true);
+    if(Id==2705)Txt(TEXT("Each kill earns 1 XP. Move a plant for 15 gold."),L+14,T+89,BannerW-28,Mint,1.16f,true);
     return;
 }

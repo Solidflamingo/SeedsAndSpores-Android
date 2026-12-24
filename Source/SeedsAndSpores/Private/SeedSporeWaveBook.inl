@@ -54,19 +54,17 @@
         Hit(-1,L,T,1120,566);
         Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,FLinearColor(.003f,.012f,.017f,.81f));
         Panel(L,T,1120,566);
-        Heading(TEXT("Waves"),L+20,T+39,202);
-        Txt(FromCavern?FString(TEXT("At the cavern")):M->GetDifficultyName(),L+230,T+29,196,Mint,1.07f,true);
+        const bool LessonBook=M->bSchool && FromCavern && M->GetCurrentWave()==0;
+        Heading(LessonBook?TEXT("Meet the bugs"):TEXT("Waves"),L+20,T+39,LessonBook?419:202);
+        if(!LessonBook)Txt(FromCavern?FString(TEXT("At the cavern")):M->GetDifficultyName(),L+230,T+29,196,Mint,1.07f,true);
         auto Nav=[&](int Key,float X,float V,const FString& Label){
             bool Hot=Hit(Key,L+X,T+V,139,Key==31?46:54);
             LeafKey(Key<0?7:3,L+X,T+V,139,Key==31?46:54,Hot);
             ButtonText(Label,L+X+6,T+V+(Key==31?12:16),127,Key<0?Dim:Ink,1.15f,true);
         };
         Nav(31,952,17,TEXT("Close"));
-        if(M->bSchool && FromCavern && M->GetCurrentWave()==0)
-        {
-            Txt(TEXT("These bugs cost one life each. Close to plant."),L+462,T+29,394,Gold,1.05f,true);
-            GuideArrow({L+938,T+40},{1,0});
-        }
+        // Reserve the right header for the bug's name. Guidance goes below the wave list.
+        if(LessonBook)GuideArrow({L+935,T+40},{1,0});
         for(int J=0;J<6;++J)
         {
             const int K=WavePage*6+J;
@@ -85,16 +83,44 @@
             if(K==Active)Txt(TEXT("Current"),L+267,V+35,102,Mint,.98f,true);
             Txt(TEXT(">"),L+402,V+19,28,Pick?Gold:Dim,1.22f,true);
         }
-        Nav(WavePage>0?39:-1,20,494,TEXT("Previous"));
-        Txt(FString::Printf(TEXT("%d of %d"),WavePage+1,Pages),L+163,T+511,134,Cream,1.1f,true);
-        Nav(WavePage+1<Pages?58:-1,300,494,TEXT("Next"));
+        if(Pages>1)
+        {
+            Nav(WavePage>0?39:-1,20,494,TEXT("Previous"));
+            Txt(FString::Printf(TEXT("%d of %d"),WavePage+1,Pages),L+163,T+511,134,Cream,1.1f,true);
+            Nav(WavePage+1<Pages?58:-1,300,494,TEXT("Next"));
+        }
+        else if(M->bSchool)
+        {
+            Txt(TEXT("A wave is a group of bugs."),L+30,T+444,399,Gold,1.32f,true);
+            Txt(TEXT("Tap a row to see what is coming."),L+30,T+487,399,Cream,1.15f,true);
+        }
         const auto& R=Rows[WaveSelection];
         const FSeedSporeBugStats Bug(*R.Unit);
         float Bonus=0;
         Data->TryGetDifficultyArmorBonus(M->GetDifficultyName(),M->GetModeName(),R.Number,Bonus);
         const FString Kind=CombatLabel(Bug.ArmorType,Defences);
         const float RX=L+461;
-        Heading(Title(R),RX,T+39,472);
+        Heading(Title(R),RX,T+39,LessonBook?392:472);
+        if(LessonBook && WaveSelection==Active && !R.Test)
+        {
+            // Use the first wave's actual numbers. No damage-table vocabulary is needed yet.
+            MenuRound(RX,T+85,637,228,20,Ink);
+            Art(TEXT("Glint"),RX+6,T+87,241,220,Mint.CopyWithNewOpacity(.32f));
+            FaceArt(R,RX+18,T+92,212);
+            Txt(FString::Printf(TEXT("Wave %d"),R.Number),RX+239,T+115,375,Gold,1.6f,true);
+            Txt(FString::Printf(TEXT("%d bugs will leave the cave"),R.Count),RX+239,T+168,375,Cream,1.33f,true);
+            Txt(TEXT("one after another."),RX+239,T+204,375,Cream,1.33f,true);
+            Txt(TEXT("They walk around hedges."),RX+231,T+258,391,Mint,1.14f,true);
+            Art(TEXT("Sprig"),RX+19,T+341,48,48);
+            Txt(FString::Printf(TEXT("Each bug has %d health."),FMath::RoundToInt(Bug.Health)),RX+87,T+330,530,Gold,1.32f);
+            Txt(TEXT("Your seeds shoot it. At zero health, it stops."),RX+87,T+366,530,Cream,1.14f);
+            Art(TEXT("Heart"),RX+19,T+423,48,48);
+            Txt(TEXT("Protect the Heart Tree"),RX+87,T+414,530,Gold,1.32f);
+            Txt(FString::Printf(TEXT("Each bug that gets through costs you %d %s."),Bug.LeakPoints,
+                Bug.LeakPoints==1?TEXT("life"):TEXT("lives")),RX+87,T+450,530,Cream,1.14f);
+            Txt(TEXT("Tap Close to plant your first seed."),RX+10,T+508,617,Mint,1.28f,true);
+            return;
+        }
         MenuRound(RX,T+85,637,230,20,Ink);
         Art(TEXT("Glint"),RX+2,T+80,253,226,Mint.CopyWithNewOpacity(.38f));
         FaceArt(R,RX+20,T+91,216);

@@ -71,6 +71,11 @@ void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
         {
             Section=4;
             auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+            if(Rules && Rules->bSchool && Rules->GetCurrentWave()==2)
+            {
+                Section=0;
+                Lesson=3;
+            }
             if(Rules && Rules->WaitingForGarden && (Rules->ViewedTips&56)==24)
             {
                 Section=0;
@@ -449,10 +454,13 @@ void ASeedSporeDefenseHUD::DrawHUD()
             }
             for(int K=0;K<3;++K){
                 const auto P=AlongDemo(LengthFX*FMath::Frac(DemoTime*.215f+K/3.f));
-                if(Layout==3 && K==0)
+                if(Layout>0 && K==0)
                 {
-                    for(const auto& Origin:{ProjectDemo(-7,-1),ProjectDemo(-4,1)})
+                    const FVector2D Shooters[]={ProjectDemo(-7,-2),ProjectDemo(-4,2)};
+                    for(int J=0;J<(Layout==1?1:2);++J)
                     {
+                        const auto Origin=Shooters[J];
+                        if((Origin-P).Size()>255*Ratio)continue;
                         const double Phase=PC->ReducedMotion?.78:FMath::Frac(PC->TourTime*1.85);
                         const auto Shot=FMath::Lerp(Origin,P,Phase);
                         Line(Shot-(P-Origin).GetSafeNormal()*18,Shot,Gold,6);
@@ -461,6 +469,35 @@ void ASeedSporeDefenseHUD::DrawHUD()
                     }
                 }
                 Art(TEXT("Bug"),P.X-21,P.Y-21,42,42);
+            }
+            if(Layout==0)
+            {
+                // Show five real seed portraits before showing the result of keeping Poppy.
+                const float Mid=W*.5f;
+                const float Top=FMath::Max(10.f,float(ProjectDemo(-7,0).Y)-220.f);
+                const TCHAR* Seeds[]={TEXT("h001"),TEXT("h002"),TEXT("h005"),TEXT("h000"),TEXT("h003")};
+                MenuRound(Mid-307,Top,614,159,25,Ink.CopyWithNewOpacity(.94f));
+                Txt(TEXT("Example: keep the red Poppy"),Mid-286,Top+14,572,Gold,1.38f,true);
+                for(int J=0;J<5;++J)
+                {
+                    const float X=Mid+(J-2)*108, CY=Top+98;
+                    const bool Pick=J==2;
+                    const float R=Pick?48.f:39.f;
+                    MenuRound(X-R,CY-R,2*R,2*R,R,Pick?Gold:C(TEXT("446059")));
+                    MenuRound(X-R+4,CY-R+4,2*R-8,2*R-8,R-4,Ink);
+                    Portrait(Seeds[J],X-R+3,CY-R+3,2*R-6);
+                }
+            }
+            if(Layout==1)
+            {
+                const auto Poppy=ProjectDemo(-7,-2);
+                const auto Hedge=ProjectDemo(-7,-3);
+                Line({Poppy.X-48,Poppy.Y},{Poppy.X-108,Poppy.Y},Gold,4);
+                MenuRound(Poppy.X-301,Poppy.Y-24,201,48,16,Ink);
+                Txt(TEXT("Poppy shoots"),Poppy.X-292,Poppy.Y-12,183,Gold,1.26f,true);
+                Line({Hedge.X+42,Hedge.Y},{Hedge.X+95,Hedge.Y},Mint,4);
+                MenuRound(Hedge.X+89,Hedge.Y-24,147,48,16,Ink);
+                Txt(TEXT("Hedge"),Hedge.X+94,Hedge.Y-12,137,Mint,1.26f,true);
             }
             if(Layout && Layout<3){
                 const auto Gap=Layout==1?ProjectDemo(-7,1):ProjectDemo(-4,-1);
@@ -531,14 +568,14 @@ void ASeedSporeDefenseHUD::DrawHUD()
         MenuRound(L,V,1170,151,28,Gold);
         MenuRound(L+3,V+3,1164,145,25,Ink);
         Art(MazeFX?TEXT("Sprig"):TreeFX?TEXT("Heart"):TEXT("Bug"),L+32,V+38,74,74);
-        static const TCHAR* const Titles[]={TEXT("Bugs take the shortest path"),TEXT("Hedges block the shortcut"),
-            TEXT("Leave the next gap on the other side"),TEXT("A longer path gives plants more shots")};
-        static const TCHAR* const Copy[]={TEXT("Arrows show where bugs walk. Swipe left to change their path."),
-            TEXT("Keep one seed to shoot. The other four turn into hedges."),
-            TEXT("Now the bugs have to zigzag between your plants."),
-            TEXT("Keep a path open to every hut. Flying bugs can skip the maze.")};
-        Txt(MazeFX?Titles[Layout]:TreeFX?TEXT("Zero lives means game over"):TEXT("Defend your grove with plants"),L+114,V+(MazeFX?10:19),832,Gold,2.05f,true);
-        Txt(MazeFX?Copy[Layout]:TreeFX?TEXT("Each bug that reaches your tree costs lives. You start with 25."):TEXT("Plant seeds to shoot bugs before they reach your tree."),L+114,V+(MazeFX?61:86),832,Cream,1.52f,true);
+        static const TCHAR* const Titles[]={TEXT("Plant 5 seeds before the bugs arrive"),TEXT("The other 4 seeds become hedges"),
+            TEXT("Leave a gap for the bugs"),TEXT("Now you have a maze!")};
+        static const TCHAR* const Copy[]={TEXT("Choose 1 to keep. It shoots at nearby bugs for you. Swipe left."),
+            TEXT("A hedge blocks the path. Ground bugs walk around it."),
+            TEXT("Leave the next gap on the opposite side so bugs zigzag."),
+            TEXT("Longer paths give seeds more time to shoot. Flying bugs fly over hedges.")};
+        Txt(MazeFX?Titles[Layout]:TreeFX?TEXT("Zero lives means game over"):TEXT("Protect your Heart Tree"),L+114,V+(MazeFX?10:19),832,Gold,2.05f,true);
+        Txt(MazeFX?Copy[Layout]:TreeFX?TEXT("Each bug that reaches your tree costs lives. You start with 25."):TEXT("Bugs visit six huts. Stop them before they reach the tree."),L+114,V+(MazeFX?61:86),832,Cream,1.52f,true);
         const float BX=L+966,BY=V+33;
         Hit(-1,0,0,W,H);
         if(MazeFX)for(int J=0;J<4;++J)
@@ -845,10 +882,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(!GuideOpen && !PC->ShopOpen && !PC->InventoryOpen && !M->IsGameOver())
     {
         const auto& RouteFX=M->GetActiveRoute();
-        if(M->InBuildPhase() && M->bSchool && M->WaveReady && PC->NextLesson(M).Key==96)
+        if(M->InBuildPhase() && M->bSchool && (M->WaveReady || PC->IsBuilding()))
         {
             // Trace the route the bugs will actually take between the first two huts.
-            const bool Flying=M->AirWave();
+            const bool Flying=M->AirWave() && M->WaveReady;
             const auto& Path=Flying?RouteFX:M->Ground;
             const auto Hue=Flying?C(TEXT("adebff")):Gold;
             TArray<FVector2D,TInlineAllocator<32>> Trail;
@@ -1145,7 +1182,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Facet({-13,-20},{13,-20},{0,-17},Cream);
         }
     };
-    if(M->Coach!=ASeedSporeDefenseGameMode::ECoach::Remove)MarkSelection();
+#if WITH_EDITOR
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))return;
+#endif
+    if(!M->bSchool && M->Coach!=ASeedSporeDefenseGameMode::ECoach::Remove)MarkSelection();
 #include "SeedSporeFeedback.inl"
     // A landscape camera cutout at mid-height need not indent both corners.
     // Limit the reclaimed strip and leave larger insets and central dialogs alone.
@@ -1161,6 +1201,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
     const bool TipVisible=Teaching && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen;
     const bool DraftSeed=Planting && Selected && M->Draft.Contains(Selected);
     float PlantCardTop=Y-54;
+    FBox2D LessonPortrait(ForceInit),LessonStats(ForceInit);
+    const int LessonTarget=M->bSchool && !GuideOpen?PC->NextLesson(M).Key:0;
     const bool CoachChoice=TipVisible && !M->WaitingForGarden && M->Draft.Num()==5;
     const bool CoachDecision=CoachChoice && DraftSeed && PC->TouchDetails.Get()==Selected;
     const bool CoachPlant=TipVisible && !M->WaitingForGarden && !PC->IsBuilding() && M->Draft.IsEmpty()
@@ -1220,7 +1262,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Art(TEXT("Toast"),23,65,193,35);
         Txt(Amount(M->RoundDamage)+TEXT(" damage"),32,72,175,Gold,1.02f,true);
     }
-    else if(Planting && !Teaching && M->GetRollsLeft() && Mobile && PC->IsBuilding())
+    else if(Planting && !Teaching && !M->bSchool && M->GetRollsLeft() && Mobile && PC->IsBuilding())
     {
         const bool ErrorFX=PC->SiteErrorUntil>Now;
         const FString Note=ErrorFX?PC->SiteError:PC->GetOrders().Num()?FString(TEXT("Planting...")):FString(TEXT("Tap soil to plant"));
@@ -1338,6 +1380,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const FString Focus=PC->InventoryOpen && PC->GardenInspect && Selected?Selected->GetTowerId():FString();
         Goals.StableSort([&](const FSeedGoal& A,const FSeedGoal& B)
         {
+            if(M->bSchool && !PC->SchoolGarden && (A.Product==TEXT("h01A"))!=(B.Product==TEXT("h01A")))
+                return A.Product==TEXT("h01A");
             if(!Focus.IsEmpty() && A.Parts.Contains(Focus)!=B.Parts.Contains(Focus))return A.Parts.Contains(Focus);
             if(A.Missing.IsEmpty()!=B.Missing.IsEmpty())return A.Missing.IsEmpty();
             if((A.Recipe==PC->GardenPinAtOpen)!=(B.Recipe==PC->GardenPinAtOpen))return A.Recipe==PC->GardenPinAtOpen;
@@ -1457,13 +1501,18 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
         if(UseBar)
         {
-            if(Key==63) Pic=TEXT("Arrow");
             Bright|=(Key==62 && PC->bTargeting) || (Key==63 && PC->bRelocating) || (Key==4 && PC->IsRemoving());
             PhoneActions.Add(FPhoneAction{Key,Name,Pic,Bright});
             return;
         }
         if(Hot) CommandHint=Name+(Shortcut.IsEmpty()?FString():TEXT("     Key  ")+Shortcut);
         LeafKey(Bright?2:6,X,T,84,54,Hot);
+        if(Key==63)
+        {
+            ButtonText(Name,X+4,T+(PC->bRelocating?16:6),76,Cream,1.f,true);
+            if(!PC->bRelocating)Txt(TEXT("15 gold"),X+4,T+27,76,Gold,.96f,true);
+            return;
+        }
         if(Key==5) Portrait(TEXT(""),X+26,T,32);
         else if(Key!=1) Art(Pic,X+28,T+3,27,27);
         Txt(Shortcut,X+4,T+3,24,Gold,.72f);
@@ -1533,7 +1582,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         MergeAction(2);MergeAction(4);
         if(!Fresh)
         {
-            Action(63,PC->bRelocating?TEXT("Cancel"):TEXT("Move 15g"),3,0);
+            Action(63,PC->bRelocating?TEXT("Cancel"):TEXT("Move"),3,0);
             auto Targets=M->GetUpgradeTargets(Selected->GetTowerId());
             if(Targets.IsValidIndex(0))
             {
@@ -1891,6 +1940,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
     }
 
+    Buttons.Reset();
     float GX=W*.5f-494,GY=H*.5f-296;
     Hit(-1,0,0,W,H);
     Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,FLinearColor(.003f,.012f,.017f,.8f));
@@ -1904,6 +1954,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     }
     Button(196,TEXT("Damage chart"),GX+645,GY+22,185,Section==4);
     Button(31,TEXT("Close"),GX+841,GY+22,118);
+    if(M->bSchool && M->GetCurrentWave()==2)GuideArrow({GX+901,GY+70},{0,-1});
     const TCHAR* Tabs[]={TEXT("How to play"),TEXT("Seeds"),TEXT("Plants"),TEXT("Spores")};
     for(int I=0;I<4;I++)Button(32+I,Tabs[I],GX+29+I*151,GY+87,142,I==Section);
     if(Section==4)

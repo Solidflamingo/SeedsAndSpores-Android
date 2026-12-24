@@ -32,18 +32,17 @@ if(!GuideOpen && !PC->ShopOpen && !PC->InventoryOpen && !M->IsGameOver() && M->G
         const auto Shade=Difficulty==2?C(TEXT("ff9277")):Difficulty?Gold:Mint;
         const auto Label=Difficulty==2?TEXT("Hard"):Difficulty?TEXT("Medium"):TEXT("Easy");
         const float Pulse=PC->ReducedMotion?0.f:.5f+.5f*FMath::Sin(Now*3.5f);
-        const float X=FMath::Clamp(float(Gate.X),62.f,W-62.f);
-        const bool Below=Gate.Y<209;
-        const float T=FMath::Clamp(float(Gate.Y)+(Below?19.f:-134.f),71.f,H-115.f);
-        const float Y0=T+69,R=34+2*Pulse;
-        const bool Over=Hit(2720,X-58,T,116,108);
-
-        MenuRound(X-R-3,Y0-R-3,2*R+6,2*R+6,R+3,Over?Cream:Shade);
+        // Track the cave mouth even while panning. Never float the portrait over the path.
+        const auto Mouth=Screen(M->GetActiveRoute()[0]-FVector(.66,0,.22)*SeedSporeBoard::Cell);
+        const float X=Mouth.X, Y0=Mouth.Y;
+        const float R=23+Pulse;
+        if(Y0<66 || Y0>H-18 || X<21 || X>W-21)return;
+        const float T=Y0-55;
+        const bool Over=Hit(2720,X-40,T,80,84);
+        MenuRound(X-R-2,Y0-R-2,2*R+4,2*R+4,R+2,Over?Cream:Shade);
         MenuRound(X-R,Y0-R,2*R,2*R,R,Ink);
         Art(GatePortrait,X-R,Y0-R,2*R,2*R);
-        MenuRound(X-52,T,104,31,14,Ink);
-        Txt(Label,X-50,T+3,100,Shade,1.16f+.05f*Pulse,true);
-        const float Tail=T+(Below?-3:110),Tip=Tail+(Below?-1:1)*(9+3*Pulse);
-        for(int D:{-1,1}){Line({X+D*10,Tail},{X,Tip},Ink,9);Line({X+D*10,Tail},{X,Tip},Shade,5);}
+        MenuRound(X-38,T,76,25,12,Ink);
+        Txt(Label,X-36,T+2,72,Shade,.98f+.04f*Pulse,true);
     }
 }

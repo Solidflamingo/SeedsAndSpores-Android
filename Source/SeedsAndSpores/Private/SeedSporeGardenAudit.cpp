@@ -18,6 +18,46 @@
 ASeedSporeTower* ASeedSporeDefenseGameMode::PreviewMaze()
 {
     const FVector Start=SeedSporeBoard::Snap(FullGrove()?ActiveRoute[1]:ActiveRoute[0]);
+    // A staged late-game example for the tutorial film, rendered through the game camera.
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))
+    {
+        const TCHAR* Flowers[]={TEXT("h03X"),TEXT("h018"),TEXT("h01A"),TEXT("h016"),TEXT("h00T"),
+            TEXT("h01O"),TEXT("h03U"),TEXT("h00Y"),TEXT("h00J"),TEXT("h029"),TEXT("h03V"),TEXT("h015")};
+        int Beds=0;
+        for(int X=-6;X<=20;++X) for(int Y=-3;Y<=15;++Y)
+        {
+            const bool Frame=(X==-6 && Y==1) || (X==-5 && Y!=0) || (X==20 && Y!=0 && Y!=13) || Y==-3 || Y==15;
+            const bool Arms=X>=-4 && X<=6 && ((Y==2 && X<5)||(Y==5 && X>-4)||(Y==8 && X<5)||(Y==11 && X>-4));
+            const bool Bends=(X==6 && Y!=13) || ((X==9 || X==17) && Y<12) || ((X==12 || X==19) && Y>0);
+            if(!Frame && !Arms && !Bends)continue;
+            const auto At=Start+FVector(X,Y,0)*SeedSporeBoard::Cell;
+            FString Why;
+            if(!CanPlaceTower({},At,Why))continue;
+            auto* Bed=GetWorld()->SpawnActor<ASeedSporeTower>(At,FRotator::ZeroRotator);
+            if(!Frame && (X*3+Y+24)%4==0)
+                InitializeTowerFromRecord(Bed,Flowers[Beds++%UE_ARRAY_COUNT(Flowers)]);
+            else MakeRock(Bed);
+        }
+        RefreshPath();
+        ModeName=TEXT("Classic");FinalWave=42;CurrentWaveNumber=38;CurrentWaveIndex=37;
+        RollsLeft=0;WaveReady=true;QuickGuide=WaitingForGarden=false;
+        BeginDefense();
+        IntroLeft=0;CombatSpeed=2;
+        // Spread several groups through the route so the viewer sees multiple turns at once.
+        const int End=Ground.IndexOfByPredicate([&](auto P){return FVector::Dist2D(P,ActiveRoute[2])<8;});
+        for(int J=1;J<End+15;J+=3)
+        {
+            auto* Bug=GetWorld()->SpawnActor<ASeedSporeCreep>(Ground[J],FRotator::ZeroRotator);
+            Bug->InitializeCreep(*CurrentUnitData,Ground);
+            Bug->SetActorLocation(Ground[J]);
+            Bug->SetActorScale3D(Bug->GetActorScale3D()*1.48);
+            Bug->NextWaypoint=J+1;
+            Bug->NextCheckpoint=J<6?1:J<End?2:3;
+            ++ActiveCreeps;
+        }
+        UE_LOG(LogTemp,Display,TEXT("Graduation wave=%d beds=%d hedges=%d bugs=%d second=%d"),CurrentWaveNumber,Beds,Rocks.Num(),ActiveCreeps,End);
+        return nullptr;
+    }
     const int32 InitialLength=Ground.Num();
     const TMap<FIntPoint,FString> Towers={
         {{3,-2},TEXT("h00T")},{{3,1},TEXT("h01O")},{{3,4},TEXT("h03W")},
