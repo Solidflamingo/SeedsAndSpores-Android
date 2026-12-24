@@ -611,7 +611,9 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             FVector2D Dimensions(FMath::Max(Extent.X,Extent.Y),Extent.Z);
             if(!Model->IsSpore())
             {
-                Check(Projection.X>0 && Projection.X<=SeedSporeBoard::Cell*1.34,TEXT("Crown span ")+Key);
+                // The bed stays on one cell. Mature canopies may overhang the rim.
+                const double WidthLimit=Model->IsHybrid()?1.91:Model->GrowthTier()==5?1.64:1.25;
+                Check(Projection.X>0 && Fit.ScreenWidth<=WidthLimit+.00001,TEXT("Crown span ")+Key);
                 Check(FMath::Abs(Dimensions.X-SeedSporeBoard::Cell*Fit.Width)<.5 &&
                       FMath::Abs(Dimensions.Y-SeedSporeBoard::Cell*Fit.Height)<.5,TEXT("Imported crown proportions ")+Key);
             }
@@ -638,9 +640,11 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     {
         FVector2D Prior(0,0);
         FString Report;
-        for(auto D:Pair.Value)
+        for(int32 Tier=0;Tier<Pair.Value.Num();++Tier)
         {
-            Check(D.X*D.Y>Prior.X*Prior.Y*1.21,TEXT("Increasing dimensions ")+Pair.Key);
+            const FVector2D D=Pair.Value[Tier];
+            const double MinGain=Tier==5?1.56:1.35;
+            Check(D.X>Prior.X && D.X*D.Y>Prior.X*Prior.Y*MinGain,TEXT("Increasing dimensions ")+Pair.Key);
             Report+=FString::Printf(TEXT(" %.0fx%.0f"),D.X,D.Y);
             Prior=D;
         }
