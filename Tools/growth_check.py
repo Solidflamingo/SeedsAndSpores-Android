@@ -15,10 +15,10 @@ for o in s.objects:
   o.rotation_euler=(0,0,-.08)
   o.scale=(1,1,1)
 bpy.context.view_layer.update()
-# Project each Blender mesh with the actual 77 degree world yaw, 60 degree camera
+# Project each Blender mesh with the actual 77 degree world yaw, 51 degree camera
 # and the full idle sway. Size the crown independently of the pot, without stretching.
 from math import sqrt, radians, sin, cos
-pitch=radians(60)
+pitch=radians(51)
 tall=set('h01O h02U h016 h05E h029 e006 h01B h02W h05D h01N h05B h052 h040 h019 h058 h02Q h05F h050 h051 hatw h04U h05G h02R'.split())
 limits={}
 grades='Chipped Flawed Normal Flawless Perfect Great'.split()
@@ -41,6 +41,13 @@ for k,u in d.items():
          (1.17 if seed else 1.35)/z)
  if k in tall:cap=min(.635/side,1.24/h,1.86/z)
  limits[k]=(max(width,depth),z,w,h,t,b,cap)
+# Give every plant reached through an Ancient upgrade enough room for that
+# lineage. A small end form would otherwise shrink every earlier stage.
+legacy={k for k,r in d.items() if r['grade']=='Great'}
+while True:
+ more={l['target'] for l in data['upgrade_links'] if l['source'] in legacy}-legacy
+ if not more:break
+ legacy.update(more)
 sizes={}
 def fit(k,scale):
  width,z,w,h,top,bottom,cap=limits[k]
@@ -50,35 +57,37 @@ def fit(k,scale):
  sizes[k]=(width*scale,z*scale,shift)
  return w*scale,h*scale,z*scale
 visual={}
-# The new stems add real height, so keep the crown width from the approved calibration.
-for k,(w,_) in profiles.items():
+# Size the visible crown, independently of the circular bed or square planter.
+# Increase each form uniformly. Reserve a little overhang for mature canopies.
+for k in limits:
+ width,z,pw,ph,top,bottom,cap=limits[k]
  if d[k]['family']:
   tier=grades.index(d[k]['grade'])
-  _,z,pw,ph,top,bottom,cap=limits[k]
-  target=[.443,.55,.67,.81,.967,1.15][tier]
-  # Allow for the sapling's broader canopy while retaining true height growth.
-  if d[k]['family']=='Emerald' and tier in (1,2):target=.522 if tier==1 else .712
-  # Prevent the tallest roof from covering the face one row behind it.
-  scale=min(target/sqrt(pw*ph),1.09/pw,(1.155 if d[k]["family"]=="Topaz" else 1.29)/ph,1.75/z)
-  visual[k]=fit(k,scale)
- else:visual[k]=fit(k,w/limits[k][0])
-for k,tier in sorted(tiers.items(),key=lambda p:-p[1]):
- if k not in tall:continue
- width,z,w,h,t,b,cap=limits[k]
- target=.81+.025*tier
- scale=min(cap,target/sqrt(w*h))
- visual[k]=fit(k,scale*1.105)
+  target=(.468,.595,.80,1.00,1.51,2.16)[tier]
+  # Ancient canopies spread over neighbouring beds. The root stays on its tile.
+  capw,caph,capz=(1.64,2.85,3.05) if tier==5 else (1.25,2.18,2.34)
+  scale=min(target/sqrt(pw*ph),capw/pw,caph/ph,capz/z)
+ else:
+  t=tiers[k]
+  # Keep the starter recipes compact and grow the larger, late upgrades.
+  boost=1. if k in {'h01A','h02O','h03X','h016'} else 1.145+.024*t
+  if k in legacy:boost*=1.135
+  target=(1.16+.028*t)*boost
+  scale=min(target/sqrt(pw*ph),min(1.91 if k in legacy else 1.76,1.33*boost)/pw,1.94*boost/ph,2.26*boost/z)
+ visual[k]=fit(k,scale)
 # Work backwards through upgrades to guarantee readable progression even when
 # the next form is tall and narrow. Compare silhouette envelopes in camera space.
 edges=[(l['source'],l['target'],1.03) for l in data['upgrade_links']]
 for family in sorted({u['family'] for u in d.values() if u['family']}):
  q=[next(k for k,t in d.items() if t['family']==family and t['grade']==g) for g in grades]
- edges.extend((x,y,1.103) for x,y in zip(q,q[1:]))
+ edges.extend((x,y,1.25 if y==q[-1] else 1.164) for x,y in zip(q,q[1:]))
 def span(k):return sqrt(visual[k][0]*visual[k][1])
 for i in range(len(sizes)):
  changed=False
  for k,j,m in edges:
   ratio=span(j)/(m*span(k))
+  if d[k]['family'] and d[j]['family']:
+   ratio=min(ratio,visual[j][2]/(visual[k][2]*1.07),visual[j][0]/(visual[k][0]*1.045))
   if ratio<.999999:
    visual[k]=fit(k,sizes[k][0]/limits[k][0]*ratio)
    changed=True
@@ -98,7 +107,7 @@ for link in data['upgrade_links']:
 print('Verified 40 seed transitions and',len(data['upgrade_links']),'upgrade links')
 
 for k,(w,h,z) in visual.items():
- assert 0<w<=(1.34 if k in tall else 1.125) and h>0 and z>0,k
+ assert 0<w<=(1.911 if not d[k]["family"] else 1.641) and h>0 and z>0,k
 dest=root/'Source/SeedsAndSpores/Private/SeedSporeGrowth.inl'
 dest.write_bytes(('// Blender Tools/growth_check.py. Uniform width, forward offset, projected width and height, actual height in tiles.\n'+''.join(
  '    {TEXT("%s"),{%.6ff,%.6ff,%.6ff,%.6ff,%.6ff}},\n'%(k,w,shift,*visual[k]) for k,(w,h,shift) in sorted(sizes.items()))).encode())

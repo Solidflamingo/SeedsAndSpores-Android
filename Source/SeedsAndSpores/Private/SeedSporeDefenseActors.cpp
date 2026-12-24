@@ -156,6 +156,12 @@ void ASeedSporeCreep::InitializeCreep(const FJsonObject& UnitData, const TArray<
     TargetedAs=Stats.TargetedAs;
     LeakPoints=Stats.LeakPoints;
 
+    // Wave seven has a fixed per-queen bounty, independent of the source dice.
+    if(Code.Equals(TEXT("h01C"),ESearchCase::CaseSensitive))
+    {
+        GoldReward=5;
+        return;
+    }
     double GoldBase = 0.0;
     double GoldDice = 0.0;
     double GoldSides = 0.0;
@@ -730,9 +736,47 @@ bool ASeedSporeTower::FocusEnemy(ASeedSporeCreep* Enemy)
     return true;
 }
 
+bool ASeedSporeTower::CanReachRemainingRoute(const ASeedSporeCreep& Bug) const
+{
+    // Use the same targeting rules as AdvanceCombat. Test continuous segments
+    // so even a long flying lane that only clips the edge of a circle counts.
+    float Radius=BurnPerSecond>0.f?BurnRange:0.f;
+    if(bAttackEnabled && TargetListsOverlap(Targets,Bug.GetTargetedAs()))
+    {
+        const float AttackRadius=TowerId==TEXT("n000") && !Bug.GetTargetedAs().Contains(TEXT("air"))?130.f:Range;
+        Radius=FMath::Max(Radius,AttackRadius);
+    }
+    if(Radius<=0.f)return false;
+    const double Limit=FMath::Square(Radius*SeedSporeBoard::ModelScale);
+    const FVector2D Plant(GetActorLocation());
+    FVector2D From(Bug.GetActorLocation());
+    for(int J=Bug.NextWaypoint;J<Bug.Route.Num();++J)
+    {
+        const FVector2D To(Bug.Route[J]),Span=To-From;
+        const double Along=FMath::Clamp(FVector2D::DotProduct(Plant-From,Span)/FMath::Max(1.e-8,Span.SizeSquared()),0.,1.);
+        if((From+Span*Along-Plant).SizeSquared()<=Limit)return true;
+        From=To;
+    }
+    return false;
+}
+
+void ASeedSporeTower::PresentSeed(FVector Offset,float Scale,float Twist)
+{
+    // Move only the visible crown. Board coordinates, collision and the recipe stay intact.
+    InSeedFlight=Scale>0.f;
+    // Fusion drives growth directly, including freshly rolled seeds and the new sprout.
+    BloomTime=0.f;
+    Kernel->SetVisibility(false);
+    MeshComponent->SetVisibility(true);
+    MeshComponent->SetRelativeLocation(RestOffset+Offset);
+    MeshComponent->SetRelativeScale3D(RestScale*(InSeedFlight?Scale:1.f));
+    MeshComponent->SetWorldRotation(FRotator(0,(bSpore?90:77)+Twist,0));
+}
+
 void ASeedSporeTower::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if(InSeedFlight)return;
     const auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if(Rules && Rules->InBuildPhase()) AdvanceCombat(DeltaSeconds);
     // Render projectiles once per display frame, including the frames between simulation steps.

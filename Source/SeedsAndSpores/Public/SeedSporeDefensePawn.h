@@ -42,6 +42,7 @@ private:
 
     UPROPERTY()
     TArray<TObjectPtr<UStaticMeshComponent>> Limbs;
+    double TravelYaw=68.;
     float WalkBlend=0;
     FVector Focus=FVector::ZeroVector;
     float Gait=0.f;

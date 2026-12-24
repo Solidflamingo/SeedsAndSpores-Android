@@ -353,6 +353,7 @@ exec((tools/'rootstocks.py').read_text())
 # Keep the new characters separate from the combination plants' palette globals.
 evolution=dict(piece=piece,oval=oval,rod=rod,ring=ring,verts=verts)
 exec((tools/'seed_evolution.py').read_text(),evolution)
+exec((tools/'ancient_forms.py').read_text(),evolution)
 forms['n00H']=('tree',jade,gold)
 for key,u in units.items():
     family=u['family'] or key

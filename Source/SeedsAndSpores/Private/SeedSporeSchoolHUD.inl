@@ -10,6 +10,52 @@ if(M->bSchool && !GuideOpen)
     });
     Buttons.Insert(TPair<FBox2D,int32>(FBox2D(FVector2D(-1,-1),FVector2D(BackdropX+1,BackdropY+1)),-1),0);
     if(!Id && Stage.Title.IsEmpty())return;
+    if(Id==2708)
+    {
+        // Walk a sample bug along the same route the wave will use, at uniform world speed.
+        const int WaveIndex=M->GetCurrentWave();
+        if(PreviewedRound!=WaveIndex){PreviewedRound=WaveIndex;RouteStartTime=Now;}
+        const bool Air=M->AirWave();
+        const auto& Trail=Air?M->GetActiveRoute():M->Ground;
+        const double CellSize=SeedSporeBoard::Cell;
+        const double Elapsed=FMath::Max(0.,Now-RouteStartTime);
+        const double Cursor=PC->ReducedMotion?8.:FMath::Fmod(Elapsed*3.25,WaveIndex==4?20.:16.);
+        Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,Ink.CopyWithNewOpacity(.35f));
+        double Travel=0.;
+        FVector2D Bug(-100,-100);
+        for(int I=1;I<Trail.Num() && Travel<23.;++I)
+        {
+            const double Length=FVector::Dist2D(Trail[I],Trail[I-1])/CellSize;
+            if(Length<.01)continue;
+            const auto A=Screen(Trail[I-1]),B=Screen(Trail[I]);
+            if(Travel<=Cursor && Cursor<Travel+Length)Bug=FMath::Lerp(A,B,(Cursor-Travel)/Length);
+            const int N=FMath::Max(1,FMath::RoundToInt(Length));
+            for(int K=0;K<N;++K)
+            {
+                const double U=(K+.52)/N;
+                const auto Q=FMath::Lerp(A,B,U);
+                if(Q.Y<65 || Q.Y>H-112 || Q.X<14 || Q.X>W-14)continue;
+                const double Gap=Travel+Length*U-Cursor;
+                const float Pulse=PC->ReducedMotion?0.f:1.f-FMath::SmoothStep(.15f,1.7f,float(FMath::Abs(Gap-.9)));
+                PathArrow(Q,(B-A).GetSafeNormal(),Air?Sky:FLinearColor::White,1.48f+.73f*Pulse);
+            }
+            Travel+=Length;
+        }
+        if(Bug.Y>75 && Bug.Y<H-111 && Bug.X>22 && Bug.X<W-22)
+        {
+            MenuRound(Bug.X-23,Bug.Y-23,46,46,23,Ink);
+            Art(GatePortrait.IsEmpty()?FString(TEXT("Bug")):GatePortrait,Bug.X-20,Bug.Y-20,40,40);
+        }
+        const float Width=FMath::Min(W-36,946.f),X=(W-Width)*.5f,T=H-106;
+        MenuRound(X,T,Width,96,16,Gold);
+        MenuRound(X+2,T+2,Width-4,92,14,Ink);
+        Txt(Stage.Title,X+18,T+10,Width-223,Gold,1.48f,true);
+        Txt(Stage.Tip,X+18,T+53,Width-223,Cream,1.13f,true);
+        const bool Hot=Hit(Id,X+Width-183,T+17,161,62);
+        LeafKey(3,X+Width-183,T+17,161,62,Hot);
+        ButtonText(TEXT("Next"),X+Width-174,T+33,143,Ink,1.34f,true);
+        return;
+    }
     if(Id==2704)
     {
         Buttons.Reset();Hit(-1,-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight);
@@ -138,7 +184,7 @@ if(M->bSchool && !GuideOpen)
         const auto P=Screen(Stage.Point);
         const double HalfX=AxisX.Size()*SeedSporeBoard::Cell*.5;
         const double HalfY=AxisY.Size()*SeedSporeBoard::Cell*.5;
-        const float Lift=Id==2700?0:HalfY*.7;
+        const float Lift=Id==2702?HalfY*.7:0.;
         const auto Center=P-FVector2D(0,Lift);
         const FVector2D Half(HalfX,HalfY+Lift);
         Aim=FBox2D(SafeOrigin+(Center-Half)*S,SafeOrigin+(Center+Half)*S);
@@ -218,6 +264,14 @@ if(M->bSchool && !GuideOpen)
         Buttons.Emplace(Aim,Id);
     }
     const auto Anchor=Aim.bIsValid?(Aim.GetCenter()-SafeOrigin)/S:FVector2D(W*.5f,H*.5f);
+    if(Id==2700)
+    {
+        const float Top=Anchor.Y<156?H-166:72;
+        MenuRound(W*.5f-199,Top,398,53,16,Gold);
+        MenuRound(W*.5f-197,Top+2,394,49,14,Ink);
+        Txt(Stage.Title,W*.5f-187,Top+11,374,Gold,1.4f,true);
+        return;
+    }
     const bool Low=Id==64 || Id==75 || Id==2705 || Id==96 || Id==61 || Id==1 || Id==6 || Id==7 || Id==9;
     const float BannerW=FMath::Min(Id==96?520.f:650.f,W-350);
     const bool RecipeAction=Id==9 || (Id==6 && M->GetCurrentWave()==3);

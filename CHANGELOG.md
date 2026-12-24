@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.12.9
+
+Android version code 41
+
+### Final evolutions and plant size
+* All eight Ancient seed families have new models, matching portraits and updated projectile origins. Look for a crescent gate, a three-headed river dragon, an edelweiss owl, an antlered oak, a rabbit with twin carrot launchers, a poppy phoenix, a snowflake bell and a sunflower citadel.
+* All Mythics are larger. Mythic Watermoss grows a long, finned neck with a pearl crest. Each seed family grows in width and height with every tier.
+* Epic, Mythic and Ancient seeds have glowing purple, orange and red rings. The glow stays on the soil under the plant.
+* Most combination plants grow larger, with the biggest increases on late recipes and upgrades. Early plants such as Silver Ragwort stay compact. Larger crowns can overhang a nearby hedge. Their bases still occupy one tile.
+
+### Camera, tiles and controls
+* The camera looks down at 51 degrees for a clearer view of stems, faces and height. The ground grid follows the camera angle.
+* Tiles are 56% larger than in 1.12.8 after two increases of 30% and 20%. Classic now uses a 39 by 30 grid in approximately the same space as the previous 47 by 36 grid. Routes are shorter and there are fewer spaces to build. Huts, cobblestones, hedges and beds scale with the grid.
+* Selecting a seed eases the camera toward it. Pan or zoom to take over. The keeper is another 25% larger relative to the tile, with a clearer shadow and new idle movements.
+* The smaller HUD groups wave number, gold and lives together. Tap the wave number or the cavern portrait to inspect enemies. Plant details, Shop and Garden take up less vertical space.
+
+### Combining
+* Pair, four-seed, recipe and one-shot combinations follow the ingredients as they uproot and fly together. The interface fades, the new plant sprouts with its name and sound, then the camera pulls back. Combat pauses during the close-ups and resumes on the pullback.
+* Reduced motion skips the sequence.
+
+### Guided game and combat
+* The Shop lesson now shows the rarity upgrade, compares the odds before and after, and explains how buying a life brings an animal back. The hedge removal lesson comes during planting for wave four.
+* Follow the white arrows through the maze and the blue arrows for flying bugs. Planting uses a single prompt for each gold square.
+* An optional Finish wave 8x button appears after the last spawn when all surviving bugs have passed every remaining attack area, including loops. It waits for shots in flight, poison and fire. Leaks still cost lives. Cancel to return to your usual speed.
+* Each Brood Queen pays 5 gold. Grove animals call sooner and more audibly as you approach.
+
 ## 1.12.8
 
 Android version code 40

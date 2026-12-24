@@ -264,7 +264,14 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
 #if !UE_BUILD_SHIPPING
     if (FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")) && !UGameplayStatics::IsGamePaused(this)) CheckGarden(DeltaSeconds);
 #endif
-    if(Mode->bSchool)FrameLesson(Mode,KeeperPawn,DeltaSeconds);
+    if(Fusing())
+    {
+        PlayFusion(Mode,KeeperPawn,DeltaSeconds);
+        KeeperPawn->MoveKeeper(DeltaSeconds);
+        return;
+    }
+    if(FocusTime>=0 || ReturnTime>=0)UpdateSeedCamera(KeeperPawn,DeltaSeconds);
+    else if(Mode->bSchool)FrameLesson(Mode,KeeperPawn,DeltaSeconds);
     if (!Mode->InBuildPhase()){Orders.Reset();bBuilding=false;MineOpen=false;SwapOpen=false;}
     if(!SelectedWorldTower.IsValid() || Mode->InBuildPhase()) bTargeting=false;
     if(!Mode->GetRollsLeft()) bBuilding=false;
@@ -393,6 +400,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         // Scrolling only moves the view. Walking, selection and pending orders are independent.
         if(!InventoryOpen && !ShopOpen && (!Panel || !Panel->GuideOpen) && !Pan.IsNearlyZero())
         {
+            CancelCameraEase();
             if(Mode->bSchool)LessonManual=true;
             KeeperPawn->PanCamera(Pan,DeltaSeconds);
         }
@@ -495,6 +503,7 @@ void ASeedSporeDefenseController::ZoomIn()
     if(InventoryOpen){RecipeOffset=FMath::Clamp(RecipeOffset-75.f,0.f,RecipeLimit);return;}
     if (auto* KeeperPawn = Cast<ASeedSporeDefensePawn>(GetPawn()))
     {
+        CancelCameraEase();
         LessonManual=true;
         KeeperPawn->Zoom(0.8f);
     }
@@ -505,6 +514,7 @@ void ASeedSporeDefenseController::ZoomOut()
     if(InventoryOpen){RecipeOffset=FMath::Clamp(RecipeOffset+75.f,0.f,RecipeLimit);return;}
     if (auto* KeeperPawn = Cast<ASeedSporeDefensePawn>(GetPawn()))
     {
+        CancelCameraEase();
         LessonManual=true;
         KeeperPawn->Zoom(1.25f);
     }
@@ -571,7 +581,7 @@ void ASeedSporeDefenseController::SetupInputComponent()
 void ASeedSporeDefenseController::SelectTowerSlot(int32 Slot)
 {
     if(auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())
-        if(Mode->Draft.IsValidIndex(Slot)) {ViewedRecipe=INDEX_NONE;SelectedEnemy.Reset();SelectedRock.Reset();bRelocating=bTargeting=false;SelectedWorldTower=Mode->Draft[Slot]; UpgradeBranch=0; MineOpen=false; SwapOpen=false;}
+        if(Mode->Draft.IsValidIndex(Slot)) {ViewedRecipe=INDEX_NONE;SelectedEnemy.Reset();SelectedRock.Reset();bRelocating=bTargeting=false;SelectedWorldTower=Mode->Draft[Slot]; FocusSeed(); UpgradeBranch=0; MineOpen=false; SwapOpen=false;}
 }
 
 void ASeedSporeDefenseController::SelectFirstTowerSlot()
@@ -624,15 +634,6 @@ void ASeedSporeDefenseController::CelebrateTower(ASeedSporeTower* Tower,bool Spe
     RewardName=Tower->GetBotanicalDisplayName();
     if(Tower->GetKills()>0) RewardName+=FString::Printf(TEXT("    Lv %d"),Tower->PlantLevel());
     SpecialBloom=Special;
-    if(Special && GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>()->bSchool && !ReducedMotion)
-    {
-        if(const auto* Cam=Cast<ASeedSporeDefensePawn>(GetPawn()))
-        {
-            LessonReturnWidth=LessonManual?Cam->GetViewWidth():0.f;
-            LessonReturn=Cam->GetFocus();
-            LessonManual=false;
-        }
-    }
     FiveSeedBloom=Special && GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>()->Draft.Contains(Tower);
     BloomSources.Reset();
     for(auto* Ingredient:Ingredients)
@@ -645,6 +646,7 @@ void ASeedSporeDefenseController::MergePair()
     {
         if (SelectedWorldTower.IsValid())
         {
+            if(BeginFusion(GameMode,2))return;
             if (GameMode->TryMergePlacedTowers(SelectedWorldTower.Get(), 2))
             {
                 UpgradeBranch = 0;
@@ -660,6 +662,7 @@ void ASeedSporeDefenseController::MergeFour()
     {
         if (SelectedWorldTower.IsValid())
         {
+            if(BeginFusion(GameMode,4))return;
             if (GameMode->TryMergePlacedTowers(SelectedWorldTower.Get(), 4))
             {
                 UpgradeBranch = 0;
@@ -877,6 +880,7 @@ void ASeedSporeDefenseController::ToggleInventory()
 
 void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
 {
+    if(Fusing())return;
     if(Key>0 && !Mouse.IsNearlyZero()){ClickAt=FPlatformTime::Seconds();MenuPoint=Mouse;}
     if(TourTime>=0)
     {
@@ -938,11 +942,17 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if(!Rules)return;
     using Step=ASeedSporeDefenseGameMode::ECoach;
+    if(Key==2721)
+    {
+        if(Rules->FastFinish)Rules->FastFinish=false;
+        else if(Rules->CanFinishEarly && Rules->PastDefences())Rules->FastFinish=true;
+        return;
+    }
     auto& Lesson=Rules->Coach;
     if(Key==176 && Lesson==Step::Farewell){Rules->FinishCoach();return;}
     if(Key==171 && Lesson==Step::PickPlant)
     {
-        SelectedWorldTower=Rules->CoachPlant;
+        SelectedWorldTower=Rules->CoachPlant;FocusSeed();
         SelectedRock.Reset();SelectedEnemy.Reset();TouchDetails.Reset();
         Lesson=Step::Stats;
         return;
@@ -1029,7 +1039,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         SelectedWorldTower=Site;
         RecipePage=Index;
         ViewedRecipe=SiteRecipe;
-        Keeper->LookAtPoint(Site->GetActorLocation());
+        FocusSeed();
         return;
     }
     if(Key==96)
@@ -1136,7 +1146,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     if(Key>0 && Key!=60) SelectedEnemy.Reset();
     if(Key==63){ bRelocating=!bRelocating; bTargeting=SwapOpen=bBuilding=bRemove=false; FeedbackUntil=0;return; }
     if(Key!=60 && Key>0) bRelocating=false;
-    if(Key==60){Rules->CycleSpeed();return;}
+    if(Key==60){Rules->FastFinish=false;Rules->CycleSpeed();return;}
     if(Key==61)
     {
         if(bTouchMode && SelectedRock.IsValid()) OrderRock(SelectedRock->GetActorLocation());
@@ -1198,17 +1208,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     auto BeforeTower=SelectedWorldTower;
     const FString OldId=Reward?BeforeTower->GetTowerId():FString();
     const bool WasChoosing=Reward && Rules->InBuildPhase();
-    TArray<FVector> Sources;
-    if(Reward && Key==9 && ViewedRecipe!=INDEX_NONE)
-    {
-        TArray<ASeedSporeTower*> Used;
-        FString Product;
-        if(Rules->MatchRecipe(BeforeTower.Get(),ViewedRecipe,Used,Product))
-            for(auto* Plant:Used) if(Plant!=BeforeTower.Get()) Sources.Add(Plant->GetActorLocation());
-    }
-    if(Reward && (Key==7 || Key==8))
-        for(auto P:Rules->Draft)
-            if(P.IsValid() && P!=BeforeTower && P->GetTowerId()==OldId && Sources.Num()<(Key==7?1:3)) Sources.Add(P->GetActorLocation());
+    if(Reward && Key==9 && BeginFusion(Rules,0))return;
     switch(Key)
     {
         case 1: BuildHere();break;
@@ -1242,7 +1242,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         FlourishAt=GetWorld()->GetTimeSeconds();
         RecipePage=0;
         TouchDetails.Reset();
-        MergeOrigins=MoveTemp(Sources);
+        MergeOrigins.Reset();
     }
 }
 
@@ -1336,7 +1336,7 @@ bool ASeedSporeDefenseController::PickOccupiedTile(FVector Tile)
     for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
         if(SeedSporeBoard::Snap(It->GetActorLocation())==Tile)
         {
-            SelectedRock.Reset();SelectedWorldTower=*It;
+            SelectedRock.Reset();SelectedWorldTower=*It;FocusSeed();
             return true;
         }
     if(const auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())
@@ -1376,7 +1376,7 @@ void ASeedSporeDefenseController::PickDefense(FVector2D Mouse)
         const double Score=Dist*58+FMath::Abs(T-.64)*14;
         if(Dist<=1.06 && Score<Best){SelectedWorldTower=*It;Best=Score;}
     }
-
+    FocusSeed();
 }
 
 #if !UE_BUILD_SHIPPING
@@ -1479,7 +1479,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
             const FVector Corner=SeedSporeBoard::Snap(M->GetActiveRoute()[0])+FVector(10,5,0)*SeedSporeBoard::Cell;
             Cam->Zoom(14.f*SeedSporeBoard::Cell/Cam->GetViewWidth());
-            Cam->LookAtPoint(Corner+FVector(5.5,3.2,0)*SeedSporeBoard::Cell);
+            Cam->LookAtPoint(Corner+FVector(5.5,2.85,0)*SeedSporeBoard::Cell);
             GetHUD()->bShowHUD=false;
             auto* Data=M->GetReferenceData();
             auto Ids=Data->GetTowerIds();
@@ -1497,7 +1497,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             for(int I=0;I<Ids.Num();++I)
             {
                 const int Index=I+(I>=107?1:0);
-                const auto At=Corner+FVector(Index%12,Index/12,0)*SeedSporeBoard::Cell;
+                const auto At=Corner+FVector(Index%12,(Index/12)*(FParse::Param(FCommandLine::Get(),TEXT("GardenCatalogue"))?1.80:1.),0)*SeedSporeBoard::Cell;
                 auto* Plant=GetWorld()->SpawnActor<ASeedSporeTower>(At,FRotator::ZeroRotator);
                 if(!Plant || !M->SetReviewPlant(Plant,Ids[I])){UE_LOG(LogTemp,Error,TEXT("Missing crown %s"),*Ids[I]);}
                 else UE_LOG(LogTemp,Display,TEXT("GroveFit %d %s %.3f %.3f"),Index,*Ids[I],Plant->CrownWidth()/SeedSporeBoard::Cell,Plant->CrownHeight()/SeedSporeBoard::Cell);
@@ -1509,12 +1509,49 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         else if(CaptureStage==2 && CaptureTime>.4f)
         {
             auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
-            Cam->LookAtPoint(Cam->GetFocus()+FVector(0,3.6,0)*SeedSporeBoard::Cell);
+            Cam->LookAtPoint(Cam->GetFocus()+FVector(0,FParse::Param(FCommandLine::Get(),TEXT("GardenCatalogue"))?9.:3.6,0)*SeedSporeBoard::Cell);
             CaptureTime=0;
             CaptureStage=3;
         }
         else if(CaptureStage==3 && CaptureTime>.55f)Shot(TEXT("GrowthBottom"));
         else if(CaptureStage==4 && CaptureTime>.45f)FPlatformMisc::RequestExit(false);
+        return;
+    }
+    int32 FuseCount=0;
+    if(FParse::Value(FCommandLine::Get(),TEXT("GardenFuseCount="),FuseCount) && (FuseCount==2 || FuseCount==4))
+    {
+        auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+        static FString Expected;
+        if(CaptureTime<.62f || Fusing())return;
+        const FVector Base=SeedSporeBoard::Snap(M->GetActiveRoute()[0]);
+        if(CaptureStage==0)
+        {
+            for(int I=0;I<5;++I)
+            {
+                if(!M->TryPlaceTower({},Base+FVector(10+I,6,0)*SeedSporeBoard::Cell))
+                {UE_LOG(LogTemp,Error,TEXT("Fusion site unavailable"));FPlatformMisc::RequestExit(false);return;}
+                M->SetReviewPlant(M->Draft.Last().Get(),I<FuseCount?TEXT("h000"):TEXT("h005"));
+            }
+            SelectTowerSlot(1);
+            CaptureTime=0;CaptureStage=1;
+        }
+        else if(CaptureStage==1)
+        {
+            if(!M->CanMerge(SelectedWorldTower.Get(),FuseCount,Expected) ||
+               FVector::Dist2D(Cam->GetFocus(),CameraTo)>1.)
+                UE_LOG(LogTemp,Error,TEXT("Failed to focus merge choice"));
+            ClickCommand(FuseCount==2?7:8,{});
+            if(!Fusing())UE_LOG(LogTemp,Error,TEXT("Did not start fusion"));
+            CaptureTime=0;CaptureStage=2;
+        }
+        else if(ReturnTime<0)
+        {
+            if(!M->WaveReady || !SelectedWorldTower.IsValid() || SelectedWorldTower->GetTowerId()!=Expected ||
+               !M->Draft.IsEmpty() || FMath::Abs(Cam->GetViewWidth()-ReturnWidth)>1.)
+                {UE_LOG(LogTemp,Error,TEXT("Fusion failed to settle"));}
+            else UE_LOG(LogTemp,Display,TEXT("Fusion verified count=%d product=%s"),FuseCount,*Expected);
+            FPlatformMisc::RequestExit(false);
+        }
         return;
     }
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenPickReview")))
@@ -1544,7 +1581,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         else if(CaptureStage==6){ClickCommand(10,{});Stage(7);}
         else if(CaptureStage==7)Shot(TEXT("PinPair"));
         else if(CaptureStage==8){ClickCommand(7,{});Stage(9);}
-        else if(CaptureStage==9)
+        else if(CaptureStage==9 && !Fusing())
         {
             UE_LOG(LogTemp,Display,TEXT("Review pin=%d fused=%d rank=%d ready=%d"),TrackedRecipe,SeedFused,SeedRewardRank,M->WaveReady);
             Shot(SeedRewardRank==5?TEXT("AncientReward"):TEXT("MythicReward"));

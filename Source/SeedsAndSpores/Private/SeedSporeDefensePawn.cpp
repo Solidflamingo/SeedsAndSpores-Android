@@ -22,19 +22,24 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
     Keeper->SetupAttachment(SceneRoot);
     Keeper->SetMobility(EComponentMobility::Movable);
     Keeper->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    auto* Contact=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("KeeperContact"));
-    Contact->SetupAttachment(SceneRoot);
-    Contact->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Contact->SetCastShadow(false);
-    Contact->SetCanEverAffectNavigation(false);
     static ConstructorHelpers::FObjectFinder<UStaticMesh> GroundPlane(TEXT("/Engine/BasicShapes/Plane.Plane"));
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> ContactMat(TEXT("/Game/Art/Gameplay/Trails/M_KeeperContact.M_KeeperContact"));
     if(GroundPlane.Succeeded() && ContactMat.Succeeded())
     {
-        Contact->SetStaticMesh(GroundPlane.Object);
-        Contact->SetMaterial(0,ContactMat.Object);
-        Contact->SetRelativeLocation(FVector(16,26,SeedSporeBoard::SoilTop+8));
-        Contact->SetRelativeScale3D(FVector(3.28*SeedSporeBoard::KeeperScale,2.52*SeedSporeBoard::KeeperScale,1));
+        // Separate foot contact and hat silhouette, anchored to the ground even when digging.
+        for(int I=0;I<2;++I)
+        {
+            auto* Shade=CreateDefaultSubobject<UStaticMeshComponent>(I?TEXT("HatShade"):TEXT("KeeperContact"));
+            Shade->SetupAttachment(SceneRoot);
+            Shade->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Shade->SetCastShadow(false);
+            Shade->SetCanEverAffectNavigation(false);
+            Shade->SetStaticMesh(GroundPlane.Object);
+            Shade->SetMaterial(0,ContactMat.Object);
+            const double D=SeedSporeBoard::BuilderWidth;
+            Shade->SetRelativeLocation(FVector(I?.29:.025,I?.21:.11,0)*D+FVector(0,0,SeedSporeBoard::SoilTop+9+I));
+            Shade->SetRelativeScale3D(FVector((I?1.63:1.19)*D*.01,(I?1.18:.81)*D*.01,1));
+        }
     }
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Bud(TEXT("/Game/Art/Gameplay/Trails/SM_RangerCoat.SM_RangerCoat"));
     if (Bud.Succeeded())
@@ -109,7 +114,8 @@ void ASeedSporeDefensePawn::FocusRoute(const TArray<FVector>& Route)
     FVector Center=Route.Num()>2?SeedSporeBoard::Snap(Route[1])+Ahead*SeedSporeBoard::Cell*.86-Inward*SeedSporeBoard::Cell*1.08:Route[0];
     if(ClassicLane)Center=Route[1]+(Ahead*3.0+Inward*1.25)*SeedSporeBoard::Cell;
     Center.Z=SeedSporeBoard::SoilZ;
-    Keeper->SetRelativeRotation(FRotator(0,68,0));
+    TravelYaw=68.;
+    Keeper->SetRelativeRotation(FRotator(0,TravelYaw,0));
     bWalking = false;
     SetActorLocationAndRotation(Center, FRotator::ZeroRotator);
     // Leave room above the burrow for its wave badge on wide phones.
@@ -119,8 +125,10 @@ void ASeedSporeDefensePawn::FocusRoute(const TArray<FVector>& Route)
         if(auto* PC=Cast<APlayerController>(GetController()))PC->GetViewportSize(W,H);
         const double Aspect=H>0?double(W)/H:1.85;
         CameraComponent->SetOrthoWidth(FMath::Min(double(SeedSporeBoard::MaxViewWidth),
-            SeedSporeBoard::Cell*FMath::Max(13.4,7.0*Aspect)));
-        LookAtPoint(Route[1]+(Ahead*.04-Inward*1.08)*SeedSporeBoard::Cell);
+            SeedSporeBoard::FramingUnit*FMath::Max(13.4,7.0*Aspect)));
+        // Leave the cavern portrait a full cell inside the left edge, even on tablets.
+        const double Offset=FMath::Max(1.08,8.05-.5*GetViewWidth()/SeedSporeBoard::Cell);
+        LookAtPoint(Route[1]+(Ahead*.32-Inward*Offset)*SeedSporeBoard::Cell);
     }
     else
     {
@@ -140,7 +148,8 @@ void ASeedSporeDefensePawn::MoveTo(const FVector& Destination)
 
 void ASeedSporeDefensePawn::FacePlant(const FVector& Site)
 {
-    Keeper->SetRelativeRotation(FRotator(0,(Site-GetActorLocation()).Rotation().Yaw,0));
+    TravelYaw=(Site-GetActorLocation()).Rotation().Yaw;
+    Keeper->SetRelativeRotation(FRotator(0,TravelYaw,0));
 }
 
 void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
@@ -154,7 +163,7 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
         Next+=Offset.GetClampedToMaxSize2D(Step);
         bWalking=Offset.SizeSquared2D()>Step*Step;
         if(Offset.Size2D()>3)
-            Keeper->SetRelativeRotation(FRotator(0,Offset.Rotation().Yaw,0));
+            TravelYaw=Offset.Rotation().Yaw;
     }
     const float Travel=FVector::Dist2D(Here,Next);
     WalkBlend=FMath::FInterpTo(WalkBlend,Travel>0.01f?1.f:0.f,DeltaSeconds,19.f);
@@ -168,25 +177,27 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     const auto* PC=Cast<ASeedSporeDefenseController>(GetController());
     const float Rest=PC && PC->UsesReducedMotion()?0.f:(1.f-WalkBlend)*(1.f-Scoop);
     const double Time=GetWorld()->GetTimeSeconds();
-    const float Breath=Rest*(.5f+.5f*FMath::Sin(Time*1.85));
-    const float Shift=Rest*FMath::Sin(Time*1.13);
-    // A short look around, followed by a small lift of the spade. Keep the
-    // boots planted and never accumulate yaw on top of last frame's pose.
-    const float Beat=FMath::Fmod(Time,8.5);
-    const float Peek=Rest*FMath::SmoothStep(2.f,2.65f,Beat)*(1-FMath::SmoothStep(3.45f,4.35f,Beat));
-    const float Tip=Rest*FMath::SmoothStep(3.1f,3.45f,Beat)*(1-FMath::SmoothStep(3.62f,4.12f,Beat));
+    const float Breath=Rest*(.5f+.5f*FMath::Sin(Time*2.35));
+    const float Shift=Rest*FMath::Sin(Time*1.68);
+    // Scan both ways, lift the shovel and settle. All poses derive from the travel heading.
+    const float Beat=FMath::Fmod(Time,6.8);
+    auto Gesture=[&](float A,float B,float C,float D)
+    {
+        return Rest*FMath::SmoothStep(A,B,Beat)*(1-FMath::SmoothStep(C,D,Beat));
+    };
+    const float Look=Gesture(.4f,.98f,1.44f,2.f)-.72f*Gesture(1.65f,2.19f,2.57f,3.22f);
+    const float Tip=Gesture(3.75f,4.26f,4.70f,5.45f);
+    const float Nod=Gesture(4.35f,4.58f,4.62f,4.94f);
     for(int I=0;I<2;++I)
     {
         const float Side=I?1.f:-1.f;
-        Limbs[I]->SetRelativeLocation(FVector(0,16*Side,39-1.8f*Breath+FMath::Max(0.f,-Side*Lift)*13-4*FMath::Abs(Stride)));
+        Limbs[I]->SetRelativeLocation(FVector(0,16*Side,39-3.6f*Breath+FMath::Max(0.f,-Side*Lift)*13-4*FMath::Abs(Stride)));
         Limbs[I]->SetRelativeRotation(FRotator(Side*Stride*40,0,0));
-        Limbs[I+2]->SetRelativeRotation(FRotator(-Side*Stride*(I?18:34)+(I?Scoop*39+Tip*26:Peek*9)+Side*Breath*1.4f,0,Side*4));
+        Limbs[I+2]->SetRelativeRotation(FRotator(-Side*Stride*(I?18:34)+(I?Scoop*39+Tip*56-Nod*14:Look*20)+Side*Breath*5,0,Side*(4+Tip*11)));
     }
-    Keeper->SetRelativeLocation(FVector(0,3*Stride,4*FMath::Abs(Lift)+3.5f*Breath+3.f*Tip));
-    auto Facing=Keeper->GetRelativeRotation();
-    Facing.Roll=Stride*4+1.4f*Shift+Peek*6;
-    Facing.Pitch=-Scoop*19-WalkBlend*5+1.6f*Breath+Tip*6-Peek*3;
-    Keeper->SetRelativeRotation(Facing);
+    Keeper->SetRelativeLocation(FVector(0,3*Stride,4*FMath::Abs(Lift)+SeedSporeBoard::BuilderWidth*.029*Breath));
+    Keeper->SetRelativeRotation(FRotator(-Scoop*19-WalkBlend*5+Breath*3+Tip*5-Nod*11,
+        TravelYaw+Look*35+Shift*5,Stride*4+Shift*3+Look*7-Tip*5));
     SetActorLocation(Next);
 }
 

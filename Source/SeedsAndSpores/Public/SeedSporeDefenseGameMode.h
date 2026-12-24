@@ -34,6 +34,10 @@ public:
     double HutYaw(int Index) const;
     double VisualStepAlpha() const { return FMath::Clamp(CombatRemainder*60.,0.,1.); }
     int32 CombatSpeed=1;
+    bool CanFinishEarly=false, FastFinish=false;
+    double CheckFinishAt=0.;
+    bool PastDefences() const;
+    int32 PlaySpeed() const { return FastFinish?8:CombatSpeed; }
     void CycleSpeed() { if((!bIntermission || Coach==ECoach::Speed) && !bGameOver) CombatSpeed=CombatSpeed==4?1:CombatSpeed*2; }
     FBox GardenBounds=FBox(ForceInit);
     FBox SceneryBounds=FBox(ForceInit);
@@ -45,6 +49,8 @@ public:
     TArray<TObjectPtr<class UInstancedStaticMeshComponent>> Scenery;
     UPROPERTY(Transient)
     TObjectPtr<UInstancedStaticMeshComponent> PlantShade;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UInstancedStaticMeshComponent>> RarityRims;
     bool RefreshShadows=false;
     void RefreshPlantShadows();
     void MakeRock(ASeedSporeTower* Plant);

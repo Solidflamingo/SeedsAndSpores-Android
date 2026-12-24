@@ -139,6 +139,7 @@ public:
     const FString& GetScientificName() const { return BotanicalScientificName; }
     bool FocusEnemy(ASeedSporeCreep* Enemy);
     ASeedSporeCreep* FocusedEnemy() const {return FocusTarget.Get();}
+    bool CanReachRemainingRoute(const ASeedSporeCreep& Bug) const;
     float GetRange() const { return Range; }
     float GetBeamTime() const { return BeamTime; }
     const FVector& GetLastImpact() const { return LastImpact; }
@@ -159,6 +160,7 @@ public:
     FVector ShotOrigin() const;
     float BlastRadius() const {return FMath::Max3(Splash,HalfSplash,QuarterSplash);}
     float HeatRadius() const {return BurningNow>0?BurnRange:0;}
+    void PresentSeed(FVector Offset,float Scale,float Twist);
     float BloomRemaining() const {return BloomTime;}
     UStaticMeshComponent* GetKernel() const {return Kernel.Get();}
     const FString& GetTowerId() const { return TowerId; }
@@ -257,6 +259,7 @@ private:
     FVector TransplantFrom=FVector::ZeroVector;
     double TransplantAt=-10;
     bool LandingDue=false;
+    bool InSeedFlight=false;
     float BloomTime=0;
     float BeamTime = 0.f;
     FVector LastImpact = FVector::ZeroVector;

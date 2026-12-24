@@ -48,6 +48,7 @@ public:
         return ReducedMotion?1:FMath::Min(3,int(FMath::Fmod(TourTime,6.4f)/1.65f));
     }
     bool FirstGroveDemo() const {return TourTime<6.4f;}
+    bool Fusing() const {return !FusionSeeds.IsEmpty();}
     bool UsesReducedMotion() const { return ReducedMotion; }
     void WaveNotice(FString Caption){WaveAt=FPlatformTime::Seconds();WaveCaption=MoveTemp(Caption);}
     int32 CleanWaves=0;
@@ -92,11 +93,24 @@ private:
     int32 TourPage=0, MazeSlide=0;
     float TourWidth=2020.f;
     bool LessonManual=false;
-    bool LessonBloom() const {return SpecialBloom && FPlatformTime::Seconds()-RewardAt<1.88;}
-    FVector LessonReturn=FVector::ZeroVector;
-    float LessonReturnWidth=0.f;
+    void FocusSeed();
+    void UpdateSeedCamera(ASeedSporeDefensePawn* Camera,float Dt);
+    TWeakObjectPtr<ASeedSporeTower> FocusSeedTarget;
+    float FocusTime=-1.f, ReturnTime=-1.f;
+    FVector CameraFrom=FVector::ZeroVector, CameraTo=FVector::ZeroVector;
+    float FromWidth=0.f, ReturnWidth=0.f;
+    void CancelCameraEase(){FocusTime=ReturnTime=-1.f;}
+    bool BeginFusion(class ASeedSporeDefenseGameMode* Game,int Count);
+    void PlayFusion(class ASeedSporeDefenseGameMode* Game,ASeedSporeDefensePawn* Camera,float Dt);
+    TArray<TWeakObjectPtr<ASeedSporeTower>> FusionSeeds;
+    int FusionRecipe=INDEX_NONE,FusionBeat=0;
+    float FusionTime=0.f,RevealTime=-1.f;
+    FVector FusionOrigin=FVector::ZeroVector;
+    bool LessonBloom() const {return Fusing() && RevealTime>=0.f;}
     int32 SchoolPick=-1, SchoolInspect=-1, SchoolExplained=-1;
     bool SawCavern=false, InviteTutorial=false, InviteRecorded=false;
+    bool SchoolOddsSeen=false;
+    int SchoolRouteSeen=-1;
     bool SchoolGarden=false, SchoolShop=false, SchoolGuide=false, SchoolSpeed=false;
     struct FLesson
     {

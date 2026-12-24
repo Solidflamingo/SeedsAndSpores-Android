@@ -18,12 +18,67 @@
             LeafKey(Key==76?6:Active?Key==2?3:2:7,BX,BY,Width,Depth,Pressed);
             ButtonText(Name,BX+10,BY+Depth*.5f-10,Width-20,Active?(Key==2?Ink:Cream):Dim,1.1f,true);
         };
-        if(!Practice || Bought)KeyButton(76,X+866,T+18,142,TEXT("Close"),true);
+        if(Practice)
+        {
+            // One decision per page. Reuse the real purchase and keep the odds visible
+            // until the player explicitly moves on to the animal/life lesson.
+            Buttons.Reset();
+            Hit(-1,-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight);
+            const bool Lives=LessonTarget==76;
+            const int Prev=M->GradePercent(0,1),Next=M->GradePercent(1,1);
+            const float LessonLeft=X+42,Right=X+453;
+            MenuRound(LessonLeft,T+100,370,380,21,Ink);
+            Art(Lives?TEXT("Heart"):TEXT("Sprig"),LessonLeft+145,T+130,80,80);
+            Txt(Lives?TEXT("Lives"):TEXT("Seed rarity"),LessonLeft+12,T+225,346,Gold,1.72f,true);
+            Txt(Lives?FString::Printf(TEXT("%d of 50 lives"),M->GetLives()):FString::Printf(TEXT("Level %d of 8"),M->GetQualityLevel()),
+                LessonLeft+16,T+278,338,Mint,1.30f,true);
+            auto Point=[&](float BX,float BY,float Span,int Key,FString Label){
+                const float Extra=4.f*LessonPulse;
+                KeyButton(Key,BX-Extra,BY-Extra*.5f,Span+2*Extra,Label,true);
+                GuideArrow({BX+Span+14+Extra,BY+26},{-1,0});
+            };
+            if(Lives)
+            {
+                Txt(TEXT("1 animal = 1 life"),LessonLeft+18,T+352,334,Cream,1.34f,true);
+                Txt(TEXT("10 gold per life"),LessonLeft+18,T+401,334,Gold,1.24f,true);
+                Txt(TEXT("Protect the animals"),Right,T+134,534,Gold,1.68f,true);
+                Txt(TEXT("Each bug that reaches the grove costs lives."),Right,T+211,534,Cream,1.18f,true);
+                Txt(TEXT("Lose them all and the game ends."),Right,T+254,534,Cream,1.18f,true);
+                Txt(TEXT("Buy a life here to bring one animal back."),Right,T+311,534,Mint,1.22f,true);
+                KeyButton(76,X+816,T+397,171,TEXT("Close"),true);
+                GuideArrow({X+804,T+420},{1,0});
+            }
+            else
+            {
+                Txt(Bought?TEXT("Better odds!"):TEXT("Grow stronger seeds"),Right,T+122,534,Gold,1.7f,true);
+                Txt(Bought?TEXT("Your chance of planting an Uncommon seed"):TEXT("Upgrade to find stronger seeds when you plant."),
+                    Right,T+190,534,Cream,1.17f,true);
+                Txt(TEXT("Uncommon"),Right,T+248,534,SeedTints[1],1.37f,true);
+                Txt(FString::Printf(TEXT("%d%%"),Prev),Right+78,T+297,135,Dim,1.94f,true);
+                Art(TEXT("Arrow"),Right+244,T+299,46,46);
+                Txt(FString::Printf(TEXT("%d%%"),Next),Right+322,T+297,135,Mint,2.05f,true);
+                if(Bought)
+                {
+                    Txt(TEXT("Upgraded!"),LessonLeft+10,T+371,350,Mint,1.53f,true);
+                    Txt(TEXT("Look for the green rim on Uncommon seeds."),Right,T+363,534,Cream,1.16f,true);
+                    Point(Right+168,T+421,198,2707,TEXT("Next"));
+                    if(!PC->ReducedMotion && PC->ShopNoteUntil>Now+1.5)
+                        Motion(EFx::Scatter,{LessonLeft+185,T+172},183,FMath::Clamp(float((Now+2.4-PC->ShopNoteUntil)/.9),0.f,1.f));
+                }
+                else
+                {
+                    Txt(TEXT("Tap Upgrade to spend your gold."),Right,T+389,534,Mint,1.31f,true);
+                    Point(LessonLeft+32,T+362,265,2,FString::Printf(TEXT("Upgrade   %dg"),M->GetQualityUpgradeCost()));
+                }
+            }
+            return;
+        }
+        KeyButton(76,X+866,T+18,142,TEXT("Close"),true);
         const bool Show=PC->ShopNoteUntil>Now;
         auto Card=[&](int Key,int I,FString Pic,FString Name,FString Rank,FString Desc,FString More,int Price)
         {
             const float L=X+32+I*330;
-            if(I==0 || (Practice && Bought && I==1))GroveTrim(ETrim::Plant,L-1,T+95,318,228);
+            if(I==0)GroveTrim(ETrim::Plant,L-1,T+95,318,228);
             if(I==2)Rect(L-8,T+114,1,178,Brass);
 
             if(I==2 && M->GetQualityLevel()<8)
@@ -38,9 +93,7 @@
             Txt(Rank,L+110,T+154,193,Mint,1.f);
             Txt(Desc,L+15,T+(More.IsEmpty()?198:182),286,Cream,1.02f,true);
             Txt(More,L+15,T+209,286,Dim,.99f,true);
-            if(Practice && I==1)Txt(TEXT("10 gold per life"),L+24,T+249,268,Gold,1.19f,true);
-            else if(Practice && Bought)Txt(TEXT("Upgraded"),L+24,T+249,268,Mint,1.34f,true);
-            else KeyButton(Key,L+24,T+244,268,Price?FString::Printf(TEXT("%s   %dg"),Key==25?TEXT("Buy life"):TEXT("Upgrade"),Price):FString(TEXT("Max level")),Price>0 && M->GetGold()>=Price);
+            KeyButton(Key,L+24,T+244,268,Price?FString::Printf(TEXT("%s   %dg"),Key==25?TEXT("Buy life"):TEXT("Upgrade"),Price):FString(TEXT("Max level")),Price>0 && M->GetGold()>=Price);
         };
         Card(25,1,TEXT("Heart"),TEXT("Life"),FString::Printf(TEXT("%d of 50"),M->GetLives()),TEXT("+1 animal = +1 life"),TEXT(""),M->GetLives()<50?10:0);
         Card(2,0,TEXT("Sprig"),TEXT("Seed rarity"),FString::Printf(TEXT("Level %d of 8"),M->GetQualityLevel()),M->GetQualityLevel()==8?TEXT("Mythic 9%    Ancient 1%"):TEXT("Find rarer seeds more often"),TEXT(""),M->GetQualityUpgradeCost());
@@ -51,23 +104,7 @@
         };
         const double Rate=BoostRate(BL);
         const FString OddsText=BL<5?FString::Printf(TEXT("%.1f%%  to  %.1f%% per roll"),100*Rate,100*BoostRate(BL+1)):FString::Printf(TEXT("%.1f%% per roll"),100*Rate);
-        if(Practice)
-        {
-            const int Uncommon=M->GradePercent(1,1);
-            const float HelpX=X+705;
-            Txt(Bought?TEXT("Better odds!"):TEXT("Grow stronger seeds"),HelpX,T+109,304,Gold,1.33f,true);
-            Txt(Bought?FString::Printf(TEXT("Uncommon is now %d%%."),Uncommon):TEXT("Rarer seeds hit harder."),HelpX,T+154,304,Cream,1.11f,true);
-            Txt(Bought?TEXT("Low on lives?"):TEXT("They also unlock new"),HelpX,T+190,304,Cream,1.09f,true);
-            Txt(Bought?TEXT("Bring an animal back."):TEXT("plant combinations."),HelpX,T+218,304,Cream,1.09f,true);
-            Txt(Bought?TEXT("Close to keep planting."):TEXT("Tap Upgrade for 20 gold."),HelpX,T+265,304,Mint,1.08f,true);
-            if(Bought)
-            {
-                GuideArrow({X+389,T+268},{1,0});
-                GuideArrow({X+851,T+41},{1,0});
-            }
-            else GuideArrow({X+363,T+271},{-1,0});
-        }
-        else Card(3,2,TEXT("Sparkle"),TEXT("Boost odds"),FString::Printf(TEXT("Level %d of 5"),BL),TEXT("Roll your chosen Mythic more often"),OddsText,M->GetExtraChanceUpgradeCost());
+        Card(3,2,TEXT("Sparkle"),TEXT("Boost odds"),FString::Printf(TEXT("Level %d of 5"),BL),TEXT("Roll your chosen Mythic more often"),OddsText,M->GetExtraChanceUpgradeCost());
         if(M->GetQualityLevel()==8)
         {
             const bool Used=M->ChanceUsed();
@@ -88,8 +125,8 @@
         }
         else
         {
-            const int LevelFX=Practice?0:M->GetQualityLevel();
-            Txt(Practice && Bought?TEXT("Before and after your upgrade"):TEXT("Seed odds after upgrade"),X+34,T+345,515,Cream,1.16f);
+            const int LevelFX=M->GetQualityLevel();
+            Txt(TEXT("Seed odds after upgrade"),X+34,T+345,515,Cream,1.16f);
             Txt(FString::Printf(TEXT("Level %d to %d"),LevelFX,LevelFX+1),X+800,T+346,196,Gold,1.04f,true);
             int VisibleFX=0;
             for(int J=0;J<6;++J)
@@ -119,7 +156,6 @@
                 }
             }
         }
-        if(Practice)Buttons.RemoveAll([&](const auto& B){return B.Value!=LessonTarget || B.Key.GetSize().X>400*S;});
         if(ShopLesson && !PC->ReducedMotion)Motion(EFx::Daisy,{X+332,T+108},48,LoopFX);
         if(Show)
         {

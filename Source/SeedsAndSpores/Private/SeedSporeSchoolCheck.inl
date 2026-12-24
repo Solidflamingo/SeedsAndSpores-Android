@@ -14,13 +14,23 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
     const bool TitlePage=PC->Front==Page::Title;
     // Default to the speed the player gets from tapping Speed once.
     if(!Intro && M->bSchool && PC->Front==Page::Playing && !M->InBuildPhase() && PC->SchoolSpeed && FParse::Param(FCommandLine::Get(),TEXT("SchoolFastCheck")))M->CombatSpeed=4;
-    if(!Intro && M->bSchool && PC->LessonBloom() && Time-PC->RewardAt>.76 && Time-PC->RewardAt<1.2)
+    if(!Intro && M->bSchool && PC->LessonBloom() && PC->RevealTime>.70f && PC->RevealTime<1.2f)
     {
         static int SeenWave=-1;
         if(SeenWave!=M->GetCurrentWave())
         {
             SeenWave=M->GetCurrentWave();
             const FString Shot=FString::Printf(TEXT("%sBloom%d.png"),FParse::Param(FCommandLine::Get(),TEXT("PhoneLesson"))?TEXT("Phone"):TEXT("School"),SeenWave);
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Shot),true,false);
+        }
+    }
+    if(PC->FusionSeeds.Num()==3 && PC->FusionTime>.58f && PC->FusionTime<.89f)
+    {
+        static int InFlight=-1;
+        if(InFlight!=M->GetCurrentWave())
+        {
+            InFlight=M->GetCurrentWave();
+            const FString Shot=FString::Printf(TEXT("%sFlight%d.png"),FParse::Param(FCommandLine::Get(),TEXT("PhoneLesson"))?TEXT("Phone"):TEXT("School"),InFlight);
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Shot),true,false);
         }
     }
@@ -53,7 +63,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
         Last=Time;
     }
     const bool Watching=Action==2703 && !M->IsGameOver() && (GraduationAt<0 || Time-GraduationAt<10.15);
-    if(!Watching && Action && Time-Last>(TitlePage?2.6:Intro?.49:Action==96?1.85:.42))
+    if(!Watching && Action && Time-Last>(TitlePage?2.6:Intro?.49:Action==2708?2.74:Action==96?1.85:.42))
     {
         const auto* Match=Buttons.FindByPredicate([&](const auto& B){return B.Value==Action && CommandAt(B.Key.GetCenter())==Action && (Action!=31 || B.Key.GetSize().X<700);});
         if(Match && CommandAt(Match->Key.GetCenter())==Action)
@@ -64,7 +74,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                 LastShot=Steps;
                 const FString Shot=FString::Printf(TEXT("%s%d.png"),FParse::Param(FCommandLine::Get(),TEXT("PhoneLesson"))?TEXT("Phone"):TEXT("School"),Steps);
                 FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Shot),true,false);
-                Last=Time-(TitlePage?2.5:Intro?.39:Action==96?1.75:.32);
+                Last=Time-(TitlePage?2.5:Intro?.39:Action==2708?2.64:Action==96?1.75:.32);
             }
             else
             {
@@ -73,6 +83,14 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                     UE_LOG(LogTemp,Error,TEXT("School keeper stepped out early"));
                 if(Action==96 && !Intro)
                 {
+                    FString Tiles;
+                    for(const auto& Point:M->Ground)
+                    {
+                        const FVector Cell=(Point-M->GetActiveRoute()[1])/SeedSporeBoard::Cell;
+                        if(Cell.Y>8.)break;
+                        Tiles+=FString::Printf(TEXT(" (%d,%d)"),FMath::RoundToInt(Cell.X),FMath::RoundToInt(Cell.Y));
+                    }
+                    UE_LOG(LogTemp,Display,TEXT("School route %d%s"),M->GetCurrentWave()+1,*Tiles);
                     const int N=M->GetCurrentWave();
                     const auto SavedPlant=PC->SelectedWorldTower;
                     const auto SavedHedge=PC->SelectedRock;
@@ -100,23 +118,26 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                     static const TCHAR* const Expected[]={TEXT("h001"),TEXT("e000"),TEXT("h03X"),TEXT("h01A"),TEXT("h00C")};
                     if(N>4 || !M->CoachPlant.IsValid() || M->CoachPlant->GetTowerId()!=Expected[N])
                         UE_LOG(LogTemp,Error,TEXT("School unexpected plant on wave %d"),N+1);
-                    if(N==4)
+                    if(N==2 || N==4)
                     {
-                        const FIntPoint Turns[]={{-2,2},{-2,3},{2,3},{2,5},{0,5}};
+                        // Both ground waves must double back under hut one. The last
+                        // wave must also turn right again below the second corridor.
+                        const FIntPoint Turns[]={{2,0},{2,3},{-1,3},{-1,5},{1,5},{1,6}};
+                        const int RequiredTurns=N==2?4:6;
                         int Turn=0;
                         for(const auto& Waypoint:M->Ground)
                         {
                             if(FVector::Dist2D(Waypoint,M->GetActiveRoute()[2])<10)break;
                             const auto At=M->GetActiveRoute()[1]+FVector(Turns[Turn].X,Turns[Turn].Y,0)*SeedSporeBoard::Cell;
-                            if(FVector::Dist2D(Waypoint,At)<10 && ++Turn==UE_ARRAY_COUNT(Turns))break;
+                            if(FVector::Dist2D(Waypoint,At)<10 && ++Turn==RequiredTurns)break;
                         }
-                        if(Turn!=UE_ARRAY_COUNT(Turns))UE_LOG(LogTemp,Error,TEXT("School missed maze turn %d"),Turn);
+                        if(Turn!=RequiredTurns)UE_LOG(LogTemp,Error,TEXT("School missed maze turn %d"),Turn);
                     }
                 }
                 ++Steps;Last=Time;
                 if(Action==2703)
                 {
-                    if(!PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || M->GetQualityLevel()!=1 || M->GetCurrentWave()!=5 || M->IsGameOver() || !MenuFrame || MenuClip!=2 || LastFrame<1290 || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
+                    if(!PC->SchoolOddsSeen || PC->SchoolRouteSeen!=4 || !PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || M->GetQualityLevel()!=1 || M->GetCurrentWave()!=5 || M->IsGameOver() || !MenuFrame || MenuClip!=2 || LastFrame<1290 || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
                     FPlatformMisc::RequestExit(false);
                 }
                 else if(PC->bTouchMode)

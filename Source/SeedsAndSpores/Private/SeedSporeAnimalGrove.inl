@@ -74,9 +74,9 @@ void ASeedSporeDefenseGameMode::UpdateSanctuary(const ASeedSporeDefenseControlle
     if(T<NextGroveFrame)return;
     NextGroveFrame=T+1./32.;
     // Keep quiet at map zoom or when the camera is elsewhere. A new visit has a short lead-in.
-    const double Gain=(1.-FMath::SmoothStep(12.,23.,Width/U))*(1.-FMath::SmoothStep(3.,8.,Distance));
-    if(Gain<.04 || Count<2 || LessonLoss>=0 || bGameOver) NextCall=0;
-    else if(NextCall==0)NextCall=T+Wildlife.FRandRange(1.1f,2.6f);
+    const double Gain=(1.-FMath::SmoothStep(18.,32.,Width/U))*(1.-FMath::SmoothStep(4.5,10.,Distance));
+    if(Gain<.08 || Count<1 || LessonLoss>=0 || bGameOver) NextCall=0;
+    else if(NextCall==0)NextCall=T+Wildlife.FRandRange(.16f,.32f);
     else if(T>=NextCall)
     {
         static const FName Calls[]={TEXT("GrovePeep"),TEXT("GroveLamb"),TEXT("GroveDuck"),TEXT("GrovePiglet"),TEXT("GroveChick")};
@@ -84,9 +84,9 @@ void ASeedSporeDefenseGameMode::UpdateSanctuary(const ASeedSporeDefenseControlle
         int Pick=Wildlife.RandRange(0,Limit-1);
         if(Pick==LastCall)Pick=(Pick+1)%Limit;
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
-            Audio->GroveCue(Calls[Pick],float(Gain)*(Pick==0?.29f:.18f),Wildlife.FRandRange(.93f,1.08f));
+            Audio->GroveCue(Calls[Pick],float(FMath::Sqrt(Gain))*(Pick==0?.83f:.67f),Wildlife.FRandRange(.93f,1.08f));
         LastCall=Pick;
-        NextCall=T+Wildlife.FRandRange(4.6f,9.5f);
+        NextCall=T+Wildlife.FRandRange(3.3f,6.2f);
     }
     static constexpr double Where[][2]={
         {-2.67,-2.40},{-1.21,-3.18},{.56,-2.85},{1.89,-3.14},{2.47,-1.56},

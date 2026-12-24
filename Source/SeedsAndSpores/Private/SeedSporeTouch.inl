@@ -144,12 +144,12 @@ void ASeedSporeDefenseController::MarkSite(FVector Site)
     {
         const double Angle=I*PI/4;
         const FVector Candidate=Bounds.GetClosestPointTo(Site+FVector(FMath::Cos(Angle),FMath::Sin(Angle),0)*(SeedSporeBoard::BuilderWidth*.77));
-        if(FVector::Dist2D(Site,Candidate)<185) continue;
+        if(FVector::Dist2D(Site,Candidate)<185*SeedSporeBoard::BoardGrowth) continue;
         double Cost=FVector::Dist2D(Candidate,Here)+FMath::Abs(Candidate.Y-Site.Y)*.22;
         for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
-            if(FVector::Dist2D(Candidate,It->GetActorLocation())<190) Cost+=1500;
+            if(FVector::Dist2D(Candidate,It->GetActorLocation())<190*SeedSporeBoard::BoardGrowth) Cost+=1500;
         for(auto R:Rules->Rocks)
-            if(R.IsValid() && FVector::Dist2D(Candidate,R->GetActorLocation())<185) Cost+=1000;
+            if(R.IsValid() && FVector::Dist2D(Candidate,R->GetActorLocation())<185*SeedSporeBoard::BoardGrowth) Cost+=1000;
         if(Cost<Best){PlantStand=Candidate;Best=Cost;}
     }
     if(Best==TNumericLimits<double>::Max()) PlantStand=Bounds.GetClosestPointTo(Site);
@@ -193,7 +193,7 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
     const FVector2D Previous=Fingers[I];
     const FVector2D Next(Position);
     Fingers[I]=Next;
-    if(TourTime>=0)return;
+    if(TourTime>=0 || Fusing())return;
     if (!bContact[0] || Previous==Next) return;
     auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());
     const auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());
@@ -220,11 +220,8 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
     const bool Guided=Game && Game->bSchool;
     const bool SiteTap=Guided && TouchCommand>=2700 && TouchCommand<=2702;
     if(TouchCommand>0 && !SiteTap && !(Guided && bContact[1]))return;
-    if(Guided)
-    {
-        LessonManual=true;
-        LessonReturnWidth=0;
-    }
+    CancelCameraEase();
+    if(Guided)LessonManual=true;
     const FVector2D Other=Fingers[1-I];
     if(bContact[1])
     {

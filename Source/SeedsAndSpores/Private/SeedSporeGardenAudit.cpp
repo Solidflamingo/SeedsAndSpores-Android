@@ -343,12 +343,14 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             if(ActiveRoute.IsValidIndex(NextStop) && SeedSporeBoard::Snap(Step)==SeedSporeBoard::Snap(ActiveRoute[NextStop])) ++NextStop;
         if(FullGrove() && ActiveRoute.Num()==8)
         {
-            const int Steps[]={0,6,19,47,60,73,95,105};
-            Check(Ground.Num()==106,TEXT("Classic covers 105 tile steps"));
+            const int Steps[]={0,6,17,39,50,61,78,86};
+            Check(Ground.Num()==87,TEXT("Classic covers 86 tile steps"));
+            const auto GridSpan=(GardenBounds.GetSize()-FVector(200.))/SeedSporeBoard::Cell;
+            Check(FMath::IsNearlyEqual(GridSpan.X,38.,.01) && FMath::IsNearlyEqual(GridSpan.Y,29.,.01),TEXT("Classic 39 by 30 tiles"));
             for(int X=-4;X<=4;++X)for(int Y=-4;Y<=4;++Y)
                 Check(!CanPlaceTower({},HeartBase+FVector(X,Y,0)*SeedSporeBoard::Cell,Why),TEXT("Protected 9x9 Animal Grove"));
-            Check(Ground.Num()>104 && SeedSporeBoard::Snap(Ground[104]).Equals(HeartBase-FVector(4*SeedSporeBoard::Cell,0,0),.01),TEXT("Middle tile at grove entrance"));
-            Check((ActiveRoute.Last()-ActiveRoute[6]).Equals(FVector(10*SeedSporeBoard::Cell,0,0),.01),TEXT("Straight final approach"));
+            Check(Ground.Num()>85 && SeedSporeBoard::Snap(Ground[85]).Equals(HeartBase-FVector(4*SeedSporeBoard::Cell,0,0),.01),TEXT("Middle tile at grove entrance"));
+            Check((ActiveRoute.Last()-ActiveRoute[6]).Equals(FVector(8*SeedSporeBoard::Cell,0,0),.01),TEXT("Straight final approach"));
             for(int K=1;K<ActiveRoute.Num();++K)
             {
                 Check(Ground.IsValidIndex(Steps[K]) && Ground[Steps[K]].Equals(ActiveRoute[K],.001),TEXT("Classic checkpoint spacing"));
@@ -461,6 +463,18 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     InitializeTowerFromRecord(Model,TEXT("h002"));
     Check(Model->PoisonRate==2 && Model->SlowSeconds==3 && Model->MaxTargets==1,TEXT("Chipped poison"));
     auto* Probe=GetWorld()->SpawnActor<ASeedSporeCreep>(Site,FRotator::ZeroRotator);
+    {
+        const FVector North=FVector(0,1,0)*Model->Range*SeedSporeBoard::ModelScale*2.;
+        const FVector East=FVector(North.Y,0,0);
+        const FVector Here=Model->GetActorLocation();
+        Probe->SetActorLocation(Here+East);
+        Probe->Route={Here,Here+East+North,Here-East+North,Here-East};
+        Check(!Model->CanReachRemainingRoute(*Probe),TEXT("Outside all remaining attack segments"));
+        Probe->Route.Add(Here+East);
+        Check(Model->CanReachRemainingRoute(*Probe),TEXT("A later crossing still gives the plant a shot"));
+        Probe->SetActorLocation(Site);
+        Probe->Route.Reset();
+    }
     Probe->Health=100;
     Probe->ApplyPoison(Model,Model->PoisonRate,Model->SlowSeconds,false);
     Probe->ApplyPoison(Model,Model->PoisonRate,Model->SlowSeconds,false);
@@ -724,7 +738,24 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     Check(ActiveCreeps==0 && FMath::IsNearlyEqual(IntroLeft,.125f),TEXT("Intro ignores combat speed"));
     Tick(.25f);
     Check(ActiveCreeps>0,TEXT("Accelerated wave"));
-    PrepareRound();
+    Check(!PastDefences(),TEXT("Cannot fast finish with spawns remaining"));
+    CreepsToSpawn=0;
+    for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It)
+    {
+        if(!It->IsAlive())continue;
+        It->Route={ActiveRoute.Last()-FVector(90.,0.,0.),ActiveRoute.Last()};
+        It->NextWaypoint=1;
+        It->SetActorLocation(It->Route[0]);
+        It->VenomLeft=1.f;
+        Check(!PastDefences(),TEXT("Poison can still save the grove"));
+        It->VenomLeft=0.f;
+    }
+    Check(PastDefences(),TEXT("Finish available after the last attack"));
+    FastFinish=true;
+    Check(PlaySpeed()==8 && CombatSpeed==4,TEXT("8x preserves chosen speed"));
+    const int BeforeLeak=Lives;
+    Tick(.25f);
+    Check(Lives==BeforeLeak-1 && InBuildPhase() && !FastFinish,TEXT("8x counts the leak and ends with the wave"));
     Check(CombatSpeed==4,TEXT("Speed persists between waves"));
     ResetRun();
     Check(CombatSpeed==1,TEXT("Normal speed reset"));
@@ -839,6 +870,8 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             const float SheetHP=float((*Unit)->GetNumberField(TEXT("base_hp"))+
                 (*Unit)->GetNumberField(TEXT("flat_hp_abilities_sum")));
             const float ExpectedHP=Id.Equals(TEXT("h01C"),ESearchCase::CaseSensitive)?SheetHP*.8f:SheetHP;
+            if(Id.Equals(TEXT("h01C"),ESearchCase::CaseSensitive))
+                Check(Enemy->GetGoldReward()==5,TEXT("Brood Queen pays five gold"));
             Check(Enemy->GetCurrentHealth()==ExpectedHP,TEXT("Regular health ")+Id);
             if(Id==TEXT("h01S"))
                 Check(FMath::IsNearlyEqual(CalculateTowerDamage(100.f,TEXT("normal"),Enemy->GetArmorType(),Enemy->GetArmor()),160.f,.001f),

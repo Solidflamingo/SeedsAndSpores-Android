@@ -28,7 +28,8 @@ class BloomStages(unittest.TestCase):
         def area(key):
             width, shift, x, y, height = sizes[key]
             self.assertGreater(min(x, y, width, height), 0)
-            self.assertLessEqual(x, 1.34)
+            record = data['towers'][key]
+            self.assertLessEqual(x, 1.91 if not record['family'] else 1.64 if record['grade']=='Great' else 1.25)
             return x*y
         for link in data['upgrade_links']:
             start, end = link['source'], link['target']
@@ -37,9 +38,14 @@ class BloomStages(unittest.TestCase):
                     self.assertGreater(area(end), area(start)*1.05)
         for family in {r['family'] for r in data['towers'].values() if r['family']}:
             row = {r['grade']: k for k, r in data['towers'].items() if r['family'] == family}
-            series = [area(row[g]) for g in 'Chipped Flawed Normal Flawless Perfect Great'.split()]
+            sequence = [row[g] for g in 'Chipped Flawed Normal Flawless Perfect Great'.split()]
+            for a, b in zip(sequence, sequence[1:]):
+                self.assertGreater(sizes[b][2], sizes[a][2]*1.04)
+                self.assertGreater(sizes[b][4], sizes[a][4]*1.06)
+            series = [area(key) for key in sequence]
+            self.assertGreater(series[-1], series[-2]*1.56)
             for before, after in zip(series, series[1:]):
-                self.assertGreater(after, before*1.21)
+                self.assertGreater(after, before*1.35)
 
     def test_screenshots_cover_every_combination(self):
         script = (private / 'SeedSporeGardenAudit.cpp').read_text()

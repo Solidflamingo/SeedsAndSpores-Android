@@ -112,7 +112,7 @@
                     Portrait(GoalProduct,U+3,CY-25,50);
                     Txt(M->GetTowerDisplayName(GoalProduct),U+55,CY-11,159,Mint,1.02f);
                 }
-                else if(!Finish && Fresh && !Selected && !PC->InventoryOpen && !(M->bSchool && N==5))
+                else if(!Finish && Fresh && !Selected && !PC->InventoryOpen && !M->bSchool)
                 {
                     const float L=CX-D*.5f-303;
                     Frame(L,CY-22,207,44,Ink,Hue);
@@ -126,8 +126,11 @@
                 GroveTrim(ETrim::Rim,CX-D*.5f,CY-D*.5f,D,D,Tone);
                 GroveTrim(ETrim::Inset,CX-D*.5f,CY-D*.5f,D,D);
                 Art(TEXT("Sprig"),CX-19,CY-19,38,38);
-                MenuRound(CX-141,CY-16,102,32,12,Ink);
-                Txt(FString::Printf(TEXT("%d of 5"),N+1),CX-140,CY-12,100,Mint,1.06f,true);
+                if(!M->bSchool)
+                {
+                    MenuRound(CX-141,CY-16,102,32,12,Ink);
+                    Txt(FString::Printf(TEXT("%d of 5"),N+1),CX-140,CY-12,100,Mint,1.06f,true);
+                }
             }
             else Txt(FString::FromInt(I+1),CX-17,CY-11,34,Dim,1.27f,true);
         }

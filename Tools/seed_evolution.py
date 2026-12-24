@@ -445,7 +445,10 @@ families={'Topaz':shrine,'Emerald':oak,'Sapphire':frost,'Ruby':poppy,
 
 def build(family,t,planting=False):
     start=len(verts)
-    socket=V(families[family](0 if planting else t))
+    stage=0 if planting else t
+    if stage==5:socket=V(legends[family]())
+    elif family=="Aquamarine" and stage==4:socket=V(river_dragon(False))
+    else:socket=V(families[family](stage))
     if planting:
         # The seed cracking open previews the family's palette before the reveal.
         r=max(v.y for v in verts[start:])*100

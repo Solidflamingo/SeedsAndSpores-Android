@@ -253,7 +253,7 @@ void ASeedSporeDefenseGameMode::SelectRoute(int32 PlayerNumber)
             // Four open tiles between the spawn and the first two-cell-wide hut.
             // Anchors mark the turning tile. Courtyards extend into the inside of each turn.
             static const FIntPoint Court[]={
-                {-23,-10},{-17,-10},{-17,3},{11,3},{11,-10},{-2,-10},{-2,12},{8,12}
+                {-19,-8},{-13,-8},{-13,3},{9,3},{9,-8},{-2,-8},{-2,9},{6,9}
             };
             ActiveRoute.SetNum(UE_ARRAY_COUNT(Court));
             for(int I=0;I<UE_ARRAY_COUNT(Court);++I)
@@ -326,7 +326,8 @@ void ASeedSporeDefenseGameMode::DressLane()
     constexpr double Unit=SeedSporeBoard::Cell;
     const bool Full=FullGrove();
     auto GridIndex=[Full](int Index,int Origin){
-        return Full?Index+Origin:FMath::RoundToInt32(Index*SeedSporeBoard::ModelScale/SeedSporeBoard::TileScale);
+        return Full?FMath::RoundToInt32((Index+Origin)/SeedSporeBoard::TileGrowth):
+            FMath::RoundToInt32(Index*SeedSporeBoard::ModelScale/SeedSporeBoard::TileScale);
     };
     GardenBounds=FBox(FVector(GridIndex(Lane.X,25)*Unit,GridIndex(Lane.Y,52)*Unit,0),
         FVector(GridIndex(Lane.X+Lane.Width-1,25)*Unit,GridIndex(Lane.Y+Lane.Height-1,52)*Unit,0)).ExpandBy(100.);
@@ -447,7 +448,7 @@ void ASeedSporeDefenseGameMode::DressLane()
     // The shorter finish places the grove inside the arena. Keep the approach open.
     if(Full)
     {
-        // Nine tiles to the west gate, then a final cobble inside the gate.
+        // Seven tiles to the west gate, then a final cobble inside the gate.
         // Only the middle row is passable. Reserve the entire 9x9 animal grove.
         for(int Depth=-HeartRadius;Depth<=HeartRadius;++Depth)
             for(int Side=-HeartRadius;Side<=HeartRadius;++Side)
@@ -800,12 +801,21 @@ void ASeedSporeDefenseGameMode::RefreshPlantShadows()
         PlantShade->RegisterComponent();
     }
     TArray<FTransform> Poses;
+    TArray<FTransform> Halo[3];
     constexpr double Unit=SeedSporeBoard::Cell;
     for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
     {
         if(It->IsSpore() || It->IsHidden() || !It->CrownWidth())continue;
         const float Reach=FMath::Clamp(float(It->CrownWidth()/Unit),.44f,1.06f);
         const FVector Base=It->GetActorLocation();
+        // Fit the luminous band over the glazed rim. World depth clips it
+        // behind the stem and adjacent crowns, including during close-ups.
+        const int Rarity=It->GrowthTier();
+        if(!It->IsHybrid() && Rarity>=3 && Rarity<=5)
+        {
+            const double Y=SeedSporeBoard::SoilTop/FMath::Tan(FMath::DegreesToRadians(SeedSporeBoard::CameraDownAngle));
+            Halo[Rarity-3].Emplace(FQuat::Identity,Base+FVector(0,Y,Unit*.102),FVector(Unit*.01225,Unit*.01225,1.));
+        }
         // One contact patch on the bed and a softer cast shadow falling to the right.
         const double BedSurface=It->IsHybrid()?12.75:14.65;
         Poses.Emplace(FQuat::Identity,Base+FVector(.04,.135,BedSurface/128.)*Unit,
@@ -816,6 +826,30 @@ void ASeedSporeDefenseGameMode::RefreshPlantShadows()
     }
     PlantShade->ClearInstances();
     if(!Poses.IsEmpty())PlantShade->AddInstances(Poses,false,true,false);
+    // Only three batches regardless of the number of high-tier seeds.
+    RarityRims.SetNum(UE_ARRAY_COUNT(Halo));
+    for(int I=0;I<RarityRims.Num();++I)
+    {
+        auto& Batch=RarityRims[I];
+        if(!Batch && !Halo[I].IsEmpty())
+        {
+            auto* Mat=LoadObject<UMaterialInterface>(nullptr,I==2?
+                TEXT("/Game/Art/Gameplay/Garden/M_AncientRim.M_AncientRim"):I==1?
+                TEXT("/Game/Art/Gameplay/Garden/M_MythicRim.M_MythicRim"):
+                TEXT("/Game/Art/Gameplay/Garden/M_EpicRim.M_EpicRim"));
+            if(!Mat)continue;
+            Batch=NewObject<UInstancedStaticMeshComponent>(this);
+            Batch->SetStaticMesh(PlantShade->GetStaticMesh());
+            Batch->SetMaterial(0,Mat);
+            Batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Batch->SetCanEverAffectNavigation(false);
+            Batch->SetCastShadow(false);
+            Batch->RegisterComponent();
+        }
+        if(!Batch)continue;
+        Batch->ClearInstances();
+        if(!Halo[I].IsEmpty())Batch->AddInstances(Halo[I],false,true,false);
+    }
 }
 
 static void SetSoilPlot(AActor* Owner,const TCHAR* Name)
@@ -1543,7 +1577,7 @@ bool ASeedSporeDefenseGameMode::RollTowerId(FString& OutTowerId, bool& bBonusHit
             {TEXT("h005"),TEXT("h002"),TEXT("h000"),TEXT("h001"),TEXT("h003")},
             {TEXT("h00A"),TEXT("e000"),TEXT("h004"),TEXT("h00B"),TEXT("h002")},
             {TEXT("h008"),TEXT("h03T"),TEXT("h005"),TEXT("h003"),TEXT("h002")},
-            {TEXT("h03S"),TEXT("h005"),TEXT("e001"),TEXT("h000"),TEXT("h002")},
+            {TEXT("h000"),TEXT("h005"),TEXT("e001"),TEXT("h03S"),TEXT("h002")},
             {TEXT("h005"),TEXT("h00A"),TEXT("h005"),TEXT("h000"),TEXT("h002")}
         };
         if(CurrentWaveNumber<0 || CurrentWaveNumber>=UE_ARRAY_COUNT(Lessons) || RollsLeft<1 || RollsLeft>5)return false;
@@ -1830,6 +1864,7 @@ void ASeedSporeDefenseGameMode::ResetRun()
 void ASeedSporeDefenseGameMode::PrepareRound()
 {
     CombatRemainder=0;
+    CanFinishEarly=FastFinish=false;CheckFinishAt=0.;
     bIntermission = true;
     if(Coach==ECoach::AwaitClear)Coach=ECoach::Speed;
     bTestWave = false;
@@ -2182,6 +2217,26 @@ void ASeedSporeDefenseGameMode::RattleHut(int32 Checkpoint)
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("HutRattle"));
 }
 
+bool ASeedSporeDefenseGameMode::PastDefences() const
+{
+    if(bSchool || bTestWave || bGameOver || !LastBugSpawned() || ActiveCreeps<=0)return false;
+    TArray<ASeedSporeCreep*,TInlineAllocator<32>> Survivors;
+    for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It)
+    {
+        if(!It->IsAlive())continue;
+        if(It->Poisoned() || It->FlameLeft>0.f)return false;
+        Survivors.Add(*It);
+    }
+    if(Survivors.Num()!=ActiveCreeps)return false;
+    for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+    {
+        if(!It->Pending.IsEmpty())return false;
+        for(const auto* Bug:Survivors)
+            if(It->CanReachRemainingRoute(*Bug))return false;
+    }
+    return true;
+}
+
 void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
@@ -2335,6 +2390,8 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
         return;
     }
 
+    // No damage or leaks behind a close-up. Resume on the first frame of the pullback.
+    if(Viewer && Viewer->Fusing())return;
     // Keep the title readable even at 4x combat speed. Pausing stops this clock.
     if(IntroLeft>0)
     {
@@ -2344,7 +2401,14 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
         if(DeltaSeconds<=0)return;
     }
     constexpr double Step=1./60.;
-    CombatRemainder+=DeltaSeconds*CombatSpeed;
+    // This changes only the number of normal simulation steps, never the outcome.
+    if(!bSchool && LastBugSpawned() && GetWorld()->GetTimeSeconds()>=CheckFinishAt)
+    {
+        CheckFinishAt=GetWorld()->GetTimeSeconds()+.3;
+        CanFinishEarly=PastDefences();
+        if(!CanFinishEarly)FastFinish=false;
+    }
+    CombatRemainder+=DeltaSeconds*PlaySpeed();
     // No player input between catch-up steps. Reuse this frame's plant snapshot at 2x and 4x.
     TArray<ASeedSporeTower*,TInlineAllocator<64>> Plants;
     TArray<ASeedSporeTower*,TInlineAllocator<16>> Sources;
@@ -2376,6 +2440,12 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
             if(bGameOver)break;
             if(IsValid(Plant))Plant->AdvanceCombat(float(Step),Bugs,Sources);
         }
+    }
+    if(bIntermission || bGameOver)
+    {
+        CanFinishEarly=FastFinish=false;
+        CheckFinishAt=0.;
+        CombatRemainder=0.;
     }
     if(bGameOver) CombatSpeed=1;
 }

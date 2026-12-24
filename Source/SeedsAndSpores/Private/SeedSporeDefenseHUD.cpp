@@ -152,7 +152,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     const float Now=GetWorld()->GetTimeSeconds();
     FVector2D Mouse(-100,-100);
     PC->PointerAt(Mouse);
-    auto* Selected=PC->GetSelectedWorldTower();
+    auto* Selected=M->bSchool && M->WaveReady && PC->NextLesson(M).Key==2708?nullptr:PC->GetSelectedWorldTower();
     auto* Stone=PC->SelectedRock.Get();
     auto* Enemy=PC->SelectedEnemy.Get();
     const auto Measure=FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
@@ -665,6 +665,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const auto Delta=P-Pivot;
         return UV0+Delta.X*AxisX+Delta.Y*AxisY+Delta.Z*AxisZ;
     };
+#include "SeedSporeFusionHUD.inl"
     // Mist follows the grove in world space. The clear inner lip stops outside the build grid.
     if(M->SceneryBounds.IsValid)
     {
@@ -717,10 +718,15 @@ void ASeedSporeDefenseHUD::DrawHUD()
     // World depth hides each arc under the models. Keep line width stable while zooming.
     TArray<FBatchedLine> GroundLines;
     const float UnitPerPixel=Gardener->GetViewWidth()/FMath::Max(1.f,W);
-    auto GroundArc=[&](FVector Center,float Radius,FLinearColor Hue,float Width)
+    auto GroundArc=[&](FVector Center,float Radius,FLinearColor Hue,float Width,bool OnRim=false)
     {
         if(Radius<=0.f)return;
         Center.Z=SeedSporeBoard::SoilZ+SeedSporeBoard::SoilTop+6.;
+        if(OnRim)
+        {
+            Center.Y+=SeedSporeBoard::SoilTop/FMath::Tan(FMath::DegreesToRadians(SeedSporeBoard::CameraDownAngle));
+            Center.Z=SeedSporeBoard::SoilZ+SeedSporeBoard::Cell*.122;
+        }
         const int Steps=Radius>150.f?112:64;
         FVector Prev=Center+FVector(Radius,0,0);
         for(int J=1;J<=Steps;++J)
@@ -830,9 +836,9 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(!GuideOpen && !Gardener->IsHidden()) for(auto P:LuckySeeds) if(P.IsValid())
     {
         const FVector Foot=P->GetActorLocation();
-        const float Radius=FMath::Clamp(P->CrownWidth()*.54f,61.f,87.f);
-        GroundArc(Foot,Radius+4,Violet,5);
-        GroundArc(Foot,Radius+7,Lavender.CopyWithNewOpacity(DrawPulse),1.7f);
+        const float Radius=float(SeedSporeBoard::Cell*.48);
+        GroundArc(Foot,Radius+4,Violet,5,true);
+        GroundArc(Foot,Radius+7,Lavender.CopyWithNewOpacity(DrawPulse),1.7f,true);
         const auto Center=Screen(Foot);
         Art(TEXT("Glint"),Center.X-40,Center.Y-27,80,50,Violet.CopyWithNewOpacity(.38f*DrawPulse));
         for(int I=0;I<4;++I)
@@ -841,19 +847,19 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Spark(Screen(Foot+FVector(Radius*cos(A),Radius*sin(A),19)),4*DrawPulse,Lavender);
         }
     }
-    const FLinearColor SeedTints[]={C(TEXT("e4e4ce")),C(TEXT("8dee81")),C(TEXT("ffcf57")),C(TEXT("e7a2ff")),C(TEXT("ff9135")),C(TEXT("ff5273"))};
+    const FLinearColor SeedTints[]={C(TEXT("e4e4ce")),C(TEXT("8dee81")),C(TEXT("ffcf57")),C(TEXT("e7a2ff")),C(TEXT("ff7200")),C(TEXT("ff5273"))};
     if(Selected)
     {
         const bool IsSeed=!Selected->IsSpore() && !Selected->IsHybrid();
         const int Rank=FMath::Clamp(Selected->GrowthTier(),0,5);
         const auto Hue=LuckySeeds.Contains(Selected)?Violet:IsSeed?SeedTints[Rank]:Mint;
         const auto Foot=Selected->GetActorLocation();
-        const float RadiusFX=FMath::Clamp(Selected->CrownWidth()*.44f,56.f,105.f);
-        GroundArc(Foot,RadiusFX,Hue,4.5f);
+        const float RadiusFX=float(SeedSporeBoard::Cell*.465);
+        GroundArc(Foot,RadiusFX,Hue,3.f,IsSeed);
         if(IsSeed)
         {
             const float Pulse=PC->ReducedMotion?0.f:2.f*FMath::Sin(Now*4);
-            if(Rank>=2)GroundArc(Foot,RadiusFX+10+Pulse,Hue.CopyWithNewOpacity(.76f),1.6f);
+            if(Rank>=2)GroundArc(Foot,RadiusFX+14+Pulse,Hue.CopyWithNewOpacity(.76f),1.6f,true);
             for(int I=0;I<=Rank;++I)
             {
                 const float Angle=PI*.5f+(I-Rank*.5f)*.30f;
@@ -896,7 +902,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(!GuideOpen && !PC->ShopOpen && !PC->InventoryOpen && !M->IsGameOver())
     {
         const auto& RouteFX=M->GetActiveRoute();
-        if(M->InBuildPhase() && (PC->ShowPathArrows || M->bSchool))
+        if(M->InBuildPhase() && (PC->ShowPathArrows || M->bSchool) && !PC->Fusing() && !(M->bSchool && M->WaveReady && PC->NextLesson(M).Key==2708))
         {
             const bool FlyingFX=M->AirWave();
             const auto& Course=FlyingFX?RouteFX:M->Ground;
@@ -1161,7 +1167,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))return;
 #endif
     if(!M->bSchool && M->Coach!=ASeedSporeDefenseGameMode::ECoach::Remove)MarkSelection();
+    auto DrawFeedback=[&]()
 #include "SeedSporeFeedback.inl"
+    ;
+    DrawFeedback();
     // A landscape camera cutout at mid-height need not indent both corners.
     // Limit the reclaimed strip and leave larger insets and central dialogs alone.
     const float CornerOffset=Mobile && W>H*1.6f?-FMath::Clamp(float(SafeOrigin.X/S)-5.f,0.f,40.f):0.f;
@@ -1191,7 +1200,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     const bool Teaching=M->Coach==CoachStep::Off && M->QuickGuide && Planting && M->GetCurrentWave()==0;
     const bool TipVisible=Teaching && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen;
     const bool DraftSeed=Planting && Selected && M->Draft.Contains(Selected);
-    float PlantCardTop=Y-54;
+    float PlantCardTop=Y-42;
     FBox2D LessonPortrait(ForceInit),LessonStats(ForceInit);
     const int LessonTarget=M->bSchool && !GuideOpen?PC->NextLesson(M).Key:0;
     const bool CoachChoice=TipVisible && !M->WaitingForGarden && M->Draft.Num()==5;
@@ -1213,45 +1222,36 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Canvas->Canvas->PushRelativeTransform(FScaleMatrix(FVector(K,K,1))*FTranslationMatrix(At*(1.-K)));
     };
     const float HeaderShift=Mobile?CornerOffset:-6.f;
-    const FString Phase=M->IsGameOver()?(M->HasWon()?TEXT("Victory"):TEXT("Grove lost")):M->PendingTest!=INDEX_NONE?TEXT("Damage test"):M->WaveReady?TEXT("Get ready"):Planting?(M->GetRollsLeft()?TEXT("Planting"):TEXT("Choose one")):TEXT("Defending");
-    GroveTrim(ETrim::Wave,HeaderShift+15,9,407,55);Hit(36,HeaderShift+12,9,260,54);
-    Art(TEXT("Sun"),HeaderShift+9,6,61,61);
-    Txt(FString::Printf(TEXT("Wave %d"),FMath::Min(M->GetCurrentWave()+int(Planting && M->PendingTest==INDEX_NONE),M->bSchool?5:M->GetFinalWave())),HeaderShift+74,24,76,Gold,1.20f);
-    Txt(M->IsTestWave()&&!Planting&&!M->IsGameOver()?TEXT("Damage test"):*Phase,HeaderShift+146,26,101,Mint,1.05f,true);
+    const float WaveX=HeaderShift+14;
+    const int WaveNumber=FMath::Min(M->GetCurrentWave()+int(Planting && M->PendingTest==INDEX_NONE),M->bSchool?5:M->GetFinalWave());
+    const bool WaveHot=Hit(36,WaveX,7,127,57);
+    LeafKey(0,WaveX,16,127,41,WaveHot);
+    Txt(FString::Printf(TEXT("Wave %d"),WaveNumber),WaveX+7,24,113,Gold,1.18f,true);
     auto Chevron=[&](float X,float V,FLinearColor Hue)
     {
         Line({X-5,V-2},{X,V+3},Hue,2.4f);
         Line({X,V+3},{X+5,V-2},Hue,2.4f);
     };
-    Chevron(HeaderShift+261,36,Gold);
     const bool IsAir=M->AirWave();
-    if(!M->IsGameOver())
-    {
-        Hit(36,HeaderShift+275,6,148,58);
-        Rect(HeaderShift+278,26,1,20,Brass);
-        Art(IsAir?TEXT("Sparkle"):TEXT("Bug"),HeaderShift+288,26,21,21);
-        Txt(IsAir?TEXT("Flying"):TEXT("Ground"),HeaderShift+312,27,93,IsAir?Sky:Mint,1.04f,true);
-    }
-    Rect(HeaderShift+76,48,166,2,Ink);
-    Rect(HeaderShift+76,48,166.f*M->GetCurrentWave()/FMath::Max(1,M->GetFinalWave()),2,Gold);
     const float BankX=W*.5f-180;
-    GroveTrim(ETrim::Bank,BankX-7,9,374,55);
-    Hit(-1,BankX,12,360,50);
-    auto Resource=[&](const TCHAR* Pic,int SlotIndex,int Count,FLinearColor Tint)
-    {
-        const float X=BankX+SlotIndex*120;
-        if(SlotIndex)Rect(X,25,1,24,Brass);
-        Art(Pic,X+17,23,27,27);
-        Txt(FString::FromInt(Count),X+46,24,63,Tint,1.21f,true);
-    };
-    Resource(TEXT("Gold"),0,M->GetGold(),Gold);
-    Resource(TEXT("Heart"),1,M->GetLives(),Cream);
-    Resource(TEXT("Bug"),2,M->EnemiesLeft(),Mint);
+    const float StockX=WaveX+135;
+    GroveTrim(ETrim::Bank,StockX,12,231,49);
+    Hit(-1,StockX,12,231,49);
+    Art(TEXT("Gold"),StockX+17,24,25,25);
+    Txt(FString::FromInt(M->GetGold()),StockX+48,24,72,Gold,1.17f,true);
+    Rect(StockX+127,25,1,23,Brass);
+    Art(TEXT("Heart"),StockX+141,24,26,26);
+    Txt(FString::FromInt(M->GetLives()),StockX+171,24,43,Cream,1.17f,true);
     if(!Planting && !M->IsGameOver())
     {
-        Button(60,FString::Printf(TEXT("Speed  %dx"),M->CombatSpeed),W-388,19,103,M->CombatSpeed>1);
-        Art(TEXT("Toast"),23,65,193,35);
-        Txt(Amount(M->RoundDamage)+TEXT(" damage"),32,72,175,Gold,1.02f,true);
+        Button(60,FString::Printf(TEXT("Speed  %dx"),M->PlaySpeed()),W-388,19,103,M->PlaySpeed()>1);
+        if(M->CanFinishEarly)
+            Button(2721,M->FastFinish?TEXT("Cancel 8x"):TEXT("Finish wave  8x"),W-557,19,157,true);
+        if(M->IsTestWave())
+        {
+            Art(TEXT("Toast"),WaveX,65,193,35);
+            Txt(Amount(M->RoundDamage)+TEXT(" damage"),WaveX+9,72,175,Gold,1.02f,true);
+        }
     }
     else if(Planting && !Teaching && !M->bSchool && M->GetRollsLeft() && Mobile && PC->IsBuilding())
     {
@@ -1380,7 +1380,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         });
     }
     // Reserve only the two garden controls. All of the ground above them can be panned.
-    const float GardenWidth=Mobile?181.f:152.f,GardenHeight=Mobile?73.f:61.f;
+    const float GardenWidth=Mobile?175.f:148.f,GardenHeight=Mobile?67.f:56.f;
     const float GardenX=Mobile?Left+9.f:FMath::Max(9.f,Left-22.f),GardenY=H-GardenHeight-14;
     const float ShopY=GardenY-GardenHeight-10;
     const float CardShift=FMath::Max(0.f,GardenX+GardenWidth+12-Left-166);
@@ -1397,7 +1397,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 for(int J=0;J<GoalTotal;++J)
                     MenuRound(BX+GardenWidth*.5f+(J-GoalTotal*.5f)*20,BY+GardenHeight-17,16,6,3,J<GoalTotal-Wanted.Num()?Mint:C(TEXT("466660")));
             }
-            ButtonText(PC->InventoryOpen?TEXT("Close"):TEXT("Garden"),BX+10,BY+GardenHeight*.5f-(Mobile?13:11)-(PC->TrackedRecipe>=0&&!PC->InventoryOpen?6:0),GardenWidth-20,Cream,Mobile?1.47f:1.18f,true);
+            ButtonText(PC->InventoryOpen?TEXT("Close"):TEXT("Garden"),BX+10,BY+GardenHeight*.5f-(Mobile?13:11)-(PC->TrackedRecipe>=0&&!PC->InventoryOpen?6:0),GardenWidth-20,Cream,Mobile?1.38f:1.13f,true);
         }
 
         if((CoachAction==75)==Foreground)
@@ -1411,7 +1411,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 MenuRound(GardenX-2,ShopY-2,GardenWidth+4,GardenHeight+4,17,Cream);
             }
             LeafKey(1,GardenX,ShopY,GardenWidth,GardenHeight,ShopHover||CanAfford);
-            ButtonText(TEXT("Shop"),GardenX+10,ShopY+GardenHeight*.5f-(Mobile?13:11),GardenWidth-20,Cream,Mobile?1.47f:1.18f,true);
+            ButtonText(TEXT("Shop"),GardenX+10,ShopY+GardenHeight*.5f-(Mobile?13:11),GardenWidth-20,Cream,Mobile?1.38f:1.13f,true);
         }
     };
     GardenControls(false);
@@ -1911,7 +1911,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(!GuideOpen || !M->GetReferenceData())return;
 #if !UE_BUILD_SHIPPING
     // The guide pauses the world. Drive the visual check using display time while open.
-    if(FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")) && GetWorld()->IsPaused())
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")) && GetWorld()->IsPaused())
         PC->CheckGarden(FMath::Min(.05f,float(FApp::GetDeltaTime())));
 #endif
     auto* Data=M->GetReferenceData();
