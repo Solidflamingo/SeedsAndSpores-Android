@@ -88,7 +88,7 @@
                     MenuRound(BX-Radius,BY-Radius,2*Radius,2*Radius,Radius,Ink);
                     Portrait(*Finish,BX-Radius,BY-Radius,Radius*2);
                     Spark({BX-14,BY-13},6+4*Beat,Gold);
-                    if(Chosen && !PC->InventoryOpen && !GuideOpen && !M->QuickGuide)
+                    if(Chosen && !PC->InventoryOpen && !GuideOpen && !M->QuickGuide && !M->bSchool)
                     {
                         const float U=TagX-304,V=CY-29;
                         Line({U+242,CY},{TagX-46,CY},Mint,3);
@@ -105,14 +105,14 @@
                     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
                         Audio->GardenSound(RankIndex==5?TEXT("PrimordialReveal"):RankIndex==4?TEXT("AncientReveal"):RankIndex==3?TEXT("EpicReveal"):Finish?TEXT("Ready"):RankIndex==2?TEXT("RareReveal"):RankIndex==1?TEXT("GreenReveal"):TEXT("Reveal"));
                 }
-                if(Needed && !Finish && (Fresh||Chosen) && !M->QuickGuide)
+                if(Needed && !Finish && (Fresh||Chosen) && !M->QuickGuide && !M->bSchool)
                 {
                     const float U=TagX-274;
                     MenuRound(U,CY-26,223,52,14,Ink);
                     Portrait(GoalProduct,U+3,CY-25,50);
                     Txt(M->GetTowerDisplayName(GoalProduct),U+55,CY-11,159,Mint,1.02f);
                 }
-                else if(!Finish && Fresh && !Selected && !PC->InventoryOpen)
+                else if(!Finish && Fresh && !Selected && !PC->InventoryOpen && !(M->bSchool && N==5))
                 {
                     const float L=CX-D*.5f-303;
                     Frame(L,CY-22,207,44,Ink,Hue);

@@ -10,14 +10,14 @@ namespace SeedSporeBoard
     // The current FBXs include a second factor of 100. Fit bounds rather than
     // accumulating scale, so reimported assets in correct units also work.
     // Tile-relative pieces inherit ModelScale from Cell. Only fixed-size meshes need it explicitly.
-    constexpr double ModelScale = 1.20;
+    constexpr double ModelScale = 1.80;
     // Combat data and displayed ranges use the old board units. Keep reach in tiles unchanged.
     inline double CombatDistanceSquared(const FVector& A,const FVector& B)
     {
         return FVector::DistSquared2D(A,B)/(ModelScale*ModelScale);
     }
-    constexpr double KeeperScale = 1.40;
-    constexpr double KeeperSpeed = 845.64 * 1.75;
+    constexpr double KeeperScale = 1.05;
+    constexpr double KeeperSpeed = 845.64 * 1.75 * 1.50;
     constexpr double PlayRadius = 10800.0 * ModelScale;
     constexpr double SoilZ = 10.0;
     constexpr double SourceCell = 128.0;
@@ -25,15 +25,15 @@ namespace SeedSporeBoard
     constexpr double BaseScale = 1.323;
     constexpr double FootprintGrowth = 1.15 * 1.10 * 1.20 * ModelScale;
     constexpr float MinViewWidth = 525.f;
-    constexpr float MaxViewWidth = 6200.f * ModelScale;
+    constexpr float MaxViewWidth = 12600.f * ModelScale;
     constexpr double TileScale = BaseScale * 1.05 * FootprintGrowth;
     constexpr double Cell = SourceCell * TileScale;
-    // Keep the projected canopy out of the next lane at the 51 degree camera pitch.
+    // Keep the projected canopy out of the next lane at the 60 degree camera pitch.
     constexpr double HedgeWidth = Cell;
     constexpr double SoilTop = Cell*7.8/128.;
-    constexpr double CameraDownAngle = 51.;
+    constexpr double CameraDownAngle = 60.;
     constexpr double TowerWidth = 115.0 * ModelScale;
-    constexpr float PestScale=1.30f * ModelScale;
+    constexpr float PestScale=1.30f * 1.20f * float(ModelScale);
     constexpr double CreepWidth = 100.8*PestScale;
     constexpr double BuilderWidth = 285.6 * KeeperScale;
     constexpr double PreviewWidth = 109.2 * FootprintGrowth;

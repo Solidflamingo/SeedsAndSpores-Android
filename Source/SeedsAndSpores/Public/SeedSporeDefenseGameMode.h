@@ -65,6 +65,9 @@ public:
         double Start;
     };
     TArray<FHedgeBud> HedgeBuds;
+    struct FBrush { double At; FVector Side; };
+    TMap<TWeakObjectPtr<UStaticMeshComponent>, FBrush> Brushed;
+    FVector PreviousBoots=FVector::ZeroVector;
     TArray<FVector> Ground;
     ASeedSporeDefenseGameMode();
 

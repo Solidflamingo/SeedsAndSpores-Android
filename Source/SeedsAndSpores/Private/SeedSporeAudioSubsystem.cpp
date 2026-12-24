@@ -19,7 +19,10 @@ namespace
     const FAudioCueAsset AudioCueAssets[] =
     {
         {TEXT("Music"), TEXT("/Game/Audio/Music/BrambleWaltz.BrambleWaltz")},
+        {TEXT("CoinCatch"), TEXT("/Game/Audio/SFX/CoinCatch.CoinCatch")},
+        {TEXT("GroveFinaleFX"), TEXT("/Game/Audio/SFX/GroveFinaleFX.GroveFinaleFX")},
         {TEXT("LogoBloom"), TEXT("/Game/Audio/SFX/LogoBloom.LogoBloom")},
+        {TEXT("HedgeBrush"), TEXT("/Game/Audio/SFX/HedgeBrush.HedgeBrush")},
         {TEXT("HedgeRise"), TEXT("/Game/Audio/SFX/HedgeRise.HedgeRise")},
         {TEXT("LuckyBloom"), TEXT("/Game/Audio/SFX/LuckyBloom.LuckyBloom")},
         {TEXT("PlantSurge"), TEXT("/Game/Audio/SFX/PlantSurge.PlantSurge")},
@@ -299,6 +302,24 @@ void USeedSporeAudioSubsystem::LoadSounds()
     }
 }
 
+void USeedSporeAudioSubsystem::PlayGold()
+{
+    static const FName Cue(TEXT("CoinCatch"));
+    const double Now=FPlatformTime::Seconds();
+    if(!EffectsLevel || NextCue.FindRef(Cue)>Now)return;
+    if(const auto* Sound=Sounds.Find(Cue))
+    {
+        NextCue.Add(Cue,Now+.105);
+        UGameplayStatics::PlaySound2D(GetWorld(),Sound->Get(),.22f*EffectsLevel/5.f,1.f+.045f*FMath::Sin(Now*9.));
+    }
+}
+
+void USeedSporeAudioSubsystem::PlayFinale()
+{
+    if(const auto* Sound=Sounds.Find(TEXT("GroveFinaleFX")))
+        UGameplayStatics::PlaySound2D(GetWorld(),Sound->Get(),.78f*EffectsLevel/5.f);
+}
+
 void USeedSporeAudioSubsystem::Play2D(FName CueName)
 {
     const TObjectPtr<USoundBase>* Sound = Sounds.Find(CueName);
@@ -365,7 +386,12 @@ void USeedSporeAudioSubsystem::BotanicalSound(FName Style, FVector Location, boo
     Budget=Now+(Defeat?.42:Impact?.082:.075);
     NextCue.Add(Bank,Now+(Defeat?.52:Bed?.46:.26));
     const float Gain=Defeat?.16f:Weight*(Impact?.30f:.30f);
-    UGameplayStatics::PlaySoundAtLocation(World,Clip->Get(),Location,Gain*EffectsLevel/5.f,Pitch*FMath::FRandRange(.955f,1.045f));
+    const float Frequency=Pitch*FMath::FRandRange(.955f,1.045f);
+#if WITH_EDITOR
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))
+        UE_LOG(LogTemp,Display,TEXT("FilmCue %.6f %s %.3f %.3f"),World->GetTimeSeconds(),*Clip->Get()->GetName(),Gain,Frequency);
+#endif
+    UGameplayStatics::PlaySoundAtLocation(World,Clip->Get(),Location,Gain*EffectsLevel/5.f,Frequency);
 }
 
 void USeedSporeAudioSubsystem::PlayBuildSeed()
@@ -384,6 +410,10 @@ void USeedSporeAudioSubsystem::PestSound(int32 Index,FVector Location,bool Defea
     const FString Id=FString::Printf(TEXT("SFX_Pest%02d%s"),Index,Defeat?TEXT("Pop"):TEXT("Move"));
     auto& Sound=Sounds.FindOrAdd(FName(*Id));
     if(!Sound)Sound=LoadObject<USoundWave>(nullptr,*FString::Printf(TEXT("/Game/Art/Gameplay/GrovePests/%s.%s"),*Id,*Id));
+#if WITH_EDITOR
+    if(Sound && FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))
+        UE_LOG(LogTemp,Display,TEXT("FilmCue %.6f %s %.3f 1.0"),World->GetTimeSeconds(),*Id,Defeat?.28f:.145f);
+#endif
     if(Sound)UGameplayStatics::PlaySoundAtLocation(World,Sound.Get(),Location,(Defeat?.28f:.145f)*EffectsLevel/5.f,FMath::FRandRange(.96f,1.04f));
 }
 
@@ -433,6 +463,17 @@ void USeedSporeAudioSubsystem::PlayCreepLeak(FVector Location)
 
 void USeedSporeAudioSubsystem::GardenSound(FName Name)
 {
+    if(Name==TEXT("HedgeBrush"))
+    {
+        const double At=FPlatformTime::Seconds();
+        if(EffectsLevel && At>=NextCue.FindRef(Name))
+            if(const auto* Rustle=Sounds.Find(Name))
+            {
+                NextCue.Add(Name,At+.20);
+                UGameplayStatics::PlaySound2D(GetWorld(),Rustle->Get(),.34f*EffectsLevel/5.f,1.f+.10f*FMath::Sin(At*8.));
+            }
+        return;
+    }
     if(Name==TEXT("Tap"))Name=TEXT("LeafPress");
     if(Name==TEXT("Choose"))Name=TEXT("DewSelect");
     const bool Epic=Name==TEXT("EpicReveal") || Name==TEXT("AncientReveal") || Name==TEXT("PrimordialReveal"),Rare=Name==TEXT("RareReveal");

@@ -14,9 +14,45 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
     const bool TitlePage=PC->Front==Page::Title;
     // Default to the speed the player gets from tapping Speed once.
     if(!Intro && M->bSchool && PC->Front==Page::Playing && !M->InBuildPhase() && PC->SchoolSpeed && FParse::Param(FCommandLine::Get(),TEXT("SchoolFastCheck")))M->CombatSpeed=4;
+    if(!Intro && M->bSchool && PC->LessonBloom() && Time-PC->RewardAt>.76 && Time-PC->RewardAt<1.2)
+    {
+        static int SeenWave=-1;
+        if(SeenWave!=M->GetCurrentWave())
+        {
+            SeenWave=M->GetCurrentWave();
+            const FString Shot=FString::Printf(TEXT("%sBloom%d.png"),FParse::Param(FCommandLine::Get(),TEXT("PhoneLesson"))?TEXT("Phone"):TEXT("School"),SeenWave);
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Shot),true,false);
+        }
+    }
     const int Action=TitlePage?3017:PC->Front!=Page::Playing?0:Intro?97+PC->TourPage:
         GuideOpen?31:PC->PendingRecipe!=INDEX_NONE?184:PC->NextLesson(M).Key;
-    const bool Watching=Action==2703 && !M->IsGameOver() && (GraduationAt<0 || Time-GraduationAt<8.45);
+    static bool TestedPan=false,GoldShot=false;
+    if(!GoldShot && !PC->GoldFloats.IsEmpty() && Time-PC->GoldFloats[0].At>.16)
+    {
+        GoldShot=true;
+        const FString Shot=FParse::Param(FCommandLine::Get(),TEXT("PhoneLesson"))?TEXT("PhoneGold.png"):TEXT("SchoolGold.png");
+        FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Shot),true,false);
+    }
+    if(!TestedPan && Action==2700 && !Intro && PC->bTouchMode && Time-Last>.30)
+    {
+        TestedPan=true;
+        const auto Before=Gardener->GetFocus();
+        const float Initial=Gardener->GetViewWidth();
+        const FVector A(Canvas->SizeX*.4,Canvas->SizeY*.50,0),B=A+FVector(250,0,0);
+        PC->TouchStartAt(ETouchIndex::Touch1,A);
+        PC->TouchEndAt(ETouchIndex::Touch1,A-FVector(100,0,0));
+        const bool Pan=FVector::Dist2D(Before,Gardener->GetFocus())>10;
+        PC->TouchStartAt(ETouchIndex::Touch1,A);
+        PC->TouchStartAt(ETouchIndex::Touch2,B);
+        PC->TouchEndAt(ETouchIndex::Touch2,B+FVector(100,0,0));
+        PC->TouchEndAt(ETouchIndex::Touch1,A);
+        const bool Zoom=Gardener->GetViewWidth()<Initial;
+        if(!Pan || !Zoom || !PC->LessonManual || !PC->GetOrders().IsEmpty())
+            UE_LOG(LogTemp,Error,TEXT("School gestures pan=%d zoom=%d manual=%d"),Pan,Zoom,PC->LessonManual);
+        PC->ClickCommand(2706,{});
+        Last=Time;
+    }
+    const bool Watching=Action==2703 && !M->IsGameOver() && (GraduationAt<0 || Time-GraduationAt<10.15);
     if(!Watching && Action && Time-Last>(TitlePage?2.6:Intro?.49:Action==96?1.85:.42))
     {
         const auto* Match=Buttons.FindByPredicate([&](const auto& B){return B.Value==Action && CommandAt(B.Key.GetCenter())==Action && (Action!=31 || B.Key.GetSize().X<700);});
@@ -33,9 +69,33 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             else
             {
                 UE_LOG(LogTemp,Display,TEXT("School step %d action %d wave %d lives %d kept %s"),Steps,Action,M->GetCurrentWave(),M->GetLives(),M->CoachPlant.IsValid()?*M->CoachPlant->GetTowerId():TEXT("none"));
-                if(Action==96)
+                if(!Intro && Action==2700 && M->GetRollsLeft()<5 && FVector::Dist2D(PC->PlantStand,Gardener->GetActorLocation())>10)
+                    UE_LOG(LogTemp,Error,TEXT("School keeper stepped out early"));
+                if(Action==96 && !Intro)
                 {
                     const int N=M->GetCurrentWave();
+                    const auto SavedPlant=PC->SelectedWorldTower;
+                    const auto SavedHedge=PC->SelectedRock;
+                    int Checks=0,Misses=0;
+                    auto Probe=[&](FVector Site,bool Hedge){
+                        for(double DX:{-.49,.49})for(double DY:{-.49,.49})
+                        {
+                            FVector2D Pt;
+                            const FVector Foot=SeedSporeBoard::Snap(Site);
+                            if(PC->ProjectWorldLocationToScreen(Foot+FVector(DX,DY,0)*SeedSporeBoard::Cell,Pt,true))
+                            {
+                                PC->PickDefense(Pt);
+                                ++Checks;
+                                const auto* Found=Hedge?static_cast<AActor*>(PC->SelectedRock.Get()):static_cast<AActor*>(PC->SelectedWorldTower.Get());
+                                if(!Found || SeedSporeBoard::Snap(Found->GetActorLocation())!=Foot)++Misses;
+                            }
+                        }
+                    };
+                    for(const auto& Hedge:M->Rocks)if(Hedge.IsValid())Probe(Hedge->GetActorLocation(),true);
+                    if(M->CoachPlant.IsValid())Probe(M->CoachPlant->GetActorLocation(),false);
+                    PC->SelectedWorldTower=SavedPlant;PC->SelectedRock=SavedHedge;
+                    UE_LOG(LogTemp,Display,TEXT("School tile corners %d"),Checks);
+                    if(Misses || Checks<4)UE_LOG(LogTemp,Error,TEXT("School missed corners %d"),Misses);
                     if(M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School lost lives before wave %d"),N+1);
                     static const TCHAR* const Expected[]={TEXT("h001"),TEXT("e000"),TEXT("h03X"),TEXT("h01A"),TEXT("h00C")};
                     if(N>4 || !M->CoachPlant.IsValid() || M->CoachPlant->GetTowerId()!=Expected[N])

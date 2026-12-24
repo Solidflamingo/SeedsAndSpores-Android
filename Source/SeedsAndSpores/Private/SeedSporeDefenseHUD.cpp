@@ -115,6 +115,13 @@ int32 ASeedSporeDefenseHUD::CommandAt(FVector2D Point) const
         if(Buttons[I].Key.IsInside(Point)) return Buttons[I].Value;
     return 0;
 }
+#if WITH_EDITOR
+void ASeedSporeDefenseHUD::CheckSchool(ASeedSporeDefenseGameMode* M,ASeedSporeDefenseController* PC,ASeedSporeDefensePawn* Gardener)
+{
+#include "SeedSporeSchoolCheck.inl"
+}
+#endif
+
 void ASeedSporeDefenseHUD::DrawHUD()
 {
     Super::DrawHUD();
@@ -127,7 +134,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     auto* Gardener=PC?Cast<ASeedSporeDefensePawn>(PC->GetPawn()):nullptr;
     if(!Canvas||!GEngine||!M||!Gardener||M->GetActiveRoute().IsEmpty()) return;
 #if WITH_EDITOR
-#include "SeedSporeSchoolCheck.inl"
+    CheckSchool(M,PC,Gardener);
 #endif
     Buttons.Reset();
     const bool Mobile=PC->bTouchMode || M->bSchool;
@@ -363,6 +370,16 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 R.X/2048.f,R.Y/1024.f,R.Z/2048.f,R.W/1024.f,Tint,BLEND_Translucent);
     };
 #include "SeedSporeStartMenu.inl"
+    auto PathArrow=[&](FVector2D Q,FVector2D D,FLinearColor Tint,float ScaleFX)
+    {
+        const FVector2D N(-D.Y,D.X);
+        for(int Sign:{-1,1})
+        {
+            const auto Tail=Q+(-D*5+N*Sign*5)*ScaleFX;
+            Line(Tail,Q+D*(3*ScaleFX),Ink.CopyWithNewOpacity(.88f),5.f*ScaleFX);
+            Line(Tail,Q+D*(3*ScaleFX),Tint.CopyWithNewOpacity(.95f),2.3f*ScaleFX);
+        }
+    };
     auto GuideArrow=[&](FVector2D TipPoint,FVector2D Direction)
     {
         const auto D=Direction.GetSafeNormal();
@@ -397,7 +414,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(PC->TourTime>=0)
     {
         auto DrawTour=[&](){
-        const bool MazeFX=PC->TourPage==1, TreeFX=PC->TourPage==2;
+        const bool Welcome=PC->TourPage<0, MazeFX=PC->TourPage==1, TreeFX=PC->TourPage==2;
         const auto& Stops=M->GetActiveRoute();
         auto PinFX=[&](FVector Point,const TCHAR* Label)
         {
@@ -435,7 +452,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             double LengthFX=0;
             for(int I=1;I<Trace.Num();++I){
                 LengthFX+=(Trace[I]-Trace[I-1]).Size();
-                Line(Trace[I-1],Trace[I],Ink,7);Line(Trace[I-1],Trace[I],Gold,4);
+
             }
             auto AlongDemo=[&](double Distance){
                 for(int I=1;I<Trace.Num();++I){
@@ -447,10 +464,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             };
             for(double At=32;At<LengthFX-15;At+=78*Ratio){
                 const auto P=AlongDemo(At),Dir=(P-AlongDemo(At-6)).GetSafeNormal();
-                for(int Sign:{-1,1}){
-                    const auto Back=P-Dir*13+FVector2D(-Dir.Y,Dir.X)*Sign*10;
-                    Line(Back,P,Ink,8);Line(Back,P,Gold,4);
-                }
+                PathArrow(P,Dir,Cream,1.34f);
             }
             for(int K=0;K<3;++K){
                 const auto P=AlongDemo(LengthFX*FMath::Frac(DemoTime*.215f+K/3.f));
@@ -477,7 +491,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 const float Top=FMath::Max(10.f,float(ProjectDemo(-7,0).Y)-220.f);
                 const TCHAR* Seeds[]={TEXT("h001"),TEXT("h002"),TEXT("h005"),TEXT("h000"),TEXT("h003")};
                 MenuRound(Mid-307,Top,614,159,25,Ink.CopyWithNewOpacity(.94f));
-                Txt(TEXT("Example: keep the red Poppy"),Mid-286,Top+14,572,Gold,1.38f,true);
+                Txt(TEXT("Here we kept the red Poppy"),Mid-286,Top+14,572,Gold,1.38f,true);
                 for(int J=0;J<5;++J)
                 {
                     const float X=Mid+(J-2)*108, CY=Top+98;
@@ -538,7 +552,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 Txt(TEXT("-1"),HeartAt.X-88,HeartAt.Y-173-Rise,176,C(TEXT("ff9671")),2.25f,true);
             }
         }
-        else
+        else if(!Welcome)
         {
             const auto GatePoint=SeedSporeBoard::Snap(Stops[0]);
             const auto Bend=SeedSporeBoard::Snap(Stops[1]);
@@ -567,15 +581,15 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const float L=W*.5f-585,V=H-179;
         MenuRound(L,V,1170,151,28,Gold);
         MenuRound(L+3,V+3,1164,145,25,Ink);
-        Art(MazeFX?TEXT("Sprig"):TreeFX?TEXT("Heart"):TEXT("Bug"),L+32,V+38,74,74);
-        static const TCHAR* const Titles[]={TEXT("Plant 5 seeds before the bugs arrive"),TEXT("The other 4 seeds become hedges"),
+        Art((Welcome || MazeFX)?TEXT("Sprig"):TreeFX?TEXT("Heart"):TEXT("Bug"),L+32,V+38,74,74);
+        static const TCHAR* const Titles[]={TEXT("Plant seeds and combine them into powerful plants!"),TEXT("The other 4 seeds become hedges"),
             TEXT("Leave a gap for the bugs"),TEXT("Now you have a maze!")};
-        static const TCHAR* const Copy[]={TEXT("Choose 1 to keep. It shoots at nearby bugs for you. Swipe left."),
+        static const TCHAR* const Copy[]={TEXT("Each round, plant 5 seeds. Choose 1 to keep. It shoots at bugs."),
             TEXT("A hedge blocks the path. Ground bugs walk around it."),
             TEXT("Leave the next gap on the opposite side so bugs zigzag."),
             TEXT("Longer paths give seeds more time to shoot. Flying bugs fly over hedges.")};
-        Txt(MazeFX?Titles[Layout]:TreeFX?TEXT("Zero lives means game over"):TEXT("Protect your Heart Tree"),L+114,V+(MazeFX?10:19),832,Gold,2.05f,true);
-        Txt(MazeFX?Copy[Layout]:TreeFX?TEXT("Each bug that reaches your tree costs lives. You start with 25."):TEXT("Bugs visit six huts. Stop them before they reach the tree."),L+114,V+(MazeFX?61:86),832,Cream,1.52f,true);
+        Txt(Welcome?TEXT("Welcome to Seeds and Spores TD!"):MazeFX?Titles[Layout]:TreeFX?TEXT("Zero lives means game over"):TEXT("Protect your Heart Tree"),L+114,V+(MazeFX?10:19),832,Gold,2.05f,true);
+        Txt(Welcome?TEXT("Grow a garden to defend your Heart Tree. Tap Next to begin."):MazeFX?Copy[Layout]:TreeFX?TEXT("Each bug that reaches your tree costs lives. You start with 25."):TEXT("Bugs visit six huts. Stop them before they reach the tree."),L+114,V+(MazeFX?61:86),832,Cream,1.52f,true);
         const float BX=L+966,BY=V+33;
         Hit(-1,0,0,W,H);
         if(MazeFX)for(int J=0;J<4;++J)
@@ -882,41 +896,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(!GuideOpen && !PC->ShopOpen && !PC->InventoryOpen && !M->IsGameOver())
     {
         const auto& RouteFX=M->GetActiveRoute();
-        if(M->InBuildPhase() && M->bSchool && (M->WaveReady || PC->IsBuilding()))
-        {
-            // Trace the route the bugs will actually take between the first two huts.
-            const bool Flying=M->AirWave() && M->WaveReady;
-            const auto& Path=Flying?RouteFX:M->Ground;
-            const auto Hue=Flying?C(TEXT("adebff")):Gold;
-            TArray<FVector2D,TInlineAllocator<32>> Trail;
-            double Total=0.;
-            for(const auto& P:Path)
-            {
-                if(Trail.IsEmpty() && FVector::Dist2D(P,RouteFX[1])>10)continue;
-                const auto Q=Screen(P);
-                if(!Trail.IsEmpty())
-                {
-                    Total+=(Q-Trail.Last()).Size();
-                    Line(Trail.Last(),Q,Ink,7);
-                    Line(Trail.Last(),Q,Hue,3);
-                }
-                Trail.Add(Q);
-                if(FVector::Dist2D(P,RouteFX[2])<10)break;
-            }
-            double Remaining=Total*(PC->ReducedMotion?.46:FMath::Frac(Now*.215));
-            for(int I=1;I<Trail.Num();++I)
-            {
-                const auto D=Trail[I]-Trail[I-1];
-                if(Remaining<=D.Size())
-                {
-                    const auto Center=Trail[I-1]+D.GetSafeNormal()*Remaining;
-                    Art(TEXT("Bug"),Center.X-17,Center.Y-17,34,34);
-                    break;
-                }
-                Remaining-=D.Size();
-            }
-        }
-        else if(M->InBuildPhase() && (PC->ShowPathArrows || M->bSchool))
+        if(M->InBuildPhase() && (PC->ShowPathArrows || M->bSchool))
         {
             const bool FlyingFX=M->AirWave();
             const auto& Course=FlyingFX?RouteFX:M->Ground;
@@ -950,12 +930,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
                     if(Colonies.ContainsByPredicate([&](const FVector2D& At){return (At-Q).SizeSquared()<ColonyGap;}))continue;
                     if(DrawnArrows.ContainsByPredicate([&](const FVector2D& Other){return (Other-Q).SizeSquared()<18*18;}))continue;
                     DrawnArrows.Add(Q);
-                    for(int Sign:{-1,1})
-                    {
-                        const auto Tail=Q-D*5+N*Sign*5;
-                        Line(Tail,Q+D*3,Ink.CopyWithNewOpacity(.88f),5.f);
-                        Line(Tail,Q+D*3,ColorFX.CopyWithNewOpacity(.95f),2.3f);
-                    }
+                    PathArrow(Q,D,ColorFX,1.f);
                 }
                 DistanceFX-=LengthFX;
             }

@@ -33,8 +33,8 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
     {
         Contact->SetStaticMesh(GroundPlane.Object);
         Contact->SetMaterial(0,ContactMat.Object);
-        Contact->SetRelativeLocation(FVector(6,10,14));
-        Contact->SetRelativeScale3D(FVector(2.65*SeedSporeBoard::KeeperScale,2.0*SeedSporeBoard::KeeperScale,1));
+        Contact->SetRelativeLocation(FVector(16,26,SeedSporeBoard::SoilTop+8));
+        Contact->SetRelativeScale3D(FVector(3.28*SeedSporeBoard::KeeperScale,2.52*SeedSporeBoard::KeeperScale,1));
     }
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Bud(TEXT("/Game/Art/Gameplay/Trails/SM_RangerCoat.SM_RangerCoat"));
     if (Bud.Succeeded())
@@ -107,7 +107,7 @@ void ASeedSporeDefensePawn::FocusRoute(const TArray<FVector>& Route)
     const bool ClassicLane=Route.Num()>2 && Rules && Rules->GetActiveRoutePlayer()==1 && Rules->GetModeName()==TEXT("Classic");
     const FVector OpeningView=Route.Num()>2?Route[1]+Ahead*88+Inward*84:Route[0];
     FVector Center=Route.Num()>2?SeedSporeBoard::Snap(Route[1])+Ahead*SeedSporeBoard::Cell*.86-Inward*SeedSporeBoard::Cell*1.08:Route[0];
-    if(ClassicLane)Center=(Route[1]+Route[2])*.5+Inward*SeedSporeBoard::Cell*1.5;
+    if(ClassicLane)Center=Route[1]+(Ahead*3.0+Inward*1.25)*SeedSporeBoard::Cell;
     Center.Z=SeedSporeBoard::SoilZ;
     Keeper->SetRelativeRotation(FRotator(0,68,0));
     bWalking = false;
@@ -119,8 +119,8 @@ void ASeedSporeDefensePawn::FocusRoute(const TArray<FVector>& Route)
         if(auto* PC=Cast<APlayerController>(GetController()))PC->GetViewportSize(W,H);
         const double Aspect=H>0?double(W)/H:1.85;
         CameraComponent->SetOrthoWidth(FMath::Min(double(SeedSporeBoard::MaxViewWidth),
-            SeedSporeBoard::Cell/SeedSporeBoard::ModelScale*FMath::Max(14.,8.5*Aspect)));
-        LookAtPoint(Route[1]+(Ahead*2.65-Inward*1.35)*SeedSporeBoard::Cell);
+            SeedSporeBoard::Cell*FMath::Max(13.4,7.0*Aspect)));
+        LookAtPoint(Route[1]+(Ahead*.04-Inward*1.08)*SeedSporeBoard::Cell);
     }
     else
     {
@@ -170,17 +170,22 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     const double Time=GetWorld()->GetTimeSeconds();
     const float Breath=Rest*(.5f+.5f*FMath::Sin(Time*1.85));
     const float Shift=Rest*FMath::Sin(Time*1.13);
+    // A short look around, followed by a small lift of the spade. Keep the
+    // boots planted and never accumulate yaw on top of last frame's pose.
+    const float Beat=FMath::Fmod(Time,8.5);
+    const float Peek=Rest*FMath::SmoothStep(2.f,2.65f,Beat)*(1-FMath::SmoothStep(3.45f,4.35f,Beat));
+    const float Tip=Rest*FMath::SmoothStep(3.1f,3.45f,Beat)*(1-FMath::SmoothStep(3.62f,4.12f,Beat));
     for(int I=0;I<2;++I)
     {
         const float Side=I?1.f:-1.f;
         Limbs[I]->SetRelativeLocation(FVector(0,16*Side,39-1.8f*Breath+FMath::Max(0.f,-Side*Lift)*13-4*FMath::Abs(Stride)));
         Limbs[I]->SetRelativeRotation(FRotator(Side*Stride*40,0,0));
-        Limbs[I+2]->SetRelativeRotation(FRotator(-Side*Stride*(I?18:34)+(I?Scoop*39:0)+Side*Breath*1.4f,0,Side*4));
+        Limbs[I+2]->SetRelativeRotation(FRotator(-Side*Stride*(I?18:34)+(I?Scoop*39+Tip*26:Peek*9)+Side*Breath*1.4f,0,Side*4));
     }
-    Keeper->SetRelativeLocation(FVector(0,3*Stride,4*FMath::Abs(Lift)+1.8f*Breath));
+    Keeper->SetRelativeLocation(FVector(0,3*Stride,4*FMath::Abs(Lift)+3.5f*Breath+3.f*Tip));
     auto Facing=Keeper->GetRelativeRotation();
-    Facing.Roll=Stride*4+.65f*Shift;
-    Facing.Pitch=-Scoop*19-WalkBlend*5+.8f*Breath;
+    Facing.Roll=Stride*4+1.4f*Shift+Peek*6;
+    Facing.Pitch=-Scoop*19-WalkBlend*5+1.6f*Breath+Tip*6-Peek*3;
     Keeper->SetRelativeRotation(Facing);
     SetActorLocation(Next);
 }

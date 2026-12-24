@@ -21,38 +21,80 @@ ASeedSporeTower* ASeedSporeDefenseGameMode::PreviewMaze()
     // A staged late-game example for the tutorial film, rendered through the game camera.
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))
     {
-        const TCHAR* Flowers[]={TEXT("h03X"),TEXT("h018"),TEXT("h01A"),TEXT("h016"),TEXT("h00T"),
-            TEXT("h01O"),TEXT("h03U"),TEXT("h00Y"),TEXT("h00J"),TEXT("h029"),TEXT("h03V"),TEXT("h015")};
+        // Two mirrored coils share the throat of the central garden. Each bug
+        // has to wind into a hut and back through the same battery to leave.
+        static const char* const Layout[]={
+            ".#########..........",
+            ".#.......#..........",
+            ".#.#####.#..........",
+            ".#.#.....#########..",
+            ".#.#.....#.#.#...#..",
+            ".#.#######.#####.#..",
+            ".#.........#...#.#..",
+            ".#########.#.#.#.#..",
+            "...........#.#.#.#..",
+            "##########.#.#.#.###",
+            ".........#.#.#.#.#.#",
+            ".........#.#.#.#.#.#",
+            ".#########...#...#.#",
+            ".#.........###.#.#.#",
+            ".#.#########.###....",
+            ".#.#.....#.........#",
+            ".#.#.....########..#",
+            ".#.#####.#.........#",
+            ".#.......#......####",
+            ".#########..........",
+        };
+        const TMap<FIntPoint,FString> Flowers={
+            {{-2,-1},TEXT("h03Z")},{{1,-1},TEXT("h02U")},{{4,0},TEXT("h035")},
+            {{-2,2},TEXT("h02R")},{{1,2},TEXT("h02W")},{{4,2},TEXT("h02K")},
+            {{-1,4},TEXT("h033")},{{2,4},TEXT("h02Y")},{{4,4},TEXT("h02P")},
+            {{-3,6},TEXT("h02V")},{{0,6},TEXT("h035")},{{3,6},TEXT("h03W")},
+            {{4,7},TEXT("h02U")},{{6,3},TEXT("h02R")},{{6,5},TEXT("h02P")},
+            {{6,7},TEXT("h02K")},{{8,4},TEXT("h03Z")},{{8,6},TEXT("h033")},
+            {{8,8},TEXT("h02W")},{{10,5},TEXT("h035")},{{10,7},TEXT("h02P")},
+            {{-1,9},TEXT("h02Y")},{{2,9},TEXT("h02V")},{{4,9},TEXT("h02P")},
+            {{6,10},TEXT("h030")},{{8,11},TEXT("h02U")},{{-2,11},TEXT("h033")},
+            {{1,11},TEXT("h02W")},{{4,11},TEXT("h03Z")},{{4,13},TEXT("h02U")},
+            {{-2,14},TEXT("h02R")},{{1,14},TEXT("h035")},{{12,8},TEXT("h03W")},
+            {{12,5},TEXT("h031")},{{10,2},TEXT("h02V")},{{12,2},TEXT("h02U")}
+        };
         int Beds=0;
-        for(int X=-6;X<=20;++X) for(int Y=-3;Y<=15;++Y)
+        for(int Y=-3;Y<=16;++Y)for(int X=-6;X<=14;++X)
         {
-            const bool Frame=(X==-6 && Y==1) || (X==-5 && Y!=0) || (X==20 && Y!=0 && Y!=13) || Y==-3 || Y==15;
-            const bool Arms=X>=-4 && X<=6 && ((Y==2 && X<5)||(Y==5 && X>-4)||(Y==8 && X<5)||(Y==11 && X>-4));
-            const bool Bends=(X==6 && Y!=13) || ((X==9 || X==17) && Y<12) || ((X==12 || X==19) && Y>0);
-            if(!Frame && !Arms && !Bends)continue;
+            if(X==-6?Y!=6:Layout[Y+3][X+5]!='#')continue;
             const auto At=Start+FVector(X,Y,0)*SeedSporeBoard::Cell;
             FString Why;
-            if(!CanPlaceTower({},At,Why))continue;
+            if(!CanPlaceTower({},At,Why))
+            {
+                UE_LOG(LogTemp,Warning,TEXT("Skipped film tile %d,%d %s"),X,Y,*Why);
+                continue;
+            }
             auto* Bed=GetWorld()->SpawnActor<ASeedSporeTower>(At,FRotator::ZeroRotator);
-            if(!Frame && (X*3+Y+24)%4==0)
-                InitializeTowerFromRecord(Bed,Flowers[Beds++%UE_ARRAY_COUNT(Flowers)]);
+            if(const auto* Flower=Flowers.Find(FIntPoint(X,Y)))
+            {
+                InitializeTowerFromRecord(Bed,*Flower);
+                ++Beds;
+            }
             else MakeRock(Bed);
         }
         RefreshPath();
         ModeName=TEXT("Classic");FinalWave=42;CurrentWaveNumber=38;CurrentWaveIndex=37;
         RollsLeft=0;WaveReady=true;QuickGuide=WaitingForGarden=false;
         BeginDefense();
-        IntroLeft=0;CombatSpeed=2;
+        IntroLeft=0;CombatSpeed=1;
         // Spread several groups through the route so the viewer sees multiple turns at once.
         const int End=Ground.IndexOfByPredicate([&](auto P){return FVector::Dist2D(P,ActiveRoute[2])<8;});
-        for(int J=1;J<End+15;J+=3)
+        const int First=Ground.IndexOfByPredicate([&](auto P){return FVector::Dist2D(P,ActiveRoute[1])<8;});
+        UE_LOG(LogTemp,Display,TEXT("Film routes first=%d second=%d"),First,End);
+        for(int J=3;J<End+45 && J+1<Ground.Num();J+=3)
         {
             auto* Bug=GetWorld()->SpawnActor<ASeedSporeCreep>(Ground[J],FRotator::ZeroRotator);
             Bug->InitializeCreep(*CurrentUnitData,Ground);
             Bug->SetActorLocation(Ground[J]);
-            Bug->SetActorScale3D(Bug->GetActorScale3D()*1.48);
+            Bug->SetActorScale3D(Bug->GetActorScale3D()*(1.48/1.20));
             Bug->NextWaypoint=J+1;
-            Bug->NextCheckpoint=J<6?1:J<End?2:3;
+            Bug->NextCheckpoint=J<First?1:J<End?2:3;
             ++ActiveCreeps;
         }
         UE_LOG(LogTemp,Display,TEXT("Graduation wave=%d beds=%d hedges=%d bugs=%d second=%d"),CurrentWaveNumber,Beds,Rocks.Num(),ActiveCreeps,End);

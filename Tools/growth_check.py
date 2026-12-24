@@ -15,10 +15,10 @@ for o in s.objects:
   o.rotation_euler=(0,0,-.08)
   o.scale=(1,1,1)
 bpy.context.view_layer.update()
-# Project each Blender mesh with the actual 77 degree world yaw, 51 degree camera
+# Project each Blender mesh with the actual 77 degree world yaw, 60 degree camera
 # and the full idle sway. Size the crown independently of the pot, without stretching.
 from math import sqrt, radians, sin, cos
-pitch=radians(51)
+pitch=radians(60)
 tall=set('h01O h02U h016 h05E h029 e006 h01B h02W h05D h01N h05B h052 h040 h019 h058 h02Q h05F h050 h051 hatw h04U h05G h02R'.split())
 limits={}
 grades='Chipped Flawed Normal Flawless Perfect Great'.split()
@@ -29,7 +29,7 @@ for k,u in d.items():
  def project(yaw):
   c,b=cos(radians(yaw)),sin(radians(yaw))
   xs=[x*b+y*c for x,y,h in verts]
-  ys=[h*cos(pitch)-(x*c-y*b)*sin(pitch) for x,y,h in verts]
+  ys=[h/math.tan(pitch)-(x*c-y*b) for x,y,h in verts]
   return max(xs)-min(xs),max(ys),-min(ys),max(max(xs),-min(xs))
  w,t,b,_=project(13)
  h=t+b
@@ -45,8 +45,8 @@ sizes={}
 def fit(k,scale):
  width,z,w,h,top,bottom,cap=limits[k]
  height=(14 if d[k]['family'] else 12)/128
- shift=max(0,min(.30 if k in tall else .39,(top-bottom)*scale*.5/sin(pitch)+height/math.tan(pitch)-.085,
-                       .40+height/math.tan(pitch)-bottom*scale/sin(pitch)))
+ shift=max(0,min(.30 if k in tall else .39,(top-bottom)*scale*.5+height/math.tan(pitch)-.085,
+                       .40+height/math.tan(pitch)-bottom*scale))
  sizes[k]=(width*scale,z*scale,shift)
  return w*scale,h*scale,z*scale
 visual={}

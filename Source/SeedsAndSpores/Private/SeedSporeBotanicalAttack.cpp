@@ -232,7 +232,7 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
     const double Wave=FMath::Sin(T*PI);
     const double Strength=IsHybrid()?BloomStage/11.:Tier/5.;
     const bool Seed=!bHybrid && !bSpore;
-    const double Scale=bSpore?.92:bHybrid?1.22+Strength*.58:.92+Strength*.96;
+    const double Scale=(SeedSporeBoard::ModelScale/1.20)*(bSpore?.92:bHybrid?1.22+Strength*.58:.92+Strength*.96);
     // The median extent excludes the long tail and the thin edge of a petal.
     const auto Span=AttackMesh->GetBounds().BoxExtent;
     const double BodySpan=2.*(Span.X+Span.Y+Span.Z-Span.GetMax()-Span.GetMin());

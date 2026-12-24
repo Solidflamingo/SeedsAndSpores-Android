@@ -1853,6 +1853,7 @@ void ASeedSporeDefenseGameMode::ResetRun()
     Rocks.Reset();
     HedgeLeaves.Reset();
     HedgeBuds.Reset();
+    Brushed.Reset();PreviousBoots=FVector::ZeroVector;
     RefreshPath();
     Gold = 10;
     IntroLeft=0;
@@ -2339,6 +2340,13 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
             }
             if(ButterfliesMoved)Scenery[39]->MarkRenderStateDirty();
         }
+        const FVector Boots=CameraPawn?CameraPawn->GetActorLocation():FVector::ZeroVector;
+        const double Travel=FVector::Dist2D(Boots,PreviousBoots);
+        constexpr double BrushRange=SeedSporeBoard::Cell*.87;
+        const bool Walking=Travel>.5 && Travel<BrushRange && !PreviousBoots.IsZero();
+        bool Rustled=false;
+        for(auto It=Brushed.CreateIterator();It;++It)
+            if(!It.Key().IsValid() || Time-It.Value().At>.68)It.RemoveCurrent();
         // Skip sub-degree wind animation outside the camera, including a margin for zoom and tilt.
         for(int32 I=HedgeLeaves.Num()-1;I>=0;--I)
         {
@@ -2351,8 +2359,27 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
             const double Yaw=90.*FMath::RoundToDouble(Leaves->GetRelativeRotation().Yaw/90.);
             const double Lean=1.28*FMath::Sin(Wind)+.32*FMath::Sin(Wind*1.61);
             const double Roll=.78*FMath::Cos(Wind*.87+P.Y*.0007);
-            Leaves->SetRelativeRotation(FRotator(Lean,0.,Roll).Quaternion()*FRotator(0.,Yaw,0.).Quaternion());
+            // Bend away on entry and rebound. Moving the leaves leaves the
+            // grid anchor and pathfinding untouched.
+            const auto Key=HedgeLeaves[I];
+            const auto Base=Leaves->GetOwner()->GetActorLocation();
+            if(Walking && FVector::DistSquared2D(Boots,Base)<BrushRange*BrushRange &&
+                FVector::DistSquared2D(PreviousBoots,Base)>=BrushRange*BrushRange)
+            {
+                Brushed.Add(Key,FBrush{Time,(Base-Boots).GetSafeNormal2D()});
+                Rustled=true;
+            }
+            FVector Bend=FVector::ZeroVector;
+            if(const auto* Touch=Brushed.Find(Key))
+            {
+                const double Age=Time-Touch->At;
+                Bend=Touch->Side*(16.*FMath::Sin(24.*Age)*FMath::Exp(-5.8*Age));
+            }
+            Leaves->SetRelativeRotation(FRotator(Lean-Bend.X,0.,Roll+Bend.Y).Quaternion()*FRotator(0.,Yaw,0.).Quaternion());
         }
+        PreviousBoots=Boots;
+        if(Rustled)
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("HedgeBrush"));
     }
     if (bGameOver || bIntermission)
     {
@@ -2422,8 +2449,9 @@ void ASeedSporeDefenseGameMode::NotifyCreepDefeated(ASeedSporeCreep* Creep)
         return;
     }
     ActiveCreeps = FMath::Max(0, ActiveCreeps - 1);
-    if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
-        LocalPC->OnBugPop(Creep->GetActorLocation());
+#if WITH_EDITOR
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))UE_LOG(LogTemp,Display,TEXT("FilmDeath %.6f"),GetWorld()->GetTimeSeconds());
+#endif
     int32 Reward = Creep->GetGoldReward();
     if (bTestWave && ModeName == TEXT("Classic"))
     {
@@ -2431,6 +2459,12 @@ void ASeedSporeDefenseGameMode::NotifyCreepDefeated(ASeedSporeCreep* Creep)
     }
     Gold += Reward;
     GoldEarnedTotal += Reward;
+    if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
+    {
+        LocalPC->OnBugPop(Creep->GetActorLocation(), Reward);
+        if(Reward>0)
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->PlayGold();
+    }
 }
 
 void ASeedSporeDefenseGameMode::NotifyCreepLeaked(ASeedSporeCreep* Creep)

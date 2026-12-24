@@ -51,6 +51,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
     void PlayCreepLeak(FVector Location);
 
+    void PlayGold();
+    void PlayFinale();
+
 private:
     TMap<FName,double> NextCue;
     TMap<FName,int32> Alternates;

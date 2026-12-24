@@ -224,16 +224,23 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         const auto& Route=Mode->GetActiveRoute();
         if(TourTime==0)
         {
-            if(TourPage==0){TourReturn=KeeperPawn->GetFocus();TourWidth=KeeperPawn->GetViewWidth();}
+            if(TourPage==(Mode->bSchool?-1:0)){TourReturn=KeeperPawn->GetFocus();TourWidth=KeeperPawn->GetViewWidth();}
             int32 ViewX=0,ViewY=0;
             GetViewportSize(ViewX,ViewY);
-            const float Width=TourPage==2?float(SeedSporeBoard::Cell*FMath::Max(17.,12.5*ViewX/FMath::Max(1,ViewY))):
-                FMath::Max(2020.f,float(FVector::Dist2D(Route[0],Route[1])*1.32));
+            const float Width=TourPage<0?float(SeedSporeBoard::Cell*26.):TourPage==2?float(SeedSporeBoard::Cell*FMath::Max(17.,12.5*ViewX/FMath::Max(1,ViewY))):
+                float(SeedSporeBoard::Cell*FMath::Max(11.,6.*ViewX/FMath::Max(1,ViewY)));
             KeeperPawn->Zoom(Width/KeeperPawn->GetViewWidth());
         }
         TourTime+=FMath::Min(DeltaSeconds,.075f);
         // Hold the entrance behind the maze example, then cut to the tree.
-        if(TourPage<=1)
+        if(TourPage<0)
+        {
+            // Slow, continuous tour of the entrance and the first bend. Next is player-paced.
+            const double Offset=ReducedMotion?.32:.5-.5*FMath::Cos(TourTime*.23);
+            KeeperPawn->LookAtPoint(FMath::Lerp(Route[1],Route[2],.11+.79*Offset)
+                +FVector(1.2+Offset*4.,0,0)*SeedSporeBoard::Cell);
+        }
+        else if(TourPage<=1)
             KeeperPawn->LookAtPoint((Route[0]+Route[1])*.5);
         else if(TourPage==2)
             KeeperPawn->LookAtPoint(Mode->HeartBase+FVector(-.32,-1.04,0)*SeedSporeBoard::Cell-FVector(0,.042*KeeperPawn->GetViewWidth(),0));
@@ -301,29 +308,38 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
                 {
                     KeeperPawn->PlantSeed();
                     {SproutAt=GetWorld()->GetTimeSeconds();SproutSite=Site;}
-                    if(Orders.Num()==1)
+                    if(Mode->GetRollsLeft()==0)
                     {
                         const FVector Here=KeeperPawn->GetActorLocation();
                         FVector Best=Here;
                         double Score=-1.e9;
-                        // Clear the projected hat as well as the feet. Prefer one short step.
+                        // Reserve the whole silhouette, from the soil to each
+                        // crown. A hedge is a softer constraint than a plant.
                         constexpr double Step=SeedSporeBoard::Cell;
-                        TArray<FVector,TInlineAllocator<64>> Nearby;
-                        auto AddSite=[&](FVector At){
-                            if(FVector::DistSquared2D(At,Here)<FMath::Square(Step*3.))Nearby.Add(At);
-                        };
-                        for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)AddSite(It->GetActorLocation());
-                        for(auto R:Mode->Rocks)if(R.IsValid())AddSite(R->GetActorLocation());
-                        for(double Reach:{.52,1.04,1.52})for(int I=0;I<12;++I)
+                        const double Slope=1./FMath::Tan(FMath::DegreesToRadians(SeedSporeBoard::CameraDownAngle));
+                        struct FObstacle { FVector P; double Rise, Radius; };
+                        TArray<FObstacle,TInlineAllocator<64>> Nearby;
+                        for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+                            if(FVector::DistSquared2D(Here,It->GetActorLocation())<FMath::Square(6.*Step))
+                                Nearby.Add({It->GetActorLocation(),It->CrownHeight()*Slope,FMath::Max(.5*Step,.52*It->CrownWidth())});
+                        const auto Bounds=Mode->GardenBounds.ExpandBy(-Step*.4);
+                        for(double Reach:{1.25,1.62,2.,2.5,3.})for(int I=0;I<20;++I)
                         {
-                            const FVector P=Here+FRotator(0,I*30,0).Vector()*(Step*Reach);
-                            const auto Tile=SeedSporeBoard::Snap(P)/Step;
-                            if(!Mode->GardenBounds.ExpandBy(-135).IsInsideXY(P) || Mode->Rim.Contains(FIntPoint(FMath::RoundToInt32(Tile.X),FMath::RoundToInt32(Tile.Y))))continue;
-                            const auto Hat=P-FVector(0,.52*Step*SeedSporeBoard::KeeperScale/SeedSporeBoard::ModelScale,0);
-                            double Clearance=1.28*Step;
-                            for(const auto& At:Nearby)
-                                Clearance=FMath::Min(Clearance,FMath::Min(FVector::Dist2D(P,At),FVector::Dist2D(Hat,At)));
-                            const double Value=Clearance-.26*Reach*Step;
+                            const FVector P=Here+FRotator(0,I*18,0).Vector()*(Step*Reach);
+                            const auto SiteGrid=SeedSporeBoard::Snap(P)/Step;
+                            if(!Bounds.IsInsideXY(P) || Mode->Rim.Contains(FIntPoint(FMath::RoundToInt32(SiteGrid.X),FMath::RoundToInt32(SiteGrid.Y))))continue;
+                            const double HatY=P.Y-SeedSporeBoard::BuilderWidth*1.24*Slope;
+                            double Clearance=Step;
+                            for(const auto& Plant:Nearby)
+                            {
+                                const double DX=P.X-Plant.P.X;
+                                const double DY=FMath::Max(0.,FMath::Max(HatY-Plant.P.Y,Plant.P.Y-Plant.Rise-P.Y));
+                                Clearance=FMath::Min(Clearance,FMath::Sqrt(DX*DX+DY*DY)-Plant.Radius-.55*SeedSporeBoard::BuilderWidth);
+                            }
+                            const bool OnHedge=Mode->Rocks.ContainsByPredicate([&](const auto& Rock){
+                                return Rock.IsValid() && FVector::DistSquared2D(P,Rock->GetActorLocation())<FMath::Square(.85*Step);
+                            });
+                            const double Value=Clearance-Step*(.30*Reach+(OnHedge?1.5:0.)+(Clearance<0?8.:0.));
                             if(Value>Score){Best=P;Score=Value;}
                         }
                         KeeperPawn->MoveTo(Best);
@@ -375,7 +391,11 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         if(!bTouchMode && HasCursor && FApp::HasFocus() && !FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")))
             Pan+=EdgeDirection(Mouse,Width,Height);
         // Scrolling only moves the view. Walking, selection and pending orders are independent.
-        if(!Mode->bSchool && !InventoryOpen && !ShopOpen && (!Panel || !Panel->GuideOpen)) KeeperPawn->PanCamera(Pan,DeltaSeconds);
+        if(!InventoryOpen && !ShopOpen && (!Panel || !Panel->GuideOpen) && !Pan.IsNearlyZero())
+        {
+            if(Mode->bSchool)LessonManual=true;
+            KeeperPawn->PanCamera(Pan,DeltaSeconds);
+        }
         KeeperPawn->MoveKeeper(DeltaSeconds);
         const float Jolt=ReducedMotion?1.f:FMath::Clamp(float(FPlatformTime::Seconds()-LeakAt)/.17f,0.f,1.f);
         if(Jolt<1 || !KeeperPawn->ShakeOffset.IsZero())
@@ -475,6 +495,7 @@ void ASeedSporeDefenseController::ZoomIn()
     if(InventoryOpen){RecipeOffset=FMath::Clamp(RecipeOffset-75.f,0.f,RecipeLimit);return;}
     if (auto* KeeperPawn = Cast<ASeedSporeDefensePawn>(GetPawn()))
     {
+        LessonManual=true;
         KeeperPawn->Zoom(0.8f);
     }
 }
@@ -484,6 +505,7 @@ void ASeedSporeDefenseController::ZoomOut()
     if(InventoryOpen){RecipeOffset=FMath::Clamp(RecipeOffset+75.f,0.f,RecipeLimit);return;}
     if (auto* KeeperPawn = Cast<ASeedSporeDefensePawn>(GetPawn()))
     {
+        LessonManual=true;
         KeeperPawn->Zoom(1.25f);
     }
 }
@@ -602,6 +624,15 @@ void ASeedSporeDefenseController::CelebrateTower(ASeedSporeTower* Tower,bool Spe
     RewardName=Tower->GetBotanicalDisplayName();
     if(Tower->GetKills()>0) RewardName+=FString::Printf(TEXT("    Lv %d"),Tower->PlantLevel());
     SpecialBloom=Special;
+    if(Special && GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>()->bSchool && !ReducedMotion)
+    {
+        if(const auto* Cam=Cast<ASeedSporeDefensePawn>(GetPawn()))
+        {
+            LessonReturnWidth=LessonManual?Cam->GetViewWidth():0.f;
+            LessonReturn=Cam->GetFocus();
+            LessonManual=false;
+        }
+    }
     FiveSeedBloom=Special && GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>()->Draft.Contains(Tower);
     BloomSources.Reset();
     for(auto* Ingredient:Ingredients)
@@ -771,9 +802,9 @@ ASeedSporeCreep* ASeedSporeDefenseController::EnemyAt(FVector2D Mouse) const
     for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It)
     {
         FVector2D P,Q;
-        const FVector Center=It->GetActorLocation()+FVector(0,0,40);
+        const FVector Center=It->DisplayPoint()+FVector(0,0,40*SeedSporeBoard::PestScale);
         if(!It->IsAlive() || !ProjectWorldLocationToScreen(Center,P,true) ||
-            !ProjectWorldLocationToScreen(Center+FVector(62,0,0),Q,true)) continue;
+            !ProjectWorldLocationToScreen(Center+FVector(SeedSporeBoard::CreepWidth*.55,0,0),Q,true)) continue;
         const double Score=(P-Mouse).Size()/FMath::Max(12.,(Q-P).Size());
         if(Score<Best){Best=Score;Hit=*It;}
     }
@@ -1261,6 +1292,13 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
     if(bBuilding)
     {
         FVector Site=SeedSporeBoard::Snap(Cursor);
+        if(Orders.IsEmpty() && PickOccupiedTile(Site))
+        {
+            bBuilding=false;SelectedEnemy.Reset();
+            UpgradeBranch=0;ViewedRecipe=INDEX_NONE;RecipePage=0;
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Choose"));
+            return;
+        }
         if(bTouchMode)
         {
             MarkSite(Site);return;
@@ -1293,12 +1331,33 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
     Keeper->MoveTo(Cursor);
 }
 
+bool ASeedSporeDefenseController::PickOccupiedTile(FVector Tile)
+{
+    for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+        if(SeedSporeBoard::Snap(It->GetActorLocation())==Tile)
+        {
+            SelectedRock.Reset();SelectedWorldTower=*It;
+            return true;
+        }
+    if(const auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())
+        for(auto R:Mode->Rocks)if(R.IsValid() && SeedSporeBoard::Snap(R->GetActorLocation())==Tile)
+        {
+            SelectedRock=R;SelectedWorldTower.Reset();
+            return true;
+        }
+    return false;
+}
+
 void ASeedSporeDefenseController::PickDefense(FVector2D Mouse)
 {
     SelectedWorldTower.Reset();
     SelectedRock.Reset();
     UpgradeBranch=0;
     ViewedRecipe=INDEX_NONE;
+    // Resolve the grid before testing crowns. An overhanging leaf should
+    // never steal a tap on a neighbour's bed, even at the corners.
+    FVector GroundPoint;
+    if(ScreenGround(Mouse,GroundPoint) && PickOccupiedTile(SeedSporeBoard::Snap(GroundPoint)))return;
     double Best=73;
     for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
     {
@@ -1317,17 +1376,7 @@ void ASeedSporeDefenseController::PickDefense(FVector2D Mouse)
         const double Score=Dist*58+FMath::Abs(T-.64)*14;
         if(Dist<=1.06 && Score<Best){SelectedWorldTower=*It;Best=Score;}
     }
-    const auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
-    if(!Rules) return;
-    for(auto R:Rules->Rocks) if(R.IsValid())
-    {
-        FVector2D P,Q;
-        const FVector Center=R->GetActorLocation();
-        if(!ProjectWorldLocationToScreen(Center,P,true) || !ProjectWorldLocationToScreen(Center+FVector(SeedSporeBoard::HedgeWidth*.5,0,0),Q,true)) continue;
-        const auto Delta=(Mouse-P).GetAbs();
-        const double Score=FMath::Max(Delta.X,Delta.Y/FMath::Sin(FMath::DegreesToRadians(SeedSporeBoard::CameraDownAngle)))*62/FMath::Max(1.,(P-Q).Size());
-        if(Score<=62 && Score<Best){SelectedRock=R;SelectedWorldTower.Reset();Best=Score;}
-    }
+
 }
 
 #if !UE_BUILD_SHIPPING
@@ -1392,11 +1441,12 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         if(CaptureStage)
         {
             auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
-            Cam->Zoom(22.2*SeedSporeBoard::Cell/Cam->GetViewWidth());
-            Cam->LookAtPoint(M->GetActiveRoute()[1]+FVector(5.3,4.9,0)*SeedSporeBoard::Cell);
+            Cam->Zoom(40.5*SeedSporeBoard::Cell/Cam->GetViewWidth());
+            Cam->LookAtPoint(M->GetActiveRoute()[1]+FVector(4.5,4.75,0)*SeedSporeBoard::Cell);
         }
         if(CaptureStage==1 && CaptureTime>1.3f)
         {
+            UE_LOG(LogTemp,Display,TEXT("FilmStart %.6f"),GetWorld()->GetTimeSeconds());
             File.Reset(IFileManager::Get().CreateFileWriter(*(FPaths::ProjectSavedDir()/TEXT("Graduation.frames"))));
             Listener=UGameViewportClient::OnScreenshotCaptured().AddLambda([](int32 W,int32 H,const TArray<FColor>& Pixels){
                 TArray64<uint8> JPG;

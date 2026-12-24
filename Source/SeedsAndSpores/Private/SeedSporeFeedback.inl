@@ -3,6 +3,34 @@
         const float LeakAge=float(ClockFX-PC->LeakAt);
         const float WaveAge=float(ClockFX-PC->WaveAt);
         PC->Petals.RemoveAllSwap([ClockFX](const auto& Petal){return ClockFX-Petal.At>=.32;});
+        // Screen-space separation keeps a splash kill legible even when zoomed out.
+        PC->GoldFloats.RemoveAll([ClockFX](const auto& F){return ClockFX-F.At>=.70;});
+        TArray<FVector2D,TInlineAllocator<24>> Paid;
+        for (const auto& F:PC->GoldFloats)
+        {
+            const float U=FMath::Clamp(float((ClockFX-F.At)/.70),0.f,1.f);
+            auto At=Screen(F.Position);
+            if(At.X<-40 || At.X>W+40 || At.Y<0 || At.Y>H+80)continue;
+            // Leave room for the wave HUD when a bug dies close to the top.
+            At.Y=FMath::Max(At.Y-36.,114.)-(PC->ReducedMotion?0:49*U*(1.6f-.6f*U));
+            auto Clear=[&](const FVector2D& P){
+                return !Paid.ContainsByPredicate([&](const FVector2D& B){
+                    return FMath::Abs(P.X-B.X)<53 && FMath::Abs(P.Y-B.Y)<21;
+                });
+            };
+            const auto Origin=At;
+            for(int Slot=1;Slot<=11 && !Clear(At);++Slot)
+            {
+                const int Row=Slot/3;
+                At=Origin+FVector2D((Slot%3==1?54:Slot%3==2?-54:0),Row*(Origin.Y<145?23:-23));
+            }
+            Paid.Add(At);
+            const float Alpha=1-FMath::SmoothStep(.46f,1.f,U);
+            const float Size=1.29f+(PC->ReducedMotion?0:.21f*(1-FMath::SmoothStep(0.f,.26f,U)));
+            const auto GoldLabel=FString::Printf(TEXT("+%dG"),F.Gold);
+            Txt(GoldLabel,At.X-34,At.Y+1.6f,68,C(TEXT("5a3008")).CopyWithNewOpacity(Alpha),Size,true);
+            Txt(GoldLabel,At.X-34,At.Y,68,C(TEXT("ffdb48")).CopyWithNewOpacity(Alpha),Size,true);
+        }
         auto RewardPop=[&](float AgeFX){
             if(PC->ReducedMotion)return 1.f;
             const float Progress=FMath::Clamp(AgeFX/.28f,0.f,1.f);
@@ -157,7 +185,7 @@
                 if(!PC->FiveSeedBloom && RewardAge>=DelayFX)
                 {
                     const float MidX=FMath::Clamp(float(P.X),180.f,W-180.f);
-                    const float MidY=FMath::Clamp(float(P.Y)-152-(PC->ReducedMotion?0.f:16.f*U),122.f,Y-74.f);
+                    const float MidY=M->bSchool && PC->LessonBloom()?104.f:FMath::Clamp(float(P.Y)-152-(PC->ReducedMotion?0.f:16.f*U),122.f,Y-74.f);
                     const float PopFX=RewardPop(RewardAge-DelayFX);
                     if(!PC->ReducedMotion && RewardAge<.534f)
                         Motion(EFx::Scatter,{MidX,MidY},240,RewardAge*1.875f);
@@ -169,7 +197,7 @@
                 else if(RewardAge>=DelayFX)
                 {
                     const float L=FMath::Clamp(float(P.X)-136,18.f,W-398.f);
-                    const float TopFX=FMath::Clamp(float(P.Y)-190,138.f,Y-82.f);
+                    const float TopFX=M->bSchool && PC->LessonBloom()?93.f:FMath::Clamp(float(P.Y)-190,138.f,Y-82.f);
                     MenuRound(L,TopFX,272,61,18,Hue.CopyWithNewOpacity(Fade));
                     MenuRound(L+2,TopFX+2,268,57,16,Ink.CopyWithNewOpacity(Fade));
                     if(Fade>.25f)Portrait(PC->RewardId,L+7,TopFX+5,51);

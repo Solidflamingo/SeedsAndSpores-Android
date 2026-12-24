@@ -1,6 +1,6 @@
 // Same unit and face as the wave book, including test waves and Extreme overrides.
 
-if(!GuideOpen && !PC->ShopOpen && !PC->InventoryOpen && !M->IsGameOver() && M->GetReferenceData())
+if(M->IntroLeft<=0 && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen && !M->IsGameOver() && M->GetReferenceData())
 {
     const auto Gate=Screen(SeedSporeBoard::Snap(M->GetActiveRoute()[0]));
     int WaveNo=0;
@@ -33,11 +33,11 @@ if(!GuideOpen && !PC->ShopOpen && !PC->InventoryOpen && !M->IsGameOver() && M->G
         const auto Label=Difficulty==2?TEXT("Hard"):Difficulty?TEXT("Medium"):TEXT("Easy");
         const float Pulse=PC->ReducedMotion?0.f:.5f+.5f*FMath::Sin(Now*3.5f);
         // Track the cave mouth even while panning. Never float the portrait over the path.
-        const auto Mouth=Screen(M->GetActiveRoute()[0]-FVector(.66,0,.22)*SeedSporeBoard::Cell);
+        const auto Mouth=Screen(M->GetActiveRoute()[0]-FVector(.94,.50,.42)*SeedSporeBoard::Cell);
         const float X=Mouth.X, Y0=Mouth.Y;
-        const float R=23+Pulse;
-        if(Y0<66 || Y0>H-18 || X<21 || X>W-21)return;
-        const float T=Y0-55;
+        const float R=FMath::Clamp(float(AxisX.Size()*SeedSporeBoard::Cell)*.33f,15.f,24.f)+Pulse;
+        if(Y0<112 || Y0>H-18 || X<21 || X>W-21)return;
+        const float T=Y0-R-29;
         const bool Over=Hit(2720,X-40,T,80,84);
         MenuRound(X-R-2,Y0-R-2,2*R+4,2*R+4,R+2,Over?Cream:Shade);
         MenuRound(X-R,Y0-R,2*R,2*R,R,Ink);

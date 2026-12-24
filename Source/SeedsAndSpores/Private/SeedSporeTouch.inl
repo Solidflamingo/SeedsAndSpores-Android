@@ -1,12 +1,15 @@
 #include "InputKeyEventArgs.h"
 
-// Normal gameplay bindings stay disabled until both intro cards are dismissed.
+// Normal gameplay bindings stay disabled until the intro is dismissed.
 bool ASeedSporeDefenseController::InputKey(const FInputKeyEventArgs& Params)
 {
     if(Front==EFront::Playing && TourTime<0)
     {
         const auto* Game=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
         if(Game && Game->bSchool && !Params.Key.IsTouch() && Params.Key!=EKeys::LeftMouseButton &&
+            Params.Key!=EKeys::MouseScrollUp && Params.Key!=EKeys::MouseScrollDown &&
+            Params.Key!=EKeys::W && Params.Key!=EKeys::S && Params.Key!=EKeys::A && Params.Key!=EKeys::D &&
+            Params.Key!=EKeys::Up && Params.Key!=EKeys::Down && Params.Key!=EKeys::Left && Params.Key!=EKeys::Right &&
             Params.Key!=EKeys::Escape && Params.Key!=EKeys::Android_Back)return true;
     }
     if(TourTime>=0 && !bTouchMode && Params.Key==EKeys::LeftMouseButton && Params.Event==IE_Pressed)
@@ -191,11 +194,6 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
     const FVector2D Next(Position);
     Fingers[I]=Next;
     if(TourTime>=0)return;
-    if(auto* Game=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();Game && Game->bSchool && Front==EFront::Playing)
-    {
-        if((Next-TouchStart).Size()>36)bGesture=true;
-        return;
-    }
     if (!bContact[0] || Previous==Next) return;
     auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());
     const auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());
@@ -218,7 +216,15 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
     bGesture=true;
 
     if(Front!=EFront::Playing)return;
-    if(TouchCommand>0) return;
+    const auto* Game=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+    const bool Guided=Game && Game->bSchool;
+    const bool SiteTap=Guided && TouchCommand>=2700 && TouchCommand<=2702;
+    if(TouchCommand>0 && !SiteTap && !(Guided && bContact[1]))return;
+    if(Guided)
+    {
+        LessonManual=true;
+        LessonReturnWidth=0;
+    }
     const FVector2D Other=Fingers[1-I];
     if(bContact[1])
     {

@@ -12,6 +12,9 @@ class SEEDSANDSPORES_API ASeedSporeDefenseHUD : public AHUD
 
 public:
     virtual void DrawHUD() override;
+#if WITH_EDITOR
+    void CheckSchool(class ASeedSporeDefenseGameMode* M, class ASeedSporeDefenseController* PC, class ASeedSporeDefensePawn* Gardener);
+#endif
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     int32 CommandAt(FVector2D Point) const;
     bool MatchupOpen=false;
@@ -51,6 +54,7 @@ private:
     TUniquePtr<FArchive> MenuFile;
     int32 MenuClip=INDEX_NONE, WindowAt=-1;
     double GraduationAt=-1.;
+    int32 GraduationLoop=INDEX_NONE;
     TArray<uint8> MenuBytes;
     TArray<int32> FrameOffsets;
     bool TabletFilm=false, HidMenuWorld=false;

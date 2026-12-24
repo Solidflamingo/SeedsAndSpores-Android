@@ -29,12 +29,13 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
             return {60,TEXT("Want faster waves?"),TEXT("Tap Speed to go faster. Tap again to cycle back to normal.")};
         return {0,TEXT(""),TEXT("")};
     }
+    if(LessonBloom())return {0,TEXT(""),TEXT("")};
     if(Round>=5)return {Finish,TEXT("You defended the grove!"),TEXT("Try Single Player with fresh seeds. The Field guide is there if you need it.")};
     if(!SawCavern)return {2720,TEXT("Which bugs are coming?"),TEXT("Tap the bug at the cave. Easy means the bugs are weak.")};
     if(Round==1 && !SchoolShop)
     {
         if(!ShopOpen && Game->GetQualityLevel()==0 && Game->GetGold()>=Game->GetQualityUpgradeCost())
-            return {75,TEXT("Spend the gold you earned"),TEXT("Tap Shop to improve the seeds you can find.")};
+            return {75,TEXT("Defeating bugs earns gold!"),TEXT("Tap Shop for stronger seeds and new plant combinations.")};
         if(ShopOpen)return {Game->GetQualityLevel()?76:2,TEXT(""),TEXT("")};
     }
     if(Round==1 && Game->WaveReady && !SchoolGarden)
@@ -63,11 +64,11 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
             return {Stats,TEXT("Tap your seed card"),TEXT("Damage is how hard it hits. Range is how far it shoots.")};
         if(Round==3 && Game->CoachPlant.IsValid() && !Game->CoachPlant->IsHybrid())
         {
-            if(SchoolExplained!=Round)return {Explain,TEXT("Combine seeds from past waves"),TEXT("Bluebell, Sunflower and Edelweiss can grow into one plant.")};
-            return {9,TEXT("Tap Combine"),TEXT("See the plant you can make. Tap Confirm to grow it.")};
+            if(SchoolExplained!=Round)return {Explain,TEXT("You found the last seed!"),TEXT("Your saved seeds can now grow into Silver Ragwort!")};
+            return {9,TEXT("Let's grow Silver Ragwort!"),TEXT("Tap Combine, then Confirm to bring your three seeds together.")};
         }
         static const TCHAR* const Tips[]={
-            TEXT("Follow the gold line. Bugs must go around the corner."),
+            TEXT("Follow the white arrows around the corner."),
             TEXT("Watch the bugs leave through your new gap."),
             TEXT("The bend keeps bugs near Snap Pea longer."),
             TEXT("Moths fly over hedges. Your plants can still hit them."),
@@ -87,13 +88,13 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
             {TEXT("Tap this square on the grass to plant your first seed."),
              TEXT("Plant beside it. Bugs cannot walk through seeds."),
              TEXT("Start a corner on the right side of the hut."),
-             TEXT("Plant on the stones. Watch the gold path bend."),
+             TEXT("Plant on the stones. Watch the white arrows turn."),
              TEXT("Join the corner. Bugs can still go around the right end.")},
             {TEXT("Plant here. A green rim means your seed is Uncommon."),
              TEXT("Turn the corner here. Keep the left gap open."),
              TEXT("Plant above the hut so bugs cannot go over the top."),
              TEXT("Keep going left to block the short way around."),
-             TEXT("Finish the bend. Follow the gold path out on the left.")},
+             TEXT("Finish the bend. Follow the arrows out on the left.")},
             {TEXT("Plant beside the gap, without closing it."),
              TEXT("Leave a narrow path between the two sides."),
              TEXT("Extend the outside edge down one square."),
@@ -108,7 +109,7 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
              TEXT("Plant below the last seed to make a corner."),
              TEXT("Extend the corner by one more square."),
              TEXT("Turn left here to bring bugs back past your plants."),
-             TEXT("Leave the end open. Trace the gold route out.")}};
+             TEXT("Leave the end open. Follow the arrows out.")}};
         const int Index=5-Game->GetRollsLeft();
         return {Orders.IsEmpty()?int(Tile):0,FString::Printf(TEXT("%s    %d of 5"),Orders.IsEmpty()?TEXT("Tap the gold square"):TEXT("Planting"),Index+1),
             How[Round][Index],Site(Game,Round,Index)};
@@ -121,10 +122,10 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     if(SchoolExplained!=Round)
     {
         if(Round==0)return {Explain,TEXT("Only one seed stays"),TEXT("Keep Bluebell to shoot at bugs. The other 4 become hedges.")};
-        if(Round==2)return {Explain,TEXT("Three seeds can make a plant"),TEXT("Three of your 5 seeds match this recipe. Combine them now.")};
+        if(Round==2)return {Explain,TEXT("A perfect match!"),TEXT("You found all 3 seeds in one round. Grow Snap Pea right away!")};
         if(Round==4)return {Explain,TEXT("Two matching seeds"),TEXT("Two Common Poppies make one stronger Uncommon Poppy.")};
     }
-    if(Round==2)return {9,TEXT("Tap Special combine"),TEXT("Snap Pea will grow on the square where you planted Oak.")};
+    if(Round==2)return {9,TEXT("Grow Snap Pea in one go!"),TEXT("Tap Special combine. Watch Oak turn into Snap Pea!")};
     if(Round==4)return {7,TEXT("Tap Combine 2 Poppies"),TEXT("One stronger Poppy will grow on this square.")};
     if(Round==3)return {6,TEXT("Keep Edelweiss"),TEXT("Tap Keep to save the last seed for our recipe.")};
     return {6,Round?TEXT("Keep Sunflower"):TEXT("Keep Bluebell"),Round?TEXT("Keep Sunflower. Even a Common seed can finish a recipe."):TEXT("Tap Keep. Bluebell will shoot when bugs come close.")};
@@ -135,6 +136,7 @@ bool ASeedSporeDefenseController::HandleLesson(ASeedSporeDefenseGameMode* Game,i
     using namespace GroveLesson;
     if(auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());Panel && Panel->GuideOpen)return false;
     if(PendingRecipe!=INDEX_NONE)return Key!=184 && Key!=185;
+    if(Key==2706){LessonManual=false;LessonReturnWidth=0;return true;}
     if(Key==60){SchoolSpeed=true;return false;}
     if(Key==36 || Key==2720)return false;
     const auto Step=NextLesson(Game);
@@ -180,21 +182,45 @@ bool ASeedSporeDefenseController::HandleLesson(ASeedSporeDefenseGameMode* Game,i
 
 void ASeedSporeDefenseController::FrameLesson(ASeedSporeDefenseGameMode* Game,ASeedSporeDefensePawn* Camera,float Dt)
 {
-    if(!SawCavern || Game->IsGameOver() || (Game->GetCurrentWave()>=5 && Game->InBuildPhase()))return;
+    if(Front!=EFront::Playing || LessonManual || bGesture || Game->IsGameOver() || (Game->GetCurrentWave()>=5 && Game->InBuildPhase()))return;
     const bool Build=Game->InBuildPhase();
     const int Row=FMath::Clamp(Game->GetCurrentWave()-(Build?0:1),0,4);
     const int Step=Build?NextLesson(Game).Key:0;
+    const bool Bloom=LessonBloom() && !ReducedMotion;
+    const bool Restore=!Bloom && LessonReturnWidth>0;
     const bool Overview=!Build || Step==96;
     const bool Clearing=Row==1 && (Step==GroveLesson::Hedge || SelectedRock.IsValid() || RockOrder.IsValid());
-    const double CenterY=Overview?2.+Row*.48:(Clearing?2.:Row<2?1.:Row==4?4.:2.5);
-    const double CenterX=Overview?-1.:(Row==4?0.:-1.35);
-    const auto Goal=Game->GetActiveRoute()[1]+FVector(CenterX,CenterY,0)*SeedSporeBoard::Cell;
-    const float Width=SeedSporeBoard::Cell*(Overview?18.f+Row:Row<2?13.f:16.f);
-    const float Blend=ReducedMotion?1.f:1.f-FMath::Exp(-9.f*Dt);
+    const double CenterY=Overview?.72+Row*.50:(Clearing?2.:Row<2?1.:Row==4?4.:2.5);
+    const double CenterX=Overview?-.12:(Row==4?0.:-1.35);
+    const double Unit=SeedSporeBoard::Cell;
+    FVector Goal=Game->GetActiveRoute()[1]+FVector(CenterX,CenterY,0)*Unit;
+    float Width=Unit*(Overview?18.f:Row<2?13.f:15.f);
+    if(!SawCavern)
+    {
+        Goal=TourReturn;
+        Width=TourWidth;
+    }
+    else if(Bloom)
+    {
+        // The first vines travel between ingredients. Follow them into the new plant.
+        const double T=FMath::SmoothStep(.04,.60,FPlatformTime::Seconds()-RewardAt);
+        FVector Average=RewardSite;
+        for(const auto& Source:BloomSources)Average+=Source;
+        Average/=1+BloomSources.Num();
+        Goal=FMath::Lerp(Average,RewardSite,T)-FVector(0,.58*Unit,0);
+        Width=Unit*FMath::Lerp(11.,7.2,T);
+    }
+    else if(Restore)
+    {
+        Goal=LessonReturn;
+        Width=LessonReturnWidth;
+    }
+    const float Blend=ReducedMotion?1.f:1.f-FMath::Exp(-(Bloom?13.f:8.f)*Dt);
     const auto Pos=Camera->GetFocus();
-    if(FVector::Dist2D(Pos,Goal)>.1 || FMath::Abs(Camera->GetViewWidth()-Width)>.1)
+    if(FVector::Dist2D(Pos,Goal)>.5 || FMath::Abs(Camera->GetViewWidth()-Width)>.5)
     {
         Camera->Zoom(FMath::Lerp(Camera->GetViewWidth(),Width,Blend)/Camera->GetViewWidth());
         Camera->LookAtPoint(FMath::Lerp(Pos,Goal,double(Blend)));
     }
+    else if(Restore){LessonReturnWidth=0;LessonManual=true;}
 }

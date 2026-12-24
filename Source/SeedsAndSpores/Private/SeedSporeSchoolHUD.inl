@@ -75,21 +75,48 @@ if(M->bSchool && !GuideOpen)
         {
             if(GraduationAt<0)GraduationAt=MotionClock;
             const double Age=MotionClock-GraduationAt;
-            StreamMenu(1290+int32(FMath::Fmod(Age,8.)*30.));
-            if(MenuFrame && MenuClip==2)
+            const double PlayTime=FMath::Max(0.,Age-1.55);
+            const double Phase=FMath::Fmod(PlayTime,8.);
+            StreamMenu(1290+FMath::Min(239,int32(Phase*30.)));
+            const float CX=ShadeWidth*.5f-SafeOrigin.X/S;
+            const float CY=ShadeHeight*.5f-SafeOrigin.Y/S;
+            const float FadeUp=FMath::SmoothStep(0.f,.4f,float(Age));
+            Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,
+                Ink.CopyWithNewOpacity(.70f*FadeUp+.30f*FMath::SmoothStep(.9f,1.5f,float(Age))));
+            if(Age<1.55)
             {
-                // Show the complete film and leave a separate caption band on every aspect ratio.
-                Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,Ink);
-                const float FW=FMath::Min(W,(H-90)*16/9);
-                const float FH=FW*9/16;
-                const float Fade=PC->ReducedMotion?1.f:FMath::Min(1.f,float(FMath::Min(FMath::Fmod(Age,8.),8.-FMath::Fmod(Age,8.))/.20));
-                DrawTexture(MenuFrame,(W-FW)*.5f*S,(H-FH-90)*.5f*S,FW*S,FH*S,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(Fade),BLEND_Translucent);
-                Txt(TEXT("There are endless combinations of mazes and plants. Experiment and have fun!"),20,H-60,W-294,Gold,1.36f,true);
-                const bool Over=Hit(Id,W-246,H-76,224,62);
-                LeafKey(3,W-246,H-76,224,62,Over);
-                ButtonText(TEXT("Main menu"),W-246,H-61,224,Ink,1.38f,true);
+                const float Alpha=FadeUp*(1.f-FMath::SmoothStep(1.18f,1.54f,float(Age)));
+                Txt(Stage.Title,CX-470,CY-48,940,Gold.CopyWithNewOpacity(Alpha),2.75f,true);
+                Txt(TEXT("See what your garden could become."),CX-440,CY+24,880,Cream.CopyWithNewOpacity(Alpha),1.58f,true);
                 return;
             }
+            if(MenuFrame && MenuClip==2 && LastFrame>=1290)
+            {
+                const int32 Cycle=int32(PlayTime/8.);
+                if(GraduationLoop!=Cycle)
+                {
+                    GraduationLoop=Cycle;
+                    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->PlayFinale();
+                }
+                // Centre the film on the physical display, with the caption on
+                // the same centreline even on a phone with a side cutout.
+                constexpr float Band=108;
+                const float FW=FMath::Min(ShadeWidth,(H-Band)*16/9);
+                const float FH=FW*9/16;
+                const float Top=CY-(FH+Band)*.5f;
+                const float Fade=FMath::SmoothStep(0.f,.24f,float(FMath::Min(Phase,8.-Phase)));
+                DrawTexture(MenuFrame,(CX-FW*.5f)*S,Top*S,FW*S,FH*S,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(Fade),BLEND_Translucent);
+                const float Caption=Top+FH;
+                const float Span=2*FMath::Min(CX-262.f,W-CX-262.f);
+                Txt(TEXT("There are endless combinations of mazes and plants."),CX-Span*.5f,Caption+12,Span,Gold,2.05f,true);
+                Txt(TEXT("Experiment and have fun!"),CX-Span*.5f,Caption+62,Span,Cream,1.72f,true);
+                const float KeyY=FMath::Min(H-78,Caption+21);
+                const bool Over=Hit(Id,W-244,KeyY,222,66);
+                LeafKey(3,W-244,KeyY,222,66,Over);
+                ButtonText(TEXT("Main menu"),W-244,KeyY+17,222,Ink,1.38f,true);
+                return;
+            }
+            if(Age<3.)return;
         }
         DimBoard();
         const float L=W*.5f-346,T=H*.5f-122;
@@ -130,12 +157,35 @@ if(M->bSchool && !GuideOpen)
             }
         }
     }
+    // A player can look anywhere without losing the prompt for the next world target.
+    if(PC->LessonManual && (OnMap || Id==2720))
+    {
+        const auto At=(Aim.GetCenter()-SafeOrigin)/S;
+        if(!Aim.bIsValid || At.X<95 || At.X>W-140 || At.Y<90 || At.Y>H-113 ||
+            (At.X<239 && At.Y>H-231))
+        {
+            const float LeftFX=W*.5f-158;
+            const bool Hot=Hit(2706,LeftFX,77,316,68);
+            LeafKey(3,LeftFX,77,316,68,Hot);
+            ButtonText(TEXT("Show me where"),LeftFX+12,96,292,Ink,1.36f,true);
+            return;
+        }
+    }
     if(Aim.bIsValid)
     {
         const auto Center=(Aim.GetCenter()-SafeOrigin)/S;
         const auto Half=Aim.GetSize()/(2*S);
         const bool Tile=Id==2700;
-        if(OnBar && LessonPortrait.bIsValid)
+        const int RoundFX=M->GetCurrentWave();
+        const bool RecipeStep=(RoundFX==2 || RoundFX==3);
+        if(RecipeStep && (OnBar || Id==9 || Id==6 || Id==2702))
+        {
+            // Keep the garden visible through the one-roll and saved-seed combines.
+            if(OnBar)GuideArrow({Center.X-Half.X-110,Center.Y},{1,0});
+            else if(OnMap)GuideArrow({Center.X+Half.X+10,Center.Y},{-1,0});
+            else GuideArrow({Center.X,Center.Y-Half.Y-10},{0,1});
+        }
+        else if(OnBar && LessonPortrait.bIsValid)
         {
             // Follow the actual portrait, including the selected and newly planted offsets.
             const auto* Pick=M->Draft[Id-10].Get();
@@ -170,9 +220,10 @@ if(M->bSchool && !GuideOpen)
     const auto Anchor=Aim.bIsValid?(Aim.GetCenter()-SafeOrigin)/S:FVector2D(W*.5f,H*.5f);
     const bool Low=Id==64 || Id==75 || Id==2705 || Id==96 || Id==61 || Id==1 || Id==6 || Id==7 || Id==9;
     const float BannerW=FMath::Min(Id==96?520.f:650.f,W-350);
-    const float L=Low?FMath::Clamp(float(Anchor.X)-BannerW*.5f,20.f,W-BannerW-20.f):(W-BannerW)*.5f;
+    const bool RecipeAction=Id==9 || (Id==6 && M->GetCurrentWave()==3);
+    const float L=Low && !RecipeAction?FMath::Clamp(float(Anchor.X)-BannerW*.5f,20.f,W-BannerW-20.f):(W-BannerW)*.5f;
     const float Extra=Id==2705?32.f:0.f;
-    const float T=(Id==31 || Id==60)?156.f:Low?FMath::Max(66.f,float((Aim.Min.Y-SafeOrigin.Y)/S)-197.f-Extra):
+    const float T=RecipeAction?74.f:(Id==31 || Id==60)?156.f:Low?FMath::Max(66.f,float((Aim.Min.Y-SafeOrigin.Y)/S)-197.f-Extra):
         Id==2720?H*.57f:OnMap && Anchor.Y<195?H-233.f:69.f;
     MenuRound(L,T,BannerW,102+Extra,17,Gold);
     MenuRound(L+2,T+2,BannerW-4,98+Extra,15,Ink);

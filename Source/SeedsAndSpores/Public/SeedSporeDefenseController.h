@@ -16,8 +16,15 @@ class SEEDSANDSPORES_API ASeedSporeDefenseController : public APlayerController
 public:
     struct FPetalBurst { FVector Position; double At; };
     TArray<FPetalBurst> Petals;
-    void OnBugPop(FVector P)
+    struct FGoldFloat { FVector Position; double At; int32 Gold; };
+    TArray<FGoldFloat, TInlineAllocator<24>> GoldFloats;
+    void OnBugPop(FVector P, int32 Gold)
     {
+        if(Gold>0)
+        {
+            if(GoldFloats.Num()>=24)GoldFloats.RemoveAt(0);
+            GoldFloats.Add(FGoldFloat{P,FPlatformTime::Seconds(),Gold});
+        }
         if(ReducedMotion)return;
         if(Petals.Num()>=12)Petals.RemoveAtSwap(0);
         Petals.Add(FPetalBurst{P,FPlatformTime::Seconds()});
@@ -78,6 +85,10 @@ private:
     int32 MultiChoice=0;
     int32 TourPage=0, MazeSlide=0;
     float TourWidth=2020.f;
+    bool LessonManual=false;
+    bool LessonBloom() const {return SpecialBloom && FPlatformTime::Seconds()-RewardAt<1.88;}
+    FVector LessonReturn=FVector::ZeroVector;
+    float LessonReturnWidth=0.f;
     int32 SchoolPick=-1, SchoolInspect=-1, SchoolExplained=-1;
     bool SawCavern=false, InviteTutorial=false, InviteRecorded=false;
     bool SchoolGarden=false, SchoolShop=false, SchoolGuide=false, SchoolSpeed=false;
@@ -200,6 +211,7 @@ private:
     double LowerUntil=0;
     void RequestCombine();
     bool OrderAttack();
+    bool PickOccupiedTile(FVector Tile);
     void PickDefense(FVector2D Mouse);
     FString Feedback;
     double FeedbackUntil=0;

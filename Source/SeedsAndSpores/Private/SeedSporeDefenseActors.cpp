@@ -76,6 +76,8 @@ FSeedSporeBugStats::FSeedSporeBugStats(const FJsonObject& UnitData)
     {
         Health += static_cast<float>(FMath::Max(0.0, Number));
     }
+    // Wave 7 Brood Queen. Combat, the cave and wave book all read this value.
+    if (Code.Equals(TEXT("h01C"), ESearchCase::CaseSensitive)) Health *= .80f;
     // The v7.9 damage tests score starting life minus remaining life. These
     // totals already include bonuses absent from the raw unit HP fields.
     // See war3map.j 11928 and 13019 through 13028. IDs are case sensitive.
@@ -854,7 +856,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
         bool NewPulse=BurningNow<=0;
         for (auto* It:TargetsInPlay)
         {
-            if (IsValid(It) && It->IsAlive() && FVector::DistSquared2D(Here, It->GetActorLocation()) <= FMath::Square(BurnRange))
+            if (IsValid(It) && It->IsAlive() && SeedSporeBoard::CombatDistanceSquared(Here, It->GetActorLocation()) <= FMath::Square(BurnRange))
             {
                 if(NewPulse && !bAttackEnabled)
                 {
