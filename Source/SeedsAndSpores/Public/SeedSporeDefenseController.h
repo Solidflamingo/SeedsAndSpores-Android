@@ -76,7 +76,19 @@ private:
     EFront Front=EFront::Playing;
     bool FromRun=false, ReducedMotion=false, ShowPathArrows=true;
     int32 MultiChoice=0;
-    int32 TourPage=0;
+    int32 TourPage=0, MazeSlide=0;
+    float TourWidth=2020.f;
+    int32 SchoolPick=-1, SchoolInspect=-1, SchoolExplained=-1;
+    bool SawCavern=false, InviteTutorial=false, InviteRecorded=false;
+    struct FLesson
+    {
+        int32 Key;
+        FString Title, Tip;
+        FVector Point=FVector::ZeroVector;
+    };
+    FLesson NextLesson(class ASeedSporeDefenseGameMode* Rules) const;
+    bool HandleLesson(class ASeedSporeDefenseGameMode* Rules,int32 Key);
+    void FrameLesson(class ASeedSporeDefenseGameMode* Rules,ASeedSporeDefensePawn* Camera,float Dt);
     float TourTime=-1.f;
     FVector TourReturn=FVector::ZeroVector;
     double PlantPromptAt=-10, LeakAt=-10, ClickAt=-10;

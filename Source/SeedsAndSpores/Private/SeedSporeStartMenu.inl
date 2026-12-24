@@ -60,10 +60,10 @@
         const float Pulse=PC->ReducedMotion?0.f:FMath::Square(FMath::Max(0.f,FMath::Cos(Beat*2*PI)));
         const float Ease=Entering || PC->ReducedMotion?1.f:FMath::Clamp(float(Clock-PC->MenuChanged)*6.f,0.f,1.f);
         const float Shift=14*FMath::Square(1-Ease);
-        const bool Title=PC->Front==EPage::Title;
+        const bool Title=PC->Front==EPage::Title || (Entering && M->bSchool);
         const bool Multi=PC->Front==EPage::Multi;
         const float L=W*.061f, D=397.f;
-        const float Top=(H-566)*.5f+FMath::Min(36.f,20.f+.16f*(H-620.f));
+        const float Top=(H-566)*.5f-(Title?20.f:0.f)+FMath::Min(36.f,20.f+.16f*(H-620.f));
         Hit(-1,-100,-100,W+200,H+200);
         if(!PC->FromRun)
         {
@@ -127,13 +127,13 @@
             const float Arrival=Intro?FMath::SmoothStep(.30f,.98f,Age-Row*.055f):1.f;
             if(Arrival<=0)return;
             auto Tint=[Arrival](FLinearColor Col){Col.A*=Arrival;return Col;};
-            const float T=B+Row*91+16*FMath::Square(1-Arrival);
+            const float T=B+Row*(Title?72:91)+16*FMath::Square(1-Arrival);
             const float Inset=4*(1-Arrival);
-            const bool Over=Arrival>.45f && Hit(Id,CX,T,D,80);
+            const bool Over=Arrival>.45f && Hit(Id,CX,T,D,Title?66:80);
             const bool Held=Mobile?(PC->bContact[0] && PC->TouchCommand==Id && !PC->bGesture):Over && PC->IsInputKeyDown(EKeys::LeftMouseButton);
-            const float V=T+(Held?4:Over?-2:0);
+            const float V=T+(Held?4:Over?-2:0)-(Title?6:0);
             const auto Letter=Highlight?C(TEXT("352617")):Cream;
-            LeafKey(Highlight?3:0,CX+Inset,V,D-2*Inset,78,Over,Arrival);
+            LeafKey(Highlight?3:0,CX+Inset,V+(Title?6:0),D-2*Inset,Title?66:78,Over,Arrival);
             MenuRound(CX+14+Inset,V+10,55,55,27,Tint(Ink.CopyWithNewOpacity(Highlight?.9f:.55f)));
             Art(Pic,CX+23+Inset,V+18,37,37,Tint(FLinearColor::White));
             ButtonText(Label,CX+85,V+(Sub.IsEmpty()?24:12),D-140,Tint(Letter),1.58f);
@@ -148,15 +148,38 @@
             LeafKey(0,CX+105,B+277,D-210,51,Over);
             ButtonText(TEXT("Back"),CX+105,B+291,D-210,Cream,1.2f,true);
         };
-        switch(PC->Front)
+        switch(Title?EPage::Title:PC->Front)
         {
         case EPage::Title:
-            MenuButton(3001,0,TEXT("Single Player"),TEXT("Sprig"),true);
-            MenuButton(3002,1,TEXT("Multiplayer"),TEXT("Petal"));
-            MenuButton(3003,2,TEXT("Settings"),TEXT("Sun"));
+            MenuButton(3001,0,TEXT("Single Player"),TEXT("Sprig"),!PC->InviteTutorial);
+            MenuButton(3017,1,TEXT("Tutorial"),TEXT("Book"),PC->InviteTutorial);
+            if(PC->InviteTutorial && Age>=1.05f)
+            {
+                // A single invitation. All menu choices stay available.
+                const float Nudge=PC->ReducedMotion?0.f:5.f*FMath::Sin(Age*4);
+                const float Point=CX+D+14+Nudge,Mid=B+105;
+                for(int Pass:{0,1})
+                {
+                    const float Stroke=Pass?7:13;
+                    const auto Hue=Pass?Gold:Ink;
+                    Line({Point,Mid},{Point+45,Mid},Hue,Stroke);
+                    for(int Dir:{-1,1})Line({Point,Mid},{Point+17,Mid+Dir*17},Hue,Stroke);
+                }
+                MenuRound(Point+54,Mid-23,160,46,19,Ink);
+                Txt(TEXT("Start here"),Point+62,Mid-14,144,Gold,1.35f,true);
+                Hit(3017,Point-4,Mid-29,220,58);
+                if(!PC->InviteRecorded && !FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")))
+                {
+                    PC->InviteRecorded=true;
+                    GConfig->SetBool(TEXT("Garden"),TEXT("TutorialInvitationSeen"),true,GGameUserSettingsIni);
+                    GConfig->Flush(false,GGameUserSettingsIni);
+                }
+            }
+            MenuButton(3002,2,TEXT("Multiplayer"),TEXT("Petal"));
+            MenuButton(3003,3,TEXT("Settings"),TEXT("Sun"));
             {
                 const float Alpha=Intro?FMath::SmoothStep(.47f,1.14f,Age):1.f;
-                const float QuitY=B+277+8*(1-Alpha);
+                const float QuitY=B+289+8*(1-Alpha);
                 const bool Over=Alpha>.45f && Hit(3015,CX+91,QuitY,215,54);
                 LeafKey(6,CX+91,QuitY,215,54,Over,Alpha);
                 ButtonText(TEXT("Quit"),CX+91,QuitY+14,215,Cream.CopyWithNewOpacity(Alpha),1.32f,true);
@@ -249,7 +272,7 @@
         }
 #endif
         if(Entering){DrawLanding();return;}
-        Txt(TEXT("1.12.5"),W-78,H-42,56,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.12.6"),W-78,H-42,56,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Age<.78f)
             Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.78f,Age)));
         return;

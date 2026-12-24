@@ -95,6 +95,7 @@ public:
     void RequestNextWave();
     void RestartGrove();
     bool InBuildPhase() const { return bIntermission && !bGameOver; }
+    bool bSchool=false;
     bool QuickGuide=false, WaitingForGarden=false;
     uint8 ViewedTips=0;
     enum class ECoach : uint8 { Off, PickPlant, Stats, AwaitClear, Speed, PickHedge, Remove, Farewell };
@@ -131,6 +132,8 @@ public:
     void BeginWaveIntro();
     int32 EnemiesLeft() const { return ActiveCreeps+CreepsToSpawn; }
     const FJsonObject* DisplayWaveUnit() const;
+    bool LastBugSpawned() const { return !InBuildPhase() && CreepsToSpawn==0; }
+    const FJsonObject* CavernUnit(int& Number,bool& Test) const;
     bool AirWave() const;
     int32 GetGoldEarnedTotal() const { return GoldEarnedTotal; }
     int32 GetActiveCreepCount() const { return ActiveCreeps; }
@@ -191,6 +194,7 @@ private:
 
     int32 RollsLeft = 0;
     bool bUsedExtraChance = false;
+    const FJsonObject* NextRegularUnit() const;
     int32 CurrentWaveIndex = INDEX_NONE;
     int32 CurrentWaveNumber = 0;
     int32 CreepsToSpawn = 0;

@@ -27,12 +27,12 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         #if WITH_EDITOR
         if(FParse::Param(FCommandLine::Get(),TEXT("GardenMenuCheck"))) FinishedGuide=false;
 #endif
-        Rules->QuickGuide=!FinishedGuide;
+        Rules->QuickGuide=false;
         Rules->ViewedTips=0;
         PlantPromptAt=FPlatformTime::Seconds();
-        if(Rules->QuickGuide && Rules->GetActiveRoute().Num()>=2)
+        if((Rules->bSchool || !FinishedGuide) && Rules->GetActiveRoute().Num()>=2)
         {
-            TourPage=0; TourTime=0;
+            MazeSlide=TourPage=0; TourTime=0;
             bContact[0]=bContact[1]=bSteer=bGesture=false;
             DisableInput(this);
         }
@@ -40,7 +40,9 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         return;
     }
     const auto Prev=Front;
-    const bool Solo=Front==EFront::Solo;
+    if(Front==EFront::Title && Key>=3001)InviteTutorial=false;
+    const bool School=Front==EFront::Title && Key==3017;
+    const bool Solo=Front==EFront::Solo || School;
     if(Front==EFront::Playing && Key==3000)
     {
         FromRun=true;
@@ -63,11 +65,12 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         UGameplayStatics::OpenLevel(this,FName(TEXT("/Game/Maps/SeedSporeArena")));
         return;
     }
-    else if((Solo && (Key==3005||Key==3006)) || (Front==EFront::Pause && (Key==3004||Key==3007)))
+    else if((Solo && (School||Key==3005||Key==3006)) || (Front==EFront::Pause && (Key==3004||Key==3007)))
     {
         if(Solo)
         {
             if((Rules->GetModeName()==TEXT("Race"))!=(Key==3006)) Rules->CycleMode();
+            Rules->bSchool=School;
             CenterLane();
             TrackedRecipe=PreviewRecipe=INDEX_NONE;
             Front=EFront::Entering;

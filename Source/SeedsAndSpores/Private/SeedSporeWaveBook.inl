@@ -4,9 +4,9 @@
         struct FEntry { int Number, Count; bool Test; const FJsonObject* Unit; };
         TArray<FEntry> Rows;
         int Active=0;
-        const int Current=FMath::Min(M->GetFinalWave(),M->GetCurrentWave()+int(Planting && M->PendingTest==INDEX_NONE));
-        const bool Test=M->PendingTest!=INDEX_NONE || (!Planting && M->IsTestWave());
-        for(int N=1;N<=M->GetFinalWave();++N)
+        const int Current=FromCavern?GateWave:FMath::Min(M->GetFinalWave(),M->GetCurrentWave()+int(Planting && M->PendingTest==INDEX_NONE));
+        const bool Test=FromCavern?GateTest:M->PendingTest!=INDEX_NONE || (!Planting && M->IsTestWave());
+        for(int N=1;N<=(M->bSchool?5:M->GetFinalWave());++N)
         {
             const auto* Record=Data->GetWaveRecord(N-1);
             if(!Record)continue;
@@ -55,13 +55,18 @@
         Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,FLinearColor(.003f,.012f,.017f,.81f));
         Panel(L,T,1120,566);
         Heading(TEXT("Waves"),L+20,T+39,202);
-        Txt(M->GetDifficultyName(),L+230,T+29,196,Mint,1.07f,true);
+        Txt(FromCavern?FString(TEXT("At the cavern")):M->GetDifficultyName(),L+230,T+29,196,Mint,1.07f,true);
         auto Nav=[&](int Key,float X,float V,const FString& Label){
             bool Hot=Hit(Key,L+X,T+V,139,Key==31?46:54);
             LeafKey(Key<0?7:3,L+X,T+V,139,Key==31?46:54,Hot);
             ButtonText(Label,L+X+6,T+V+(Key==31?12:16),127,Key<0?Dim:Ink,1.15f,true);
         };
         Nav(31,952,17,TEXT("Close"));
+        if(M->bSchool && FromCavern && M->GetCurrentWave()==0)
+        {
+            Txt(TEXT("These bugs cost one life each. Close to plant."),L+462,T+29,394,Gold,1.05f,true);
+            GuideArrow({L+938,T+40},{1,0});
+        }
         for(int J=0;J<6;++J)
         {
             const int K=WavePage*6+J;

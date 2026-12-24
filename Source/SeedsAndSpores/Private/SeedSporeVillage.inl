@@ -57,13 +57,13 @@
         const double Y=FVector::DotProduct(Site-Gate,South)/Unit;
         if(FMath::IsNearlyEqual(X,7.35,.01))
         {
-            const auto Hearth=Site+FRotator(0,-9,0).RotateVector(FVector(108,-48,399)*1.08);
+            const auto Hearth=Site+FRotator(0,-9,0).RotateVector(FVector(108,-48,399)*1.08*SeedSporeBoard::ModelScale);
             for(int J=0;J<3;++J)Detail(38,Hearth+FVector(0,0,J*42.),1+.45*J,0);
         }
         if(FMath::IsNearlyEqual(X,24.4,.01)||FMath::IsNearlyEqual(Y,15.17,.01))
         {
             const double Size=X>0?1.24:1.16;
-            Detail(27,Site+FVector(0,181,253)*Size,Size,0);
+            Detail(27,Site+FVector(0,181,253)*SeedSporeBoard::ModelScale*Size,Size,0);
         }
     }
     // Northern garden rooms. Keep each landmark in a clearing, with a low front border.
@@ -186,7 +186,8 @@
             const double Y=BridgeY+Reach*14;
             const int Style=(Reach+3+Side)%2;
             // Blender garden_brook.py exports fourteen cells at the original 1.15 footprint.
-            constexpr double BrookFit=Unit/(128.*1.323*1.05*1.15);
+            // Detail already applies the shared model scale.
+            constexpr double BrookFit=Unit/(128.*1.323*1.05*1.15*SeedSporeBoard::ModelScale);
             Detail(45+Style,Bank(10.12,Y),BrookFit,0.);
             if(Y<-14 || Y>Span+16)continue;
             Detail(47,Bank(10.12,Y),BrookFit,0.);
@@ -196,7 +197,7 @@
             {
                 const auto Mill=Bank(12.94,Yard);
                 Detail(26,Mill,.87,0);
-                Detail(27,Mill+FVector(0,181,253)*.87,.87,0);
+                Detail(27,Mill+FVector(0,181,253)*SeedSporeBoard::ModelScale*.87,.87,0);
             }
             else Detail(Feature==2?28:25,Bank(12.94,Yard),.92,Side*12.);
             for(int Row=0;Row<3;++Row)

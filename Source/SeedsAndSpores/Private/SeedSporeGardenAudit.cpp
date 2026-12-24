@@ -259,15 +259,19 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         int NextStop=0;
         for(const auto& Step:Ground)
             if(ActiveRoute.IsValidIndex(NextStop) && SeedSporeBoard::Snap(Step)==SeedSporeBoard::Snap(ActiveRoute[NextStop])) ++NextStop;
-        if(I==1 && ModeName==TEXT("Classic") && ActiveRoute.Num()==9)
+        if(FullGrove() && ActiveRoute.Num()==8)
         {
-            const int Steps[]={0,6,19,47,60,73,93,115,122};
-            Check(Ground.Num()==123,TEXT("Classic covers 122 tile steps"));
-            for(int K=1;K<=8;++K)
+            const int Steps[]={0,6,19,47,60,73,95,105};
+            Check(Ground.Num()==106,TEXT("Classic covers 105 tile steps"));
+            for(int X=-3;X<=3;++X)for(int Y=-3;Y<=3;++Y)
+                Check(!CanPlaceTower({},HeartBase+FVector(X,Y,0)*SeedSporeBoard::Cell,Why),TEXT("Protected 7x7 Heart Tree"));
+            Check(Ground.Num()>104 && SeedSporeBoard::Snap(Ground[104]).Equals(HeartBase-FVector(3*SeedSporeBoard::Cell,0,0),.01),TEXT("Middle tile at grove entrance"));
+            Check((ActiveRoute.Last()-ActiveRoute[6]).Equals(FVector(10*SeedSporeBoard::Cell,0,0),.01),TEXT("Straight final approach"));
+            for(int K=1;K<ActiveRoute.Num();++K)
             {
                 Check(Ground.IsValidIndex(Steps[K]) && Ground[Steps[K]].Equals(ActiveRoute[K],.001),TEXT("Classic checkpoint spacing"));
-                if(K==8)continue;
-                static const FIntPoint Sides[]={{-1,1},{1,-1},{-1,-1},{-1,1},{1,1},{1,-1},{-1,1}};
+                if(K==ActiveRoute.Num()-1)continue;
+                static const FIntPoint Sides[]={{-1,1},{1,-1},{-1,-1},{-1,1},{1,1},{1,-1}};
                 const auto Side=Sides[K-1];
                 Check(HutCenter(K).Equals(SeedSporeBoard::Snap(ActiveRoute[K])+FVector(Side.X,Side.Y,0)*(.5*SeedSporeBoard::Cell),.01),TEXT("Court inside turn"));
                 for(int X:{0,Side.X})for(int Y:{0,Side.Y})
@@ -277,7 +281,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             for(int K=1;K<=4;++K)Check(CanPlaceTower({},Ground[K],Why),TEXT("Four open entrance tiles"));
             Check(!CanPlaceTower({},Ground[5],Why),TEXT("First hut begins after four open tiles"));
         }
-        Check(ActiveRoute.Num()==9 && NextStop==9 && !CanPlaceTower(FString(),ActiveRoute[1],Why),FString::Printf(TEXT("Route %d"),I));
+        Check(ActiveRoute.Num()==(FullGrove()?8:9) && NextStop==ActiveRoute.Num() && !CanPlaceTower(FString(),ActiveRoute[1],Why),FString::Printf(TEXT("Route %d"),I));
     }
     // Compare mesh type, position, orientation and scale before and after a detour.
     auto PavingSnapshot=[this]()

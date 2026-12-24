@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.12.6
+
+Android version code 38
+
+### Learn to build a maze
+* Choose Tutorial from the main menu for a replayable, five-wave practice run. The menu points new players to it on first launch. Single Player starts a regular game.
+* Swipe through the maze example to see the route change. Follow the highlighted tile for each of the 25 placements, inspect the seeds and choose which one to keep.
+* Open a gap by removing a hedge. Make Snap Pea from a single roll on wave three, combine saved seeds into Bloodroot on wave four and merge a matching Poppy pair on wave five.
+* Watch how ground bugs follow the gaps while flying bugs cross the hedges.
+
+### The Heart Grove
+* Classic now has six huts. After the last hut, bugs turn right and travel nine tiles to the grove entrance. The road enters the middle of the seven-tile frontage and continues under the roots.
+* The new Heart Tree fills a protected 7×7 garden. A ruby heart sits in the crown above twisting branches, trailing vines and twelve smaller trees.
+* Fourteen lanterns light the branches and fourteen tiny wisps drift around the grove. Reduced motion keeps the decorations still.
+* The opening view shows the cavern and first checkpoint. Tap the enemy portrait at the cavern to inspect the next wave and its difficulty.
+
+### Scale and movement
+* Tiles and their models are 20% larger. The gardener is 40% larger overall and moves 75% faster in world units.
+* Attack reach, splash effects, auras and enemy travel speed scale with tile size to preserve the same distances in tiles. The zoom limit lets you pull back to see the maze.
+
 ## 1.12.5
 
 Android version code 37

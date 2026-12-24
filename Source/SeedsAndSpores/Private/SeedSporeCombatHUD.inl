@@ -89,7 +89,7 @@
             const bool Quiet=PC->UsesReducedMotion();
             const int ImpactFrame=48*int(Pool.Kind)+(Quiet?12:FMath::Clamp(int(Phase*48),0,47));
             const auto P=Screen(Pool.Point);
-            const float D=Pool.Radius*AxisX.Size()*2.50f;
+            const float D=Pool.Radius*SeedSporeBoard::ModelScale*AxisX.Size()*2.50f;
             const float Alpha=(Quiet?.40f:.91f)*(1.-FMath::SmoothStep(.34,1.,Phase));
             constexpr float TileUV=1.f/16;
             const float Trim=.75f/ImpactSheet->GetSizeX();

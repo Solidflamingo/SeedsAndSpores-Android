@@ -315,7 +315,7 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
         }
     }
     Volley.RemoveAllSwap([](const FPetalShot& S){return S.Age>=.26f;},EAllowShrinking::No);
-    const double RadiusFX=BlastRadius();
+    const double RadiusFX=BlastRadius()*SeedSporeBoard::ModelScale;
     if(RadiusFX>0.)
     {
         // Arc from the lip, then open out to the actual outer damage radius.

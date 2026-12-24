@@ -1,4 +1,5 @@
 #include "SeedSporeDefenseActors.h"
+#include "SeedSporeBoard.h"
 #include "SeedSporeDefenseGameMode.h"
 #include "SeedSporeDataSubsystem.h"
 #include "Dom/JsonObject.h"
@@ -40,7 +41,7 @@ void ASeedSporeTower::Mark(const FString& Effect,FVector Point,FLinearColor Tint
     EffectText=Effect;
     EffectColor=Tint;
     EffectCenter=Point;
-    EffectRadius=Radius;
+    EffectRadius=Radius*SeedSporeBoard::ModelScale;
     Arcs.Reset();
 }
 
@@ -172,12 +173,12 @@ void ASeedSporeTower::Cast(const FString& Id,ASeedSporeCreep* Target,int Level)
         (Base==TEXT("AOsh")?TEXT("Osh1"):TEXT("Ucs1")):TEXT("Htc1"));
     Mark(Fork?TEXT("Lightning"):Frost?TEXT("Frost"):Fan?TEXT("Thorns"):Line?TEXT("Shockwave"):TEXT("Quake"),
         Center,Fork?Violet:Frost?Blue:Gold,(Fork||Line)?0.f:Radius);
-    if(Line) Arcs.Add(Here+Ray*Reach);
+    if(Line) Arcs.Add(Here+Ray*Reach*SeedSporeBoard::ModelScale);
     TArray<ASeedSporeCreep*,TInlineAllocator<16>> Victims;
     for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It)
     {
         if(!It->IsAlive()) continue;
-        const FVector Delta=It->GetActorLocation()-Center;
+        const FVector Delta=(It->GetActorLocation()-Center)/SeedSporeBoard::ModelScale;
         if(Line)
         {
             const float Along=FVector::DotProduct(Delta,Ray);
@@ -224,7 +225,7 @@ ASeedSporeTower::FStats ASeedSporeTower::StatsFromSources(bool SignalAura,TConst
     for(auto* It:Sources)
     {
         if(!IsValid(It) || (Mode && Mode->Draft.Contains(It) && It!=this)) continue;
-        const float Dist=FVector::DistSquared2D(GetActorLocation(),It->GetActorLocation());
+        const float Dist=SeedSporeBoard::CombatDistanceSquared(GetActorLocation(),It->GetActorLocation());
         for(const auto& Aura:It->Auras)
         {
             if(Dist>FMath::Square(Aura.Radius)) continue;

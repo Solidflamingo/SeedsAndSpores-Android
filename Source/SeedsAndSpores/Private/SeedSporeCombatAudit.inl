@@ -30,7 +30,7 @@
             Model->AnimateBotanicalAttack(.08f);
             Check(!Model->Heads.IsEmpty() && Model->Fragments.IsEmpty(),TEXT("Splash pod launched"));
             Model->AnimateBotanicalAttack(.24f);
-            Check(!Model->Fragments.IsEmpty() && FMath::Abs(Model->Fragments[0].GetScale3D().X*100-Model->BlastRadius())<1.,TEXT("Splash reaches damage boundary"));
+            Check(!Model->Fragments.IsEmpty() && FMath::Abs(Model->Fragments[0].GetScale3D().X*100-Model->BlastRadius()*SeedSporeBoard::ModelScale)<1.,TEXT("Splash reaches damage boundary"));
             Model->AnimateBotanicalAttack(.29f);
             bIntermission=PausedForPlanting;
             ActiveCreeps=PriorCount;

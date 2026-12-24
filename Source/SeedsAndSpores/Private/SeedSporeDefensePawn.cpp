@@ -34,7 +34,7 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
         Contact->SetStaticMesh(GroundPlane.Object);
         Contact->SetMaterial(0,ContactMat.Object);
         Contact->SetRelativeLocation(FVector(6,10,14));
-        Contact->SetRelativeScale3D(FVector(2.65,2.0,1));
+        Contact->SetRelativeScale3D(FVector(2.65*SeedSporeBoard::KeeperScale,2.0*SeedSporeBoard::KeeperScale,1));
     }
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Bud(TEXT("/Game/Art/Gameplay/Trails/SM_RangerCoat.SM_RangerCoat"));
     if (Bud.Succeeded())
@@ -112,8 +112,21 @@ void ASeedSporeDefensePawn::FocusRoute(const TArray<FVector>& Route)
     Keeper->SetRelativeRotation(FRotator(0,68,0));
     bWalking = false;
     SetActorLocationAndRotation(Center, FRotator::ZeroRotator);
-    CameraComponent->SetOrthoWidth(2020.0f);
-    LookAtPoint(ClassicLane?Center-Ahead*SeedSporeBoard::Cell*.42:OpeningView-Ahead*235-Inward*365);
+    // Leave room above the burrow for its wave badge on wide phones.
+    if(ClassicLane)
+    {
+        int32 W=0,H=0;
+        if(auto* PC=Cast<APlayerController>(GetController()))PC->GetViewportSize(W,H);
+        const double Aspect=H>0?double(W)/H:1.85;
+        CameraComponent->SetOrthoWidth(FMath::Min(double(SeedSporeBoard::MaxViewWidth),
+            SeedSporeBoard::Cell/SeedSporeBoard::ModelScale*FMath::Max(14.,8.5*Aspect)));
+        LookAtPoint(Route[1]+(Ahead*2.65-Inward*1.35)*SeedSporeBoard::Cell);
+    }
+    else
+    {
+        CameraComponent->SetOrthoWidth(2020.0f);
+        LookAtPoint(OpeningView-Ahead*235-Inward*365);
+    }
 }
 
 void ASeedSporeDefensePawn::MoveTo(const FVector& Destination)
@@ -133,7 +146,7 @@ void ASeedSporeDefensePawn::FacePlant(const FVector& Site)
 void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
 {
     const FVector Here = GetActorLocation();
-    const double Step = 845.64 * DeltaSeconds;
+    const double Step = SeedSporeBoard::KeeperSpeed * DeltaSeconds;
     FVector Next=Here;
     if(bWalking)
     {
@@ -146,7 +159,7 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     const float Travel=FVector::Dist2D(Here,Next);
     WalkBlend=FMath::FInterpTo(WalkBlend,Travel>0.01f?1.f:0.f,DeltaSeconds,19.f);
     const float OldGait=Gait;
-    Gait=FMath::Fmod(Gait+Travel*PI/88.f,2*PI);
+    Gait=FMath::Fmod(Gait+Travel*PI/(88.f*SeedSporeBoard::KeeperScale),2*PI);
     if(FMath::Sin(OldGait)*FMath::Sin(Gait)<0)
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Step"));
     Dig=FMath::Max(0.f,Dig-DeltaSeconds);

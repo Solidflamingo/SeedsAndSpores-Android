@@ -91,9 +91,15 @@ void ASeedSporeDefenseController::BeginPlay()
     for(auto Flag:{TEXT("GardenCheck"),TEXT("GardenAudit"),TEXT("GardenCast"),TEXT("GardenFilm")})
         if(FParse::Param(FCommandLine::Get(),Flag)) ShowTitle=false;
 #endif
+#if WITH_EDITOR
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))ShowTitle=true;
+#endif
     if(ShowTitle)
     {
         Front=EFront::Title;
+        bool Seen=false;
+        GConfig->GetBool(TEXT("Garden"),TEXT("TutorialInvitationSeen"),Seen,GGameUserSettingsIni);
+        InviteTutorial=!Seen || FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck"));
         MenuChanged=MenuEpoch=0;
         UGameplayStatics::SetGamePaused(this,true);
     }
@@ -217,8 +223,11 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         const auto& Route=Mode->GetActiveRoute();
         if(TourTime==0)
         {
-            if(TourPage==0)TourReturn=KeeperPawn->GetFocus();
-            const float Width=TourPage==0?FMath::Max(2020.f,float(FVector::Dist2D(Route[0],Route[1])*1.32)):2020.f;
+            if(TourPage==0){TourReturn=KeeperPawn->GetFocus();TourWidth=KeeperPawn->GetViewWidth();}
+            int32 ViewX=0,ViewY=0;
+            GetViewportSize(ViewX,ViewY);
+            const float Width=TourPage==2?float(SeedSporeBoard::Cell*FMath::Max(17.,12.5*ViewX/FMath::Max(1,ViewY))):
+                FMath::Max(2020.f,float(FVector::Dist2D(Route[0],Route[1])*1.32));
             KeeperPawn->Zoom(Width/KeeperPawn->GetViewWidth());
         }
         TourTime+=FMath::Min(DeltaSeconds,.075f);
@@ -226,10 +235,16 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         if(TourPage<=1)
             KeeperPawn->LookAtPoint((Route[0]+Route[1])*.5);
         else if(TourPage==2)
-            KeeperPawn->LookAtPoint(Mode->HeartBase-FVector(0,155,0));
+            KeeperPawn->LookAtPoint(Mode->HeartBase+FVector(-.32,-1.04,0)*SeedSporeBoard::Cell-FVector(0,.042*KeeperPawn->GetViewWidth(),0));
         else
         {
+            KeeperPawn->Zoom(TourWidth/KeeperPawn->GetViewWidth());
             KeeperPawn->LookAtPoint(TourReturn);
+            if(!FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")))
+            {
+                GConfig->SetBool(TEXT("Garden"),TEXT("QuickGuideComplete"),true,GGameUserSettingsIni);
+                GConfig->Flush(false,GGameUserSettingsIni);
+            }
             TourTime=-1;
             EnableInput(this);
             PlantPromptAt=FPlatformTime::Seconds();
@@ -239,8 +254,9 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
     }
 
 #if !UE_BUILD_SHIPPING
-    if (FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")) && !UGameplayStatics::IsGamePaused(this)) CheckGarden(DeltaSeconds);
+    if (FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")) && !UGameplayStatics::IsGamePaused(this)) CheckGarden(DeltaSeconds);
 #endif
+    if(Mode->bSchool)FrameLesson(Mode,KeeperPawn,DeltaSeconds);
     if (!Mode->InBuildPhase()){Orders.Reset();bBuilding=false;MineOpen=false;SwapOpen=false;}
     if(!SelectedWorldTower.IsValid() || Mode->InBuildPhase()) bTargeting=false;
     if(!Mode->GetRollsLeft()) bBuilding=false;
@@ -302,7 +318,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
                             const FVector P=Here+FRotator(0,I*30,0).Vector()*(Step*Reach);
                             const auto Tile=SeedSporeBoard::Snap(P)/Step;
                             if(!Mode->GardenBounds.ExpandBy(-135).IsInsideXY(P) || Mode->Rim.Contains(FIntPoint(FMath::RoundToInt32(Tile.X),FMath::RoundToInt32(Tile.Y))))continue;
-                            const auto Hat=P-FVector(0,.52*Step,0);
+                            const auto Hat=P-FVector(0,.52*Step*SeedSporeBoard::KeeperScale/SeedSporeBoard::ModelScale,0);
                             double Clearance=1.28*Step;
                             for(const auto& At:Nearby)
                                 Clearance=FMath::Min(Clearance,FMath::Min(FVector::Dist2D(P,At),FVector::Dist2D(Hat,At)));
@@ -340,7 +356,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
                         }
                         RecipePage=0;
                     }
-                    SelectTowerSlot(Choice);
+                    if(!Mode->bSchool)SelectTowerSlot(Choice);
                 }
             }
         }
@@ -358,7 +374,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         if(!bTouchMode && HasCursor && FApp::HasFocus() && !FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")))
             Pan+=EdgeDirection(Mouse,Width,Height);
         // Scrolling only moves the view. Walking, selection and pending orders are independent.
-        if(!InventoryOpen && !ShopOpen && (!Panel || !Panel->GuideOpen)) KeeperPawn->PanCamera(Pan,DeltaSeconds);
+        if(!Mode->bSchool && !InventoryOpen && !ShopOpen && (!Panel || !Panel->GuideOpen)) KeeperPawn->PanCamera(Pan,DeltaSeconds);
         KeeperPawn->MoveKeeper(DeltaSeconds);
         const float Jolt=ReducedMotion?1.f:FMath::Clamp(float(FPlatformTime::Seconds()-LeakAt)/.17f,0.f,1.f);
         if(Jolt<1 || !KeeperPawn->ShakeOffset.IsZero())
@@ -389,6 +405,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
     }
 }
 
+#include "SeedSporeSchool.inl"
 #include "SeedSporeTouch.inl"
 
 bool ASeedSporeDefenseController::GetCursorGround(FVector& Point) const
@@ -831,6 +848,13 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     if(Key>0 && !Mouse.IsNearlyZero()){ClickAt=FPlatformTime::Seconds();MenuPoint=Mouse;}
     if(TourTime>=0)
     {
+        if(TourPage==1 && ((Key>=2710 && Key<=2713) || (Key==98 && MazeSlide<3)))
+        {
+            MazeSlide=Key==98?MazeSlide+1:Key-2710;
+            TourTime=0;
+            if(auto* Sound=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Sound->GardenSound(TEXT("Tap"));
+            return;
+        }
         if(TourPage<3 && Key==97+TourPage)
         {
             ++TourPage;
@@ -845,6 +869,19 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     }
     auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());
     if(!Keeper) return;
+    if(auto* Game=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();Game && Game->bSchool && HandleLesson(Game,Key))return;
+    if(Key==2720)
+    {
+        if(auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD()))
+        {
+            SawCavern=true;
+            Panel->GuideCommand(36);
+            Panel->FromCavern=true;
+            UGameplayStatics::SetGamePaused(this,true);
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("LeafJournal"));
+        }
+        return;
+    }
     if(Key!=30)LowerSeed.Reset();
     if(Key==197 || Key==198 || (Key>=2040 && Key<=2043) || (Key>=2050 && Key<=2056))
     {
@@ -1838,6 +1875,8 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
                 Cam->LookAtPoint(M->GetActiveRoute()[1]+FVector(-.96,.97,0)*SeedSporeBoard::Cell);
                 CaptureStage=19;CaptureTime=0;break;
             case 19: Shot(TEXT("VillageStones"));break;
+            case 20: FrameVillage(21,(M->GetActiveRoute()[6]+M->HeartBase)*.5);break;
+            case 21: Shot(TEXT("VillageFinish"));break;
             default: FPlatformMisc::RequestExit(false);break;
         }
         return;

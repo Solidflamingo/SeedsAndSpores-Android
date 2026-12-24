@@ -260,7 +260,7 @@ void ASeedSporeCreep::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
     }
     UpdateEffects(DeltaSeconds,AuraSources);
     if (!bAlive) return;
-    double DistanceToTravel = MoveSpeed * SpeedFactor * DeltaSeconds;
+    double DistanceToTravel = MoveSpeed * SeedSporeBoard::ModelScale * SpeedFactor * DeltaSeconds;
     FVector CurrentLocation = GetActorLocation();
     while (DistanceToTravel > 0.0f && Route.IsValidIndex(NextWaypoint))
     {
@@ -377,7 +377,7 @@ void ASeedSporeCreep::UpdateEffects(float DeltaSeconds, TConstArrayView<ASeedSpo
         for(const auto& Aura:Tower->Auras)
         {
             if((Aura.Armor<=0 && Aura.Slow<=0) || !TargetListsOverlap(Aura.Filter,TargetedAs)) continue;
-            if(FVector::DistSquared2D(GetActorLocation(),Tower->GetActorLocation())>FMath::Square(Aura.Radius)) continue;
+            if(SeedSporeBoard::CombatDistanceSquared(GetActorLocation(),Tower->GetActorLocation())>FMath::Square(Aura.Radius)) continue;
             Tower->PetalPulse=.23f;
             Tower->PetalHue=Aura.Slow>0?FLinearColor(.19f,.76f,1.f):FLinearColor(.84f,.27f,1.f);
             if(Aura.Armor>AuraPenalty){AuraPenalty=Aura.Armor;ArmorEmitter=Tower;}
@@ -435,7 +435,7 @@ void ASeedSporeCreep::Die(bool bLeaked)
         const auto Here=GetActorLocation();
         Caster->Mark(TEXT("Wildfire"),Here,FLinearColor(1,.27f,.07f),FlameRadius);
         for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It)
-            if(It->IsAlive() && FVector::DistSquared2D(Here,It->GetActorLocation())<=FMath::Square(FlameRadius))
+            if(It->IsAlive() && SeedSporeBoard::CombatDistanceSquared(Here,It->GetActorLocation())<=FMath::Square(FlameRadius))
             {
                 It->HeatFlash=.48f;
                 Caster->SpellDamage(*It,FlamePower,TEXT("Wildfire"));
@@ -532,7 +532,7 @@ void ASeedSporeTower::InitializeTower(
     MeshComponent->SetWorldRotation(FRotator(0,77,0));
     Kernel->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Art/Gameplay/Nursery/SM_Kernel%s.SM_Kernel%s"),*TowerId,*TowerId)));
     Kernel->SetWorldRotation(FRotator(0,77,0));
-    SeedSporeBoard::Fit(Kernel,87.15);
+    SeedSporeBoard::Fit(Kernel,87.15*SeedSporeBoard::ModelScale);
     KernelScale=Kernel->GetRelativeScale3D();
     Kernel->SetVisibility(Kernel->GetStaticMesh()!=nullptr);
     MeshComponent->SetVisibility(!Kernel->IsVisible());
@@ -884,7 +884,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
     for (auto* It:TargetsInPlay)
     {
         if (!IsValid(It) || !It->IsAlive()) continue;
-        const float D2=FVector::DistSquared2D(Here,It->GetActorLocation());
+        const float D2=SeedSporeBoard::CombatDistanceSquared(Here,It->GetActorLocation());
         if(Fringe>0 && D2<=FMath::Square(Range+Fringe) && TargetListsOverlap(SplashTargets,It->GetTargetedAs()))
             Nearby.Add(It);
         if (D2>FMath::Square(FMath::Max(Range,130.f)))continue;
@@ -960,7 +960,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
     for(int32 Index=1; Index<FMath::Min(MaxTargets,Candidates.Num()); ++Index)
     {
         auto* Other=Candidates[Index];
-        if(FVector::DistSquared2D(Here,Other->GetActorLocation())>FMath::Square(ExtraRadius)) break;
+        if(SeedSporeBoard::CombatDistanceSquared(Here,Other->GetActorLocation())>FMath::Square(ExtraRadius)) break;
         QueueHit(Other,ExtraPower>0?ExtraPower:Shot,false);
         Volley.Add(FPetalShot{Other,ReleasePoint,Other->DisplayPoint()+FVector(0,0,40*SeedSporeBoard::PestScale),0,Index});
     }
@@ -968,7 +968,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
     for(auto* Other:Nearby)
     {
         if(Other==Main) continue;
-        const float Weight=SplashScale(FVector::Dist2D(Main->GetActorLocation(),Other->GetActorLocation()),Other->GetTargetedAs());
+        const float Weight=SplashScale(FVector::Dist2D(Main->GetActorLocation(),Other->GetActorLocation())/SeedSporeBoard::ModelScale,Other->GetTargetedAs());
         if(Weight>0) QueueHit(Other,Shot*Weight,false);
     }
     const bool Root=TowerId==TEXT("h01N") || TowerId==TEXT("h02V");
