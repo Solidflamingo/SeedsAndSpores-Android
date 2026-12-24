@@ -127,7 +127,7 @@
             LeafKey(Highlight?3:0,CX+Inset,V,D-2*Inset,78,Over,Arrival);
             MenuRound(CX+14+Inset,V+10,55,55,27,Tint(Ink.CopyWithNewOpacity(Highlight?.9f:.55f)));
             Art(Pic,CX+23+Inset,V+18,37,37,Tint(FLinearColor::White));
-            ButtonText(Label,CX+85,V+(Sub.IsEmpty()?22:12),D-140,Tint(Letter),1.58f);
+            ButtonText(Label,CX+85,V+(Sub.IsEmpty()?24:12),D-140,Tint(Letter),1.58f);
             if(!Sub.IsEmpty())Txt(Sub,CX+86,V+43,D-125,Highlight?Ink:Mint,1.0f);
             const float End=CX+D-33-Inset+(Over?4:0);
             Line({End-6,V+28},{End+3,V+37},Tint(Letter),3);
@@ -167,7 +167,7 @@
             {
                 const float T=B+37+59*J;
                 Frame(CX,T,D,54,Ink,Brass);
-                Txt(J==0?TEXT("Music"):J==1?TEXT("Effects"):J==2?TEXT("Menu motion"):TEXT("Path arrows"),CX+16,T+15,151,Cream,1.18f);
+                Txt(J==0?TEXT("Music"):J==1?TEXT("Effects"):J==2?TEXT("Menu motion"):TEXT("Path arrows"),CX+16,T+16,131,Cream,1.18f);
                 if(J>=2)
                 {
                     const bool Over=Hit(J==2?3014:3016,CX,T,D,54);
@@ -179,8 +179,8 @@
                 {
                     const float U=CX+155+K*178;
                     const bool Over=Hit(3010+J*2+K,U-5,T,66,54);
-                    LeafKey(0,U,T+4,54,46,Over);
-                    ButtonText(K?TEXT("+"):TEXT("-"),U,T+10,54,Cream,1.65f,true);
+                    LeafKey(0,U,T+7,54,40,Over);
+                    ButtonText(K?TEXT("+"):TEXT("-"),U,T+14,54,Cream,1.42f,true);
                 }
                 for(int K=0;K<5;++K)MenuRound(CX+219+K*22,T+14,16,26,7,K<(J?Audio->EffectsLevel:Audio->MusicLevel)?Gold:C(TEXT("42564a")));
             }

@@ -6,18 +6,17 @@
         Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S,Ink.CopyWithNewOpacity(.78f));
         Hit(76,0,0,W,H);
         Hit(-1,X,T,1040,540);
-        GroveTrim(ETrim::Book,X-11,T-8,1062,556);
-        Art(TEXT("Gold"),X+54,T+29,43,43);
-        Txt(TEXT("Garden shop"),X+111,T+(ShopLesson?15:31),344,Gold,1.8f);
-        if(ShopLesson)Txt(TEXT("Upgrade rarity first for better seeds on future rolls."),X+111,T+56,539,Mint,1.02f);
-        Txt(FString::Printf(TEXT("%d gold"),M->GetGold()),X+669,T+35,175,Mint,1.38f,true);
+        Panel(X,T,1040,540);
+        Heading(TEXT("Garden shop"),X+238,T+40,564,1.56f);
+        Txt(FString::Printf(TEXT("%d gold"),M->GetGold()),X+32,T+29,146,Mint,1.3f,true);
         auto KeyButton=[&](int Key,float BX,float BY,float Width,FString Name,bool Active)
         {
-            const bool Pressed=Hit(Active?Key:-1,BX,BY,Width,54) && Active;
-            LeafKey(Key==76?6:Active?Key==2?3:2:7,BX,BY,Width,54,Pressed);
-            ButtonText(Name,BX+6,BY+16,Width-12,Active?(Key==2?Ink:Cream):Dim,1.1f,true);
+            const float Depth=Key==76?46.f:54.f;
+            const bool Pressed=Hit(Active?Key:-1,BX,BY,Width,Depth) && Active;
+            LeafKey(Key==76?6:Active?Key==2?3:2:7,BX,BY,Width,Depth,Pressed);
+            ButtonText(Name,BX+10,BY+Depth*.5f-10,Width-20,Active?(Key==2?Ink:Cream):Dim,1.1f,true);
         };
-        KeyButton(76,X+849,T+23,142,TEXT("Close"),true);
+        KeyButton(76,X+866,T+18,142,TEXT("Close"),true);
         const bool Show=PC->ShopNoteUntil>Now;
         auto Card=[&](int Key,int I,FString Pic,FString Name,FString Rank,FString Desc,FString More,int Price)
         {
@@ -57,8 +56,8 @@
             Txt(TEXT("Choose a seed to boost"),X+48,T+350,462,Gold,1.15f,true);
             KeyButton(27,X+50,T+402,72,TEXT("Prev"),!Used);
             SeedTile(M->ChanceTarget(),X+137,T+391,74);
-            Txt(M->GetTowerDisplayName(M->ChanceTarget()),X+219,T+403,214,Cream,1.07f,true);
-            Txt(Used?TEXT("Chosen"):TEXT("Target seed"),X+222,T+433,208,Mint,.95f,true);
+            Txt(M->GetTowerDisplayName(M->ChanceTarget()),X+225,T+403,194,Cream,1.07f,true);
+            Txt(Used?TEXT("Chosen"):TEXT("Target seed"),X+225,T+433,194,Mint,.95f,true);
             KeyButton(28,X+438,T+402,72,TEXT("Next"),!Used);
             Rect(X+528,T+353,1,133,Brass);
             Txt(FString::Printf(TEXT("%.1f%% chance in five rolls"),100*(1-FMath::Pow(1.-Rate,5.))),X+541,T+350,453,Gold,1.24f,true);

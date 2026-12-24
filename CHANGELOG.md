@@ -21,7 +21,8 @@ Android version code 32
 * All twelve walkable spore patches have their own fungal designs, including Earthstar, Turkey Tail and Lion's Mane.
 
 ### Controls
-* Nunito descriptions and uppercase button lettering in the Lucky title style. Raised controls throughout the menus and HUD. Shop, Garden and Plant use centered text without icons. Long combination labels wrap to show the seed name.
+* Signika descriptions, Bree Serif headings and uppercase button lettering in the Lucky title style. Raised controls throughout the menus and HUD. Shop, Garden and Plant use centered text without icons. Long combination labels wrap to show the seed name.
+* Thin Blender vine trim frames the Garden, Shop, Field Guide, Waves and upgrade previews. Titles share a center line with room for controls.
 * The five seed portraits share a vine. The selected portrait moves forward with a gold check. Plant stays in the lower right.
 * Refreshed the Garden, Shop, Field Guide and plant stats. The damage type opens a compact comparison, with plant level and XP beside the name.
 * Tutorial highlights follow the controls and keep the five seeds visible while you choose.

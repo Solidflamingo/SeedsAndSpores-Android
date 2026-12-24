@@ -22,7 +22,7 @@
                 const bool Confirm=A.Bright && PC->LowerSeed.Get()==Selected && MotionClock<PC->LowerUntil;
                 const auto Color=A.Bright?Gold:Dim;
                 LeafKey(Confirm?1:A.Bright?6:7,X,T,Width,105,Hot);
-                ButtonText(Confirm?TEXT("Confirm"):TEXT("Downgrade"),X+6,T+10,Width-12,A.Bright?Cream:Dim,1.24f,true);
+                ButtonText(Confirm?TEXT("Confirm"):TEXT("Downgrade"),X+12,T+14,Width-24,A.Bright?Cream:Dim,1.24f,true);
                 const float D=FMath::Min(48.f,Width*.30f);
                 Portrait(A.Picture,X+9,T+68-D*.5f,D);
                 ButtonText(SeedSporeGrades::Labels[Selected->GrowthTier()-1],X+D+9,T+43,Width-D-17,Color,1.f,true);
@@ -45,7 +45,7 @@
             if(Keep) Portrait(Selected->GetTowerId(),X+10,T+52-D*.5f,D);
             else if(Special || Merge) Portrait(A.Picture,X+10,T+52-D*.5f,D);
             else Art(*A.Picture,X+10,T+52-D*.5f,D,D);
-            const float LabelX=X+D+15,SpanFX=Width-D-25;
+            const float LabelX=X+D+15,SpanFX=Width-D-29;
             if(Merge || Special)
             {
                 FString Result=M->GetTowerDisplayName(A.Picture);
@@ -60,8 +60,9 @@
                     FString Verb,Number,Species,Tail;
                     A.Name.Split(TEXT(" "),&Verb,&Tail);
                     Tail.Split(TEXT(" "),&Number,&Species);
-                    ButtonText(Verb+TEXT(" ")+Number,LabelX,T+9,SpanFX,Cream,1.19f,true);
-                    ButtonText(Species,LabelX,T+36,SpanFX,Cream,1.08f,true);
+                    Species.RemoveFromStart(TEXT("Amethyst "));
+                    ButtonText(Verb+TEXT(" ")+Number,LabelX,T+12,SpanFX,Cream,1.1f,true);
+                    ButtonText(Species,LabelX,T+39,SpanFX,Cream,1.08f,true);
                     ButtonText(Result,LabelX,T+66,SpanFX,Gold,1.18f,true);
                     continue;
                 }
@@ -109,9 +110,9 @@
                 if(CoachPlant)Canvas->Canvas->PopTransform();
                 continue;
             }
-            if(A.Id==9 || A.Id==17) Portrait(A.Picture,X+(Width-D)*.5f,T+6,D);
-            else Art(A.Picture,X+(Width-D)*.5f,T+7,D,D);
-            ButtonText(A.Name,X+6,T+D+7,Width-12,Big?Gold:Cream,Big?1.52f:1.13f,true);
+            if(A.Id==9 || A.Id==17) Portrait(A.Picture,X+(Width-D)*.5f,T+8,D);
+            else Art(A.Picture,X+(Width-D)*.5f,T+8,D,D);
+            ButtonText(A.Name,X+11,T+D+11,Width-22,Big?Gold:Cream,Big?1.52f:1.13f,true);
             X+=Width+10*Factor;
         }
     }
@@ -153,18 +154,18 @@
                 Icon(Selected,X+Width*.5f-4,T+12,38);
                 FString First,Species;
                 A.Name.Split(TEXT(" "),&First,&Species);
-                ButtonText(First,X+4,T+54,Width-8,Cream,1.19f,true);
-                ButtonText(Species,X+4,T+79,Width-8,Gold,1.23f,true);
+                ButtonText(First,X+4,T+42,Width-8,Cream,1.19f,true);
+                ButtonText(Species,X+4,T+62,Width-8,Gold,1.23f,true);
             }
             else
             {
-                if(Keep && Selected) Icon(Selected,X+Width*.5f-28,T+7,56);
+                if(Keep && Selected) Icon(Selected,X+Width*.5f-23,T+6,46);
                 else Art(Shop?TEXT("Gold"):A.Picture,X+Width*.5f-18,T+8,36,36);
                 if(Shop || Keep)
                 {
                     Motion(EFx::Leaves,{X+Width*.72f,T+19},33,LoopFX);
                 }
-                ButtonText(A.Name,X+7,T+(Keep?67:51),Width-14,Cream,Keep?1.52f:1.2f,true);
+                ButtonText(A.Name,X+7,T+(Keep?53:51),Width-14,Cream,Keep?1.52f:1.2f,true);
             }
         }
     }

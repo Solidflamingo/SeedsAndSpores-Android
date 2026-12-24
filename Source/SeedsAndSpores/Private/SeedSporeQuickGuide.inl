@@ -14,8 +14,8 @@
         MenuRound(LaunchX-7,LaunchY-7,LaunchWidth+14,LaunchHeight+14,26,Gold.CopyWithNewOpacity(.18f+.4f*Shine));
         LeafKey(3,LaunchX,LaunchY,LaunchWidth,LaunchHeight,Over);
         Motion(EFx::Leaves,{LaunchX+LaunchWidth-9,LaunchY+5},45,LoopFX);
-        Art(TEXT("Arrow"),LaunchX+13,LaunchY+11,36,36,Ink);
-        ButtonText(M->PendingTest!=INDEX_NONE?TEXT("Start test"):TEXT("Start wave"),LaunchX+51,LaunchY+13,160,Ink,1.48f,true);
+        Art(TEXT("Arrow"),LaunchX+17,LaunchY+13,32,32,Ink);
+        ButtonText(M->PendingTest!=INDEX_NONE?TEXT("Start test"):TEXT("Start wave"),LaunchX+53,LaunchY+17,149,Ink,1.36f,true);
         if(CoachAction==96)Canvas->Canvas->PopTransform();
     }
     if(Teaching && !GuideOpen && !PC->ShopOpen)
@@ -26,7 +26,7 @@
         const bool ReadyForWave=FinalTip && M->CanBeginDefense();
         if(VisitGuide && !PC->InventoryOpen)
         {
-            GuideArrow({W-188,78},{0,-1});
+            GuideArrow({W-196,78},{0,-1});
             MenuRound(W-558,169,516,104,20,Gold);
             MenuRound(W-555,172,510,98,17,Ink);
             Txt(TEXT("Open the Field guide"),W-548,182,496,Gold,1.65f,true);

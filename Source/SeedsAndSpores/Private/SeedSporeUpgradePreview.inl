@@ -14,11 +14,11 @@
             Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S,Ink.CopyWithNewOpacity(.79f));
             const float Height=Choices.Num()>1?496.f:426.f;
             const float X=W*.5f-307,T=(H-Height)*.5f;
-            MenuRound(X,T,614,Height,30,Gold);
-            MenuRound(X+3,T+3,608,Height-6,27,Ink);
+            Panel(X,T,614,Height,false);
             Txt(TEXT("Upgrade ")+M->GetTowerDisplayName(PC->UpgradeSource),X+22,T+16,570,Mint,1.16f,true);
             const FString Name=M->GetTowerDisplayName(Product);
-            Font.Size=FMath::Max(6.f,Pixel((Mobile?12.4f:11.f)*S*1.72f));
+            Font.TypefaceFontName=TEXT("Bree");
+            Font.Size=FMath::Max(6.f,Pixel((Mobile?12.65f:11.4f)*S*1.72f));
             const float NameWidth=FMath::Min(446.f,float(Measure->Measure(Name,Font).X/S)+4);
             const float NameX=X+(614-NameWidth-102)*.5f;
             Txt(Name,NameX,T+46,NameWidth,Gold,1.72f,true);
@@ -53,12 +53,12 @@
             const bool Enough=M->GetGold()>=Cost;
             for(int I=0;I<2;++I)
             {
-                const float U=X+23+I*288;
+                const float U=X+24+I*288;
                 const bool Hot=Hit(I?(Enough?184:-1):185,U,T+Height-81,278,62);
                 const bool Bright=I?Enough:Hot;
                 LeafKey(Bright?3:I?7:6,U,T+Height-81,278,62,Hot);
                 const FString Label=I?(Enough?FString::Printf(TEXT("Confirm  %dg"),Cost):FString::Printf(TEXT("Needs %dg"),Cost)):FString(TEXT("Cancel"));
-                ButtonText(Label,U+7,T+Height-67,264,Bright?Ink:Cream,1.42f,true);
+                ButtonText(Label,U+12,T+Height-63,254,Bright?Ink:Cream,1.42f,true);
             }
             return;
         }

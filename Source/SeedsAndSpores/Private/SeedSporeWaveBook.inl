@@ -53,30 +53,28 @@
         Hit(31,0,0,W,H);
         Hit(-1,L,T,1120,566);
         Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,Canvas->SizeX/S,Canvas->SizeY/S,FLinearColor(.003f,.012f,.017f,.81f));
-        MenuRound(L,T,1120,566,28,Brass);
-        MenuRound(L+3,T+3,1114,560,26,C(TEXT("102e2b")));
-        Art(TEXT("Bug"),L+25,T+13,44,44);
-        Txt(TEXT("Waves"),L+84,T+19,188,Gold,1.6f);
-        Txt(M->GetDifficultyName(),L+255,T+25,172,Mint,1.07f,true);
+        Panel(L,T,1120,566);
+        Heading(TEXT("Waves"),L+20,T+39,202);
+        Txt(M->GetDifficultyName(),L+230,T+29,196,Mint,1.07f,true);
         auto Nav=[&](int Key,float X,float V,const FString& Label){
-            bool Hot=Hit(Key,L+X,T+V,139,54);
-            LeafKey(Key<0?7:3,L+X,T+V,139,54,Hot);
-            ButtonText(Label,L+X+6,T+V+16,127,Key<0?Dim:Ink,1.15f,true);
+            bool Hot=Hit(Key,L+X,T+V,139,Key==31?46:54);
+            LeafKey(Key<0?7:3,L+X,T+V,139,Key==31?46:54,Hot);
+            ButtonText(Label,L+X+6,T+V+(Key==31?12:16),127,Key<0?Dim:Ink,1.15f,true);
         };
-        Nav(31,958,12,TEXT("Close"));
+        Nav(31,952,17,TEXT("Close"));
         for(int J=0;J<6;++J)
         {
             const int K=WavePage*6+J;
             if(!Rows.IsValidIndex(K))break;
             const auto& R=Rows[K];
-            const float V=T+77+68*J;
+            const float V=T+85+67*J;
             const bool Hot=Hit(190+J,L+20,V,419,64);
             const bool Pick=WaveSelection==K;
             MenuRound(L+20,V,419,64,14,Pick?Gold:Hot?Mint:C(TEXT("33584b")));
             MenuRound(L+22,V+2,415,60,12,Pick?C(TEXT("34553c")):C(TEXT("162f30")));
             FaceArt(R,L+27,V+4,56);
             Txt(R.Test?TEXT("Test"):FString::Printf(TEXT("%02d"),R.Number),L+91,V+19,53,R.Test?Lavender:Gold,1.27f,true);
-            Txt(Title(R),L+155,V+10,246,Pick?Gold:Cream,1.15f);
+            Txt(Title(R),L+155,V+10,235,Pick?Gold:Cream,1.15f);
             const bool Air=R.Unit->GetBoolField(TEXT("flies"));
             Txt(Air?TEXT("Flying"):TEXT("Ground"),L+155,V+36,93,Air?Sky:Dim,.97f);
             if(K==Active)Txt(TEXT("Current"),L+267,V+35,102,Mint,.98f,true);
@@ -91,10 +89,10 @@
         Data->TryGetDifficultyArmorBonus(M->GetDifficultyName(),M->GetModeName(),R.Number,Bonus);
         const FString Kind=CombatLabel(Bug.ArmorType,Defences);
         const float RX=L+461;
-        Txt(Title(R),RX+6,T+22,463,Gold,1.64f);
-        MenuRound(RX,T+77,637,238,20,Ink);
+        Heading(Title(R),RX,T+39,472);
+        MenuRound(RX,T+85,637,230,20,Ink);
         Art(TEXT("Glint"),RX+2,T+80,253,226,Mint.CopyWithNewOpacity(.38f));
-        FaceArt(R,RX+17,T+83,224);
+        FaceArt(R,RX+20,T+91,216);
         auto Stat=[&](int Index,const FString& Label,const FString& Value,FLinearColor Tint){
             const float V=T+94+41*Index;
             Txt(Label,RX+258,V,113,Dim,1.06f);

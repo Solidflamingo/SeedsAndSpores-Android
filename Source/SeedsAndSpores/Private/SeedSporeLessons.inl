@@ -15,16 +15,16 @@
             {TEXT("Plant growth"),TEXT("Strengthen your defenses"),TEXT("Each kill earns 1 XP. Level up every 10 XP. Combined plants inherit all XP."),TEXT("Open Plants and tap an upgrade to see its stats and cost."),TEXT("Select a plant and tap Move (15 gold). Pick soil or a hedge.")}
         };
         const auto& PageFX=PagesFX[Lesson];
-        const float L=GX+268,T=GY+129;
-        MenuRound(GX+20,GY+121,949,449,20,Ink);
+        const float L=GX+268,T=GY+144;
+        MenuRound(GX+20,GY+134,948,440,20,Ink);
         for(int I=0;I<11;++I)
         {
-            const float V=T+39*I;
-            const bool Over=Hit(160+I,GX+29,V,210,39);
-            LeafKey(Lesson==I?2:0,GX+29,V,210,37,Over);
-            ButtonText(PagesFX[I].Name,GX+44,V+7,183,Lesson==I?Gold:Cream,1.11f);
+            const float V=T+38*I;
+            const bool Over=Hit(160+I,GX+29,V,210,38);
+            LeafKey(Lesson==I?2:0,GX+29,V,210,33,Over);
+            ButtonText(PagesFX[I].Name,GX+42,V+7,184,Lesson==I?Gold:Cream,1.00f,true);
         }
-        Rect(GX+249,T+5,1,421,Brass);
+        Rect(GX+249,T+5,1,407,Brass);
         Txt(PageFX.Heading,L,T+5,680,Gold,1.45f,true);
         const float V0=T+49;
         MenuRound(L,V0,680,184,16,C(TEXT("1a3f36")));
@@ -122,7 +122,17 @@
             {
                 const auto& Pic=Pictures[Lesson][I];
                 const float U=L+117+223*I;
-                Art(Pic.Icon,U-39,V0+28,78,78);
+                if(Lesson==1 && I==0)
+                {
+                    MenuRound(U-7,V0+60,14,14,7,Gold);
+                    for(const auto& DirFX:{FVector2D(1,0),FVector2D(-1,0),FVector2D(0,1),FVector2D(0,-1)})
+                    {
+                        const FVector2D Mid(U,V0+67),Side(-DirFX.Y,DirFX.X);
+                        Line(Mid+DirFX*13,Mid+DirFX*39,Gold,4);
+                        for(int Sign:{-1,1})Line(Mid+DirFX*39,Mid+DirFX*28+Side*Sign*11,Gold,4);
+                    }
+                }
+                else Art(Pic.Icon,U-39,V0+28,78,78);
                 Txt(Pic.Label,U-95,V0+129,190,Cream,1.14f,true);
                 if(I<2 && Lesson!=1)Art(TEXT("Arrow"),U+91,V0+52,38,38);
             }
