@@ -111,6 +111,7 @@ FSeedSporeBugStats::FSeedSporeBugStats(const FJsonObject& UnitData)
 
 void ASeedSporeCreep::InitializeCreep(const FJsonObject& UnitData, const TArray<FVector>& InRoute)
 {
+    if(auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())AddTickPrerequisiteActor(Rules);
     Route = InRoute;
     NextWaypoint = NextCheckpoint = 1;
 
@@ -166,11 +167,43 @@ void ASeedSporeCreep::InitializeCreep(const FJsonObject& UnitData, const TArray<
 void ASeedSporeCreep::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if(PestIndex && bAlive)
+    if(!bAlive)return;
+    const auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+    VisualShift=Mode?LastTravel*(Mode->VisualStepAlpha()-1.):FVector::ZeroVector;
+    PassageScale=1.;
+    bool Inside=false;
+    if(Mode)
     {
-        const auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+        // Only the visual pose ducks into the doorway. Collision, flight and targeting stay on the route.
+        const auto& Checks=Mode->GetActiveRoute();
+        for(int32 I:{NextCheckpoint-1,NextCheckpoint})
+        {
+            if(I<1 || I+1>=Checks.Num())continue;
+            const auto Hut=SeedSporeBoard::Snap(Checks[I]);
+            const auto PathPoint=bFlying?Checks[I]:Hut;
+            const double D=FVector::DistSquared2D(DisplayPoint(),PathPoint)/FMath::Square(SeedSporeBoard::Cell);
+            if(D>2.25)continue;
+            const double Radius=FMath::Sqrt(D);
+            Inside=Radius<.32;
+            const double Tuck=1.-FMath::SmoothStep(.29,.78,Radius);
+            const double Dive=1.-FMath::SmoothStep(.43,1.48,Radius);
+            PassageScale=1.-Tuck*.56;
+            VisualShift+=FVector((Hut.X-PathPoint.X)*Dive,(Hut.Y-PathPoint.Y)*Dive,
+                (Hut.Z-DisplayPoint().Z)*Dive-Tuck*15.);
+            break;
+        }
+    }
+    if(Inside!=bInsideHut)
+    {
+        bInsideHut=Inside;
+        SetActorHiddenInGame(Inside);
+    }
+    if(PestIndex)
+    {
         PestTime+=DeltaSeconds*SpeedFactor*(Mode?FMath::Sqrt(float(Mode->CombatSpeed)):1.f);
-        PosePest();
+        // Interpolate the body only. Damage, pathfinding and targeting use the fixed step.
+        PoseOffset=GetActorTransform().InverseTransformVector(VisualShift);
+        if(!Inside)PosePest();
         if(PestTime>=NextChirp)
         {
             NextChirp=PestTime+4.5f;
@@ -179,19 +212,20 @@ void ASeedSporeCreep::Tick(float DeltaSeconds)
     }
 }
 
-void ASeedSporeCreep::AdvanceCombat(float DeltaSeconds)
+void ASeedSporeCreep::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSporeTower*> AuraSources)
 {
+    LastTravel=FVector::ZeroVector;
     if (!bAlive || !Route.IsValidIndex(NextWaypoint))
     {
         return;
     }
 
-    const auto* Mode = GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+    auto* Mode = GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if (!Mode || Mode->IsGameOver())
     {
         return;
     }
-    UpdateEffects(DeltaSeconds);
+    UpdateEffects(DeltaSeconds,AuraSources);
     if (!bAlive) return;
     double DistanceToTravel = MoveSpeed * SpeedFactor * DeltaSeconds;
     FVector CurrentLocation = GetActorLocation();
@@ -206,7 +240,10 @@ void ASeedSporeCreep::AdvanceCombat(float DeltaSeconds)
             DistanceToTravel -= DistanceToTarget;
             const auto& Checks=Mode->GetActiveRoute();
             if(Checks.IsValidIndex(NextCheckpoint) && SeedSporeBoard::Snap(Target)==SeedSporeBoard::Snap(Checks[NextCheckpoint]))
+            {
+                Mode->RattleHut(NextCheckpoint);
                 ++NextCheckpoint;
+            }
             ++NextWaypoint;
         }
         else
@@ -223,6 +260,7 @@ void ASeedSporeCreep::AdvanceCombat(float DeltaSeconds)
         const float Clock=GetWorld()->GetTimeSeconds();
         Facing.Roll=FMath::Sin(Clock*(bFlying?15.f:18.f))*(PestIndex?1.f:6.f);
         CurrentLocation.Z=Route[0].Z+(bFlying?FMath::Sin(Clock*6)*11:4*FMath::Abs(FMath::Sin(Clock*18)));
+        LastTravel=CurrentLocation-GetActorLocation();
         SetActorLocationAndRotation(CurrentLocation,Facing);
     }
     if (!Route.IsValidIndex(NextWaypoint))
@@ -261,7 +299,7 @@ void ASeedSporeCreep::ReduceArmor(float Amount,float Seconds,bool Hold)
     if(Amount>=Penalty){ Penalty=Amount; Remaining=Seconds; }
 }
 
-void ASeedSporeCreep::UpdateEffects(float DeltaSeconds)
+void ASeedSporeCreep::UpdateEffects(float DeltaSeconds, TConstArrayView<ASeedSporeTower*> AuraSources)
 {
     AreaFlash=FMath::Max(0.f,AreaFlash-DeltaSeconds);
     HeatFlash=FMath::Max(0.f,HeatFlash-DeltaSeconds);
@@ -286,7 +324,7 @@ void ASeedSporeCreep::UpdateEffects(float DeltaSeconds)
         else SpeedFactor=FMath::Min(SpeedFactor,It.Key());
     }
     AuraPenalty=0;
-    for(TActorIterator<ASeedSporeTower> Tower(GetWorld());Tower;++Tower)
+    for(auto* Tower:AuraSources)
     {
         for(const auto& Aura:Tower->Auras)
         {
@@ -635,6 +673,9 @@ void ASeedSporeTower::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     const auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if(Rules && Rules->InBuildPhase()) AdvanceCombat(DeltaSeconds);
+    // Render projectiles once per display frame, including the frames between simulation steps.
+    if(Rules && !Rules->IsGameOver())
+        AnimateBotanicalAttack(DeltaSeconds*(Rules->InBuildPhase()?1:Rules->CombatSpeed));
     if(TransplantAt>=0)
     {
         const float Age=GetWorld()->GetTimeSeconds()-TransplantAt;
@@ -654,7 +695,7 @@ void ASeedSporeTower::Tick(float DeltaSeconds)
     }
 }
 
-void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
+void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSporeCreep*> TargetsInPlay)
 {
     BeamTime = FMath::Max(0.f, BeamTime - DeltaSeconds);
     EffectAge+=DeltaSeconds;
@@ -687,7 +728,6 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
         Enemy->ReceiveHit(Impact.Power,this);
         Pending.RemoveAtSwap(I);
     }
-    AnimateBotanicalAttack(DeltaSeconds);
     const double Phase=GetWorld()->GetTimeSeconds()*SwayRate+GetActorLocation().X*.014+GetActorLocation().Y*.023;
     const float Swing=FMath::Sin(PI*FMath::Clamp((.31f-BeamTime)/.31f,0.f,1.f));
     const float Kick=Swing*(6.f+BloomStage*.42f);
@@ -733,9 +773,9 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
     {
         PulseTimer = .25f;
         bool NewPulse=BurningNow<=0;
-        for (TActorIterator<ASeedSporeCreep> It(GetWorld()); It; ++It)
+        for (auto* It:TargetsInPlay)
         {
-            if (It->IsAlive() && FVector::DistSquared2D(Here, It->GetActorLocation()) <= FMath::Square(BurnRange))
+            if (IsValid(It) && It->IsAlive() && FVector::DistSquared2D(Here, It->GetActorLocation()) <= FMath::Square(BurnRange))
             {
                 if(NewPulse && !bAttackEnabled)
                 {
@@ -745,7 +785,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
                 }
                 It->HeatFlash=.34f;
                 BurningNow=.34f;
-                SpellDamage(*It,BurnPerSecond*PulseTimer);
+                SpellDamage(It,BurnPerSecond*PulseTimer);
             }
         }
     }
@@ -759,17 +799,18 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds)
     TArray<ASeedSporeCreep*, TInlineAllocator<16>> Nearby;
     const bool Grabs=TowerId==TEXT("n002") || TowerId==TEXT("n003");
     const float Fringe=FMath::Max3(Splash,HalfSplash,QuarterSplash);
-    for (TActorIterator<ASeedSporeCreep> It(GetWorld()); It; ++It)
+    for (auto* It:TargetsInPlay)
     {
-        if (!It->IsAlive()) continue;
+        if (!IsValid(It) || !It->IsAlive()) continue;
         const float D2=FVector::DistSquared2D(Here,It->GetActorLocation());
         if(Fringe>0 && D2<=FMath::Square(Range+Fringe) && TargetListsOverlap(SplashTargets,It->GetTargetedAs()))
-            Nearby.Add(*It);
+            Nearby.Add(It);
+        if (D2>FMath::Square(FMath::Max(Range,130.f)))continue;
         if (!TargetListsOverlap(Targets, It->GetTargetedAs()) || (Grabs && !It->CanHold())) continue;
         const float Reach = TowerId == TEXT("n000") && !It->GetTargetedAs().Contains(TEXT("air")) ? 130.f : Range;
         if (D2 <= FMath::Square(Reach))
         {
-            Candidates.Add(*It);
+            Candidates.Add(It);
         }
     }
     if (Candidates.IsEmpty())
@@ -856,7 +897,6 @@ void ASeedSporeTower::BeginBotanicalAttack(FVector Contact)
     AimDirection=(Contact-GetActorLocation()).GetSafeNormal2D();
     BeamTime=.31f;
     AttackAge=0.f;
-    AnimateBotanicalAttack(0.f);
     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
         Audio->BotanicalSound(AttackStyle,GetActorLocation(),false,VoicePitch,false,FName(*TowerId));
 }

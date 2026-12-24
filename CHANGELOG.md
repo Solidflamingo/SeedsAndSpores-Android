@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.11.3
+
+Android version code 30
+
+### Checkpoint huts
+* Huts are 40% larger with arched entrances on all four sides. Bugs duck inside and emerge along their route. Their health bars hide briefly while inside.
+* Passing bugs shake the roof and scatter a few leaves. The wooden rattle has a cooldown so a packed wave stays comfortable to hear.
+
+### Grove and maze
+* The forest now opens into orchards, cottages, windmills, streams and bridges beyond the playable garden at maximum zoom.
+* Small irregular sprigs soften diagonal corners between occupied tiles. They leave the maze rules and playable area unchanged.
+
+### Motion and performance
+* Android requests 120, 90 or 60 Hz where supported and adjusts pacing under sustained load. Actual frame rates depend on hardware and settings.
+* Bug movement interpolates between simulation steps and projectiles update each frame.
+* Reduced repeated checks for recipes, aura targets and HUD positions. Grouped trees for rendering and skipped offscreen wind updates.
+
 ## 1.11.2
 
 Android version code 29

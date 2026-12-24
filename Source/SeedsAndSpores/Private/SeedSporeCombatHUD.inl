@@ -135,9 +135,9 @@
             Stroke(0,4,1,-1,3,Gold);
         }
     };
-    for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It) if(It->IsAlive())
+    for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It) if(It->IsAlive() && !It->InsideHut())
     {
-        const auto P=Screen(It->GetActorLocation()+FVector(0,0,99*SeedSporeBoard::PestScale));
+        const auto P=Screen(It->DisplayPoint()+FVector(0,0,99*SeedSporeBoard::PestScale));
         const float Bar=M->IsTestWave()?42:20;
         const float LifeWidth=2*Bar*It->GetHealthFraction();
         Round(P.X-Bar-2,P.Y-5,2*Bar+4,9,4,Ink);
@@ -149,7 +149,7 @@
         float ColX=P.X-(Count-1)*10.f;
         auto Badge=[&](int Code){StatusGlyph(Code,FVector2D(ColX,P.Y-17),1.f);ColX+=20;};
         if(Frozen)Badge(0);
-        const auto Body=Screen(It->GetActorLocation()+FVector(0,0,42*SeedSporeBoard::PestScale));
+        const auto Body=Screen(It->DisplayPoint()+FVector(0,0,42*SeedSporeBoard::PestScale));
         if(It->AreaFlash>0)
         {
             const float F=FMath::Min(1.f,It->AreaFlash*4);

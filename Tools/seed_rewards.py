@@ -16,6 +16,7 @@ prompts={
 'MergeMythic':'Two powerful seed cores slam together, deep resonant wood clack, a vine whip surges upwards into a big crystal flower shatter, punchy fantasy reward',
 'MergeAncient':'Two mythic seeds collide with a huge majestic low double boom, towering twisting forest growth surges upwards with a rush of leaves exploding in sunlit crystalline particles',
 'VineLift':'A knotted root ball being pulled out of damp loose earth, tension, sharp stringy tearing pop with a whip of vines rising',
+'HutRattle':'Tiny hollow wooden garden cottage shutters rattling twice as a beetle rushes through, soft woody clack-cluck, brief loose wooden roof tile chatter, light and playful, quiet dry close-up knock, ends quickly',
 'VineLand':'A heavy plant landing into a soft garden bed, rich earthy pumph followed by fast crunchy little tendrils burrowing down and leaves settling'}
 dest=project.parent/'Exports/BotanicalFX'
 def source(name,duration=None):

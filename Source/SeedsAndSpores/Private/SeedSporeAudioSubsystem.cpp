@@ -58,6 +58,7 @@ namespace
         {TEXT("MergeMythic"), TEXT("/Game/Audio/SFX/MergeMythic.MergeMythic")},
         {TEXT("MergeAncient"), TEXT("/Game/Audio/SFX/MergeAncient.MergeAncient")},
         {TEXT("VineLift"), TEXT("/Game/Audio/SFX/VineLift.VineLift")},
+        {TEXT("HutRattle"), TEXT("/Game/Audio/SFX/HutRattle.HutRattle")},
         {TEXT("VineLand"), TEXT("/Game/Audio/SFX/VineLand.VineLand")},
         {TEXT("RootPop"), TEXT("/Game/Audio/SFX/RootPop.RootPop")},
         {TEXT("SunSeed"), TEXT("/Game/Audio/SFX/SunSeed.SunSeed")},
@@ -383,6 +384,12 @@ void USeedSporeAudioSubsystem::GardenSound(FName Name)
         if(!World)return;
         const double UiTime=FPlatformTime::Seconds();
         if(Name!=TEXT("BudClick") && NextCue.FindRef(Name)>UiTime)return;
+        if(Name==TEXT("HutRattle"))
+        {
+            NextCue.Add(Name,UiTime+.51);
+            UGameplayStatics::PlaySound2D(World,Entry->Get(),.29f*EffectsLevel/5.f,1.f+.055f*FMath::Sin(UiTime*7.));
+            return;
+        }
         NextCue.Add(Name,UiTime+(Name==TEXT("GrowthDew")?.85:.075));
         if(Epic && !Highest)
         {

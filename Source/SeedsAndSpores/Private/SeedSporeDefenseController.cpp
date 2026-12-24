@@ -1,6 +1,7 @@
 #include "SeedSporeDefenseController.h"
 #if PLATFORM_ANDROID
 #include "Android/AndroidPlatformFramePacer.h"
+#include "Android/AndroidPlatformMisc.h"
 #endif
 #include "SeedSporeDataSubsystem.h"
 #include "Dom/JsonObject.h"
@@ -53,7 +54,8 @@ void ASeedSporeDefenseController::BeginPlay()
 {
     Super::BeginPlay();
 #if PLATFORM_ANDROID
-    if(FPlatformRHIFramePacer::GetFramePace()<60 && FPlatformRHIFramePacer::SupportsFramePace(60))
+    // The menu movies run at 60 Hz. Request the faster display mode when play starts.
+    if(FPlatformRHIFramePacer::IsEnabled() && FPlatformRHIFramePacer::SupportsFramePace(60))
         FPlatformRHIFramePacer::SetFramePace(60);
 #endif
     if (!IsLocalController())
@@ -108,6 +110,45 @@ void ASeedSporeDefenseController::BeginPlay()
     PlacementMarker->SetActorHiddenInGame(true);
 }
 
+#if PLATFORM_ANDROID
+void ASeedSporeDefenseController::PaceAndroid(float DeltaSeconds)
+{
+    if(!FPlatformRHIFramePacer::IsEnabled())return;
+    int32 Limit=120;
+    if(AndroidTarget>0)
+    {
+        if(DeltaSeconds<=0.f || DeltaSeconds>.1f || !FApp::HasFocus())return;
+        ++WindowFrames;
+        WindowSeconds+=DeltaSeconds;
+        if(WindowSeconds<4.)return;
+        const double Delivered=WindowFrames/WindowSeconds;
+        WindowFrames=0;
+        WindowSeconds=0;
+        SlowWindows=Delivered<AndroidTarget*.85?SlowWindows+1:0;
+        StableWindows=Delivered>AndroidTarget*.97?StableWindows+1:0;
+        UE_LOG(LogTemp,Verbose,TEXT("Grove pacing target %d measured %.1f"),AndroidTarget,Delivered);
+        if(AndroidTarget>60 && SlowWindows>=2)Limit=AndroidTarget-1;
+        else if(AndroidTarget<120 && StableWindows>=10)StableWindows=0;
+        else return;
+    }
+    // Request exact display divisors only, avoiding uneven 90 fps cadence on a 60/120 display.
+    const auto Rates=FAndroidMisc::GetSupportedNativeDisplayRefreshRates();
+    for(int32 Target:{120,90,60})
+    {
+        if(Target>Limit || (Target>60 && !Rates.ContainsByPredicate([Target](int32 R){return R>0 && (R%Target)==0;})))continue;
+        if(!FPlatformRHIFramePacer::SupportsFramePace(Target))continue;
+        if(Target!=AndroidTarget)
+        {
+            AndroidTarget=FPlatformRHIFramePacer::SetFramePace(Target);
+            UE_LOG(LogTemp,Display,TEXT("Grove Android frame target %d"),AndroidTarget);
+        }
+        SlowWindows=StableWindows=0;
+        return;
+    }
+    AndroidTarget=FMath::Max(1,FPlatformRHIFramePacer::GetFramePace());
+}
+#endif
+
 void ASeedSporeDefenseController::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
@@ -118,6 +159,9 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
     {
         return;
     }
+#if PLATFORM_ANDROID
+    PaceAndroid(DeltaSeconds);
+#endif
     if ((KeeperPawn != FocusedPawn.Get() || FocusedRoute != Mode->GetActiveRoutePlayer()) &&
         Mode->GetActiveRoute().Num() >= 2)
     {
@@ -1236,6 +1280,113 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             Shot(TEXT("MythicAfter"));
         }
         else if(CaptureStage==6 && CaptureTime>.4f)FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenHutReview")))
+    {
+        const auto At=SeedSporeBoard::Snap(M->GetActiveRoute()[1]);
+        if(CaptureStage==0)
+        {
+            auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+            Cam->LookAtPoint(At);
+            Cam->Zoom(1130.f/Cam->GetViewWidth());
+            M->WaveReady=true;
+            M->BeginDefense();
+            M->CombatSpeed=4;
+            CaptureStage=1;CaptureTime=0;
+        }
+        if(CaptureTime>20.f){UE_LOG(LogTemp,Error,TEXT("Hut test timed out stage %d"),CaptureStage);FPlatformMisc::RequestExit(false);return;}
+        for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It)
+        {
+            if(!It->IsAlive())continue;
+            const double D=FVector::Dist2D(It->GetActorLocation(),At)/SeedSporeBoard::Cell;
+            if(D>2.)continue;
+            if(CaptureStage==1){M->CombatSpeed=1;Shot(TEXT("HutApproach"));}
+            else if(CaptureStage==2 && D<.69)Shot(TEXT("HutEnter"));
+            else if(CaptureStage==3 && M->HutPulses.Contains(1) && It->InsideHut())Shot(TEXT("HutInside"));
+            else if(CaptureStage==4 && D>.70 && !It->InsideHut())Shot(TEXT("HutExit"));
+            break;
+        }
+        if(CaptureStage==5 && CaptureTime>.6f)FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenCornerReview")))
+    {
+        if(!CaptureStage && CaptureTime>.75f)
+        {
+            const auto Start=SeedSporeBoard::Snap(M->GetActiveRoute()[0]);
+            for(int X=1;X<=13;++X)
+            {
+                auto Site=Start+FVector(X,2+FMath::Abs(X-7)/2,0)*SeedSporeBoard::Cell;
+                auto* Plant=GetWorld()->SpawnActor<ASeedSporeTower>(Site,FRotator::ZeroRotator);
+                M->MakeRock(Plant);
+            }
+            M->RefreshPath();
+            auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+            Cam->LookAtPoint(Start+FVector(7,4,0)*SeedSporeBoard::Cell);
+            Cam->Zoom(1270.f/Cam->GetViewWidth());
+            CaptureStage=1;CaptureTime=0;
+        }
+        if(CaptureStage==1 && CaptureTime>.75f)Shot(TEXT("CornerTest"));
+        if(CaptureStage==2 && CaptureTime>.45f)
+        {
+            auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+            Cam->Zoom(2170.f/Cam->GetViewWidth());
+            CaptureStage=3;CaptureTime=0;
+        }
+        if(CaptureStage==3 && CaptureTime>.5f)Shot(TEXT("CornerWide"));
+        if(CaptureStage==4 && CaptureTime>.5f)FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenPace")))
+    {
+        if(!CaptureStage && CaptureTime>1.f)
+        {
+            SelectedWorldTower=M->PreviewMaze();
+            auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+            Cam->LookAtPoint(M->GetActiveRoute()[0]+FVector(7,2,0)*SeedSporeBoard::Cell);
+            Cam->Zoom(1.35f);
+            CaptureStage=1;CaptureTime=0;
+        }
+        if(CaptureStage==1 && CaptureTime>1.5f)
+        {
+            ClickCommand(96,{});
+            CaptureStage=2;CaptureTime=0;
+        }
+        if(CaptureStage==2 && CaptureTime>3.5f)
+        {
+            static TArray<double> Times;
+            static double Last=0;
+            const double Now=FPlatformTime::Seconds();
+            if(Last>0)Times.Add((Now-Last)*1000.);
+            Last=Now;
+            if(CaptureTime>=11.5f && Times.Num()>1)
+            {
+                Times.Sort();
+                double Total=0;
+                for(double Ms:Times)Total+=Ms;
+                UE_LOG(LogTemp,Display,TEXT("GardenPace wave=%d frames=%d fps=%.2f median=%.2f p95=%.2f p99=%.2f"),
+                    M->GetCurrentWave(),Times.Num(),Times.Num()*1000./Total,Times[Times.Num()/2],Times[Times.Num()*95/100],Times[Times.Num()*99/100]);
+                FPlatformMisc::RequestExit(false);
+            }
+        }
+        return;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenEdgeReview")))
+    {
+        if(CaptureTime<.55f)return;
+        auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+        constexpr const TCHAR* Views[]={TEXT("EdgeNW"),TEXT("EdgeNE"),TEXT("EdgeSW"),TEXT("EdgeSE"),TEXT("EdgeWest"),TEXT("EdgeEast"),TEXT("EdgeNorth"),TEXT("EdgeSouth")};
+        int Index=CaptureStage/2;
+        if(Index>=UE_ARRAY_COUNT(Views)){FPlatformMisc::RequestExit(false);return;}
+        if(CaptureStage%2){Shot(Views[Index]);return;}
+        const auto& Bounds=M->SceneryBounds;
+        FVector P=Bounds.GetCenter();
+        if(Index<6)P.X=Index%2?Bounds.Max.X:Bounds.Min.X;
+        if(Index<4 || Index>=6)P.Y=Index==2 || Index==3 || Index==7?Bounds.Max.Y:Bounds.Min.Y;
+        Cam->Zoom(2905.f/Cam->GetViewWidth());
+        Cam->LookAtPoint(P);
+        ++CaptureStage;CaptureTime=0;
         return;
     }
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenVillageReview")))

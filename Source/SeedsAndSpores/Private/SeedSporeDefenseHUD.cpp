@@ -326,7 +326,24 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(!Pic.IsEmpty()){ Art(Pic,X+7,T+7,21,21);X+=24;Width-=24; }
         Txt(Label,X+5,T+8,Width-10,Active||Hover?Cream:Gold,1.03f,true);
     };
-    auto Screen=[&](FVector P){FVector2D Pixel(0,0); PC->ProjectWorldLocationToScreen(P,Pixel,true);return (Pixel-SafeOrigin)/S;};
+    // The board is orthographic. Project the basis once per draw, including camera shake
+    // and the phone safe area, instead of rebuilding the view for every leaf and arrow.
+    auto ProjectPoint=[&](FVector P)
+    {
+        FVector2D Pixel(0,0);
+        PC->ProjectWorldLocationToScreen(P,Pixel,true);
+        return (Pixel-SafeOrigin)/S;
+    };
+    const FVector Pivot=Gardener->GetFocus();
+    const FVector2D UV0=ProjectPoint(Pivot);
+    const FVector2D AxisX=(ProjectPoint(Pivot+FVector(1024,0,0))-UV0)/1024.;
+    const FVector2D AxisY=(ProjectPoint(Pivot+FVector(0,1024,0))-UV0)/1024.;
+    const FVector2D AxisZ=(ProjectPoint(Pivot+FVector(0,0,1024))-UV0)/1024.;
+    auto Screen=[&](FVector P)
+    {
+        const auto Delta=P-Pivot;
+        return UV0+Delta.X*AxisX+Delta.Y*AxisY+Delta.Z*AxisZ;
+    };
     auto Ring=[&](FVector P,float R,FLinearColor Color,float Stroke,bool Foot=false)
     {
         auto O=Screen(P),U=Screen(P+FVector(R,0,0))-O,V=Screen(P+FVector(0,R,0))-O,Last=O+U;
@@ -406,14 +423,37 @@ void ASeedSporeDefenseHUD::DrawHUD()
     }
     if(Now>=CheckTime)
     {
+        // XP, shots and position do not affect recipes. Skip the full recipe search
+        // while the same plants and draft are in play.
         const bool WasClear=Ready.IsEmpty();
-        Ready.Reset();CheckTime=Now+.24f;
+        CheckTime=Now+.24f;
+        bool Changed=InputRolls!=M->GetRollsLeft() || InputBuild!=M->InBuildPhase();
+        InputRolls=M->GetRollsLeft();
+        InputBuild=M->InBuildPhase();
+        int32 N=0;
         if(!M->IsGameOver())
-            for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+            for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It,++N)
             {
-                FString Out;
-                if(M->CanMerge(*It,2,Out)||M->CanMerge(*It,4,Out)||M->MatchingRecipes(*It).Num()) Ready.Add(*It);
+                const bool Rolling=M->Draft.Contains(*It);
+                if(!LastInputs.IsValidIndex(N))LastInputs.AddDefaulted();
+                auto& Row=LastInputs[N];
+                if(Row.Plant.Get()!=*It || Row.Type!=It->GetTowerId() || Row.Draft!=Rolling)
+                {
+                    Row={*It,It->GetTowerId(),Rolling};
+                    Changed=true;
+                }
             }
+        if(N!=LastInputs.Num()){LastInputs.SetNum(N,EAllowShrinking::No);Changed=true;}
+        if(Changed)
+        {
+            Ready.Reset();
+            for(const auto& Row:LastInputs)
+            {
+                auto* Plant=Row.Plant.Get();
+                FString Out;
+                if(M->CanMerge(Plant,2,Out)||M->CanMerge(Plant,4,Out)||M->MatchingRecipes(Plant).Num())Ready.Add(Plant);
+            }
+        }
         if(WasClear && Ready.Num() && LuckySeeds.IsEmpty())
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Ready"));
     }
@@ -421,6 +461,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
     {
         auto V=P->GetActorLocation();
         auto Base=Screen(V);
+        const double Buffer=(P->CrownWidth()+P->CrownHeight())*FMath::Max(AxisX.Size(),AxisZ.Size())+80;
+        if(Base.X < -Buffer || Base.X>W+Buffer || Base.Y < -Buffer || Base.Y>H+Buffer)continue;
         Art(TEXT("Glint"),Base.X-30,Base.Y-14,60,36,FLinearColor(1,.52f,.05f,.28f),true);
         const float R=FMath::Max(61.f,P->CrownWidth()*.51f);
         GroundArc(V,R+5*FMath::Sin(5*Now),Gold,1.55f);
@@ -689,6 +731,20 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const float Radius=(Landed?23.f:14.f)*(1+It->BloomLevel()*.036f+It->GrowthTier()*.12f);
         if(Landed && !PC->ReducedMotion)Motion(EFx::Impact,Glow,Radius*2.4f,Life,Tint);
         Art(TEXT("Glint"),Glow.X-Radius,Glow.Y-Radius,Radius*2,Radius*2,Tint.CopyWithNewOpacity(.68f*(1-Life)));
+    }
+    if(!PC->ReducedMotion)for(const auto& Pulse:M->HutPulses)
+    {
+        const double Age=GetWorld()->GetTimeSeconds()-Pulse.Value;
+        const auto At=SeedSporeBoard::Snap(M->GetActiveRoute()[Pulse.Key]);
+        const auto Roof=Screen(At+FVector(0,0,SeedSporeBoard::Cell*.74));
+        const float Span=AxisX.Size()*SeedSporeBoard::Cell;
+        if(Roof.X<-Span || Roof.X>W+Span || Roof.Y<-Span || Roof.Y>H+Span)continue;
+        const float T=FMath::Clamp(float(Age/.39),0.f,1.f);
+        for(int Side:{-1,1})
+        {
+            const FVector2D Drift(Side*Span*(.29+.37*T),Span*(.17-.40*FMath::Sin(T*PI)+Side*.08));
+            Motion(EFx::Leaves,Roof+Drift,Span*(Side<0?.40f:.31f),T);
+        }
     }
 #include "SeedSporeCombatHUD.inl"
 #if !UE_BUILD_SHIPPING

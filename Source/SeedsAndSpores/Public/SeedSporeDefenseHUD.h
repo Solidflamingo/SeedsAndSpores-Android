@@ -46,6 +46,15 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<class ULineBatchComponent> GroundRings;
     double CheckTime=0;
+    struct FRecipeInput
+    {
+        TWeakObjectPtr<class ASeedSporeTower> Plant;
+        FString Type;
+        bool Draft;
+    };
+    TArray<FRecipeInput> LastInputs;
+    int32 InputRolls=INDEX_NONE;
+    bool InputBuild=false;
     double LastReveal=-1;
     double LuckyAt=-10;
     TWeakObjectPtr<ASeedSporeTower> LastDrawSeed;

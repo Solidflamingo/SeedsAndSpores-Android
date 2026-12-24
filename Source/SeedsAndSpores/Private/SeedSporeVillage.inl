@@ -122,16 +122,77 @@
     PlantBank(7.5,19.97,.065,22,1);
     PlantBank(18.57,18.49,.095,13,0);
     PlantBank(-3.7,-1.7,1.58,21,1);
-    // Deep foliage behind the boundary so the lawn never abruptly returns at wide zoom.
+    // Taper the forest into meadows. Keep the stream clear on both sides.
     for(int Edge=0;Edge<4;++Edge)
     {
         const FVector Start=Edge<2?A:B;
         const FVector Along=(Edge%2?D:C)-Start;
         const FVector Outer=(Start+Along*.5-SceneryBounds.GetCenter()).GetSafeNormal2D();
-        for(int I=-4;I<Along.Size()/(Unit*2.1)+4;++I)
+        const bool Side=FMath::Abs(Along.Y)>FMath::Abs(Along.X);
+        const auto Span=Along.Size()/Unit;
+        for(double T=-6.8;T<Span+7.;T+=Copse.FRandRange(1.18,1.9))
         {
-            const auto P=Start+Along.GetSafeNormal2D()*Unit*(2.1*I)+Outer*Unit*Copse.FRandRange(7.18,8.16);
-            Detail(7+(Edge+FMath::Abs(I/3))%4,P,Copse.FRandRange(1.62,2.47),Copse.FRandRange(0,360));
+            const double Wave=FMath::Sin(.68*T+Edge);
+            const auto P=Start+Along.GetSafeNormal2D()*Unit*T+Outer*Unit*(6.72+.61*Wave+Copse.FRandRange(-.44,.44));
+            const int Shade=(Edge+FMath::FloorToInt(FMath::Abs(T)/4.))%4;
+            if(Wave>-.78)
+                Detail(7+Shade,P,Copse.FRandRange(1.02,1.81),Copse.FRandRange(0,360));
+            else Detail(35+Shade%3,P,1.42,Edge*90.);
+            if(!Side)
+            {
+                Detail(7+(Shade+1)%3,P+Outer*Unit*Copse.FRandRange(1.7,2.7),Copse.FRandRange(1.17,1.74),T*78.);
+                if(T>-6 && T<Span+6)
+                    Detail(7+Shade,P+Outer*Unit*4.21,Copse.FRandRange(1.32,1.9),T*43.);
+            }
+        }
+    }
+    // A looping brook on each flank. Its ends extend beyond the widest camera view.
+    // All coordinates are relative to the scenery, independent of the route and build mask.
+    for(int Side:{-1,1})
+    {
+        const double BaseX=Side<0?A.X:B.X;
+        const double Span=(B.Y-A.Y)/Unit;
+        auto Bank=[&](double X,double Y){
+            return FVector(BaseX+Side*Unit*X,A.Y+Unit*Y,A.Z);
+        };
+        const double BridgeY=Side<0?1.36:5.2;
+        for(int Reach=-1;Reach*14+BridgeY<Span+17;++Reach)
+        {
+            const double Y=BridgeY+Reach*14;
+            const int Style=(Reach+3+Side)%2;
+            Detail(45+Style,Bank(10.12,Y),1.,0.);
+            if(Y<-9 || Y>Span+10)continue;
+            Detail(47,Bank(10.12,Y),1.,0.);
+            const int Feature=(Reach+4+(Side>0?1:0))%3;
+            const double Yard=Y+(Side<0?-1.15:1.36);
+            if(Feature==1)
+            {
+                const auto Mill=Bank(12.94,Yard);
+                Detail(26,Mill,.87,0);
+                Detail(27,Mill+FVector(0,181,253)*.87,.87,0);
+            }
+            else Detail(Feature==2?28:25,Bank(12.94,Yard),.92,Side*12.);
+            for(int Row=0;Row<3;++Row)
+                Detail(31+(Row+Feature)%3,Bank(12.94,Yard-Side*(2.23+.85*Row)),.84,Side*6.);
+            Detail(34,Bank(14.02,Yard-Side*3.),.91,90.);
+            Detail(21,Bank(11.98,Yard-Side*1.52),1.,0.);
+            Detail(35+Feature,Bank(12.35,Yard+Side*1.47),1.1,0.);
+            Detail(7+Feature,Bank(14.93,Yard+Side*1.24),1.32,45.);
+            Detail(7+(Feature+1)%4,Bank(15.4,Yard-Side*.54),1.48,21.);
+        }
+        for(double Y=-11;Y<Span+12;Y+=Copse.FRandRange(.95,1.62))
+        {
+            const double Phase=(Y-BridgeY)*PI/7.;
+            const double Center=10.12+Side*.89*FMath::Sin(Phase);
+            const double Margin=FMath::Abs(FMath::Sin(Phase*.5));
+            if(Margin>.19 && Copse.FRand()<.57)
+                Detail(35+Copse.RandRange(0,2),Bank(Center-1.52,Y),Copse.FRandRange(.76,1.34),90.);
+            if(Margin>.88)
+                Detail(7+Copse.RandRange(0,3),Bank(Center+Copse.FRandRange(2.48,3.49),Y),Copse.FRandRange(.81,1.48),Y*19.);
+            if(Margin>.46)
+                Detail(7+Copse.RandRange(0,2),Bank(Copse.FRandRange(14.98,16.85),Y),Copse.FRandRange(.89,1.66),Y*31.);
+            if(Margin>.24)
+                Detail(16+Copse.RandRange(0,2),Bank(Center+1.53,Y),1.6,Y*13.);
         }
     }
     // A low bed of colour at the tree, set back from the last bend.

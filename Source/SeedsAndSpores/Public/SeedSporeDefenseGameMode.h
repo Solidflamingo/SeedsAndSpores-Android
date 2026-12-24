@@ -22,8 +22,11 @@ public:
     bool Combine(ASeedSporeTower* Choice);
     TArray<TWeakObjectPtr<class AStaticMeshActor>> Flags;
     void DressLane();
+    void RattleHut(int32 Checkpoint);
+    TMap<int32,double> HutPulses;
     void RefreshPath();
     TSet<FIntPoint> Rim;
+    double VisualStepAlpha() const { return FMath::Clamp(CombatRemainder*60.,0.,1.); }
     int32 CombatSpeed=1;
     void CycleSpeed() { if(!bIntermission && !bGameOver) CombatSpeed=CombatSpeed==4?1:CombatSpeed*2; }
     FBox GardenBounds=FBox(ForceInit);

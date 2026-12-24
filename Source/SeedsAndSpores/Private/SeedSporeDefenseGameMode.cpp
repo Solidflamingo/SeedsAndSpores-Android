@@ -8,6 +8,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Engine/DirectionalLight.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "SeedSporeAudioSubsystem.h"
@@ -245,6 +246,7 @@ void ASeedSporeDefenseGameMode::SelectRoute(int32 PlayerNumber)
         ActiveRoute = *Route;
         for (auto Flag : Flags) if (Flag.IsValid()) Flag->Destroy();
         Flags.Reset();
+        HutPulses.Reset();
         for (int32 I=0; I<ActiveRoute.Num(); ++I)
         {
             const FString Shape=I==0?TEXT("FloraBell"):I==ActiveRoute.Num()-1?TEXT("FloraOak"):TEXT("GroveWayhouse");
@@ -257,7 +259,7 @@ void ASeedSporeDefenseGameMode::SelectRoute(int32 PlayerNumber)
             Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             Piece->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
             const bool Hut=I>0 && I+1<ActiveRoute.Num();
-            SeedSporeBoard::Fit(Piece,Hut?SeedSporeBoard::Cell*.84:115.);
+            SeedSporeBoard::Fit(Piece,Hut?SeedSporeBoard::Cell*.84*1.4:115.);
             if(Hut)Piece->SetWorldRotation(FRotator(0,I%2?-14:15,0));
         }
         DressLane();
@@ -286,15 +288,24 @@ void ASeedSporeDefenseGameMode::DressLane()
                    TEXT("Meadow0"),TEXT("Meadow1"),TEXT("Meadow2"),TEXT("GeraniumPots"),TEXT("Apiary"),TEXT("BirdBath"),
                    TEXT("Toadstools"),TEXT("Lavender"),TEXT("StonePosy"),
                    TEXT("KeeperCottage"),TEXT("Windmill"),TEXT("MillSails"),TEXT("Glasshouse"),TEXT("FarmStand"),TEXT("LilyPool"),TEXT("Allotment0"),TEXT("Allotment1"),TEXT("Allotment2"),TEXT("Pickets"),TEXT("Drift0"),TEXT("Drift1"),TEXT("Drift2"),TEXT("ChimneyPuff"),TEXT("Skipper"),
-                   TEXT("Sett3"),TEXT("Sett4"),TEXT("Sett5"),TEXT("Sett6"),TEXT("Sett7")})
+                   TEXT("Sett3"),TEXT("Sett4"),TEXT("Sett5"),TEXT("Sett6"),TEXT("Sett7"),TEXT("GroveBrook0"),TEXT("GroveBrook1"),TEXT("BrookBridge"),TEXT("HedgeJoin0"),TEXT("HedgeJoin1")})
     {
         const int32 Index=Scenery.Num();
         FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/SM_%s.SM_%s"),Index==15 || FCString::Strncmp(Name,TEXT("Sett"),4)==0?TEXT("Trails"):Index>=7 && Index<15?TEXT("Edging"):TEXT("Garden"),Name,Name);
-        auto* Part=NewObject<UInstancedStaticMeshComponent>(this);
+        // Cluster stationary foliage once. Animated pieces retain their stable instance indices.
+        const bool Foliage=Index>=7 && Index<=10;
+        UInstancedStaticMeshComponent* Part=nullptr;
+        if(Foliage)
+        {
+            auto* Cluster=NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
+            Cluster->bAutoRebuildTreeOnInstanceChanges=false;
+            Part=Cluster;
+        }
+        else Part=NewObject<UInstancedStaticMeshComponent>(this);
         Part->SetMobility(EComponentMobility::Movable);
         Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Part->SetCastShadow(Index==3 || Index==15 || (Index>=25 && Index<=34) || (Index>=19 && Index<=23) || (Index>=7 && Index<11));
+        Part->SetCastShadow(Index==3 || Index==15 || Index==47 || (Index>=25 && Index<=34) || (Index>=19 && Index<=23) || (Index>=7 && Index<11));
         Part->RegisterComponent();
         Part->SetVisibility(true);
         Part->SetHiddenInGame(false);
@@ -465,6 +476,9 @@ void ASeedSporeDefenseGameMode::DressLane()
             Detail(Type,At+FVector(0,0,RockHeight*71),Type==24?1.18:Type==20 || Type==21?1.12:.93,Orchard.FRandRange(-60,60));
         }
     }
+    for(auto Component:Scenery)
+        if(auto* Cluster=Cast<UHierarchicalInstancedStaticMeshComponent>(Component.Get()))
+            Cluster->BuildTreeIfOutdated(true,true);
 }
 
 void ASeedSporeDefenseGameMode::RefreshPath()
@@ -480,6 +494,35 @@ void ASeedSporeDefenseGameMode::RefreshPath()
     TSet<FIntPoint> Beds;
     for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
         if(!It->IsSpore()) Beds.Add(Tile(It->GetActorLocation()));
+    // Loose leaves where occupied corners meet. Keep the open cells clear.
+    if(Scenery.Num()>=50)
+    {
+        TArray<FTransform> Joins[2];
+        auto Occupied=[&](const FIntPoint& P){return Wall.Contains(P)||Beds.Contains(P);};
+        auto Corners=[&](const FIntPoint& P)
+        {
+            for(int DX:{-1,1})
+            {
+                const FIntPoint Q=P+FIntPoint(DX,1);
+                if(!Occupied(Q) || Occupied(P+FIntPoint(DX,0)) || Occupied(P+FIntPoint(0,1)))continue;
+                const bool Tall=Wall.Contains(P) && Wall.Contains(Q);
+                FRandomStream Sprig(HashCombine(GetTypeHash(P),GetTypeHash(DX)));
+                const double Scale=Step/205.*Sprig.FRandRange(.77,1.05);
+                const double Z=Tall?Sprig.FRandRange(.81,1.08):.42;
+                const FVector Center((P.X+.5*DX)*Step,(P.Y+.5)*Step,SeedSporeBoard::SoilZ);
+                const auto Turn=FRotator(0,Sprig.FRandRange(-19,19),0).Quaternion();
+                const auto Offset=Turn.RotateVector(FVector(0,21*Scale,0));
+                Joins[DX>0?1:0].Emplace(Turn,Center+FVector(0,21*Scale*Z,0)-Offset,FVector(Scale,Scale,Scale*Z));
+            }
+        };
+        for(auto P:Wall)Corners(P);
+        for(auto P:Beds)if(!Wall.Contains(P))Corners(P);
+        for(int I=0;I<2;++I)
+        {
+            Scenery[48+I]->ClearInstances();
+            if(Joins[I].Num())Scenery[48+I]->AddInstances(Joins[I],false,true,false);
+        }
+    }
     // Only spreading flower crowns adjust to neighbours. Seed size always reflects its tier.
     for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
     {
@@ -1844,10 +1887,32 @@ void ASeedSporeDefenseGameMode::FinishWaveIfReady()
     PrepareRound();
 }
 
+void ASeedSporeDefenseGameMode::RattleHut(int32 Checkpoint)
+{
+    if(Checkpoint<=0 || Checkpoint+1>=ActiveRoute.Num() || !Flags.IsValidIndex(Checkpoint) || !Flags[Checkpoint].IsValid())return;
+    const double Now=GetWorld()->GetTimeSeconds();
+    if(const auto* At=HutPulses.Find(Checkpoint);At && Now-*At<.23)return;
+    HutPulses.Add(Checkpoint,Now);
+    const auto* PC=GetWorld()->GetFirstPlayerController();
+    const auto* Eye=PC?Cast<ASeedSporeDefensePawn>(PC->GetPawn()):nullptr;
+    const auto Point=Flags[Checkpoint]->GetActorLocation();
+    if(Eye && FVector::DistSquared2D(Eye->GetFocus(),Point)<FMath::Square(Eye->GetViewWidth()*1.22))
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("HutRattle"));
+}
+
 void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     const auto* Viewer=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController());
+    for(auto It=HutPulses.CreateIterator();It;++It)
+    {
+        const int32 Index=It.Key();
+        if(!Flags.IsValidIndex(Index) || !Flags[Index].IsValid()){It.RemoveCurrent();continue;}
+        const double T=FMath::Clamp((GetWorld()->GetTimeSeconds()-It.Value())/.39,0.,1.);
+        const double Shake=Viewer && Viewer->UsesReducedMotion()?0.:FMath::Square(1.-T)*FMath::Sin(T*PI*5.);
+        Flags[Index]->SetActorRotation(FRotator(2.4*Shake,(Index%2?-14.:15.)+3.*Shake,5.7*Shake));
+        if(T>=1.)It.RemoveCurrent();
+    }
     for(int J=HedgeBuds.Num()-1;J>=0;--J)
     {
         const auto& Bud=HedgeBuds[J];
@@ -1897,11 +1962,16 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
                 Scenery[39]->UpdateInstanceTransform(K,FTransform(FRotator(14*FMath::Sin(6*T),T*54,23*FMath::Cos(17*T)),P,FVector(.83+.13*FMath::Sin(T*17),.88,.91)),true,K==7,true);
             }
         }
+        // Skip sub-degree wind animation outside the camera, including a margin for zoom and tilt.
+        const auto* Eye=Cast<ASeedSporeDefensePawn>(Viewer->GetPawn());
+        const FVector FocusAt=Eye?Eye->GetFocus():FVector::ZeroVector;
+        const double VisibleExtent=Eye?Eye->GetViewWidth()*1.35+SeedSporeBoard::Cell:1.e30;
         for(int32 I=HedgeLeaves.Num()-1;I>=0;--I)
         {
             auto* Leaves=HedgeLeaves[I].Get();
             if(!Leaves){ HedgeLeaves.RemoveAtSwap(I); continue; }
             const FVector P=Leaves->GetComponentLocation();
+            if(FMath::Abs(P.X-FocusAt.X)>VisibleExtent || FMath::Abs(P.Y-FocusAt.Y)>VisibleExtent)continue;
             const double Wind=Time*1.68+P.X*.003+P.Y*.002;
             const double Yaw=90.*FMath::RoundToDouble(Leaves->GetRelativeRotation().Yaw/90.);
             const double Lean=.88*FMath::Sin(Wind)+.26*FMath::Sin(Wind*1.61);
@@ -1928,8 +1998,26 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
         CombatRemainder-=Step;
         AdvanceWave(float(Step));
         if(bGameOver || bIntermission) break;
-        for(TActorIterator<ASeedSporeCreep> It(GetWorld());It && !bGameOver;++It) It->AdvanceCombat(float(Step));
-        for(TActorIterator<ASeedSporeTower> It(GetWorld());It && !bGameOver;++It) It->AdvanceCombat(float(Step));
+        // One snapshot per fixed step, after spawning. Preserve the original actor order.
+        TArray<ASeedSporeTower*,TInlineAllocator<64>> Plants;
+        TArray<ASeedSporeTower*,TInlineAllocator<16>> Sources;
+        TArray<ASeedSporeCreep*,TInlineAllocator<32>> Bugs;
+        for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
+        {
+            Plants.Add(*It);
+            if(!It->Auras.IsEmpty())Sources.Add(*It);
+        }
+        for(TActorIterator<ASeedSporeCreep> It(GetWorld());It && !bGameOver;++It)
+        {
+            auto* Bug=*It;
+            Bug->AdvanceCombat(float(Step),Sources);
+            if(IsValid(Bug) && Bug->IsAlive())Bugs.Add(Bug);
+        }
+        for(auto* Plant:Plants)
+        {
+            if(bGameOver)break;
+            if(IsValid(Plant))Plant->AdvanceCombat(float(Step),Bugs);
+        }
     }
     if(bGameOver) CombatSpeed=1;
 }

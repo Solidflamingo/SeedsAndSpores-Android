@@ -81,6 +81,12 @@ void ASeedSporeCreep::PosePest()
     {
         FTransform Pose;
         Pose.Blend(Keys[K*N+I],Keys[((K+1)%24)*N+I],Frame-K);
+        if(PassageScale<1.)
+        {
+            Pose.SetScale3D(Pose.GetScale3D()*PassageScale);
+            Pose.SetTranslation(Pose.GetTranslation()*PassageScale);
+        }
+        Pose.AddToTranslation(PoseOffset);
         PestPieces[I]->SetRelativeTransform(Pose);
     }
 }

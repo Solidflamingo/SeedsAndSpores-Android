@@ -44,6 +44,14 @@ public:
 
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
+#if PLATFORM_ANDROID
+    void PaceAndroid(float DeltaSeconds);
+    int32 AndroidTarget=0;
+    int32 StableWindows=0;
+    int32 SlowWindows=0;
+    int32 WindowFrames=0;
+    double WindowSeconds=0;
+#endif
     virtual void SetupInputComponent() override;
     using APlayerController::InputKey;
     virtual bool InputKey(const FInputKeyEventArgs& Params) override;

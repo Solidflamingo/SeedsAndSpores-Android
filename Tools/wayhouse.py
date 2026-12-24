@@ -11,8 +11,19 @@ ring(leather,14,56,8);ring(teal,22,56,4);ring(leather,62,60,10)
 for j in range(8):
  a=tau*(j+.5)/8
  rod(leather,(54*cos(a),54*sin(a),18),(58*cos(a),58*sin(a),69),4,6,6)
-# Arched turquoise door and two brass fasteners.
-door(0,-55,38,19)
+# The four arches have a dark throat and a lit wooden sill under the eaves.
+for side in range(4):
+    start=len(verts)
+    for depth,col,r in [(55,leather,26),(58,tan,23),(61,teal,21),(64,'2c2022',18)]:
+        rod(col,(0,-depth,38),(0,-depth-3,38),r,n=20)
+        box((0,-depth-1.5,25),(r,1.5,13),col)
+    box((0,-65,15),(19,4,2),gold)
+    for s in (-1,1):
+        box((22*s,-62,26),(3,4,13),teal)
+        pip((22*s,-66,36),3,honey)
+    turn=Euler((0,0,side*pi*.5)).to_matrix()
+    for i in range(start,len(verts)):
+        verts[i]=turn@verts[i]
 ring(teal,65,62,8)
 for z in [8,14]:
  box((0,-84+z, z),(31,10,4),tan if z==14 else leather)

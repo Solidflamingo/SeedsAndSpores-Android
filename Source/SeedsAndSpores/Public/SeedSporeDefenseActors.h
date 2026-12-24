@@ -40,6 +40,8 @@ public:
     bool IsFlying() const { return bFlying; }
 
     bool IsAlive() const { return bAlive; }
+    FVector DisplayPoint() const {return GetActorLocation()+VisualShift;}
+    bool InsideHut() const {return bInsideHut;}
     float GetCurrentHealth() const { return Health; }
     int32 GetGoldReward() const { return GoldReward; }
     int32 GetLeakPoints() const { return LeakPoints; }
@@ -61,7 +63,7 @@ private:
     TArray<FVector> Route;
     int32 NextWaypoint = 1;
     int32 NextCheckpoint = 1;
-    void AdvanceCombat(float DeltaSeconds);
+    void AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSporeTower*> AuraSources={});
     float Health = 1.0f;
     float MaxHealth = 1.0f;
     float SpeedFactor = 1.f;
@@ -70,7 +72,7 @@ private:
     TArray<FPoison> Poisons;
     TMap<float,float> Slows;
     float AuraPenalty=0, HitPenalty=0, HitLeft=0, HoldPenalty=0, HoldLeft=0;
-    void UpdateEffects(float DeltaSeconds);
+    void UpdateEffects(float DeltaSeconds, TConstArrayView<ASeedSporeTower*> AuraSources={});
     friend class ASeedSporeTower;
     FString UnitCode;
     float Acquisition=500;
@@ -81,6 +83,11 @@ private:
     bool bFlying = false;
     int32 PestKind=0;
     int32 PestIndex=0;
+    FVector LastTravel=FVector::ZeroVector;
+    FVector PoseOffset=FVector::ZeroVector;
+    FVector VisualShift=FVector::ZeroVector;
+    double PassageScale=1.;
+    bool bInsideHut=false;
     float PestTime=0, NextChirp=0;
     UPROPERTY(Transient)
     TArray<TObjectPtr<UStaticMeshComponent>> PestPieces;
@@ -228,7 +235,7 @@ private:
     float BurnPerSecond = 0.f;
     float BurnRange = 0.f;
     float PulseTimer = 0.f;
-    void AdvanceCombat(float DeltaSeconds);
+    void AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSporeCreep*> TargetsInPlay={});
     friend class ASeedSporeCreep;
     friend class ASeedSporeDefenseGameMode;
     struct FGardenAura { float Radius, Damage, Speed, Armor, Slow; FString Filter; };
