@@ -61,6 +61,11 @@ private:
         TFuture<TArray64<uint8>> Pixels;
     };
     TArray<FMenuDecode> FilmQueue;
+    static constexpr int32 MenuFps=60;
+    static constexpr int32 FramesPerClip=330;
+    static constexpr int32 LoopFrames=2*FramesPerClip;
+    double PreviousMenuDraw=0.;
+    int32 MenuPresented=0;
     int32 LastFrame=INDEX_NONE;
     bool TriedMenu=false, PlayedBloom=false;
     void StreamMenu(int32 Frame);

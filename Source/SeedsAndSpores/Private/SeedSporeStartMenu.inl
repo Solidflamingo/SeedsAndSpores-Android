@@ -27,11 +27,11 @@
         const float Left=-SafeOrigin.X-1.f,Up=-SafeOrigin.Y-1.f;
         const float CoverW=FMath::Max(FullW*.83f,FullH*16/9.f),CoverH=CoverW*9/16.f;
         const float Age=PC->FromRun?10.f:float(Clock-PC->MenuEpoch);
-        const bool Intro=PC->Front==EPage::Title && Age<1.95f && !PC->ReducedMotion;
-        if(!PlayedBloom && !PC->FromRun && Age>=.72f)
+        const bool Intro=PC->Front==EPage::Title && Age<.85f && !PC->ReducedMotion;
+        if(!PlayedBloom && !PC->FromRun && Age>=.32f)
         {
             PlayedBloom=true;
-            if(Intro && Age<1.1f) Audio->GardenSound(TEXT("LogoBloom"));
+            if(Intro && Age<.72f) Audio->GardenSound(TEXT("LogoBloom"));
         }
         const float TrackAge=TrackAt?float(Clock-TrackAt):0.f;
         if(!PC->FromRun && !Entering) Audio->UpdateTitleIntro(TrackAge);
@@ -45,28 +45,36 @@
         if(!PC->FromRun)
         {
             const int32 PriorFrame=LastFrame;
-            StreamMenu(PC->ReducedMotion?0:int32((Clock-PC->MenuEpoch)*60.));
+            // A small amount of scheduling jitter on a 60 Hz screen must not alternate
+            // repeated and skipped frames. Stay within one frame of the wall clock,
+            // including on resume, slower devices and high-refresh displays.
+            const double Position=(Clock-PC->MenuEpoch)*MenuFps;
+            const double Interval=(Clock-PreviousMenuDraw)*MenuFps;
+            PreviousMenuDraw=Clock;
+            const bool InStep=PriorFrame>=0 && FMath::Abs(Interval-1.)<.38 &&
+                FMath::Abs(Position-(PriorFrame+1))<.85;
+            StreamMenu(PC->ReducedMotion?0:(InStep?PriorFrame+1:FMath::RoundToInt(Position)));
             // Follow the presented frame, including the wrap. Discard stale hits on resume.
             if((Title || Solo) && !Entering && !PC->ReducedMotion && PriorFrame>=0 &&
                 LastFrame>PriorFrame && LastFrame-PriorFrame<=12)
             {
                 struct FTitleBeat { int32 Frame; FName Sound; float Gain,Pitch; };
                 static const FTitleBeat Beats[]={
-                    {116,TEXT("BootThock"),.46f,1.04f}, {168,TEXT("BudSpring"),.35f,1.2f},
-                    {204,TEXT("PollenPoof"),.33f,1.2f}, {244,TEXT("AncientAwaken"),.35f,1.09f},
-                    {429,TEXT("PetalVolley"),.44f,1.08f}, {448,TEXT("PollenPoof"),.52f,.89f},
-                    {491,TEXT("BootThock"),.28f,.80f}, {547,TEXT("BudSpring"),.19f,1.32f}
+                    {89,TEXT("BootThock"),.46f,1.04f}, {137,TEXT("BudSpring"),.35f,1.2f},
+                    {172,TEXT("PollenPoof"),.33f,1.2f}, {212,TEXT("AncientAwaken"),.35f,1.09f},
+                    {389,TEXT("PetalVolley"),.44f,1.08f}, {403,TEXT("PollenPoof"),.52f,.89f},
+                    {438,TEXT("BootThock"),.28f,.80f}, {493,TEXT("BudSpring"),.19f,1.32f}
                 };
                 for(const FTitleBeat& Cue:Beats)
                 {
-                    const int32 Due=(LastFrame/720)*720+Cue.Frame;
+                    const int32 Due=(LastFrame/LoopFrames)*LoopFrames+Cue.Frame;
                     if(PriorFrame<Due && Due<=LastFrame)
-                        Audio->GroveCue(Cue.Sound,Cue.Gain*(LastFrame<720?1.f:.45f),Cue.Pitch);
+                        Audio->GroveCue(Cue.Sound,Cue.Gain*(LastFrame<LoopFrames?1.f:.45f),Cue.Pitch);
                 }
             }
             auto* Backdrop=MenuFrame.Get();
             Rect(-150,-150,W+300,H+300,Ink);
-            const float GardenFade=FMath::SmoothStep(0.f,1.42f,TrackAge);
+            const float GardenFade=PC->ReducedMotion?1.f:FMath::SmoothStep(0.f,.22f,TrackAge);
             if(Backdrop && GardenFade>0)DrawTexture(Backdrop,Left+(FullW-CoverW)*(FullW>=CoverW?1.f:.44f),Up+(FullH-CoverH)*.5f,CoverW,CoverH,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(GardenFade),BLEND_Translucent);
             // Joined triangles interpolate opacity without overlapping translucent strips.
             TArray<FCanvasUVTri> Shade;
@@ -87,7 +95,7 @@
             FCanvasTriangleItem Gradient(Shade,WhiteTile.Texture);
             Gradient.BlendMode=SE_BLEND_Translucent;
             Canvas->DrawItem(Gradient);
-            const float Rise=Intro?FMath::SmoothStep(.19f,1.16f,Age):1.f;
+            const float Rise=Intro?FMath::SmoothStep(.02f,.38f,Age):1.f;
             const float Pop=1.f;
             const float LogoAlpha=FMath::SmoothStep(0.f,.7f,Rise);
             const float LW=(D+38+4*Pulse)*FMath::Max(.001f,Pop);
@@ -111,13 +119,13 @@
         auto TitleNudge=[&](int32 Row)->float
         {
             if(!Title || PC->FromRun || PC->ReducedMotion)return 0.f;
-            const float Drift=Age*2.9f-Row*1.37f;
+            const float Drift=Age*1.65f-Row*.36f;
             return FMath::SmoothStep(.8f,1.6f,Age)*
-                (1.85f*FMath::Sin(Drift)+.62f*FMath::Sin(Drift*2.7f));
+                (1.2f*FMath::Sin(Drift));
         };
         auto MenuButton=[&](int Id,int Row,const TCHAR* Label,const TCHAR* Pic,bool Highlight=false,const FString& Sub=FString())
         {
-            const float Arrival=Intro?FMath::SmoothStep(.30f,.98f,Age-Row*.055f):1.f;
+            const float Arrival=Intro?FMath::SmoothStep(.04f,.36f,Age-Row*.026f):1.f;
             if(Arrival<=0)return;
             auto Tint=[Arrival](FLinearColor Col){Col.A*=Arrival;return Col;};
             const float T=B+Row*(Title?72:91);
@@ -182,7 +190,7 @@
             MenuButton(3002,2,TEXT("Multiplayer"),TEXT("Petal"));
             MenuButton(3003,3,TEXT("Settings"),TEXT("Sun"));
             {
-                const float Alpha=Intro?FMath::SmoothStep(.47f,1.14f,Age):1.f;
+                const float Alpha=Intro?FMath::SmoothStep(.14f,.46f,Age):1.f;
                 const float QuitY=B+289;
                 const bool Over=Alpha>.45f && Hit(3015,CX+91,QuitY,215,54);
                 const float QuitLeft=CX+91+TitleNudge(4);
@@ -252,7 +260,7 @@
         if(FParse::Param(FCommandLine::Get(),TEXT("GardenMenuCheck")))
         {
             static int32 IntroSample=0;
-            constexpr float IntroTimes[]={.48f,.75f,1.05f,1.62f,2.01f,4.75f,5.84f,7.30f,9.5f,12.1f};
+            constexpr float IntroTimes[]={.22f,.5f,1.05f,1.62f,2.38f,4.35f,5.84f,6.88f,9.5f,11.12f};
             if(IntroSample<UE_ARRAY_COUNT(IntroTimes) && Age>=IntroTimes[IntroSample])
             {
                 const auto File=FString::Printf(TEXT("Opening%d.png"),IntroSample++);
@@ -300,7 +308,7 @@
         }
 #endif
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("1.14.0"),W-92,16,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.14.1"),W-92,16,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Entering)
         {
             Hit(-1,-150,-150,W+300,H+300);
@@ -309,8 +317,6 @@
             if(TimeIn>=1.40f)PC->ClickCommand(3020,{});
             return;
         }
-        if(Age<.78f)
-            Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.78f,Age)));
         return;
     }
 #if WITH_EDITOR
@@ -381,4 +387,4 @@
         }
     }
 #endif
-    if(TriedMenu){FilmQueue.Reset();MenuFile.Reset();MenuClip=INDEX_NONE;MenuBytes.Empty();FrameOffsets.Empty();MenuFrame=nullptr;Wordmark=nullptr;LastFrame=INDEX_NONE;TriedMenu=false;}
+    if(TriedMenu){FilmQueue.Reset();MenuFile.Reset();MenuClip=INDEX_NONE;MenuBytes.Empty();FrameOffsets.Empty();MenuFrame=nullptr;Wordmark=nullptr;LastFrame=INDEX_NONE;PreviousMenuDraw=0.;TriedMenu=false;}

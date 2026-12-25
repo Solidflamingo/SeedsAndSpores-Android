@@ -1,3 +1,52 @@
+#if PLATFORM_ANDROID
+#include <android/bitmap.h>
+#include <dlfcn.h>
+struct AImageDecoder;
+struct AImageDecoderHeaderInfo;
+
+namespace GardenFilm
+{
+    // Android 11+ supports parallel JPEG decoding, one decoder per worker.
+    // Resolve once at runtime to keep the game installable on API 26-29.
+    struct FPlatformJpeg
+    {
+        void* Library=dlopen("libjnigraphics.so",RTLD_NOW|RTLD_LOCAL);
+        template<typename T> T Load(const char* Name) const
+        {
+            return Library?reinterpret_cast<T>(dlsym(Library,Name)):nullptr;
+        }
+        using FHeader=const AImageDecoderHeaderInfo*;
+        using FDimension=int32(*)(FHeader);
+        using FCreate=int(*)(const void*,size_t,AImageDecoder**);
+        using FInfo=FHeader(*)(const AImageDecoder*);
+        using FDecode=int(*)(AImageDecoder*,void*,size_t,size_t);
+        using FDelete=void(*)(AImageDecoder*);
+        FCreate Create=Load<FCreate>("AImageDecoder_createFromBuffer");
+        FDelete Destroy=Load<FDelete>("AImageDecoder_delete");
+        FInfo Info=Load<FInfo>("AImageDecoder_getHeaderInfo");
+        FDimension Width=Load<FDimension>("AImageDecoderHeaderInfo_getWidth");
+        FDimension Height=Load<FDimension>("AImageDecoderHeaderInfo_getHeight");
+        FDimension Format=Load<FDimension>("AImageDecoderHeaderInfo_getAndroidBitmapFormat");
+        FDecode Read=Load<FDecode>("AImageDecoder_decodeImage");
+        bool Available() const {return Create && Destroy && Info && Width && Height && Format && Read;}
+
+        TArray64<uint8> Decode(const uint8* Data,int32 Count) const
+        {
+            AImageDecoder* Decoder=nullptr;
+            if(Create(Data,Count,&Decoder)!=0 || !Decoder)return {};
+            ON_SCOPE_EXIT {Destroy(Decoder);};
+            const auto Header=Info(Decoder);
+            if(!Header || Width(Header)!=1440 || Height(Header)!=810 ||
+               Format(Header)!=ANDROID_BITMAP_FORMAT_RGBA_8888)return {};
+            TArray64<uint8> Pixels;
+            Pixels.SetNumUninitialized(1440*810*4);
+            if(Read(Decoder,Pixels.GetData(),1440*4,Pixels.Num())!=0)return {};
+            return Pixels;
+        }
+    };
+}
+#endif
+
 void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
 {
     if(!TriedMenu)
@@ -13,8 +62,8 @@ void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
     auto PacketAt=[&](int32 Index)->TArray<uint8>
     {
         // Only one clip plays at a time.
-        const int32 Clip=Index/360;
-        const int32 LocalFrame=Index%360;
+        const int32 Clip=Index/FramesPerClip;
+        const int32 LocalFrame=Index%FramesPerClip;
         if(MenuClip!=Clip)
         {
             MenuClip=Clip;
@@ -58,21 +107,40 @@ void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
         if(!Encoded)return {};
         return TArray<uint8>(Encoded,Bytes);
     };
+#if PLATFORM_ANDROID
+    static const GardenFilm::FPlatformJpeg Native;
+    const EPixelFormat FilmFormat=Native.Available()?PF_R8G8B8A8:PF_B8G8R8A8;
+#else
+    constexpr EPixelFormat FilmFormat=PF_B8G8R8A8;
+#endif
     auto Decode=[](const uint8* Data,int32 Count)->TArray64<uint8>{
+#if PLATFORM_ANDROID
+        if(Native.Available())
+        {
+            auto Pixels=Native.Decode(Data,Count);
+            if(!Pixels.IsEmpty())return Pixels;
+            UE_LOG(LogTemp,Verbose,TEXT("GardenMenu fallback decode"));
+        }
+#endif
         FImage Image;
         if(!FImageUtils::DecompressImage(Data,Count,Image) || Image.SizeX!=1440 || Image.SizeY!=810)return {};
         if(Image.Format!=ERawImageFormat::BGRA8)Image.ChangeFormat(ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+#if PLATFORM_ANDROID
+        // A failed native frame must still match the rest of this RGBA texture.
+        if(Native.Available())
+            for(int64 I=0;I<Image.RawData.Num();I+=4)Swap(Image.RawData[I],Image.RawData[I+2]);
+#endif
         return MoveTemp(Image.RawData);
     };
     // Use an absolute presentation clock. Even across the two stream boundaries,
-    // retain up to four future frames and never wait on a worker in DrawHUD.
-    constexpr int32 Depth=4;
+    // retain up to five future frames and never wait on a worker in DrawHUD.
+    constexpr int32 Depth=5;
     TArray64<uint8> ReadyPixels;
     int32 Displayed=LastFrame;
     if(!MenuFrame || Frame<LastFrame)
     {
         FilmQueue.Reset();
-        const auto First=PacketAt(Frame%720);
+        const auto First=PacketAt(Frame%LoopFrames);
         if(First.IsEmpty())return;
         ReadyPixels=Decode(First.GetData(),First.Num());
         Displayed=Frame;
@@ -95,7 +163,7 @@ void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
     int32 Next=FilmQueue.IsEmpty()?Frame+1:FMath::Max(Frame+1,FilmQueue.Last().Number+1);
     for(;Next<=Frame+Depth && FilmQueue.Num()<Depth;++Next)
     {
-        auto Packet=PacketAt(Next%720);
+        auto Packet=PacketAt(Next%LoopFrames);
         if(Packet.IsEmpty())break;
         FilmQueue.Add(FMenuDecode{Next,Async(EAsyncExecution::ThreadPool,[Decode,Data=MoveTemp(Packet)]()
         {
@@ -106,7 +174,7 @@ void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
     if(ReadyPixels.Num()!=1440*810*4)return;
     if(!MenuFrame)
     {
-        MenuFrame=UTexture2D::CreateTransient(1440,810,PF_B8G8R8A8,NAME_None,ReadyPixels);
+        MenuFrame=UTexture2D::CreateTransient(1440,810,FilmFormat,NAME_None,ReadyPixels);
         MenuFrame->SRGB=true;
         MenuFrame->UpdateResource();
     }
@@ -117,7 +185,14 @@ void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
         MenuFrame->UpdateTextureRegions(0,1,Region,5760,4,Pixels->GetData(),
             [Pixels](uint8*,const FUpdateTextureRegion2D* Part){delete Pixels;delete Part;});
     }
-    if(LastFrame==INDEX_NONE || Frame/360!=LastFrame/360)
-        UE_LOG(LogTemp,Display,TEXT("GardenMenu clip=%d decoded=%d buffer=%d"),(Frame/360)%2,Frame%360,MenuBytes.Num());
+#if !UE_BUILD_SHIPPING
+    if(LastFrame==INDEX_NONE || Frame/FramesPerClip!=LastFrame/FramesPerClip)
+    {
+        UE_LOG(LogTemp,Display,TEXT("GardenMenu clip=%d decoded=%d previous=%d native=%d"),
+            (Frame/FramesPerClip)%2,Frame%FramesPerClip,MenuPresented,int32(FilmFormat==PF_R8G8B8A8));
+        MenuPresented=0;
+    }
+    ++MenuPresented;
+#endif
     LastFrame=Frame;
 }

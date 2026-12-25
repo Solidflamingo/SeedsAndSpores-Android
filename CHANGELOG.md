@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.14.1
+
+Android version code 60
+
+* The title film opens as the gardener starts moving. One short fade brings the garden and controls into view together.
+* The 11-second loop has 660 unique frames. Each shot was interpolated separately from the original HD take, with repeated poses removed before interpolation. The kick, bloom and impact sounds follow the new timing.
+* Menu buttons sway more gently, touch targets stay fixed and the film player smooths small timing variations on 60 Hz displays. Menu motion can still be turned off in Settings.
+* Android 11 and newer can decode several upcoming frames in parallel. Older devices keep the existing playback path.
+
 ## 1.14.0
 
 Android version code 59
