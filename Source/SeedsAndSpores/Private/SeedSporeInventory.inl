@@ -18,7 +18,8 @@
             });
             const float X=W*.5f-561,T=H*.5f-284;
             Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,Ink.CopyWithNewOpacity(.8f));
-            Hit(64,0,0,W,H);
+            // Keep tutorial taps inside Garden, even on missing ingredients and the backdrop.
+            Hit(Practice?-1:64,0,0,W,H);
             Hit(-1,X,T,1122,568);
             Panel(X,T,1122,568);
             const bool Previewing=Goals.IsValidIndex(PC->GoalPage-80);
@@ -195,7 +196,6 @@
                     if(Practice)
                     {
                         MissingSeed(Goal.Missing[J],L+Span*.5f-26,T+472,52,false);
-                        if(!J)GuideArrow({L+Span*.5f-42,T+498},{1,0});
                     }
                     else SeedTile(Goal.Missing[J],L+Span*.5f-23,T+474,46);
                     Txt(M->GetTowerDisplayName(Goal.Missing[J]),L+2,T+(Practice?532:522),Span-4,Practice?Mint:Cream,Practice?1.1f:.95f,true);
@@ -231,14 +231,14 @@
                 if(Previewing)
                 {
                     const bool Pin=LessonTarget==187;
-                    Txt(Pin?TEXT("One seed left to find"):TEXT("Recipe pinned"),RowX+6,T+241,CardW-12,Gold,1.42f,true);
-                    Txt(Pin?TEXT("You need a Common Edelweiss."):TEXT("Watch for the green Pinned label when you plant."),
+                    Txt(Pin?TEXT("Pin Silver Ragwort"):TEXT("Recipe pinned"),RowX+6,T+241,CardW-12,Gold,1.42f,true);
+                    Txt(Pin?TEXT("You already have two of the three seeds."):TEXT("When you plant a Common Edelweiss,"),
                         RowX+6,T+288,CardW-12,Cream,1.17f,true);
-                    Txt(Pin?TEXT("Tap Pin recipe to spot this seed in a later wave."):TEXT("Tap Close to return to your maze."),
+                    Txt(Pin?TEXT("Tap Pin Recipe above."):TEXT("a green Pinned label will mark it. Keep that seed!"),
                         RowX+6,T+329,CardW-12,Mint,1.19f,true);
                     GuideArrow({X+(Pin?734:946),T+41},{1,0});
                 }
-                Buttons.RemoveAll([&](const auto& B){return B.Value!=LessonTarget || B.Key.GetSize().X>680*S;});
+                Buttons.RemoveAll([&](const auto& B){return B.Value!=-1 && (B.Value!=LessonTarget || B.Key.GetSize().X>680*S);});
             }
             return;
         }

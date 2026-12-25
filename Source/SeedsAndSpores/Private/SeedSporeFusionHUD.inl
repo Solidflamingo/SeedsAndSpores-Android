@@ -21,8 +21,26 @@
                 ButtonText(PC->RewardName,Left+X,At+T,Span,Color.CopyWithNewOpacity(Fade),Size,true);
             };
             for(int I=0;I<10;++I)Title(4.8f*cos(I*PI/5),4.8f*sin(I*PI/5)+2.f,Ink);
-            Title(0,4,C(TEXT("994621")));
-            Title(0,0,C(TEXT("ffe08c")));
+            if(PC->FusionRecipe==INDEX_NONE)
+            {
+                Title(0,4,C(TEXT("994621")));
+                Title(0,0,C(TEXT("ffe08c")));
+            }
+            else
+            {
+                // Recipe strength uses the same visual progression as the crown models.
+                const int Stage=FMath::Clamp(PC->FusionStrength,0,4);
+                const float Power=.25f*Stage;
+                const FLinearColor Jewel[]={C(TEXT("ffcf53")),C(TEXT("7affaa")),C(TEXT("60eaff")),
+                    C(TEXT("d49aff")),C(TEXT("ff823e"))};
+                const FLinearColor Hue=Jewel[Stage];
+                const float Sweep=(Age-.82f)/.87f;
+                const float Pass=Stage>=4 && Age>1.69f?(Age-1.71f)/.55f:Sweep;
+                Title(0,4,Hue*.38f);
+                Title(0,2,Hue);
+                ButtonText(PC->RewardName,Left,At,Span,
+                    FMath::Lerp(Hue,Cream,.24f).CopyWithNewOpacity(Fade),Size,true,Pass,Power);
+            }
         }
         return;
     }

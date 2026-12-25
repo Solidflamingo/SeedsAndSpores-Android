@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.12.11
+
+Android version code 43
+
+* Combination cinematics now run 38% faster than in 1.12.10. The keeper, camera, merge, sound cues and name reveal stay in sync.
+* Each of the 13 special plant and 12 spore recipes has its own half-second flourish. Snap Pea fires two peas from each face, Black Bat Flower releases a flock and Jade Vine unfurls curling shoots. Regular seed merges keep their simpler finish.
+* Special recipe names shimmer in different colours by strength. The strongest combinations get a second sweep.
+* The tutorial opens on a new wide, panning battle with 51 plants and 152 hedges. Tap Next when ready.
+* The first planting lesson explains that the five seeds you plant each round are one roll. The Shop and Field Guide use the same wording.
+* The Snap Pea lesson shows how finding all three ingredients in one roll lets you combine them immediately.
+* The Garden lesson points directly to Pin Recipe, then explains how to spot the missing seed. Tapping its icon now keeps the recipe open.
+
 ## 1.12.10
 
 Android version code 42

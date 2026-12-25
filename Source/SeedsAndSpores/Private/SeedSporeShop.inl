@@ -117,7 +117,7 @@
             Txt(Used?TEXT("Chosen"):TEXT("Target seed"),X+225,T+433,194,Mint,.95f,true);
             KeyButton(28,X+438,T+402,72,TEXT("Next"),!Used);
             Rect(X+528,T+353,1,133,Brass);
-            Txt(FString::Printf(TEXT("%.1f%% chance in five rolls"),100*(1-FMath::Pow(1.-Rate,5.))),X+541,T+350,453,Gold,1.24f,true);
+            Txt(FString::Printf(TEXT("%.1f%% chance per roll"),100*(1-FMath::Pow(1.-Rate,5.))),X+541,T+350,453,Gold,1.24f,true);
             Txt(TEXT("Up to one boosted seed this round"),X+541,T+382,453,Cream,1.f,true);
             const FString Label=Used?(M->ChanceArmed().IsEmpty()?TEXT("Boost used"):TEXT("Boost active")):
                 !Allowed?FString::Printf(TEXT("Before planting   %dg"),M->ChancePrice()):FString::Printf(TEXT("Boost this round    %dg"),M->ChancePrice());

@@ -194,8 +194,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Item.EnableShadow(Ink.CopyWithNewOpacity(Ink.A*Color.A),FVector2D(1,1));
         Canvas->DrawItem(Item);
     };
-    // Render complete button words, including the original logo face's kerning.
-    auto ButtonText=[&](FString Str,float X,float T,float Span,FLinearColor Color,float Size=1.f,bool Center=false)
+    // Keep button lettering and reveal highlights on the same kerning and atlas.
+    auto ButtonText=[&](FString Str,float X,float T,float Span,FLinearColor Color,float Size=1.f,bool Center=false,float Sheen=-1.f,float Power=0.f)
     {
         if(Str.IsEmpty() || Span<=0)return;
         struct FWordSprite { int X,Y,Width; };
@@ -224,11 +224,28 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const float Ratio=FMath::Min(Span/Width,(Mobile?.455f:.423f)*Size);
         float Cursor=X+(Center?(Span-Width*Ratio)*.5f:0.f);
         float Baseline=Pixel((T+9*Size-19*Ratio)*S);
+        const float ShineX=Cursor*S+Width*Ratio*S*FMath::Lerp(-.17f,1.17f,Sheen);
+        const float Band=(4.5f+2.5f*Power)*Ratio*S;
         for(const auto& Part:Parts)
         {
             const auto& Wd=Words.FindChecked(Part);
             const float Left=Pixel(Cursor*S),Right=Pixel((Cursor+Wd.Width*Ratio)*S);
             DrawTexture(Sheet,Left,Baseline,Right-Left,Pixel(41*Ratio*S),Wd.X/2048.f,Wd.Y/2048.f,Wd.Width/2048.f,41/2048.f,Color,BLEND_Translucent);
+            // Sample a sliding slice of the original lettering. The atlas alpha keeps
+            // the highlights inside the glyphs, including their counters and gaps.
+            if(Sheen>=0 && Sheen<=1 && Right>Left)
+            {
+                for(int J=-5;J<=5;++J)
+                {
+                    const float A=FMath::Max(Left,Pixel(ShineX+(J-.5f)*Band));
+                    const float B=FMath::Min(Right,Pixel(ShineX+(J+.5f)*Band));
+                    if(B<=A)continue;
+                    const float UV=Wd.Width/(2048.f*(Right-Left));
+                    const float Opacity=Color.A*(.66f+.34f*Power)*(1.f-FMath::Abs(J)/6.f);
+                    DrawTexture(Sheet,A,Baseline,B-A,Pixel(41*Ratio*S),Wd.X/2048.f+(A-Left)*UV,Wd.Y/2048.f,
+                        (B-A)*UV,41/2048.f,FLinearColor(1,1,1,Opacity),BLEND_Translucent);
+                }
+            }
             Cursor+=(Wd.Width+10)*Ratio;
         }
     };
@@ -434,7 +451,20 @@ void ASeedSporeDefenseHUD::DrawHUD()
         };
         const float DemoTime=PC->ReducedMotion?7.f:FMath::Fmod(PC->TourTime,10.f);
         const int Layout=PC->MazeSlide;
-        if(MazeFX)
+        if(Welcome)
+        {
+            // Recorded in a separate game. Only Next advances the real tutorial.
+            const int BattleFrame=PC->ReducedMotion?28:int(FMath::Fmod(PC->TourTime,8.f)*30.f)%240;
+            StreamMenu(1530+BattleFrame);
+            if(MenuClip==3 && MenuFrame && LastFrame>=1530)
+            {
+                const float FW=FMath::Max(ShadeWidth,ShadeHeight*16.f/9.f)+2;
+                const float FH=FW*9.f/16.f;
+                DrawTexture(MenuFrame,(ShadeWidth-FW)*.5f*S-SafeOrigin.X,(ShadeHeight-FH)*.5f*S-SafeOrigin.Y,
+                    FW*S,FH*S,0,0,1,1,FLinearColor::White,BLEND_Opaque);
+            }
+        }
+        else if(MazeFX)
         {
             // GardenMazePlate renders the three stages. Coordinates follow the projected
             // pathfinder output (DemoMark) in that 1560 x 840 capture.
@@ -587,14 +617,14 @@ void ASeedSporeDefenseHUD::DrawHUD()
         MenuRound(L,V,1170,151,28,Gold);
         MenuRound(L+3,V+3,1164,145,25,Ink);
         Art((Welcome || MazeFX)?TEXT("Sprig"):TreeFX?TEXT("Heart"):TEXT("Bug"),L+32,V+38,74,74);
-        static const TCHAR* const Titles[]={TEXT("Plant seeds and combine them into powerful plants!"),TEXT("The other 4 seeds become hedges"),
+        static const TCHAR* const Titles[]={TEXT("Each round starts with a roll of 5 seeds"),TEXT("The other 4 seeds become hedges"),
             TEXT("Leave a gap for the bugs"),TEXT("Now you have a maze!")};
-        static const TCHAR* const Copy[]={TEXT("Each round, plant 5 seeds. Choose 1 to keep. It shoots at bugs."),
+        static const TCHAR* const Copy[]={TEXT("Plant all 5. Choose one to keep. It fires at bugs automatically."),
             TEXT("A hedge blocks the path. Ground bugs walk around it."),
             TEXT("Leave the next gap on the opposite side so bugs zigzag."),
             TEXT("Longer paths give seeds more time to shoot. Flying bugs fly over hedges.")};
         Txt(Welcome?TEXT("Welcome to Seeds and Spores TD!"):MazeFX?Titles[Layout]:TreeFX?TEXT("Each animal is one life"):TEXT("Protect your Animal Grove"),L+114,V+(MazeFX?10:19),832,Gold,2.05f,true);
-        Txt(Welcome?TEXT("Protect the animals in your grove. Tap Next to begin."):MazeFX?Copy[Layout]:TreeFX?TEXT("Bugs in the grove cost lives. Lose all 25 and the game ends."):TEXT("Bugs pass through six huts. Stop them before they reach the grove."),L+114,V+(MazeFX?61:86),832,Cream,1.52f,true);
+        Txt(Welcome?TEXT("Plant seeds and combine them into powerful plants to protect your grove."):MazeFX?Copy[Layout]:TreeFX?TEXT("Bugs in the grove cost lives. Lose all 25 and the game ends."):TEXT("Bugs pass through six huts. Stop them before they reach the grove."),L+114,V+(MazeFX?61:86),832,Cream,1.52f,true);
         const float BX=L+966,BY=V+33;
         Hit(-1,0,0,W,H);
         if(MazeFX)for(int J=0;J<4;++J)

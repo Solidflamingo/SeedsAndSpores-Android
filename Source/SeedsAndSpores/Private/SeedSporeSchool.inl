@@ -84,7 +84,7 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     if(Game->GetRollsLeft()>0)
     {
         static const TCHAR* const Tips[]={
-            TEXT("Place five seeds to block the short way out of the hut."),
+            TEXT("Every round starts with a roll. You plant 5 seeds, one at a time."),
             TEXT("Leave a gap for bugs. Watch the arrows move as you plant."),
             TEXT("Close the shortcut on the right to send bugs back past your seeds."),
             TEXT("Plant on the square you just cleared."),
@@ -102,7 +102,7 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     if(SchoolExplained!=Round)
     {
         if(Round==0)return {Explain,TEXT("Only one seed stays"),TEXT("Keep Bluebell to shoot at bugs. The other 4 become hedges.")};
-        if(Round==2)return {Explain,TEXT("A perfect match!"),TEXT("You found all 3 seeds in one round. Grow Snap Pea right away!")};
+        if(Round==2)return {Explain,TEXT("A whole recipe in one roll!"),TEXT("Sometimes all 3 seeds you need turn up in the same roll.")};
         if(Round==4)return {Explain,TEXT("Two matching seeds"),TEXT("Two Common Poppies make one stronger Uncommon Poppy.")};
     }
     if(Round==2)return {9,TEXT("Grow Snap Pea in one go!"),TEXT("Tap Special combine to join three seeds into Snap Pea!")};

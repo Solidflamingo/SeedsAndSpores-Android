@@ -59,10 +59,36 @@ ASeedSporeTower* ASeedSporeDefenseGameMode::PreviewMaze()
             {{-2,14},TEXT("h02R")},{{1,14},TEXT("h035")},{{12,8},TEXT("h03W")},
             {{12,5},TEXT("h031")},{{10,2},TEXT("h02V")},{{12,2},TEXT("h02U")}
         };
-        int Beds=0;
-        for(int Y=-3;Y<=16;++Y)for(int X=-6;X<=14;++X)
+        const bool Welcome=FParse::Param(FCommandLine::Get(),TEXT("GardenWelcome"));
+        // Two offset garden spirals, with a shared switchback between huts two and three.
+        // Coordinates are relative to the first hut. Keep the spawn lane clear.
+        static const char* const Walk[]={
+            "...##########....##########....",
+            "...#........#....#........#....",
+            "...#..####..#....#..####..#....",
+            ".........#..#..........#..#....",
+            "......#..#..#######.#..#..#....",
+            "...####..#..........#..####....",
+            "...#.....############.....#....",
+            "...#..##............####..#....",
+            "...#..#..####..####....#..#....",
+            "...#..#..#........#....#..#....",
+            "...#..#..#.######.###..#..#....",
+            "...####..#.#....#......####....",
+            ".........#.#.##.######.........",
+            "...#######.#.##........####....",
+            "...#.......#.###########..#....",
+            "...#..#..#.#..............#....",
+            "...#..####.###########.####....",
+            "...#.......#.........#.........",
+            "...#########..#####..#........."
+        };
+        static const TCHAR* const BorderPlants[]={TEXT("h02R"),TEXT("h02U"),TEXT("h035"),TEXT("h02V"),TEXT("h02W"),
+            TEXT("h03W"),TEXT("h033"),TEXT("h02K"),TEXT("h03Z"),TEXT("h02P"),TEXT("h030"),TEXT("h02Y")};
+        int Beds=0,Plots=0;
+        for(int Y=-3;Y<=(Welcome?15:16);++Y)for(int X=-6;X<=(Welcome?24:14);++X)
         {
-            if(X==-6?Y!=6:Layout[Y+3][X+5]!='#')continue;
+            if(Welcome?(Walk[Y+3][X+6]!='#'):(X==-6?Y!=6:Layout[Y+3][X+5]!='#'))continue;
             const auto At=Start+FVector(X,Y,0)*SeedSporeBoard::Cell;
             FString Why;
             if(!CanPlaceTower({},At,Why))
@@ -71,7 +97,16 @@ ASeedSporeTower* ASeedSporeDefenseGameMode::PreviewMaze()
                 continue;
             }
             auto* Bed=GetWorld()->SpawnActor<ASeedSporeTower>(At,FRotator::ZeroRotator);
-            if(const auto* Flower=Flowers.Find(FIntPoint(X,Y)))
+            if(Welcome)
+            {
+                if(Plots++%4==1)
+                {
+                    InitializeTowerFromRecord(Bed,BorderPlants[(Beds*7+Y+3)%UE_ARRAY_COUNT(BorderPlants)]);
+                    ++Beds;
+                }
+                else MakeRock(Bed);
+            }
+            else if(const auto* Flower=Flowers.Find(FIntPoint(X,Y)))
             {
                 InitializeTowerFromRecord(Bed,*Flower);
                 ++Beds;
@@ -79,7 +114,7 @@ ASeedSporeTower* ASeedSporeDefenseGameMode::PreviewMaze()
             else MakeRock(Bed);
         }
         RefreshPath();
-        ModeName=TEXT("Classic");FinalWave=42;CurrentWaveNumber=38;CurrentWaveIndex=37;
+        ModeName=TEXT("Classic");FinalWave=42;CurrentWaveNumber=Welcome?36:38;CurrentWaveIndex=CurrentWaveNumber-1;
         RollsLeft=0;WaveReady=true;QuickGuide=WaitingForGarden=false;
         BeginDefense();
         IntroLeft=0;CombatSpeed=1;
@@ -87,14 +122,21 @@ ASeedSporeTower* ASeedSporeDefenseGameMode::PreviewMaze()
         const int End=Ground.IndexOfByPredicate([&](auto P){return FVector::Dist2D(P,ActiveRoute[2])<8;});
         const int First=Ground.IndexOfByPredicate([&](auto P){return FVector::Dist2D(P,ActiveRoute[1])<8;});
         UE_LOG(LogTemp,Display,TEXT("Film routes first=%d second=%d"),First,End);
-        for(int J=3;J<End+45 && J+1<Ground.Num();J+=3)
+        int Checkpoint=1;
+        for(int J=3;J<(Welcome?Ground.Num()-15:End+45) && J+1<Ground.Num();J+=3)
         {
             auto* Bug=GetWorld()->SpawnActor<ASeedSporeCreep>(Ground[J],FRotator::ZeroRotator);
             Bug->InitializeCreep(*CurrentUnitData,Ground);
             Bug->SetActorLocation(Ground[J]);
             Bug->SetActorScale3D(Bug->GetActorScale3D()*(1.48/1.20));
             Bug->NextWaypoint=J+1;
-            Bug->NextCheckpoint=J<First?1:J<End?2:3;
+            if(Welcome)
+            {
+                for(int Step=J-2;Step<=J && ActiveRoute.IsValidIndex(Checkpoint);++Step)
+                    if(SeedSporeBoard::Snap(Ground[Step])==SeedSporeBoard::Snap(ActiveRoute[Checkpoint]))++Checkpoint;
+                Bug->NextCheckpoint=Checkpoint;
+            }
+            else Bug->NextCheckpoint=J<First?1:J<End?2:3;
             ++ActiveCreeps;
         }
         UE_LOG(LogTemp,Display,TEXT("Graduation wave=%d beds=%d hedges=%d bugs=%d second=%d"),CurrentWaveNumber,Beds,Rocks.Num(),ActiveCreeps,End);

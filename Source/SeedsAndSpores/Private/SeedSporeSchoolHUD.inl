@@ -72,7 +72,8 @@ if(M->bSchool && !GuideOpen)
         MenuRound(CX-411,T,822,384,24,Gold);
         MenuRound(CX-408,T+3,816,378,21,Ink);
         Txt(Stage.Title,CX-390,T+17,780,Gold,1.84f,true);
-        Txt(Stage.Tip,CX-388,T+68,776,Cream,1.31f,true);
+        Txt(Stage.Tip,CX-388,T+(Row==2?56:68),776,Cream,1.31f,true);
+        if(Row==2)Txt(TEXT("Combine them right away to grow a special plant!"),CX-388,T+87,776,Mint,1.26f,true);
         if(Keep)
         {
             for(int I=0;I<5;++I)
@@ -282,13 +283,15 @@ if(M->bSchool && !GuideOpen)
     const float BannerW=FMath::Min(Id==96?520.f:650.f,W-350);
     const bool RecipeAction=Id==9 || (Id==6 && M->GetCurrentWave()==3);
     const float L=Low && !RecipeAction?FMath::Clamp(float(Anchor.X)-BannerW*.5f,20.f,W-BannerW-20.f):(W-BannerW)*.5f;
-    const float Extra=Id==2705?32.f:0.f;
+    const bool FirstRoll=Id==1 && M->GetCurrentWave()==0;
+    const float Extra=(Id==2705 || FirstRoll)?32.f:0.f;
     const float T=RecipeAction?74.f:(Id==31 || Id==60)?156.f:Low?FMath::Max(66.f,float((Aim.Min.Y-SafeOrigin.Y)/S)-197.f-Extra):
         Id==2720?H*.57f:OnMap && Anchor.Y<195?H-233.f:69.f;
     MenuRound(L,T,BannerW,102+Extra,17,Gold);
     MenuRound(L+2,T+2,BannerW-4,98+Extra,15,Ink);
     Txt(Stage.Title,L+14,T+10,BannerW-28,Gold,1.62f,true);
     Txt(Stage.Tip,L+14,T+56,BannerW-28,Cream,1.2f,true);
+    if(FirstRoll)Txt(TEXT("Upgrade rarity in the Shop for a better chance at stronger seeds."),L+14,T+89,BannerW-28,Mint,1.16f,true);
     if(Id==2705)Txt(TEXT("Each kill earns 1 XP. Move a plant for 15 gold."),L+14,T+89,BannerW-28,Mint,1.16f,true);
     return;
 }

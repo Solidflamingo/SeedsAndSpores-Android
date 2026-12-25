@@ -286,7 +286,7 @@
 #endif
         if(Entering){DrawLanding();return;}
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("1.12.10"),W-92,H-42,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.12.11"),W-92,H-42,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Age<.78f)
             Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.78f,Age)));
         return;
@@ -315,4 +315,4 @@
         }
     }
 #endif
-    if(TriedMenu){PendingFilm=TFuture<TArray64<uint8>>();MenuFile.Reset();MenuClip=INDEX_NONE;MenuBytes.Empty();FrameOffsets.Empty();MenuFrame=nullptr;Wordmark=nullptr;BeforeLanding=nullptr;LastFrame=INDEX_NONE;TriedMenu=false;}
+    if(TriedMenu || (MenuClip==3 && PC->TourPage>=0)){PendingFilm=TFuture<TArray64<uint8>>();MenuFile.Reset();MenuClip=INDEX_NONE;MenuBytes.Empty();FrameOffsets.Empty();MenuFrame=nullptr;Wordmark=nullptr;BeforeLanding=nullptr;LastFrame=INDEX_NONE;TriedMenu=false;}

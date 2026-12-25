@@ -123,7 +123,7 @@ private:
     TArray<TWeakObjectPtr<ASeedSporeTower>> FusionSeeds;
     enum class EMergeShow : uint8 { Bud, Bloom, OneShot, Ancient };
     EMergeShow MergeShow=EMergeShow::Bud;
-    int FusionRecipe=INDEX_NONE;
+    int FusionRecipe=INDEX_NONE, FusionStrength=0;
     FVector KeeperHome=FVector::ZeroVector;
     UPROPERTY(Transient)
     TArray<TObjectPtr<class UInstancedStaticMeshComponent>> FusionMeshes;

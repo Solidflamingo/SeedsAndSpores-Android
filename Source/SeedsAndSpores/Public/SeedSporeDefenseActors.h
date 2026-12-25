@@ -158,6 +158,7 @@ public:
     FLinearColor PollenColor() const {return Pollen;}
     float ShootHeight() const {return MuzzleHeight;}
     FVector ShotOrigin() const;
+    FVector CrownPoint(FVector Local) const;
     float BlastRadius() const {return FMath::Max3(Splash,HalfSplash,QuarterSplash);}
     float HeatRadius() const {return BurningNow>0?BurnRange:0;}
     FVector StemBase() const {return GetActorTransform().TransformPosition(RestOffset);}

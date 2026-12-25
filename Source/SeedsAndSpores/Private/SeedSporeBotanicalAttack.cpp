@@ -5,6 +5,11 @@
 #include "SeedSporeBoard.h"
 #include "Engine/StaticMesh.h"
 
+FVector ASeedSporeTower::CrownPoint(FVector Local) const
+{
+    return MeshComponent->GetComponentTransform().TransformPosition(Local);
+}
+
 FVector ASeedSporeTower::ShotOrigin() const
 {
     if(!LocalLip.IsZero())return MeshComponent->GetComponentTransform().TransformPosition(LocalLip);

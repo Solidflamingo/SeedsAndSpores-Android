@@ -1,8 +1,8 @@
-// All five meshes use the board's world coordinates and normal depth testing.
+// All fusion meshes use the board's world coordinates and normal depth testing.
 // The beds stay put. Only the crowns and the root balls travel.
 namespace SeedFusion
 {
-    enum EPart { Roots, Tendrils, Earth, Dust, Leaf, NumParts };
+    enum EPart { Roots, Tendrils, Earth, Dust, Leaf, MainFX, AccentFX, NumParts };
     constexpr double Beat=1.48, Bite=.66, Launch=.87, Descent=1.44;
     constexpr double Cell=SeedSporeBoard::Cell;
     struct FParticles
@@ -55,6 +55,7 @@ namespace SeedFusion
             for(int I=0;I<NumParts;++I)
             {
                 auto* Batch=Batches[I].Get();
+                if(!Batch->GetStaticMesh())continue;
                 auto& Draw=Items[I];
                 // Keep dynamic buffers across frames, including the quiet frames between scoops.
                 const int N=Batch->GetInstanceCount();
@@ -62,7 +63,7 @@ namespace SeedFusion
                 if(N<Draw.Num())
                 {
                     Batch->ClearInstances();
-                    const int Capacity=I==Leaf?35:I==Tendrils?6:I==Roots?4:13;
+                    const int Capacity=I==Leaf?35:I==Tendrils?6:I==Roots?4:I>=MainFX?Draw.Num():13;
                     while(Draw.Num()<Capacity)Draw.Emplace(FQuat::Identity,Draw[0].GetLocation(),FVector::ZeroVector);
                     Batch->AddInstances(Draw,false,true,false);
                 }
@@ -75,17 +76,36 @@ namespace SeedFusion
             }
         }
     };
+#include "SeedSporeFlourishes.inl"
+
+    static void BindSignature(TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Batches,const FString& Product)
+    {
+        if(const auto* Show=Signature(Product))
+        {
+            for(int I=MainFX;I<NumParts;++I)
+            {
+                const TCHAR* Name=I==MainFX?Show->Main:Show->Accent;
+                const FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/BotanicalFX/SM_%s.SM_%s"),Name,Name);
+                Batches[I]->ClearInstances();
+                Batches[I]->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+            }
+        }
+    }
 }
 
 void ASeedSporeDefenseController::PrepareFusionMeshes(ASeedSporeDefensePawn* KeeperPawn)
 {
     if(!FusionMeshes.IsEmpty())return;
-    for(const TCHAR* Piece:{TEXT("Root"),TEXT("Shoot"),TEXT("Clod"),TEXT("Dust"),TEXT("Leaf")})
+    for(const TCHAR* Piece:{TEXT("Root"),TEXT("Shoot"),TEXT("Clod"),TEXT("Dust"),TEXT("Leaf"),TEXT(""),TEXT("")})
     {
         auto* Mesh=NewObject<UInstancedStaticMeshComponent>(KeeperPawn);
         Mesh->SetAbsolute(true,true,true);
-        const FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/Nursery/SM_Fusion%s.SM_Fusion%s"),Piece,Piece);
-        Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+        if(*Piece)
+        {
+            const FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/Nursery/SM_Fusion%s.SM_Fusion%s"),Piece,Piece);
+            Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+        }
+        Mesh->SetVisibility(false);
         Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Mesh->SetCanEverAffectNavigation(false);
         Mesh->SetCastShadow(false);
@@ -163,6 +183,8 @@ bool ASeedSporeDefenseController::BeginFusion(ASeedSporeDefenseGameMode* Game,in
     CancelCameraEase();
     FusionTime=0;RevealTime=-1;KeeperHome=Cam->GetActorLocation();
     PrepareFusionMeshes(Cam);
+    FusionStrength=BloomStages.FindRef(Product);
+    if(!Count)SeedFusion::BindSignature(FusionMeshes,Product);
     CameraFrom=Cam->GetFocus();
     FromWidth=ReturnWidth=Cam->GetViewWidth();
     FusionOrigin=CameraFrom;
@@ -199,7 +221,8 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     };
     if(!Result || Game->IsGameOver()){Finish(false);return;}
     SeedFusion::FParticles FX;
-    const float Step=FMath::Min(.08f,Dt);
+    // One timeline drives the keeper, camera, sound cues, merge and name reveal.
+    const float Step=FMath::Min(.08f,Dt)*SeedFusion::Rate;
     const double Before=FusionTime;
     FusionTime+=Step;
     const double Time=FusionTime;
@@ -376,11 +399,26 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     // The juvenile stem begins below the soil. Ease it out of the same hole as
     // the roots before settling back to the mesh's natural offset.
     const FVector Buried=Landing-Result->StemBase()-FVector(0,0,.16*Unit);
+    const double TShow=(Age-SeedFusion::FlourishStart)/SeedFusion::FlourishSpan;
+    const auto* Show=FusionRecipe!=INDEX_NONE && TShow>0. && TShow<1. ? SeedFusion::Signature(Result->GetTowerId()) : nullptr;
+    double Recoil=0.,Turn=0.;
+    if(Show)
+    {
+        using Kind=SeedFusion::EShow;
+        if(Show->Kind==Kind::Peas || Show->Kind==Kind::Cannon)
+        {
+            const bool Peas=Show->Kind==Kind::Peas;
+            for(int I=0;I<(Peas?2:3);++I)
+                Recoil+=sin(PI*FMath::Clamp((TShow-I*(Peas?.25:.18))/.22,0.,1.));
+        }
+        else Turn=(Show->Kind==Kind::Silver?32.:10.)*sin(PI*TShow)*sin(2*PI*TShow);
+    }
     Result->PresentSeed(Buried*(1.-Rise)+FVector(0,0,.116*Unit*Bounce),
-        .001+.999*Rise+.115*Bounce,(-1.+Rise)*36.+Bounce*5.,-8.*Bounce);
+        .001+.999*Rise+.115*Bounce-.046*Recoil,(-1.+Rise)*36.+Bounce*5.+Turn,-8.*Bounce+6.*Recoil);
+    if(Show)SeedFusion::Perform(FX,*Show,*Result,TShow);
     FX.Grow(Landing,Age+.25);
     FX.Puff(Landing,Age,Ancient?1.54:Bud?.92:1.26);
-    if(Ancient || Volley)
+    if((Ancient || Volley) && FusionRecipe==INDEX_NONE)
     {
         const double T=FMath::Clamp((Age-.45)/1.62,0.,1.);
         const double Burst=sin(T*PI);

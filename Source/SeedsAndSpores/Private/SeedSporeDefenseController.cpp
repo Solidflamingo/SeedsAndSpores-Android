@@ -234,7 +234,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
             if(TourPage==(Mode->bSchool?-1:0)){TourReturn=KeeperPawn->GetFocus();TourWidth=KeeperPawn->GetViewWidth();}
             int32 ViewX=0,ViewY=0;
             GetViewportSize(ViewX,ViewY);
-            const float Width=TourPage<0?float(SeedSporeBoard::Cell*26.):TourPage==2?float(SeedSporeBoard::Cell*FMath::Max(14.,12.4*ViewX/FMath::Max(1,ViewY))):
+            const float Width=TourPage<0?SeedSporeBoard::MaxViewWidth:TourPage==2?float(SeedSporeBoard::Cell*FMath::Max(14.,12.4*ViewX/FMath::Max(1,ViewY))):
                 float(SeedSporeBoard::Cell*FMath::Max(11.,6.*ViewX/FMath::Max(1,ViewY)));
             KeeperPawn->Zoom(Width/KeeperPawn->GetViewWidth());
         }
@@ -242,10 +242,8 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         // Hold the entrance behind the maze example, then cut to the grove.
         if(TourPage<0)
         {
-            // Slow, continuous tour of the entrance and the first bend. Next is player-paced.
-            const double Offset=ReducedMotion?.32:.5-.5*FMath::Cos(TourTime*.23);
-            KeeperPawn->LookAtPoint(FMath::Lerp(Route[1],Route[2],.11+.79*Offset)
-                +FVector(1.2+Offset*4.,0,0)*SeedSporeBoard::Cell);
+            // The recorded battle plays independently of the new player's empty board.
+            KeeperPawn->LookAtPoint(Mode->GardenBounds.GetCenter());
         }
         else if(TourPage<=1)
             KeeperPawn->LookAtPoint((Route[0]+Route[1])*.5);
@@ -1293,7 +1291,7 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
     {
         const int32 Key=Panel->CommandAt(Mouse);
         if(Key!=0){ ClickCommand(Key,Mouse);return; }
-        if(Front!=EFront::Playing)return;
+        if(Front!=EFront::Playing || InventoryOpen)return;
     }
     auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());
@@ -1481,6 +1479,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
     };
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))
     {
+        const bool Welcome=FParse::Param(FCommandLine::Get(),TEXT("GardenWelcome"));
         static FDelegateHandle Listener;
         static TUniquePtr<FArchive> File;
         static int Count=0;
@@ -1492,13 +1491,15 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         if(CaptureStage)
         {
             auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
-            Cam->Zoom(40.5*SeedSporeBoard::Cell/Cam->GetViewWidth());
-            Cam->LookAtPoint(M->GetActiveRoute()[1]+FVector(4.5,4.75,0)*SeedSporeBoard::Cell);
+            const double Phase=2.*PI*Count/240.;
+            Cam->Zoom((Welcome?SeedSporeBoard::MaxViewWidth:40.5*SeedSporeBoard::Cell)/Cam->GetViewWidth());
+            const FVector Centre=Welcome?FVector(10.8-4.75*cos(Phase),11.+2.2*sin(Phase),0):FVector(4.5,4.75,0);
+            Cam->LookAtPoint(M->GetActiveRoute()[1]+Centre*SeedSporeBoard::Cell);
         }
         if(CaptureStage==1 && CaptureTime>1.3f)
         {
             UE_LOG(LogTemp,Display,TEXT("FilmStart %.6f"),GetWorld()->GetTimeSeconds());
-            File.Reset(IFileManager::Get().CreateFileWriter(*(FPaths::ProjectSavedDir()/TEXT("Graduation.frames"))));
+            File.Reset(IFileManager::Get().CreateFileWriter(*(FPaths::ProjectSavedDir()/(Welcome?TEXT("Welcome.frames"):TEXT("Graduation.frames")))));
             Listener=UGameViewportClient::OnScreenshotCaptured().AddLambda([](int32 W,int32 H,const TArray<FColor>& Pixels){
                 TArray64<uint8> JPG;
                 if(W!=1024 || H!=576 || !FImageUtils::CompressImage(JPG,TEXT("jpg"),FImageView(Pixels.GetData(),W,H),73))
@@ -1563,6 +1564,55 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         }
         else if(CaptureStage==3 && CaptureTime>.55f)Shot(TEXT("GrowthBottom"));
         else if(CaptureStage==4 && CaptureTime>.45f)FPlatformMisc::RequestExit(false);
+        return;
+    }
+    // Inspect every recipe's reveal without playing through a full match for each one.
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenFlourishCheck")))
+    {
+        auto* Data=M->GetReferenceData();
+        if(CaptureTime<.55f)return;
+        if(CaptureStage>=Data->GetRecipeCount())
+        {
+            UE_LOG(LogTemp,Display,TEXT("Checked %d recipe reveals"),CaptureStage);
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if(!Fusing())
+        {
+            auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+            const auto Site=SeedSporeBoard::Snap(M->GetActiveRoute()[0])+FVector(10,6,0)*SeedSporeBoard::Cell;
+            auto* Plant=GetWorld()->SpawnActor<ASeedSporeTower>(Site,FRotator::ZeroRotator);
+            const auto Id=Data->GetRecipeRecord(CaptureStage)->GetStringField(TEXT("id"));
+            if(!Plant || !M->SetReviewPlant(Plant,Id) || !SeedFusion::Signature(Id))
+            {
+                UE_LOG(LogTemp,Error,TEXT("No reveal for %s"),*Id);
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
+            static const TMap<FString,int32> Stages={
+#include "SeedSporeBloomTiers.inl"
+            };
+            PrepareFusionMeshes(Cam);
+            SeedFusion::BindSignature(FusionMeshes,Id);
+            RewardName=Plant->GetBotanicalDisplayName();
+            RewardSite=Site;KeeperHome=Cam->GetActorLocation();
+            FusionStrength=Stages.FindRef(Id);FusionRecipe=CaptureStage;
+            FusionSeeds.Add(Plant);FusionTime=5;RevealTime=.68f;
+            ReturnWidth=Cam->GetViewWidth();
+        }
+        else if(RevealTime>1.07f)
+        {
+            auto* Plant=FusionSeeds[0].Get();
+            for(int I=SeedFusion::MainFX;I<SeedFusion::NumParts;++I)
+                if(!FusionMeshes[I]->IsVisible() || !FusionMeshes[I]->GetInstanceCount())
+                    UE_LOG(LogTemp,Error,TEXT("Empty reveal batch %s %d"),*Plant->GetTowerId(),I);
+            const FString File=FString::Printf(TEXT("Reveal_%s.png"),*Plant->GetTowerId());
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/File),true,false);
+            ++CaptureStage;
+            RevealTime=1.12f;
+            CaptureTime=-.55f;
+            Plant->SetLifeSpan(1.04f);
+        }
         return;
     }
     int32 FuseCount=0;

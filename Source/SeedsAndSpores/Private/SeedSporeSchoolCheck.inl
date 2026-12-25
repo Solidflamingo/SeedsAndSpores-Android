@@ -83,6 +83,22 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
         if(Match && CommandAt(Match->Key.GetCenter())==Action)
         {
             const auto P=Match->Key.GetCenter();
+            if(Intro && Action==96 && (!MenuFrame || MenuClip!=3 || LastFrame<1530))
+                UE_LOG(LogTemp,Error,TEXT("Welcome battle was not decoded"));
+            if(PC->InventoryOpen && PC->bTouchMode && (Action==187 || Action==64) && LastShot!=Steps)
+            {
+                // Tap the missing ingredient in the footer before pinning and before closing.
+                const float Scale=Match->Key.GetSize().Y/46.f;
+                const FVector2D Icon=P+FVector2D(397-(Action==187?844:1026),498-41)*Scale;
+                const int Recipe=PC->TrackedRecipe;
+                const int PageBefore=PC->GoalPage;
+                const int HitId=CommandAt(Icon);
+                PC->TouchStartAt(ETouchIndex::Touch1,FVector(Icon,0));
+                PC->TouchEndAt(ETouchIndex::Touch1,FVector(Icon,0));
+                if(HitId!=-1 || !PC->InventoryOpen || PC->SchoolGarden || PC->TrackedRecipe!=Recipe || PC->GoalPage!=PageBefore)
+                    {UE_LOG(LogTemp,Error,TEXT("Garden ingredient tap escaped the panel at %d"),Action);}
+                else UE_LOG(LogTemp,Display,TEXT("Garden ingredient stayed open at %d"),Action);
+            }
             if(LastShot!=Steps)
             {
                 LastShot=Steps;
