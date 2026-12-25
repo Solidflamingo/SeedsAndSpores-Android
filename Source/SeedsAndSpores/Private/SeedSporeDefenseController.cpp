@@ -780,6 +780,7 @@ void ASeedSporeDefenseController::ApplyUpgrade(int32 Choice)
     {
         if (SelectedWorldTower.IsValid())
         {
+            if(BeginFusion(Mode,0,Choice))return;
             if (Mode->TryUpgradePlacedTower(SelectedWorldTower.Get(), Choice))
             {
                 UpgradeBranch = 0;
@@ -1637,6 +1638,44 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         return;
     }
     // Inspect every recipe's reveal without playing through a full match for each one.
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenWaterCheck")))
+    {
+        static int AfterGold=0;
+        static FString Target;
+        if(CaptureStage==0)
+        {
+            const auto Site=SeedSporeBoard::Snap(M->GetActiveRoute()[0])+FVector(10,6,0)*SeedSporeBoard::Cell;
+            auto* Plant=GetWorld()->SpawnActor<ASeedSporeTower>(Site,FRotator::ZeroRotator);
+            const FString Id=TEXT("h02U");
+            if(!Plant || !M->SetReviewPlant(Plant,Id) || M->GetUpgradeTargets(Id).IsEmpty())
+            {UE_LOG(LogTemp,Error,TEXT("Upgrade test bed missing"));FPlatformMisc::RequestExit(false);return;}
+            M->AwardCombatGold(8000);
+            Target=M->GetUpgradeTargets(Id)[0];
+            AfterGold=M->GetGold()-M->GetUpgradeCost(Id,Target);
+            SelectedWorldTower=Plant;
+            ClickCommand(17,{});
+            ClickCommand(184,{});
+            if(!Fusing()){UE_LOG(LogTemp,Error,TEXT("No upgrade show"));FPlatformMisc::RequestExit(false);}
+            ++CaptureStage;
+        }
+        else if(Fusing())
+        {
+            const float Marks[]={1.37f,2.32f,2.98f};
+            if(CaptureStage<=3 && FusionTime>=Marks[CaptureStage-1])
+            {
+                const auto File=FString::Printf(TEXT("Water%d.png"),CaptureStage++);
+                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/File),true,false);
+            }
+        }
+        else if(ReturnTime<0)
+        {
+            if(CaptureStage!=4 || M->GetGold()!=AfterGold || !SelectedWorldTower.IsValid() || SelectedWorldTower->GetTowerId()!=Target)
+                {UE_LOG(LogTemp,Error,TEXT("Upgrade verification failed"));}
+            else UE_LOG(LogTemp,Display,TEXT("Water reveal verified %s gold=%d"),*Target,AfterGold);
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenFlourishCheck")))
     {
         auto* Data=M->GetReferenceData();
@@ -1667,13 +1706,15 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             RewardName=Plant->GetBotanicalDisplayName();
             RewardSite=Site;KeeperHome=Cam->GetActorLocation();
             FusionStrength=Stages.FindRef(Id);FusionRecipe=CaptureStage;
+            FusionPower=FMath::Clamp(FusionStrength+1,1,5);
+            FusionStyle=int(SeedFusion::Signature(Id)->Kind);
             FusionSeeds.Add(Plant);FusionTime=5;RevealTime=.68f;
             ReturnWidth=Cam->GetViewWidth();
         }
         else if(RevealTime>1.56f)
         {
             auto* Plant=FusionSeeds[0].Get();
-            for(int I=SeedFusion::MainFX;I<SeedFusion::NumParts;++I)
+            for(int I=SeedFusion::MainFX;I<=SeedFusion::AccentFX;++I)
                 if(!FusionMeshes[I]->IsVisible() || !FusionMeshes[I]->GetInstanceCount())
                     UE_LOG(LogTemp,Error,TEXT("Empty reveal batch %s %d"),*Plant->GetTowerId(),I);
             const FString File=FString::Printf(TEXT("Reveal_%s.png"),*Plant->GetTowerId());

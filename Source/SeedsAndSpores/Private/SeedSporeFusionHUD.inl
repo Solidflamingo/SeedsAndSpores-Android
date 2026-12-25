@@ -6,6 +6,22 @@
         // The keeper, roots, soil and emerging crown are all in the world.
         // Only the wordmark is screen space. Reserve a clear baseline below the bed.
         const float Age=PC->RevealTime;
+        const int Strength=FMath::Clamp(PC->FusionPower,0,5);
+        const bool Water=PC->WaterBranch!=INDEX_NONE;
+        const FLinearColor Colors[]={Cream,Mint,C(TEXT("ffda56")),C(TEXT("dc9aff")),C(TEXT("ff852b")),C(TEXT("ff424c"))};
+        const auto GoldFX=Water?C(TEXT("abff84")):Colors[Strength];
+        if(Age>=0 && Age<1.76f)
+        {
+            const auto Site=Screen(PC->RewardSite);
+            const float Kick=FMath::SmoothStep(.04f,.32f,Age)*(1-FMath::SmoothStep(.39f,1.28f,Age));
+            const float Span=H*(.24f+.065f*Strength+.17f*Kick);
+            Art(TEXT("Glint"),Site.X-Span,Site.Y-1.13f*Span,2*Span,2*Span,GoldFX.CopyWithNewOpacity(Kick*(.29f+.08f*Strength)));
+            if(Water || Strength>=3)
+            {
+                // Keep the plant visible through the world-space vines.
+                if(Age>.39f && Age<1.58f)Motion(EFx::Scatter,Site-FVector2D(0,H*.12),H*(.54f+.084f*Strength),(Age-.39f)/1.19f);
+            }
+        }
         if(Age>.54f && Age<2.42f)
         {
             const float In=FMath::SmoothStep(.54f,.84f,Age);
@@ -21,7 +37,7 @@
                 ButtonText(PC->RewardName,Left+X,At+T,Span,Color.CopyWithNewOpacity(Fade),Size,true);
             };
             for(int I=0;I<10;++I)Title(4.8f*cos(I*PI/5),4.8f*sin(I*PI/5)+2.f,Ink);
-            if(PC->FusionRecipe==INDEX_NONE)
+            if(PC->FusionRecipe==INDEX_NONE && !Water && Strength<3)
             {
                 Title(0,4,C(TEXT("994621")));
                 Title(0,0,C(TEXT("ffe08c")));
@@ -33,7 +49,17 @@
                 const float Power=.25f*Stage;
                 const FLinearColor Jewel[]={C(TEXT("ffcf53")),C(TEXT("7affaa")),C(TEXT("60eaff")),
                     C(TEXT("d49aff")),C(TEXT("ff823e"))};
-                const FLinearColor Hue=Jewel[Stage];
+                const FLinearColor Hue=PC->FusionRecipe==INDEX_NONE?GoldFX:Jewel[Stage];
+                if(Strength>=3)
+                {
+                    for(int Side:{-1,1})
+                    {
+                        const float U=FMath::Clamp((Age-.70f)/1.46f,0.f,1.f);
+                        const float Radius=H*(.095f+.02f*Strength);
+                        const FVector2D End(W*.5+Side*FMath::Min(W*.34f,H*.57f)*FMath::SmoothStep(0.f,.54f,U),At+Size*8);
+                        if(U>0 && U<1)Motion(EFx::OrchidBloom,End,Radius,U,Hue.CopyWithNewOpacity(Fade));
+                    }
+                }
                 const float Sweep=(Age-.82f)/.87f;
                 const float Pass=Stage>=4 && Age>1.69f?(Age-1.71f)/.55f:Sweep;
                 Title(0,4,Hue*.38f);

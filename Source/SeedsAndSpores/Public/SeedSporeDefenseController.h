@@ -119,12 +119,13 @@ private:
     FVector CameraFrom=FVector::ZeroVector, CameraTo=FVector::ZeroVector;
     float FromWidth=0.f, ReturnWidth=0.f;
     void CancelCameraEase(){FocusTime=ReturnTime=-1.f;}
-    bool BeginFusion(class ASeedSporeDefenseGameMode* Game,int Count);
+    bool BeginFusion(class ASeedSporeDefenseGameMode* Game,int Count,int Upgrade=INDEX_NONE);
     void PlayFusion(class ASeedSporeDefenseGameMode* Game,ASeedSporeDefensePawn* Camera,float Dt);
     TArray<TWeakObjectPtr<ASeedSporeTower>> FusionSeeds;
     enum class EMergeShow : uint8 { Bud, Bloom, OneShot, Ancient };
     EMergeShow MergeShow=EMergeShow::Bud;
     int FusionRecipe=INDEX_NONE, FusionStrength=0;
+    int WaterBranch=INDEX_NONE, FusionPower=0, FusionStyle=0;
     FVector KeeperHome=FVector::ZeroVector;
     UPROPERTY(Transient)
     TArray<TObjectPtr<class UInstancedStaticMeshComponent>> FusionMeshes;

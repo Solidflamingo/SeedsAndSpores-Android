@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.12.14
+
+Android version code 46
+
+* Plant upgrades now have a dedicated animation. The keeper runs over, throws water and seeds, then gets knocked back as vines and light reveal the new plant.
+* All 25 direct recipes keep their individual finishing moves. Stronger recipes add wider ingredient sweeps, trails, spinning throws, climbing petals and staggered bursts around the plant.
+* Seed doubles scale up through Epic, Mythic and Ancient. Lucky rolls fan the ingredients out before they converge.
+* Added 30 ElevenLabs effects. Each of the 25 recipe reveals has its own sound, alongside a water toss, a startled bounce, a wind-up and two strengths of impact.
+* The closing shot holds the result and its name, then pulls back to a wider view. Reduced Motion keeps the quick path.
+
 ## 1.12.13
 
 Android version code 45

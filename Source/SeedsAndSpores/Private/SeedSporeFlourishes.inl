@@ -8,35 +8,35 @@ enum class EShow
     Peas, Silver, Lily, Vine, Spider, Bats, Bloodroot, Hellebore, Lotus, Passion, Hydrangea, Cereus, Cannon,
     Coral, Cage, Webcap, Turkey, DeathCap, Chanterelle, Ruby, Earthstar, Mane, Puffball, Tooth, Ghost
 };
-struct FShow { EShow Kind; const TCHAR* Main; const TCHAR* Accent; };
+struct FShow { EShow Kind; const TCHAR* Main; const TCHAR* Accent; const TCHAR* Cue; };
 static const FShow* Signature(const FString& Product)
 {
     static const TMap<FString,FShow> Shows={
-        {TEXT("h03X"),{EShow::Peas,TEXT("NectarSap"),TEXT("Puff")}},
-        {TEXT("h01A"),{EShow::Silver,TEXT("Frond"),TEXT("Silver")}},
-        {TEXT("h016"),{EShow::Lily,TEXT("EmberPetal"),TEXT("NectarFire")}},
-        {TEXT("h018"),{EShow::Vine,TEXT("Vine"),TEXT("Leaf")}},
-        {TEXT("h029"),{EShow::Spider,TEXT("Root"),TEXT("EmberPetal")}},
-        {TEXT("h015"),{EShow::Bats,TEXT("Wing"),TEXT("Star")}},
-        {TEXT("h01O"),{EShow::Bloodroot,TEXT("Root"),TEXT("Sap")}},
-        {TEXT("h01N"),{EShow::Hellebore,TEXT("Fluff"),TEXT("NectarBloom")}},
-        {TEXT("h01B"),{EShow::Lotus,TEXT("Ripple"),TEXT("Dew")}},
-        {TEXT("h040"),{EShow::Passion,TEXT("Chorus"),TEXT("IceBud")}},
-        {TEXT("h017"),{EShow::Hydrangea,TEXT("Bloom"),TEXT("Dew")}},
-        {TEXT("h019"),{EShow::Cereus,TEXT("Star"),TEXT("Fluff")}},
-        {TEXT("h014"),{EShow::Cannon,TEXT("NectarFire"),TEXT("Leaf")}},
-        {TEXT("n000"),{EShow::Coral,TEXT("Wick"),TEXT("EmberPetal")}},
-        {TEXT("n00C"),{EShow::Cage,TEXT("Root"),TEXT("Sap")}},
-        {TEXT("n002"),{EShow::Webcap,TEXT("Ring"),TEXT("NectarBloom")}},
-        {TEXT("n004"),{EShow::Turkey,TEXT("BloomPetal"),TEXT("Frond")}},
-        {TEXT("n008"),{EShow::DeathCap,TEXT("Puff"),TEXT("NectarSap")}},
-        {TEXT("n00E"),{EShow::Chanterelle,TEXT("Chime"),TEXT("Corona")}},
-        {TEXT("n001"),{EShow::Ruby,TEXT("Sap"),TEXT("NectarBerry")}},
-        {TEXT("n009"),{EShow::Earthstar,TEXT("Star"),TEXT("Corona")}},
-        {TEXT("n003"),{EShow::Mane,TEXT("Fluff"),TEXT("Pearl")}},
-        {TEXT("n00A"),{EShow::Puffball,TEXT("Pearl"),TEXT("Fluff")}},
-        {TEXT("n00F"),{EShow::Tooth,TEXT("IceBud"),TEXT("Rime")}},
-        {TEXT("n005"),{EShow::Ghost,TEXT("Cap"),TEXT("Ripple")}}
+        {TEXT("h03X"),{EShow::Peas,TEXT("NectarSap"),TEXT("Puff"),TEXT("CrownHoney")}},
+        {TEXT("h01A"),{EShow::Silver,TEXT("Frond"),TEXT("Silver"),TEXT("CrownSilver")}},
+        {TEXT("h016"),{EShow::Lily,TEXT("EmberPetal"),TEXT("NectarFire"),TEXT("CrownEmber")}},
+        {TEXT("h018"),{EShow::Vine,TEXT("Vine"),TEXT("Leaf"),TEXT("CrownVine")}},
+        {TEXT("h029"),{EShow::Spider,TEXT("Root"),TEXT("EmberPetal"),TEXT("CrownSpider")}},
+        {TEXT("h015"),{EShow::Bats,TEXT("Wing"),TEXT("Star"),TEXT("CrownBats")}},
+        {TEXT("h01O"),{EShow::Bloodroot,TEXT("Root"),TEXT("Sap"),TEXT("CrownRoot")}},
+        {TEXT("h01N"),{EShow::Hellebore,TEXT("Fluff"),TEXT("NectarBloom"),TEXT("CrownPetal")}},
+        {TEXT("h01B"),{EShow::Lotus,TEXT("Ripple"),TEXT("Dew"),TEXT("CrownLotus")}},
+        {TEXT("h040"),{EShow::Passion,TEXT("Chorus"),TEXT("IceBud"),TEXT("CrownZap")}},
+        {TEXT("h017"),{EShow::Hydrangea,TEXT("Bloom"),TEXT("Dew"),TEXT("CrownHydrangea")}},
+        {TEXT("h019"),{EShow::Cereus,TEXT("Star"),TEXT("Fluff"),TEXT("CrownCereus")}},
+        {TEXT("h014"),{EShow::Cannon,TEXT("NectarFire"),TEXT("Leaf"),TEXT("CrownCannon")}},
+        {TEXT("n000"),{EShow::Coral,TEXT("Wick"),TEXT("EmberPetal"),TEXT("CrownCoral")}},
+        {TEXT("n00C"),{EShow::Cage,TEXT("Root"),TEXT("Sap"),TEXT("CrownCage")}},
+        {TEXT("n002"),{EShow::Webcap,TEXT("Ring"),TEXT("NectarBloom"),TEXT("CrownWebcap")}},
+        {TEXT("n004"),{EShow::Turkey,TEXT("BloomPetal"),TEXT("Frond"),TEXT("CrownTurkey")}},
+        {TEXT("n008"),{EShow::DeathCap,TEXT("Puff"),TEXT("NectarSap"),TEXT("CrownSpore")}},
+        {TEXT("n00E"),{EShow::Chanterelle,TEXT("Chime"),TEXT("Corona"),TEXT("CrownChanterelle")}},
+        {TEXT("n001"),{EShow::Ruby,TEXT("Sap"),TEXT("NectarBerry"),TEXT("CrownRuby")}},
+        {TEXT("n009"),{EShow::Earthstar,TEXT("Star"),TEXT("Corona"),TEXT("CrownEarthstar")}},
+        {TEXT("n003"),{EShow::Mane,TEXT("Fluff"),TEXT("Pearl"),TEXT("CrownMane")}},
+        {TEXT("n00A"),{EShow::Puffball,TEXT("Pearl"),TEXT("Fluff"),TEXT("CrownPuffball")}},
+        {TEXT("n00F"),{EShow::Tooth,TEXT("IceBud"),TEXT("Rime"),TEXT("CrownFrost")}},
+        {TEXT("n005"),{EShow::Ghost,TEXT("Cap"),TEXT("Ripple"),TEXT("CrownGhost")}}
     };
     return Shows.Find(Product);
 }
