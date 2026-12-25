@@ -77,7 +77,6 @@ if(!GuideOpen && !PC->InventoryOpen && !PC->ShopOpen && !M->IsGameOver() &&
     }
     else if(SpeedTip)
     {
-        DimBoard();
         LiftControl(W-336,36,.07f);
         Button(60,FString::Printf(TEXT("Speed  %dx"),M->CombatSpeed),W-388,19,103,true);
         Canvas->Canvas->PopTransform();

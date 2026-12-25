@@ -149,7 +149,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     // Position controls in safe space, but shade and dismiss over the entire screen.
     int32 BackdropX=0,BackdropY=0;
     PC->GetViewportSize(BackdropX,BackdropY);
-    const float S=FMath::Max(.3f,FMath::Min(Canvas->ClipX/1280.f,Canvas->ClipY/(Mobile?620.f:720.f)));
+    float S=FMath::Max(.3f,FMath::Min(Canvas->ClipX/1280.f,Canvas->ClipY/(Mobile?620.f:720.f)));
     const float ShadeWidth=FMath::Max(BackdropX,Canvas->SizeX)/S;
     const float ShadeHeight=FMath::Max(BackdropY,Canvas->SizeY)/S;
     const float W=Canvas->ClipX/S,H=Canvas->ClipY/S,Y=H-116;
@@ -433,10 +433,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Art(TEXT("Sprig"),X+D*.26f,Top-D*.03f,D*.48f,D*.48f);
     };
 
-    if(PC->TourTime>=0)
+    if(PC->TourTime>=0 && PC->TourPage>=0)
     {
         auto DrawTour=[&](){
-        const bool Welcome=PC->TourPage<0, MazeFX=PC->TourPage==1, TreeFX=PC->TourPage==2;
+        const bool MazeFX=PC->TourPage==1, TreeFX=PC->TourPage==2;
         const auto& Stops=M->GetActiveRoute();
         auto PinFX=[&](FVector Point,const TCHAR* Label)
         {
@@ -451,20 +451,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         };
         const float DemoTime=PC->ReducedMotion?7.f:FMath::Fmod(PC->TourTime,10.f);
         const int Layout=PC->MazeSlide;
-        if(Welcome)
-        {
-            // Recorded in a separate game. Only Next advances the real tutorial.
-            const int BattleFrame=PC->ReducedMotion?28:int(FMath::Fmod(PC->TourTime,8.f)*30.f)%240;
-            StreamMenu(1530+BattleFrame);
-            if(MenuClip==3 && MenuFrame && LastFrame>=1530)
-            {
-                const float FW=FMath::Max(ShadeWidth,ShadeHeight*16.f/9.f)+2;
-                const float FH=FW*9.f/16.f;
-                DrawTexture(MenuFrame,(ShadeWidth-FW)*.5f*S-SafeOrigin.X,(ShadeHeight-FH)*.5f*S-SafeOrigin.Y,
-                    FW*S,FH*S,0,0,1,1,FLinearColor::White,BLEND_Opaque);
-            }
-        }
-        else if(MazeFX)
+        if(MazeFX)
         {
             // GardenMazePlate renders the three stages. Coordinates follow the projected
             // pathfinder output (DemoMark) in that 1560 x 840 capture.
@@ -587,7 +574,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 Txt(TEXT("-1"),HeartAt.X-88-2.5*SeedSporeBoard::Cell*W/Gardener->GetViewWidth(),HeartAt.Y-102-Rise,176,C(TEXT("ff9671")),2.25f,true);
             }
         }
-        else if(!Welcome)
+        else
         {
             const auto GatePoint=SeedSporeBoard::Snap(Stops[0]);
             const auto Bend=SeedSporeBoard::Snap(Stops[1]);
@@ -616,15 +603,15 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const float L=W*.5f-585,V=H-179;
         MenuRound(L,V,1170,151,28,Gold);
         MenuRound(L+3,V+3,1164,145,25,Ink);
-        Art((Welcome || MazeFX)?TEXT("Sprig"):TreeFX?TEXT("Heart"):TEXT("Bug"),L+32,V+38,74,74);
+        Art(MazeFX?TEXT("Sprig"):TreeFX?TEXT("Heart"):TEXT("Bug"),L+32,V+38,74,74);
         static const TCHAR* const Titles[]={TEXT("Let's plant our first 5 seeds!"),TEXT("See those 4 hedges?"),
             TEXT("Let's leave a gap here"),TEXT("Look at that! We made a maze!")};
         static const TCHAR* const Copy[]={TEXT("That's one roll. Each round, pick one seed to keep. It shoots on its own!"),
             TEXT("The seeds we didn't keep grew into hedges. Ground bugs go around them."),
             TEXT("Now leave a gap on the other side. Watch the bugs zigzag!"),
             TEXT("Our seeds get more time to shoot. Watch out for bugs that fly over hedges!")};
-        Txt(Welcome?TEXT("Welcome to Seeds and Spores TD!"):MazeFX?Titles[Layout]:TreeFX?TEXT("Each animal is one life"):TEXT("Protect your Animal Grove"),L+114,V+(MazeFX?10:19),832,Gold,2.05f,true);
-        Txt(Welcome?TEXT("Let's grow seeds and combine them into powerful plants to protect our grove!"):MazeFX?Copy[Layout]:TreeFX?TEXT("We lose lives when bugs get in. If we run out, the game ends."):TEXT("See the bugs going through the huts? Let's stop them before they reach our grove."),L+114,V+(MazeFX?61:86),832,Cream,1.52f,true);
+        Txt(MazeFX?Titles[Layout]:TreeFX?TEXT("Each animal is one life"):TEXT("Protect your Animal Grove"),L+114,V+(MazeFX?10:19),832,Gold,2.05f,true);
+        Txt(MazeFX?Copy[Layout]:TreeFX?TEXT("We lose lives when bugs get in. If we run out, the game ends."):TEXT("See the bugs going through the huts? Let's stop them before they reach our grove."),L+114,V+(MazeFX?61:86),832,Cream,1.52f,true);
         const float BX=L+966,BY=V+33;
         Hit(-1,0,0,W,H);
         if(MazeFX)for(int J=0;J<4;++J)
@@ -817,7 +804,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             if(Choices.Num() && M->MatchRecipe(Selected,Choices[PC->RecipePage%Choices.Num()],Used,Product)) Highlight();
         }
     }
-    if(Now>=CheckTime)
+    if(!M->ExhibitionWave && Now>=CheckTime)
     {
         // XP, shots and position do not affect recipes. Skip the full recipe search
         // while the same plants and draft are in play.
@@ -853,7 +840,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(WasClear && Ready.Num() && LuckySeeds.IsEmpty())
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Ready"));
     }
-    if(!M->IsGameOver() && !Gardener->IsHidden()) for(auto P:Ready) if(P.IsValid() && !LuckySeeds.Contains(P))
+    if(!M->ExhibitionWave && !M->IsGameOver() && !Gardener->IsHidden()) for(auto P:Ready) if(P.IsValid() && !LuckySeeds.Contains(P))
     {
         auto V=P->GetActorLocation();
         auto Base=Screen(V);
@@ -1133,6 +1120,53 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
     }
 #include "SeedSporeCombatHUD.inl"
+    // Draw the actual board and combat effects, then only a floating caption and exit control.
+    if(M->bSchool && ((PC->TourTime>=0 && PC->TourPage<0) || PC->FinaleTime>=0))
+    {
+        const bool Opening=PC->TourTime>=0;
+        const float Age=Opening?PC->TourTime:PC->FinaleTime;
+        const float Left=-SafeOrigin.X/S, Top=-SafeOrigin.Y/S;
+        Buttons.Reset();
+        Hit(-1,Left,Top,ShadeWidth,ShadeHeight);
+        const float Fade=Opening?1.f-FMath::SmoothStep(0.f,.42f,Age):
+            FMath::SmoothStep(.0f,.65f,Age)*(1.f-FMath::SmoothStep(1.f,1.6f,Age));
+        if(Fade>0)Rect(Left,Top,ShadeWidth,ShadeHeight,Ink.CopyWithNewOpacity(Fade));
+        if(!Opening && Age<1.6f)
+        {
+            Txt(TEXT("You did it, Gardener!"),0,H*.5f-31,W,Gold.CopyWithNewOpacity(Fade),2.5f,true);
+            return;
+        }
+        const float Foot=H-120;
+        // Feather the caption into the scene without borders or overlapping strips.
+        TArray<FCanvasUVTri> Shade;
+        Shade.Reserve(12);
+        auto TintAt=[&](float U){return Ink.CopyWithNewOpacity(.92f*FMath::SmoothStep(0.f,.83f,U));};
+        for(int J=0;J<6;++J)
+        {
+            const float U=J/6.f,V=(J+1)/6.f;
+            const float A0=(Foot-64+U*184)*S,A1=(Foot-64+V*184)*S;
+            FCanvasUVTri A{},B{};
+            A.V0_Pos={Left*S,A0}; A.V1_Pos={(Left+ShadeWidth)*S,A0}; A.V2_Pos={Left*S,A1};
+            B.V0_Pos=A.V2_Pos; B.V1_Pos=A.V1_Pos; B.V2_Pos={(Left+ShadeWidth)*S,A1};
+            A.V0_Color=A.V1_Color=B.V1_Color=TintAt(U);
+            A.V2_Color=B.V0_Color=B.V2_Color=TintAt(V);
+            Shade.Add(A); Shade.Add(B);
+        }
+        FCanvasTileItem WhiteTile(FVector2D::ZeroVector,FVector2D(1,1),FLinearColor::White);
+        FCanvasTriangleItem Gradient(Shade,WhiteTile.Texture);
+        Gradient.BlendMode=SE_BLEND_Translucent;
+        Canvas->DrawItem(Gradient);
+        const float Span=W-316;
+        Txt(Opening?TEXT("Welcome to Seeds and Spores TD!"):TEXT("Look what your garden can become!"),
+            38,Foot+15,Span,Gold,2.05f);
+        Txt(Opening?TEXT("Plant seeds and combine them into powerful plants to protect your grove!"):
+            TEXT("There are endless ways to build a maze. Have fun, Gardener!"),38,Foot+66,Span,Cream,1.44f);
+        const float BX=W-246,BY=Foot+23;
+        const bool Over=Hit(Opening?96:2703,BX,BY,219,72);
+        LeafKey(3,BX,BY,219,72,Over);
+        ButtonText(Opening?TEXT("Next"):TEXT("Main menu"),BX+5,BY+20,209,Ink,Opening?1.64f:1.35f,true);
+        return;
+    }
 #if !UE_BUILD_SHIPPING
     if(M->CastSheet>=0 && Gardener->IsHidden())
     {
@@ -1471,7 +1505,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(CoachDecision)DimBoard();
 #include "SeedSporeCommandDeck.inl"
     if(CoachChoice && !CoachDecision)DimBoard();
+    auto DrawSeedChoices=[&](){
 #include "SeedSporePlantBar.inl"
+    };
+    DrawSeedChoices();
     if(!GroundLines.IsEmpty())
     {
         if(!GroundRings)
@@ -1609,7 +1646,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             if(!PhoneActions.IsEmpty())PhoneActions.Last().Picture=Output;
         };
         MergeAction(2);MergeAction(4);
-        if(!Fresh)
+        if(!Fresh && LessonTarget!=2705)
         {
             Action(63,PC->bRelocating?TEXT("Cancel"):TEXT("Move"),3,0);
             auto Targets=M->GetUpgradeTargets(Selected->GetTowerId());
@@ -1778,7 +1815,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
 #include "SeedSporeInventory.inl"
     if(CoachAction)
     {
-        DimBoard();
+        if(CoachAction!=96 && CoachAction!=60)DimBoard();
         if(CoachAction==31)
         {
             LiftControl(W-196,36,.09f);

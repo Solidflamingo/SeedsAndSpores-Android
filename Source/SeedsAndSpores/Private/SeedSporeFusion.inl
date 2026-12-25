@@ -116,6 +116,26 @@ void ASeedSporeDefenseController::PrepareFusionMeshes(ASeedSporeDefensePawn* Kee
 
 // The game uses an orthographic camera tilted toward the garden. Framing is
 // relative to the crown, with the same screen centre on tablets and phones.
+void ASeedSporeDefenseController::FrameWaveStart()
+{
+    auto* Cam=Cast<ASeedSporeDefensePawn>(GetPawn());
+    if(!Cam)return;
+    CancelCameraEase();
+    CameraFrom=Cam->GetFocus();
+    CameraTo=Cam->GetActorLocation();
+    CameraTo.Z=CameraFrom.Z;
+    FromWidth=Cam->GetViewWidth();
+    // Keep a wider manual zoom. Cap additional pullback so it doesn't accumulate each round.
+    const float CellWidth=float(SeedSporeBoard::Cell);
+    ReturnWidth=FMath::Max(FromWidth,FMath::Clamp(FromWidth*1.12f,22.f*CellWidth,27.f*CellWidth));
+    if(ReducedMotion)
+    {
+        Cam->Zoom(ReturnWidth/FromWidth);
+        Cam->LookAtPoint(CameraTo);
+    }
+    else ReturnTime=0.f;
+}
+
 void ASeedSporeDefenseController::FocusSeed()
 {
     auto* Cam=Cast<ASeedSporeDefensePawn>(GetPawn());
@@ -124,6 +144,7 @@ void ASeedSporeDefenseController::FocusSeed()
     CancelCameraEase();
     CameraFrom=Cam->GetFocus();
     CameraTo=Plant->GetActorLocation()-FVector(0,.042*Cam->GetViewWidth()+Plant->CrownHeight()*.35,0);
+    FromWidth=ReturnWidth=Cam->GetViewWidth();
     FocusSeedTarget=Plant;
     FocusTime=0.f;
     if(ReducedMotion){Cam->LookAtPoint(CameraTo);FocusTime=-1.f;}
@@ -138,7 +159,7 @@ void ASeedSporeDefenseController::UpdateSeedCamera(ASeedSporeDefensePawn* Cam,fl
     Clock+=Dt;
     const float Duration=Back?1.28f:.43f;
     const float T=FMath::SmoothStep(0.f,Duration,Clock);
-    if(Back)Cam->Zoom(FMath::Lerp(FromWidth,ReturnWidth,T)/Cam->GetViewWidth());
+    if(Back || FromWidth!=ReturnWidth)Cam->Zoom(FMath::Lerp(FromWidth,ReturnWidth,T)/Cam->GetViewWidth());
     Cam->LookAtPoint(FMath::Lerp(CameraFrom,CameraTo,double(T)));
     if(Clock>=Duration)Clock=-1.f;
 }

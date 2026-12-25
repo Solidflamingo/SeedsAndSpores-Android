@@ -13,7 +13,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
     const bool Intro=PC->TourTime>=0;
     const bool TitlePage=PC->Front==Page::Title;
     // Default to the speed the player gets from tapping Speed once.
-    if(!Intro && M->bSchool && PC->Front==Page::Playing && !M->InBuildPhase() && PC->SchoolSpeed && FParse::Param(FCommandLine::Get(),TEXT("SchoolFastCheck")))M->CombatSpeed=4;
+    if(!Intro && !M->ExhibitionWave && M->bSchool && PC->Front==Page::Playing && !M->InBuildPhase() && PC->SchoolSpeed && FParse::Param(FCommandLine::Get(),TEXT("SchoolFastCheck")))M->CombatSpeed=4;
     if(!Intro && M->bSchool && PC->LessonBloom() && PC->RevealTime>1.52f && PC->RevealTime<1.84f)
     {
         static int SeenWave=-1;
@@ -109,15 +109,16 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
         PC->ClickCommand(2706,{});
         Last=Time;
     }
-    const bool Watching=Action==2703 && !M->IsGameOver() && (GraduationAt<0 || Time-GraduationAt<10.15);
+    const bool Watching=(Action==2703 && !M->IsGameOver() && PC->FinaleTime<10.15f) ||
+        (Intro && Action==96 && PC->TourTime<3.5f);
     if(!Watching && Action && Time-Last>(TitlePage?2.6:Intro?.49:Action==2708?2.74:Action==96?1.85:.42))
     {
         const auto* Match=Buttons.FindByPredicate([&](const auto& B){return B.Value==Action && CommandAt(B.Key.GetCenter())==Action && (Action!=31 || B.Key.GetSize().X<700);});
         if(Match && CommandAt(Match->Key.GetCenter())==Action)
         {
             const auto P=Match->Key.GetCenter();
-            if(Intro && Action==96 && (!MenuFrame || MenuClip!=3 || LastFrame<1530))
-                UE_LOG(LogTemp,Error,TEXT("Welcome battle was not decoded"));
+            if(Intro && Action==96 && (M->ExhibitionWave!=37 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f))
+                UE_LOG(LogTemp,Error,TEXT("Welcome live battle missing"));
             if(PC->InventoryOpen && PC->bTouchMode && (Action==187 || Action==64) && LastShot!=Steps)
             {
                 // Tap the missing ingredient in the footer before pinning and before closing.
@@ -135,6 +136,8 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             if(LastShot!=Steps)
             {
                 LastShot=Steps;
+                if(Intro && Action==97 && (M->ExhibitionWave || M->Rocks.Num() || M->GetActiveCreepCount() || M->GetGold()!=10 || M->RunDamage!=0 || M->GetRollsLeft()!=5))
+                    UE_LOG(LogTemp,Error,TEXT("Exhibition left state in the first lesson"));
                 if(M->GetCurrentWave()==3 && M->WaveReady &&
                     (Action==2702 || (Action==2704 && (!M->CoachPlant.IsValid() || PC->SelectedWorldTower!=M->CoachPlant))))
                     UE_LOG(LogTemp,Error,TEXT("The pinned seed should stay selected after Keep"));
@@ -203,7 +206,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                 ++Steps;Last=Time;
                 if(Action==2703)
                 {
-                    if(!PC->SchoolOddsSeen || PC->SchoolRouteSeen!=4 || !PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || M->GetQualityLevel()!=1 || M->GetCurrentWave()!=5 || M->IsGameOver() || !MenuFrame || MenuClip!=2 || LastFrame<1290 || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
+                    if(!PC->SchoolOddsSeen || PC->SchoolRouteSeen!=4 || !PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || M->GetQualityLevel()!=1 || M->GetCurrentWave()!=5 || M->IsGameOver() || M->ExhibitionWave!=39 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
                     FPlatformMisc::RequestExit(false);
                 }
                 else if(PC->bTouchMode)

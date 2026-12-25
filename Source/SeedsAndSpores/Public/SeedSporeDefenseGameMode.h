@@ -110,6 +110,10 @@ public:
     void RestartGrove();
     bool InBuildPhase() const { return bIntermission && !bGameOver; }
     bool bSchool=false;
+    // The bookends use normal combat on a temporary board, outside the five lessons.
+    int32 ExhibitionWave=0;
+    void StartExhibition(bool Welcome);
+    void LeaveWelcome();
     bool QuickGuide=false, WaitingForGarden=false;
     uint8 ViewedTips=0;
     enum class ECoach : uint8 { Off, PickPlant, Stats, AwaitClear, Speed, PickHedge, Remove, Farewell };
@@ -138,7 +142,7 @@ public:
     int32 GetCurrentWave() const { return CurrentWaveNumber; }
     int32 GetLives() const { return Lives; }
     int32 GetGold() const { return Gold; }
-    void AwardCombatGold(int32 Amount) { Gold+=Amount; GoldEarnedTotal+=Amount; }
+    void AwardCombatGold(int32 Amount) { if(ExhibitionWave)return; Gold+=Amount; GoldEarnedTotal+=Amount; }
     double RoundDamage=0,RunDamage=0;
     int32 BugsDefeated=0,ClearedWaves=0;
     static constexpr float IntroSeconds=3.f;
@@ -203,6 +207,11 @@ private:
     void FitArenaBoard();
     void PrepareRound();
     void ResetRun();
+    void ClearBeds();
+    void PlantExhibition(bool Welcome);
+    void AddExhibitionBug(int32 Waypoint);
+    int32 ExhibitionCursor=0;
+    TArray<int32> ExhibitionChecks;
     bool InitializeTowerFromRecord(ASeedSporeTower* Tower, const FString& TowerId);
     bool RollTowerId(FString& OutTowerId, bool& bBonusHit, int32 ForcedRoll = 0, int32 PromotionRoll = 799);
     void SelectRoute(int32 PlayerNumber);

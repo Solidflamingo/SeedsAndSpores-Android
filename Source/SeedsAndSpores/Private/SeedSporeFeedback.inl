@@ -36,7 +36,7 @@
             const float Progress=FMath::Clamp(AgeFX/.28f,0.f,1.f);
             return .66f+.34f*FMath::SmoothStep(0.f,.48f,Progress)+.12f*FMath::Sin(PI*Progress);
         };
-        auto Word=[&](FString Name,FVector2D Center,float Width,float Alpha)
+        auto Word=[&](FString Name,FVector2D Center,float Width,float Alpha,float LetterHeight=0.f)
         {
             const bool WaveWord=Name.StartsWith(TEXT("Wave")) || Name.StartsWith(TEXT("Test"));
             const FString Key=TEXT("Reward_")+Name;
@@ -51,6 +51,7 @@
             }
             if(auto* Tex=Icons.FindRef(Key).Get())
             {
+                if(LetterHeight>0)Width=LetterHeight*Tex->GetSizeX()/Tex->GetSizeY();
                 if(WaveWord)Width=FMath::Min(Width,88.f*Tex->GetSizeX()/Tex->GetSizeY());
                 const float Height=Width*Tex->GetSizeY()/Tex->GetSizeX();
                 DrawTexture(Tex,Pixel((Center.X-Width*.5f)*S),Pixel((Center.Y-Height*.5f)*S),
@@ -78,21 +79,35 @@
                 }
 #endif
             }
-            else if(!M->Draft.IsEmpty() && M->Draft.Last().IsValid())
+            if(!M->Draft.IsEmpty() && M->Draft.Last().IsValid())
             {
                 const int Grade=M->Draft.Last()->GrowthTier();
                 const float Age=Now-PC->SproutAt;
-                if(Grade>=2 && Grade<=5 && Age>=0 && Age<1.f)
+                const float Duration=.62f+.13f*Grade;
+                if(Grade>=0 && Grade<=5 && Age>=0 && Age<Duration)
                 {
-                    const TCHAR* Ranks[]={TEXT("Rare"),TEXT("Epic"),TEXT("Mythic"),TEXT("Ancient")};
+                    // Size by letter height. Uncommon has twice as many letters as Rare.
+                    static const TCHAR* const Ranks[]={TEXT("Common"),TEXT("Uncommon"),TEXT("Rare"),TEXT("Epic"),TEXT("Mythic"),TEXT("Ancient")};
+                    const float U=Age/Duration, Fade=1-FMath::SmoothStep(.56f,1.f,U);
+                    const float Height=(25+Grade*7)*RewardPop(Age);
                     const auto At=Screen(PC->SproutSite);
-                    const float Lift=PC->ReducedMotion?0:Age*27;
-                    const FVector2D Spot(FMath::Clamp(double(At.X),120.,double(W-265)),FMath::Clamp(double(At.Y)-90-Lift,135.,double(Y-65)));
-                    if(Grade>=4 && !PC->ReducedMotion && Age<.85f)
-                        Motion(EFx::Wreath,Spot,Grade==5?226:183,Age/.85f);
-                    if(Grade==5 && !PC->ReducedMotion && Age<.96f)
-                        Motion(EFx::OrchidBloom,Spot+FVector2D(0,-16*Age),191,Age/.96f);
-                    Word(Ranks[Grade-2],Spot,(90+13*Grade)*RewardPop(Age),1-FMath::SmoothStep(.56f,1.f,Age));
+                    const float Lift=PC->ReducedMotion?0:U*(16+Grade*4);
+                    FVector2D Spot(FMath::Clamp(double(At.X),148.,double(W-289)),FMath::Clamp(At.Y-62-Grade*9-Lift,135.,double(Y-60)));
+                    // Keep the final seed label clear of the larger Lucky wordmark.
+                    if(LuckAge>=0 && LuckAge<1.48f && !LuckySeeds.IsEmpty() &&
+                        FMath::Abs(Spot.X-W*.5f)<290 && FMath::Abs(Spot.Y-H*.408f)<111)
+                        Spot.Y=H*.408f+112;
+                    const auto Glow=SeedTints[Grade].CopyWithNewOpacity((.19f+.15f*Grade)*Fade);
+                    const float Radius=77.f+Grade*18;
+                    Art(TEXT("Glint"),Spot.X-Radius,Spot.Y-Radius*.51f,2*Radius,Radius*1.02f,Glow);
+                    if(!PC->ReducedMotion && Grade>0)
+                    {
+                        const auto Tint=FLinearColor::White.CopyWithNewOpacity(Fade);
+                        Motion(Grade==1?EFx::Leaves:Grade==2?EFx::Scatter:Grade==3?EFx::Growth:EFx::Wreath,Spot,87+Grade*32,U,Tint);
+                        if(Grade>=4)Motion(EFx::Scatter,Spot,228+Grade*12,U,Tint);
+                        if(Grade==5)Motion(EFx::OrchidBloom,Spot-FVector2D(0,16*U),204,U,Tint);
+                    }
+                    Word(Ranks[Grade],Spot,0.f,Fade,Height);
                 }
             }
             if(!PC->ReducedMotion)for(const auto& Petal:PC->Petals)

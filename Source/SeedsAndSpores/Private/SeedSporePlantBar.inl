@@ -19,7 +19,9 @@
             const bool Needed=Plant && PC->TrackedRecipe>=0 && Wanted.Contains(Plant->GetTowerId());
             const bool Down=Hit(Plant?10+I:-1,X-(Chosen?218:145),Top+I*Step,Chosen?277:204,Step);
             const float Pulse=Fresh && !PC->ReducedMotion?FMath::Sin(FMath::Clamp(Age/.45f,0.f,1.f)*PI):0.f;
-            const float CX=X-(CoachChoice?12.f:0.f)-(Chosen?68.f:0.f)-Pulse*9-(Down&&!PC->ReducedMotion?5.f:0.f);
+            const bool Invite=Plant && (LessonTarget==10+I || (!M->bSchool && Chosen && LuckySeeds.Contains(Plant) && Now-LuckyAt<2.5f));
+            const float BeatFX=Invite?(PC->ReducedMotion?.65f:.5f+.5f*FMath::Sin(Now*5.4f)):0.f;
+            const float CX=X-(Invite?12+BeatFX*6:0)-(CoachChoice?12.f:0.f)-(Chosen?68.f:0.f)-Pulse*9-(Down&&!PC->ReducedMotion?5.f:0.f);
             const float D=Size+(Chosen?7.f:0.f)+Pulse*5;
             if(Chosen || (Down && Plant))
             {
@@ -32,10 +34,18 @@
             {
                 const int RankIndex=FMath::Clamp(Plant->GrowthTier(),0,5);
                 const auto Hue=SeedTints[RankIndex];
+                if(LessonTarget==7 && M->GetCurrentWave()==4 && Selected && Plant->GetTowerId()==Selected->GetTowerId())
+                    GroundArc(Plant->GetActorLocation(),SeedSporeBoard::Cell*(.442f+.035f*LessonPulse),Gold,3.f+2.f*LessonPulse,true);
                 if(RankIndex>=2) Art(TEXT("Glint"),CX-D*.72f,CY-D*.79f,D*1.44f,D*1.44f,Hue.CopyWithNewOpacity(.52f+Pulse*.4f));
                 const float TutorialLift=CoachChoice && !PC->ReducedMotion && (!CoachDecision || Chosen)?
                     4.f*FMath::Square(.5f+.5f*FMath::Sin(4.3f*Now-I*.54f)):0.f;
-                const float TileD=Step-7+Pulse*2+(Chosen?9:0)+TutorialLift;
+                const float TileD=Step-7+Pulse*2+(Chosen?9:0)+TutorialLift+BeatFX*(Chosen?8:13);
+                if(Invite)
+                {
+                    const auto InviteTint=LuckySeeds.Contains(Plant)?Violet:Gold;
+                    Art(TEXT("Glint"),CX-D*1.23f,CY-D*1.23f,D*2.46f,D*2.46f,InviteTint.CopyWithNewOpacity(.45f+.54f*BeatFX));
+                    GroveTrim(ETrim::Rim,CX-TileD*.5f-10,CY-TileD*.5f-11,TileD+20,TileD+20,Gold.CopyWithNewOpacity(.55f+.44f*BeatFX));
+                }
                 const float TileTop=CY-TileD*.5f-1;
                 if(LessonTarget==10+I)LessonPortrait=FBox2D(SafeOrigin+FVector2D(CX-TileD*.5f,TileTop)*S,
                     SafeOrigin+FVector2D(CX+TileD*.5f,TileTop+TileD)*S);
@@ -103,7 +113,11 @@
                 {
                     LastReveal=PC->SproutAt;
                     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
-                        Audio->GardenSound(RankIndex==5?TEXT("PrimordialReveal"):RankIndex==4?TEXT("AncientReveal"):RankIndex==3?TEXT("EpicReveal"):Finish?TEXT("Ready"):RankIndex==2?TEXT("RareReveal"):RankIndex==1?TEXT("GreenReveal"):TEXT("Reveal"));
+                    {
+                        static const FName Cues[]={TEXT("Reveal"),TEXT("GreenReveal"),TEXT("RareReveal"),TEXT("EpicReveal"),TEXT("AncientReveal"),TEXT("PrimordialReveal")};
+                        Audio->GardenSound(Cues[RankIndex]);
+                        if(Finish && RankIndex<3 && LuckySeeds.IsEmpty())Audio->GardenSound(TEXT("Ready"));
+                    }
                 }
                 if(Needed && !Finish && (Fresh||Chosen) && !M->QuickGuide && !M->bSchool)
                 {

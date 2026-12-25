@@ -200,7 +200,7 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
     const FVector2D Previous=Fingers[I];
     const FVector2D Next(Position);
     Fingers[I]=Next;
-    if(TourTime>=0 || Fusing() || (Scene!=EScene::None && Scene!=EScene::Inspect))return;
+    if((TourTime>=0 && TourPage>=0) || Fusing() || (Scene!=EScene::None && Scene!=EScene::Inspect))return;
     if (!bContact[0] || Previous==Next) return;
     auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());
     const auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());
@@ -224,6 +224,17 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
 
     if(Front!=EFront::Playing)return;
     const auto* Game=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+    if(Game && Game->ExhibitionWave)
+    {
+        // Drag to explore the battle without changing its wide framing.
+        FVector From,To;
+        if(!bContact[1] && TouchCommand<=0 && ScreenGround(Previous,From) && ScreenGround(Next,To))
+        {
+            Keeper->LookAtPoint(Keeper->GetFocus()+(From-To));
+            WatchingManually=true;
+        }
+        return;
+    }
     const bool Guided=Game && Game->bSchool;
     const bool SiteTap=Guided && TouchCommand>=2700 && TouchCommand<=2702;
     if(TouchCommand>0 && !SiteTap && !(Guided && bContact[1]))return;

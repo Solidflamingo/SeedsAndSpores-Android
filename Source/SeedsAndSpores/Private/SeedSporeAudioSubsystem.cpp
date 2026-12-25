@@ -510,7 +510,7 @@ void USeedSporeAudioSubsystem::GardenSound(FName Name)
     const bool Reveal=Name==TEXT("Reveal") || Green || Epic || Rare;
     const bool Highest=Name==TEXT("PrimordialReveal"),Mythic=Name==TEXT("AncientReveal");
     const FName Bloom=Highest?TEXT("PullAncient"):Mythic?TEXT("PullMythic"):TEXT("PullEpic");
-    if(auto* Entry=Sounds.Find(Epic?Bloom:Rare?FName(TEXT("RareBud")):Reveal?FName(TEXT("DewSelect")):Name))
+    if(auto* Entry=Sounds.Find(Epic?Bloom:Rare?FName(TEXT("RareBud")):Green?FName(TEXT("GrowthDew")):Reveal?FName(TEXT("DewSelect")):Name))
     {
         auto* World=GetWorld();
         if(!World)return;
@@ -523,6 +523,6 @@ void USeedSporeAudioSubsystem::GardenSound(FName Name)
             return;
         }
         NextCue.Add(Name,UiTime+(Name==TEXT("GrowthDew")?.85:.075));
-        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("HedgeRise")?.22f:Name==TEXT("VineLift")?.91f:Name==TEXT("VineLand")?.97f:Name==TEXT("LuckyBloom")?.82f:Name==TEXT("VineFusion")?.81f:Name==TEXT("SproutAscend")?.76f:Name==TEXT("PlantSurge")?.78f:Name==TEXT("GrowthDew")?.58f:Name==TEXT("RecipeBud")?.68f:Name==TEXT("LeafJournal")?1.08f:Name==TEXT("SeedPouch")?1.25f:Name==TEXT("WavePress")?.84f:Name==TEXT("BudClick")?.88f:Name==TEXT("LogoBloom")?.38f:Highest?1.12f:Mythic?1.02f:Epic?.88f:Rare?.41f:Reveal?.38f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Rare?1.05f:Green?1.28f:1.f):FMath::FRandRange(.95f,1.04f));
+        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("HedgeRise")?.22f:Name==TEXT("VineLift")?.91f:Name==TEXT("VineLand")?.97f:Name==TEXT("LuckyBloom")?.82f:Name==TEXT("VineFusion")?.81f:Name==TEXT("SproutAscend")?.76f:Name==TEXT("PlantSurge")?.78f:Name==TEXT("GrowthDew")?.58f:Name==TEXT("RecipeBud")?.68f:Name==TEXT("LeafJournal")?1.08f:Name==TEXT("SeedPouch")?1.25f:Name==TEXT("WavePress")?.84f:Name==TEXT("BudClick")?.88f:Name==TEXT("LogoBloom")?.38f:Highest?1.12f:Mythic?1.02f:Epic?.86f:Rare?.62f:Green?.45f:Reveal?.31f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Epic?1.f:Rare?1.12f:Green?1.08f:1.f):FMath::FRandRange(.95f,1.04f));
     }
 }

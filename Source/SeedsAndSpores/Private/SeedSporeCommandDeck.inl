@@ -59,9 +59,19 @@
         int Rows=0;
         for(int I=0;I<Effects.Num();I+=Pair(I)?2:1)++Rows;
         const float Extra=(Rows-1)*30.f;
-        const float X=Left+166+CardShift,T=Y-42-Extra;
+        float X=Left+166+CardShift,T=Y-42-Extra;
         PlantCardTop=T;
-        if(LessonTarget==2705)LessonStats=FBox2D(SafeOrigin+FVector2D(X,T)*S,SafeOrigin+FVector2D(X+440,T+149+Extra)*S);
+        // Draw the same card at native font resolution throughout the move.
+        TGuardValue<float> RestoreScale(S,S);
+        if(LessonTarget==2705)
+        {
+            const float Progress=FMath::SmoothStep(.08f,1.f,PC->SchoolCardAge);
+            const float K=FMath::Lerp(1.f,FMath::Min(1.84f,FMath::Min((W-60)/450.f,(H-244)/(159.f+Extra))),Progress);
+            X=FMath::Lerp(X,W*.5f-220*K,Progress)/K;
+            T=FMath::Lerp(T,(H-112-(149+Extra)*K)*.5f,Progress)/K;
+            S*=K;
+            LessonStats=FBox2D(SafeOrigin+FVector2D(X,T)*S,SafeOrigin+FVector2D(X+440,T+149+Extra)*S);
+        }
         if(M->Coach==CoachStep::Stats)DimBoard();
         if(CoachDecision)
         {

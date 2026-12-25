@@ -9,14 +9,16 @@
             Txt(TEXT("Damage test    Use your current plants. No lives at risk."),W*.5f-248,76,496,Gold,1.07f,true);
         }
         const bool Over=Hit(96,LaunchX,LaunchY-4,LaunchWidth,LaunchHeight+8);
-        if(CoachAction==96)LiftControl(LaunchX+LaunchWidth*.5f,LaunchY+LaunchHeight*.5f,.071f);
+        if(CoachAction==96 || LessonTarget==96)LiftControl(LaunchX+LaunchWidth*.5f,LaunchY+LaunchHeight*.5f,.071f);
         const float Shine=PC->ReducedMotion?.6f:.5f+.5f*FMath::Sin(Now*4);
+        if(LessonTarget==96)
+            MenuRound(LaunchX-13,LaunchY-13,LaunchWidth+26,LaunchHeight+26,30,Gold.CopyWithNewOpacity(.09f+.18f*Shine));
         MenuRound(LaunchX-7,LaunchY-7,LaunchWidth+14,LaunchHeight+14,26,Gold.CopyWithNewOpacity(.18f+.4f*Shine));
         LeafKey(3,LaunchX,LaunchY,LaunchWidth,LaunchHeight,Over);
         Motion(EFx::Leaves,{LaunchX+LaunchWidth-9,LaunchY+5},45,LoopFX);
         Art(TEXT("Arrow"),LaunchX+17,LaunchY+13,32,32,Ink);
         ButtonText(M->PendingTest!=INDEX_NONE?TEXT("Start test"):TEXT("Start wave"),LaunchX+53,LaunchY+17,149,Ink,1.36f,true);
-        if(CoachAction==96)Canvas->Canvas->PopTransform();
+        if(CoachAction==96 || LessonTarget==96)Canvas->Canvas->PopTransform();
     }
     if(Teaching && !GuideOpen && !PC->ShopOpen)
     {

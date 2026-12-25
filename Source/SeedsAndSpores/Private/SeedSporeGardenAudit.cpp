@@ -21,99 +21,8 @@ ASeedSporeTower* ASeedSporeDefenseGameMode::PreviewMaze()
     // A staged late-game example for the tutorial film, rendered through the game camera.
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))
     {
-        // Two mirrored coils share the throat of the central garden. Each bug
-        // has to wind into a hut and back through the same battery to leave.
-        static const char* const Layout[]={
-            ".#########..........",
-            ".#.......#..........",
-            ".#.#####.#..........",
-            ".#.#.....#########..",
-            ".#.#.....#.#.#...#..",
-            ".#.#######.#####.#..",
-            ".#.........#...#.#..",
-            ".#########.#.#.#.#..",
-            "...........#.#.#.#..",
-            "##########.#.#.#.###",
-            ".........#.#.#.#.#.#",
-            ".........#.#.#.#.#.#",
-            ".#########...#...#.#",
-            ".#.........###.#.#.#",
-            ".#.#########.###....",
-            ".#.#.....#.........#",
-            ".#.#.....########..#",
-            ".#.#####.#.........#",
-            ".#.......#......####",
-            ".#########..........",
-        };
-        const TMap<FIntPoint,FString> Flowers={
-            {{-2,-1},TEXT("h03Z")},{{1,-1},TEXT("h02U")},{{4,0},TEXT("h035")},
-            {{-2,2},TEXT("h02R")},{{1,2},TEXT("h02W")},{{4,2},TEXT("h02K")},
-            {{-1,4},TEXT("h033")},{{2,4},TEXT("h02Y")},{{4,4},TEXT("h02P")},
-            {{-3,6},TEXT("h02V")},{{0,6},TEXT("h035")},{{3,6},TEXT("h03W")},
-            {{4,7},TEXT("h02U")},{{6,3},TEXT("h02R")},{{6,5},TEXT("h02P")},
-            {{6,7},TEXT("h02K")},{{8,4},TEXT("h03Z")},{{8,6},TEXT("h033")},
-            {{8,8},TEXT("h02W")},{{10,5},TEXT("h035")},{{10,7},TEXT("h02P")},
-            {{-1,9},TEXT("h02Y")},{{2,9},TEXT("h02V")},{{4,9},TEXT("h02P")},
-            {{6,10},TEXT("h030")},{{8,11},TEXT("h02U")},{{-2,11},TEXT("h033")},
-            {{1,11},TEXT("h02W")},{{4,11},TEXT("h03Z")},{{4,13},TEXT("h02U")},
-            {{-2,14},TEXT("h02R")},{{1,14},TEXT("h035")},{{12,8},TEXT("h03W")},
-            {{12,5},TEXT("h031")},{{10,2},TEXT("h02V")},{{12,2},TEXT("h02U")}
-        };
         const bool Welcome=FParse::Param(FCommandLine::Get(),TEXT("GardenWelcome"));
-        // Two offset garden spirals, with a shared switchback between huts two and three.
-        // Coordinates are relative to the first hut. Keep the spawn lane clear.
-        static const char* const Walk[]={
-            "...##########....##########....",
-            "...#........#....#........#....",
-            "...#..####..#....#..####..#....",
-            ".........#..#..........#..#....",
-            "......#..#..#######.#..#..#....",
-            "...####..#..........#..####....",
-            "...#.....############.....#....",
-            "...#..##............####..#....",
-            "...#..#..####..####....#..#....",
-            "...#..#..#........#....#..#....",
-            "...#..#..#.######.###..#..#....",
-            "...####..#.#....#......####....",
-            ".........#.#.##.######.........",
-            "...#######.#.##........####....",
-            "...#.......#.###########..#....",
-            "...#..#..#.#..............#....",
-            "...#..####.###########.####....",
-            "...#.......#.........#.........",
-            "...#########..#####..#........."
-        };
-        static const TCHAR* const BorderPlants[]={TEXT("h02R"),TEXT("h02U"),TEXT("h035"),TEXT("h02V"),TEXT("h02W"),
-            TEXT("h03W"),TEXT("h033"),TEXT("h02K"),TEXT("h03Z"),TEXT("h02P"),TEXT("h030"),TEXT("h02Y")};
-        int Beds=0,Plots=0;
-        for(int Y=-3;Y<=(Welcome?15:16);++Y)for(int X=-6;X<=(Welcome?24:14);++X)
-        {
-            if(Welcome?(Walk[Y+3][X+6]!='#'):(X==-6?Y!=6:Layout[Y+3][X+5]!='#'))continue;
-            const auto At=Start+FVector(X,Y,0)*SeedSporeBoard::Cell;
-            FString Why;
-            if(!CanPlaceTower({},At,Why))
-            {
-                UE_LOG(LogTemp,Warning,TEXT("Skipped film tile %d,%d %s"),X,Y,*Why);
-                continue;
-            }
-            auto* Bed=GetWorld()->SpawnActor<ASeedSporeTower>(At,FRotator::ZeroRotator);
-            if(Welcome)
-            {
-                if(Plots++%4==1)
-                {
-                    InitializeTowerFromRecord(Bed,BorderPlants[(Beds*7+Y+3)%UE_ARRAY_COUNT(BorderPlants)]);
-                    ++Beds;
-                }
-                else MakeRock(Bed);
-            }
-            else if(const auto* Flower=Flowers.Find(FIntPoint(X,Y)))
-            {
-                InitializeTowerFromRecord(Bed,*Flower);
-                ++Beds;
-            }
-            else MakeRock(Bed);
-        }
-        RefreshPath();
+        PlantExhibition(Welcome);
         ModeName=TEXT("Classic");FinalWave=42;CurrentWaveNumber=Welcome?36:38;CurrentWaveIndex=CurrentWaveNumber-1;
         RollsLeft=0;WaveReady=true;QuickGuide=WaitingForGarden=false;
         BeginDefense();
@@ -139,7 +48,7 @@ ASeedSporeTower* ASeedSporeDefenseGameMode::PreviewMaze()
             else Bug->NextCheckpoint=J<First?1:J<End?2:3;
             ++ActiveCreeps;
         }
-        UE_LOG(LogTemp,Display,TEXT("Graduation wave=%d beds=%d hedges=%d bugs=%d second=%d"),CurrentWaveNumber,Beds,Rocks.Num(),ActiveCreeps,End);
+        UE_LOG(LogTemp,Display,TEXT("Graduation wave=%d hedges=%d bugs=%d second=%d"),CurrentWaveNumber,Rocks.Num(),ActiveCreeps,End);
         return nullptr;
     }
     const int32 InitialLength=Ground.Num();

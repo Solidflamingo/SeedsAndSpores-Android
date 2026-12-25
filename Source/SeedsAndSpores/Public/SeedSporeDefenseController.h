@@ -19,6 +19,7 @@ public:
     TArray<FPetalBurst> Petals;
     struct FGoldFloat { FVector Position; double At; int32 Gold; };
     TArray<FGoldFloat, TInlineAllocator<24>> GoldFloats;
+    void FrameWaveStart();
     void OnBugPop(FVector P, int32 Gold)
     {
         if(Gold>0)
@@ -131,7 +132,12 @@ private:
     float FusionTime=0.f,RevealTime=-1.f;
     FVector FusionOrigin=FVector::ZeroVector;
     bool LessonBloom() const {return Fusing() && RevealTime>=0.f;}
-    int32 SchoolPick=-1, SchoolInspect=-1, SchoolExplained=-1;
+    int32 SchoolPick=-1, SchoolExplained=-1;
+    static constexpr int32 StatPages=5;
+    int32 SchoolStatPage=0, PreviewedRound=-1;
+    float SchoolCardAge=0.f, RouteAge=0.f;
+    bool SchoolClosing=false, SchoolCardDone=false, SchoolMoveSeen=false;
+    double RouteCursor() const;
     bool SawCavern=false, InviteTutorial=false, InviteRecorded=false;
     bool SchoolOddsSeen=false;
     float CameraHintAge=-1.f, CameraHintFade=-1.f;
@@ -147,7 +153,9 @@ private:
     FLesson NextLesson(class ASeedSporeDefenseGameMode* Rules) const;
     bool HandleLesson(class ASeedSporeDefenseGameMode* Rules,int32 Key);
     void FrameLesson(class ASeedSporeDefenseGameMode* Rules,ASeedSporeDefensePawn* Camera,float Dt);
-    float TourTime=-1.f;
+    float TourTime=-1.f, FinaleTime=-1.f;
+    bool WatchingManually=false;
+    void FrameExhibition(ASeedSporeDefenseGameMode* Mode,ASeedSporeDefensePawn* Camera,float Time,bool Welcome);
     FVector TourReturn=FVector::ZeroVector;
     double PlantPromptAt=-10, LeakAt=-10, ClickAt=-10;
     FVector2D MenuPoint=FVector2D::ZeroVector;

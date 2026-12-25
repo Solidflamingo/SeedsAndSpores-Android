@@ -411,7 +411,7 @@ void ASeedSporeCreep::ReceiveHit(float Damage,ASeedSporeTower* Source)
 
     const float Applied=FMath::Min(Damage,Health);
     if(Source) Source->DamageDealt+=Applied;
-    if(auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>()) {Mode->RoundDamage+=Applied;Mode->RunDamage+=Applied;}
+    if(auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();Mode && !Mode->ExhibitionWave) {Mode->RoundDamage+=Applied;Mode->RunDamage+=Applied;}
     Health -= Damage;
     if (Health <= 0.0f)
     {

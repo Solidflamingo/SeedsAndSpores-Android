@@ -100,7 +100,7 @@
         // Preserve long-range effects even if the caster is outside the camera.
         if(It->EffectAge>.57f && !M->InAnimationView(Origin))continue;
         const float AgeLevel=Now-It->GrowthTime;
-        if(AgeLevel>=0 && AgeLevel<1.05f && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen)
+        if(!M->ExhibitionWave && AgeLevel>=0 && AgeLevel<1.05f && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen)
         {
             const float Alpha=1.f-FMath::SmoothStep(.66f,1.05f,AgeLevel);
             const FVector2D Mark=Screen(Origin+FVector(0,0,It->CrownHeight()+40))-FVector2D(0,PC->ReducedMotion?0:AgeLevel*21);
@@ -186,7 +186,7 @@
             }
             Spark(To,4,Tint);
         }
-        if(Center.Y>96 && Center.Y<Y)
+        if(!M->ExhibitionWave && Center.Y>96 && Center.Y<Y)
             Txt(It->EffectText,Center.X-67,Center.Y-54-29*A,134,Tint,1.02f,true);
     }
     const FLinearColor BadgeColors[]={Gold,Sky,C(TEXT("9dfa44")),Orchid,C(TEXT("ff864a")),C(TEXT("7ff5df"))};
@@ -245,6 +245,7 @@
     {
         if(!M->InAnimationView(It->DisplayPoint()))continue;
         const auto P=Screen(It->DisplayPoint()+FVector(0,0,99*SeedSporeBoard::PestScale));
+        if(M->ExhibitionWave)continue;
 #if WITH_EDITOR
         if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))
         {

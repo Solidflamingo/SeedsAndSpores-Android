@@ -2,7 +2,7 @@
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 dest=Path(__file__).resolve().parents[1]/'Content'/'Data'
-labels=[('Lucky','Lucky!!!','#ffcf65'),('Rare','Rare!','#ffe999'),('Epic','Epic!','#f5c6ff'),('Mythic','Mythic!','#ffc17a'),('Ancient','Ancient!','#fff3ad'),('Upgrade','Upgraded!','#bcffac'),('Bloom','Perfect draw!','#f3d5ff'),('Clear','Wave clear!','#fff2bb'),('Streak','Flawless!','#bcffac'),('Grown','Combined!','#ffde86')]
+labels=[('Common','Common','#fff4ca'),('Uncommon','Uncommon!','#adff93'),('Lucky','Lucky!!!','#ffcf65'),('Rare','Rare!','#ffe999'),('Epic','Epic!','#f5c6ff'),('Mythic','Mythic!','#ffc17a'),('Ancient','Ancient!','#fff3ad'),('Upgrade','Upgraded!','#bcffac'),('Bloom','Perfect draw!','#f3d5ff'),('Clear','Wave clear!','#fff2bb'),('Streak','Flawless!','#bcffac'),('Grown','Combined!','#ffde86')]
 # Pest names are shared by the standard and extreme variants.
 import csv
 pests={}

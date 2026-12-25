@@ -205,6 +205,22 @@ void ASeedSporeDefenseController::PaceAndroid()
 }
 #endif
 
+void ASeedSporeDefenseController::FrameExhibition(ASeedSporeDefenseGameMode* Mode,ASeedSporeDefensePawn* Camera,float Time,bool Welcome)
+{
+    if(!Mode->ExhibitionWave)
+    {
+        WatchingManually=false;
+        Mode->StartExhibition(Welcome);
+    }
+    if(Camera->GetViewWidth()!=SeedSporeBoard::MaxViewWidth)
+        Camera->Zoom(SeedSporeBoard::MaxViewWidth/Camera->GetViewWidth());
+    if(WatchingManually)return;
+    const double T=ReducedMotion?0.:Time*.29;
+    const FVector Centre=Welcome?FVector(8.8+3.4*sin(T),6.4+1.1*sin(T*.74),0):
+        FVector(4.5+2.5*sin(T),6.2+1.45*sin(T*.82),0);
+    Camera->LookAtPoint(Mode->GetActiveRoute()[1]+Centre*SeedSporeBoard::Cell);
+}
+
 void ASeedSporeDefenseController::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
@@ -242,8 +258,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         // Hold the entrance behind the maze example, then cut to the grove.
         if(TourPage<0)
         {
-            // The recorded battle plays independently of the new player's empty board.
-            KeeperPawn->LookAtPoint(Mode->GardenBounds.GetCenter());
+            FrameExhibition(Mode,KeeperPawn,TourTime,true);
         }
         else if(TourPage<=1)
             KeeperPawn->LookAtPoint((Route[0]+Route[1])*.5);
@@ -285,12 +300,30 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         AnimateScene(DeltaSeconds);
         return;
     }
+    if(Mode->bSchool && Mode->GetCurrentWave()==5 && !Mode->IsGameOver() && (Mode->InBuildPhase() || Mode->ExhibitionWave))
+    {
+        FinaleTime=FMath::Max(0.f,FinaleTime)+FMath::Min(DeltaSeconds,.075f);
+        if(FinaleTime>=1.f)FrameExhibition(Mode,KeeperPawn,FinaleTime-1.f,false);
+        return;
+    }
+    if(Mode->bSchool && Mode->InBuildPhase() && Mode->WaveReady && !SchoolCardDone &&
+        Mode->GetCurrentWave()==0 && Mode->CoachPlant.IsValid())
+    {
+        SelectedWorldTower=Mode->CoachPlant;
+        if(SchoolClosing)
+        {
+            SchoolCardAge=ReducedMotion?0.f:FMath::Max(0.f,SchoolCardAge-DeltaSeconds/.58f);
+            SchoolCardDone=SchoolCardAge<=0.f;
+        }
+        else SchoolCardAge=ReducedMotion?1.f:FMath::Min(1.f,SchoolCardAge+DeltaSeconds/.90f);
+    }
     // The first fight teaches camera control independently of the scripted camera.
     if(Mode->bSchool && Mode->GetCurrentWave()==1 && !Mode->InBuildPhase() &&
        Mode->IntroLeft<=0 && !Mode->IsGameOver() && !GetWorld()->IsPaused())
     {
         CameraHintAge=FMath::Max(0.f,CameraHintAge)+DeltaSeconds;
         if(CameraHintFade>=0.f)CameraHintFade+=DeltaSeconds;
+        else if(CameraHintAge>=1.f)CameraHintFade=0.f;
     }
     if(CameraHintAge>=0.f && Mode->InBuildPhase())
     {
@@ -393,6 +426,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
                 {
                     CancelOrders();
                     int Choice=4;
+                    bool OneRoll=false;
                     {
                         FString Result;
                         for(int Count:{4,2})
@@ -405,11 +439,21 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
                             const auto Matches=Mode->MatchingRecipes(Mode->Draft[Index].Get());
                             if(Matches.IsEmpty()) continue;
                             Choice=Index;
+                            OneRoll=true;
                             break;
                         }
                         RecipePage=0;
                     }
-                    if(!Mode->bSchool)SelectTowerSlot(Choice);
+                    if(Mode->bSchool)
+                    {
+                        if(OneRoll || Mode->GetCurrentWave()==4)LessonManual=false;
+                    }
+                    else
+                    {
+                        SelectTowerSlot(Choice);
+                        if(OneRoll && FocusTime>=0.f)
+                            ReturnWidth=FMath::Max(FromWidth,FMath::Min(FromWidth*1.14f,float(SeedSporeBoard::Cell*24)));
+                    }
                 }
             }
         }
@@ -952,6 +996,8 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         }
         if(TourPage<3 && Key==97+TourPage)
         {
+            if(TourPage<0)
+                if(auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())Rules->LeaveWelcome();
             ++TourPage;
             TourTime=0;
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Tap"));
@@ -1260,6 +1306,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     {
         bBuilding=false;
         SelectTowerSlot(Key-10);
+        if(Rules->bSchool && Rules->GetCurrentWave()==4 && Key==10)CancelCameraEase();
         TouchDetails=SelectedWorldTower;
         return;
     }

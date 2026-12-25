@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.12.13
+
+Android version code 45
+
+* The tutorial now opens and closes on live, zoomed-out late-game battles. Pan around without the normal HUD. Both demos stay out of History.
+* Bluebell's stat card opens in the centre. Tap its stats or use Back and Next to explore damage, attack speed, range, attack types, slowing and XP. Close it to see how to move a plant for 15 gold.
+* Watch a bug follow the actual route before each wave. The camera tracks its turns, then pulls back. Speed, camera tips, seed picks and Start Wave leave the map bright. The gesture hint fades over four seconds.
+* The Lucky roll focuses on Oak and shows how it combines with Carrot and Watermoss to grow Snap Pea. The Poppy lesson frames both matching seeds and pulses Combine.
+* Start Wave smoothly recentres on the keeper and widens the view in single player and the tutorial. Drag or zoom to take control.
+* Common and Uncommon now get planting popups. All six rarities have distinct sounds, with larger lettering, brighter glows and richer effects as rarity increases.
+
 ## 1.12.12
 
 Android version code 44

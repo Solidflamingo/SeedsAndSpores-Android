@@ -978,6 +978,8 @@ void ASeedSporeDefenseGameMode::Keep(ASeedSporeTower* Choice,bool Combined)
 void ASeedSporeDefenseGameMode::BeginDefense()
 {
     if(!CanBeginDefense())return;
+    if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
+        LocalPC->FrameWaveStart();
     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("WavePress"));
     WaveReady=false;
     if(PendingTest!=INDEX_NONE)
@@ -1840,14 +1842,8 @@ void ASeedSporeDefenseGameMode::RestartGrove()
     }
 }
 
-void ASeedSporeDefenseGameMode::ResetRun()
+void ASeedSporeDefenseGameMode::ClearBeds()
 {
-    RefreshShadows=true;
-    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->SetBossMusic(false);
-    WaveReady=WaitingForGarden=false;
-    PendingTest=INDEX_NONE;
-    ViewedTips=0;
-    Coach=ECoach::Off;CoachPlant.Reset();CoachHedge.Reset();
     for (TActorIterator<ASeedSporeTower> It(GetWorld()); It; ++It)
     {
         It->Destroy();
@@ -1856,13 +1852,27 @@ void ASeedSporeDefenseGameMode::ResetRun()
     {
         It->Destroy();
     }
-    ChanceIndex=0;
+    RefreshShadows=true;
     Draft.Reset();
     for(auto R:Rocks) if(R.IsValid()) R->Destroy();
     Rocks.Reset();
     HedgeLeaves.Reset();
     HedgeBuds.Reset();
     Brushed.Reset();PreviousBoots=FVector::ZeroVector;
+}
+
+#include "SeedSporeExhibition.inl"
+
+void ASeedSporeDefenseGameMode::ResetRun()
+{
+    RefreshShadows=true;
+    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->SetBossMusic(false);
+    WaveReady=WaitingForGarden=false;
+    PendingTest=INDEX_NONE;
+    ViewedTips=0;
+    Coach=ECoach::Off;CoachPlant.Reset();CoachHedge.Reset();
+    ChanceIndex=0;
+    ClearBeds();
     RefreshPath();
     Gold = 10;
     IntroLeft=0;
@@ -2483,6 +2493,18 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
 void ASeedSporeDefenseGameMode::AdvanceWave(float DeltaSeconds)
 {
     SpawnTimer -= DeltaSeconds;
+    if(ExhibitionWave)
+    {
+        // Maintain a small stream through the active turns without restarting the camera.
+        if(SpawnTimer<=0.f && ActiveCreeps<38)
+        {
+            const int32 Segment=ExhibitionCursor++%5;
+            const int32 LastTurn=ExhibitionChecks.IsValidIndex(2)?ExhibitionChecks[2]:Ground.Num()/2;
+            AddExhibitionBug(Segment==0?0:FMath::Clamp(LastTurn*(Segment-1)/4,0,Ground.Num()-2));
+            SpawnTimer=.44f;
+        }
+        return;
+    }
     if (CreepsToSpawn > 0 && SpawnTimer <= 0.0f)
     {
         SpawnWaveCreep();
@@ -2498,6 +2520,7 @@ void ASeedSporeDefenseGameMode::NotifyCreepDefeated(ASeedSporeCreep* Creep)
         return;
     }
     ActiveCreeps = FMath::Max(0, ActiveCreeps - 1);
+    if(ExhibitionWave)return;
 #if WITH_EDITOR
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))UE_LOG(LogTemp,Display,TEXT("FilmDeath %.6f"),GetWorld()->GetTimeSeconds());
 #endif
@@ -2524,6 +2547,7 @@ void ASeedSporeDefenseGameMode::NotifyCreepLeaked(ASeedSporeCreep* Creep)
         return;
     }
     ActiveCreeps = FMath::Max(0, ActiveCreeps - 1);
+    if(ExhibitionWave)return;
     // The extra test unit measures damage and is not a regular leak.
     if (bTestWave)
     {

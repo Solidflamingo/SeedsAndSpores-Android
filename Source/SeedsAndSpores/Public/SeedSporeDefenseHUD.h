@@ -23,8 +23,6 @@ public:
     TArray<FEffectInfo> VisibleEffects, InspectedEffects;
     int32 EffectIndex=0;
     void InspectEffect(int32 Key);
-    int PreviewedRound=-1;
-    double RouteStartTime=0.;
     bool GuideOpen=false, WaveBook=false, FromCavern=false;
     int32 GateWave=0,GateTier=0;
     bool GateTest=false;
@@ -55,8 +53,6 @@ private:
     double TrackAt=0;
     TUniquePtr<FArchive> MenuFile;
     int32 MenuClip=INDEX_NONE, WindowAt=-1;
-    double GraduationAt=-1.;
-    int32 GraduationLoop=INDEX_NONE;
     TArray<uint8> MenuBytes;
     TArray<int32> FrameOffsets;
     bool TabletFilm=false, HidMenuWorld=false;

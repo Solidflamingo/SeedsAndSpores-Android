@@ -13,8 +13,15 @@
             const float Width=Unit*(Special?1.07f:1.f),X=NextX;
             NextX+=Width+16;
             const bool Hot=Hit(A.Id,X,Y-4,Width,105);
-            if(CoachDecision)LiftControl(X+Width*.5f,Y+48,.035f);
-            ON_SCOPE_EXIT {if(CoachDecision)Canvas->Canvas->PopTransform();};
+            const bool GuidedCombine=LessonTarget==A.Id && (Merge || Special);
+            if(GuidedCombine)
+            {
+                const FLinearColor Halo=Special?Lavender:Gold;
+                MenuRound(X-10,Y-13,Width+20,123,27,Halo.CopyWithNewOpacity(.13f+.37f*LessonPulse));
+                MenuRound(X-5,Y-9,Width+10,115,24,Halo.CopyWithNewOpacity(.42f+.55f*LessonPulse));
+            }
+            if(CoachDecision || GuidedCombine)LiftControl(X+Width*.5f,Y+48,GuidedCombine?.083f:.035f);
+            ON_SCOPE_EXIT {if(CoachDecision || GuidedCombine)Canvas->Canvas->PopTransform();};
             const bool Held=PC->bContact[0] && !PC->bGesture && PC->TouchCommand==A.Id;
             const float T=Y-4+(Held?4:Hot?-2:0);
             if(A.Id==30)
