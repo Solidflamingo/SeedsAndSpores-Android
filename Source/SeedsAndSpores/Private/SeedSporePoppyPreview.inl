@@ -54,7 +54,7 @@ void ASeedSporeDefenseController::ShowPoppies(ASeedSporeDefenseGameMode* Game,AS
             }
         }
     }
-    LessonAge+=FMath::Min(.1f,Dt);
+    LessonAge+=FMath::Min(.1f,Dt)*SeedFusion::Playback;
     if(LessonFrame>=3.8f || (LessonFrame>=0 && LessonAge-LessonFrame<.032f))return;
     const double Time=ReducedMotion?4.:LessonAge;
     const double Grow=FMath::SmoothStep(0.,.38,Time-1.98);

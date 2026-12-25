@@ -27,7 +27,7 @@ void ASeedSporeDefenseController::ShowSpores(ASeedSporeDefenseGameMode* Game,ASe
             Sample->Destroy();
         }
     }
-    LessonAge+=FMath::Min(.1f,Dt);
+    LessonAge+=FMath::Min(.1f,Dt)*SeedFusion::Playback;
     if(LessonModels.Num()!=3 || LessonFrame>4.75f || (LessonFrame>=0 && LessonAge-LessonFrame<.032f))return;
     const double T=ReducedMotion?5.:LessonAge;
     // Hold the receiving cap in place. The donor feeds it along the same

@@ -34,8 +34,17 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/File),true,false);
         }
     }
-    if(PC->FusionSpore && PC->Fusing() && PC->RevealTime<0 && PC->FusionTime>.81f && PC->FusionTime<1.1f)
-        FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide/Tamp.png")),true,false);
+    if(PC->FusionSpore && PC->Fusing() && PC->RevealTime<0)
+    {
+        static int StrikeShot=0;
+        const float Marks[]={.64f,.83f,1.04f};
+        const TCHAR* Names[]={TEXT("Windup.png"),TEXT("Impact.png"),TEXT("Tamp.png")};
+        if(StrikeShot<UE_ARRAY_COUNT(Marks) && PC->FusionTime>=Marks[StrikeShot])
+        {
+            const auto File=FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Names[StrikeShot++];
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(File),true,false);
+        }
+    }
     if(PC->FusionSeeds.Num()==3 && PC->FusionTime>1.02f && PC->FusionTime<1.19f)
     {
         static int InFlight=-1;

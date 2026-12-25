@@ -225,7 +225,7 @@ void ASeedSporeDefensePawn::ScoopSeed(FVector Feet,float Stride,float Wind,float
     Limbs[3]->SetRelativeRotation(FRotator(61*Wind+57*DigIn+110*Throw-13*Stride+44*Cast,-9*DigIn+17*Jump,4+9*Throw+20*Jump));
 }
 
-void ASeedSporeDefensePawn::SlamSeed(FVector Site,float Age)
+void ASeedSporeDefensePawn::SlamSeed(FVector Site,double Age)
 {
     constexpr double Unit=SeedSporeBoard::Cell;
     const double Wind=FMath::SmoothStep(.38,.68,Age);

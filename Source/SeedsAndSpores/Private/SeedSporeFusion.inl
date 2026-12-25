@@ -3,6 +3,7 @@
 namespace SeedFusion
 {
     enum EPart { Roots, Tendrils, Earth, Dust, Leaf, MainFX, AccentFX, Dew, Star, Petal, Hypha, PearlMist, Gas, Velvet, Fruit, Vapour, Turf, Fern, Heart, NumParts };
+    constexpr float Playback=.88f;
     constexpr double Beat=1.48, Bite=.66, Launch=.87, Descent=1.44;
     constexpr double Cell=SeedSporeBoard::Cell;
     struct FParticles
@@ -407,7 +408,7 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     const int Power=FusionPower;
     const bool Royal=Power>=4;
     // A single playback multiplier keeps shovel contacts, audio and the reveal in sync.
-    const float Step=FMath::Min(.08f,Dt)*Rate*.88f*(Water?1.f:1.15f);
+    const float Step=FMath::Min(.08f,Dt)*Rate*SeedFusion::Playback*(Water?1.f:1.15f);
     const double Before=FusionTime;
     FusionTime+=Step;
     const double Time=FusionTime;
