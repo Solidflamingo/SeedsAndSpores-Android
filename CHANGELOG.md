@@ -4,6 +4,8 @@
 
 Android version code 54
 
+* Pin up to four recipes. Ingredients and results sit above Shop, and each pin fills one of the four Garden dots blue. Plus signs separate ingredients in both views.
+* Flying wave 20 now has 3,360 HP per bug, down 20%.
 * Damage tests run the full route. Every hit counts toward the final score. Track total damage below the wave number and test damage above the bug. Old HP targets still pay their gold once.
 * Empty roll slots and gaps beside the seed portraits no longer block taps on the board.
 * The keeper kicks matching seeds into your chosen tile, with X eyes, a tracking camera, a burst of pollen and new kick sounds. Four matching seeds get three kicks.

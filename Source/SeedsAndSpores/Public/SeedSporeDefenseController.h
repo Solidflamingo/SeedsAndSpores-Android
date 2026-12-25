@@ -273,7 +273,11 @@ private:
     bool GardenInspect=false;
     TArray<TWeakObjectPtr<ASeedSporeTower>> RecipeSites;
     int32 SiteRecipe=INDEX_NONE;
-    int32 TrackedRecipe=INDEX_NONE, PreviewRecipe=INDEX_NONE, GardenPinAtOpen=INDEX_NONE;
+    static constexpr int MaxPins=4;
+    TArray<int32> PinnedRecipes, PinsAtOpen;
+    int32 PreviewRecipe=INDEX_NONE;
+    int32 FirstPin() const {return PinnedRecipes.IsEmpty()?INDEX_NONE:PinnedRecipes[0];}
+    void ResetPins(){PinnedRecipes.Reset();PinsAtOpen.Reset();PreviewRecipe=INDEX_NONE;}
 
     FBox2D RecipeWindow=FBox2D(ForceInit);
     bool RecipeMouse=false;

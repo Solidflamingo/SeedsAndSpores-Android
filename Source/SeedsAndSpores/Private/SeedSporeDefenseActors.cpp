@@ -77,7 +77,8 @@ FSeedSporeBugStats::FSeedSporeBugStats(const FJsonObject& UnitData)
         Health += static_cast<float>(FMath::Max(0.0, Number));
     }
     // Wave 7 Brood Queen. Combat, the cave and wave book all read this value.
-    if (Code.Equals(TEXT("h01C"), ESearchCase::CaseSensitive)) Health *= .80f;
+    if (Code.Equals(TEXT("h01C"), ESearchCase::CaseSensitive) ||
+        Code.Equals(TEXT("h01R"), ESearchCase::CaseSensitive)) Health *= .80f;
     // Test units use these original HP values as one-time gold milestones.
     // Only an actor spawned for a damage test ignores lethal damage.
     if (Code.Equals(TEXT("h02S"), ESearchCase::CaseSensitive)) Health = 7500.f;

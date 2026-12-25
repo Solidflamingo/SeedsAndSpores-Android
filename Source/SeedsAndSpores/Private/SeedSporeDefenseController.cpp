@@ -624,7 +624,7 @@ void ASeedSporeDefenseController::RestartRun()
             CancelCameraEase();
             SelectedEnemy.Reset();SelectedRock.Reset();
             Mode->RestartGrove();
-            TrackedRecipe=PreviewRecipe=INDEX_NONE;
+            ResetPins();
             SelectedWorldTower.Reset();
             UpgradeBranch=0;
             CenterLane();
@@ -972,7 +972,7 @@ void ASeedSporeDefenseController::BuildHere()
 void ASeedSporeDefenseController::ToggleInventory()
 {
     InventoryOpen=!InventoryOpen;
-    GardenPinAtOpen=TrackedRecipe;PreviewRecipe=INDEX_NONE;
+    PinsAtOpen=PinnedRecipes;PreviewRecipe=INDEX_NONE;
     InventoryPage=-1;GoalPage=0;GardenInspect=false;RecipeOffset=RecipeLimit=0;
     bSteer=false;
 }
@@ -1125,7 +1125,8 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     }
     if(InventoryOpen && Key==187 && PreviewRecipe>=0)
     {
-        TrackedRecipe=TrackedRecipe==PreviewRecipe?INDEX_NONE:PreviewRecipe;
+        if(!PinnedRecipes.RemoveSingle(PreviewRecipe) && PinnedRecipes.Num()<MaxPins)
+            PinnedRecipes.Add(PreviewRecipe);
         return;
     }
     if(InventoryOpen && Key>=2200 && RecipeSites.IsValidIndex(Key-2200))
@@ -1933,7 +1934,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         {
             ClickCommand(64,{});
             TArray<FString> Parts;
-            if(TrackedRecipe>=0)M->GetReferenceData()->GetRecipeRecord(TrackedRecipe)->TryGetStringArrayField(TEXT("required"),Parts);
+            if(FirstPin()>=0)M->GetReferenceData()->GetRecipeRecord(FirstPin())->TryGetStringArrayField(TEXT("required"),Parts);
             const FString Grade=FParse::Param(FCommandLine::Get(),TEXT("GardenMythicPair"))?TEXT("h03V"):TEXT("h03U");
             for(int I=0;I<5;++I)
             {
@@ -1949,7 +1950,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         else if(CaptureStage==8){ClickCommand(7,{});Stage(9);}
         else if(CaptureStage==9 && !Fusing())
         {
-            UE_LOG(LogTemp,Display,TEXT("Review pin=%d fused=%d rank=%d ready=%d"),TrackedRecipe,SeedFused,SeedRewardRank,M->WaveReady);
+            UE_LOG(LogTemp,Display,TEXT("Review pin=%d fused=%d rank=%d ready=%d"),FirstPin(),SeedFused,SeedRewardRank,M->WaveReady);
             Shot(SeedRewardRank==5?TEXT("AncientReward"):TEXT("MythicReward"));
         }
         else if(CaptureStage==10 && CaptureTime>1.6f)FPlatformMisc::RequestExit(false);

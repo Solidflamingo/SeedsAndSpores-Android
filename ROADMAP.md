@@ -1,6 +1,6 @@
 # Grove progression
 
-Classic has four buildable tiles between the gate and the first hut. Seven huts each reserve two by two tiles. The main court spans 28 by 13 steps.
+Classic has four tiles between the gate and the first hut. The cave exit must stay open. Six huts each reserve two by two tiles.
 
 ## Future idea
 

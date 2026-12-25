@@ -313,7 +313,8 @@ void ASeedSporeDefenseGameMode::AuditGarden()
                     Check(!CanPlaceTower({},ActiveRoute[K]+FVector(X,Y,0)*SeedSporeBoard::Cell,Why),TEXT("Protected hut footprint"));
             }
             Check(!CanPlaceTower({},ActiveRoute[0],Why),TEXT("Protected gate"));
-            for(int K=1;K<=4;++K)Check(CanPlaceTower({},Ground[K],Why),TEXT("Four open entrance tiles"));
+            Check(!CanPlaceTower({},Ground[1],Why),TEXT("Keep the cave exit open between fences"));
+            for(int K=2;K<=4;++K)Check(CanPlaceTower({},Ground[K],Why),TEXT("Open entrance tiles"));
             Check(!CanPlaceTower({},Ground[5],Why),TEXT("First hut begins after four open tiles"));
         }
         Check(ActiveRoute.Num()==(FullGrove()?8:9) && NextStop==ActiveRoute.Num() && !CanPlaceTower(FString(),ActiveRoute[1],Why),FString::Printf(TEXT("Route %d"),I));
@@ -824,7 +825,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             Check(Enemy->GetArmor()==Defense && Enemy->GetArmorType()==Kind,TEXT("Armor ")+Id);
             const float SheetHP=float((*Unit)->GetNumberField(TEXT("base_hp"))+
                 (*Unit)->GetNumberField(TEXT("flat_hp_abilities_sum")));
-            const float ExpectedHP=Id.Equals(TEXT("h01C"),ESearchCase::CaseSensitive)?SheetHP*.8f:SheetHP;
+            const float ExpectedHP=Id.Equals(TEXT("h01R"),ESearchCase::CaseSensitive)?3360.f:Id.Equals(TEXT("h01C"),ESearchCase::CaseSensitive)?SheetHP*.8f:SheetHP;
             if(Id.Equals(TEXT("h01C"),ESearchCase::CaseSensitive))
                 Check(Enemy->GetGoldReward()==5,TEXT("Brood Queen pays five gold"));
             Check(Enemy->GetCurrentHealth()==ExpectedHP,TEXT("Regular health ")+Id);

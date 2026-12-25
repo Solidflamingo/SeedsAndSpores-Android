@@ -15,12 +15,13 @@
             const bool Fresh=NewSeed && I==N-1;
 
             const bool Chosen=Plant && Plant==Selected;
-            const bool Needed=Plant && PC->TrackedRecipe>=0 && Wanted.Contains(Plant->GetTowerId());
+            const FString* PinnedGoal=Plant?Wanted.Find(Plant->GetTowerId()):nullptr;
+            const bool Needed=PinnedGoal!=nullptr;
             const bool Spore=Plant && SporeSeeds.Contains(Plant);
             const bool SpecialPlant=Plant && BloomSeeds.Contains(Plant);
             const bool Pair=Plant && PairSeeds.Contains(Plant);
             const bool OneShot=Spore || SpecialPlant;
-            const FString* Finish=Needed && Wanted.Num()==1?&GoalProduct:Plant?Finishers.Find(Plant->GetTowerId()):nullptr;
+            const FString* Finish=Needed && FinalPins.Contains(Plant->GetTowerId())?PinnedGoal:Plant?Finishers.Find(Plant->GetTowerId()):nullptr;
             const bool Signal=OneShot || Needed || Finish || Pair;
             const auto MatchColor=Spore?SporeTint:OneShot?OneShotPurple:Needed?PinBlue:Finish?RecipeGreen:Gold;
             // Soft light at the crown, leaving the soil rim and selection arrow alone.
@@ -165,8 +166,8 @@
                 {
                     const float U=TagX-274;
                     MenuRound(U,CY-26,223,52,14,Ink);
-                    Portrait(GoalProduct,U+3,CY-25,50);
-                    Txt(M->GetTowerDisplayName(GoalProduct),U+55,CY-11,159,PinBlue,1.02f);
+                    Portrait(*PinnedGoal,U+3,CY-25,50);
+                    Txt(M->GetTowerDisplayName(*PinnedGoal),U+55,CY-11,159,PinBlue,1.02f);
                 }
                 else if(!Finish && !OneShot && Fresh && !Selected && !PC->InventoryOpen && !M->bSchool)
                 {

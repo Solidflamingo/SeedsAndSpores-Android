@@ -51,7 +51,7 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     if(Round==1 && Game->WaveReady && !SchoolGarden)
     {
         if(!InventoryOpen)return {64,TEXT("Our seeds go together!"),TEXT("Tap Garden to see what Bluebell and Sunflower can grow into.")};
-        return {GoalPage!=80?80:TrackedRecipe<0?187:64,TEXT(""),TEXT("")};
+        return {GoalPage!=80?80:PinnedRecipes.IsEmpty()?187:64,TEXT(""),TEXT("")};
     }
     if(Round==2 && Game->WaveReady && !SchoolGuide)
     {
@@ -148,7 +148,7 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
             TEXT("The blue glow marks a seed we pinned. Tap Edelweiss!")};
         if(Round==0)return {10+Slot,TEXT("Meet Bluebell!"),TEXT("Tap the blue seed on the right.")};
         if(Round==2)return {10+Slot,TEXT("Purple flowers mean Special!"),TEXT("We rolled a whole recipe! Tap Oak on the right.")};
-        if(Round==4)return {10+Slot,TEXT("Twin seeds mean a match!"),TEXT("Tap the glowing Poppy. Can you spot its twin?")};
+        if(Round==4)return {10+Slot,TEXT("Paired leaves mean a match!"),TEXT("Tap the glowing Poppy. Can you spot its twin?")};
         return {10+Slot,TEXT("Let's try Sunflower!"),TEXT("Tap Sunflower on the right. It can hit two bugs at once!")};
     }
     if(SchoolExplained!=Round)

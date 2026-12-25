@@ -1129,10 +1129,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
     bool StarterRecipes=false;
     const auto PinBlue=C(TEXT("50caff")),RecipeGreen=C(TEXT("83f9a1")),OneShotPurple=C(TEXT("cc7cff"));
     TMap<FString,FString> Finishers;
-    TArray<FString> Wanted;
-    FString GoalProduct;
-    int GoalTotal=0;
-    if(PC->InventoryOpen || DraftVisible || PC->TrackedRecipe>=0)
+    TMap<FString,FString> Wanted;
+    TSet<FString> FinalPins;
+    TArray<FSeedGoal,TInlineAllocator<4>> PinRows;
+    if(PC->InventoryOpen || DraftVisible || !PC->PinnedRecipes.IsEmpty())
     {
         TArray<FString> Owned;
         for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
@@ -1142,7 +1142,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         for(int J=0;GoalData && J<GoalData->GetRecipeCount();++J)
         {
             const auto* Entry=GoalData->GetRecipeRecord(J);
-            if(!PC->InventoryOpen && !DraftVisible && PC->TrackedRecipe!=J)continue;
+            if(!PC->InventoryOpen && !DraftVisible && !PC->PinnedRecipes.Contains(J))continue;
             if(Entry->GetStringField(TEXT("category"))!=TEXT("Special gem")) continue;
             TArray<FString> Parts;
             Entry->TryGetStringArrayField(TEXT("required"),Parts);
@@ -1150,23 +1150,29 @@ void ASeedSporeDefenseHUD::DrawHUD()
             FSeedGoal Goal{Entry->GetStringField(TEXT("id")),{},Parts,J};
             for(const auto& Part:Parts)
                 if(!Remaining.RemoveSingle(Part)) Goal.Missing.Add(Part);
-            if(PC->TrackedRecipe==J)
+            if(PC->PinnedRecipes.Contains(J))
             {
-                Wanted=Goal.Missing;
-                GoalProduct=Goal.Product;
-                GoalTotal=Parts.Num();
-                if(Wanted.IsEmpty())
+                if(Goal.Missing.IsEmpty())
                 {
-                    PC->TrackedRecipe=INDEX_NONE;
-                    CompletedGoal=GoalProduct;
+                    PC->PinnedRecipes.RemoveSingle(J);
+                    CompletedGoal=Goal.Product;
                     GoalReadyAt=MotionClock;
                     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("RecipeBud"));
                 }
+                else
+                {
+                    PinRows.Add(Goal);
+                    for(const auto& Part:Goal.Missing)
+                    {
+                        if(!Wanted.Contains(Part) || Goal.Missing.Num()==1)Wanted.Add(Part,Goal.Product);
+                        if(Goal.Missing.Num()==1)FinalPins.Add(Part);
+                    }
+                }
             }
-            if(Goal.Missing.Num()==Parts.Num() && (PC->InventoryOpen?PC->GardenPinAtOpen:PC->TrackedRecipe)!=J)
+            if(Goal.Missing.Num()==Parts.Num() && !(PC->InventoryOpen?PC->PinsAtOpen:PC->PinnedRecipes).Contains(J))
             {
                 // A first-round special leaves nothing to match. Offer real, unowned recipes.
-                if(PC->InventoryOpen && Parts.Num()>0 && Goals.IsEmpty())
+                if(PC->InventoryOpen && Parts.Num()>0 && (Goals.IsEmpty() || Owned.IsEmpty()))
                     Starters.Add(MoveTemp(Goal));
                 continue;
             }
@@ -1174,7 +1180,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             if(Goal.Missing.Num()==1) Finishers.Add(Goal.Missing[0],Goal.Product);
             Goals.Add(MoveTemp(Goal));
         }
-        if(Goals.IsEmpty() && !Starters.IsEmpty())
+        if((Goals.IsEmpty() || Owned.IsEmpty()) && !Starters.IsEmpty())
         {
             for(auto& Entry:Starters)
             {
@@ -1186,8 +1192,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 }
             }
             Starters.StableSort([](const FSeedGoal& A,const FSeedGoal& B){return A.CostScore<B.CostScore;});
-            Starters.SetNum(FMath::Min(3,Starters.Num()));
-            Goals=MoveTemp(Starters);
+            Starters.SetNum(FMath::Clamp(PC->MaxPins-Goals.Num(),0,Starters.Num()));
+            Goals.Append(MoveTemp(Starters));
             StarterRecipes=true;
         }
         const FString Focus=PC->InventoryOpen && PC->GardenInspect && Selected?Selected->GetTowerId():FString();
@@ -1197,11 +1203,12 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 return A.Product==TEXT("h01A");
             if(!Focus.IsEmpty() && A.Parts.Contains(Focus)!=B.Parts.Contains(Focus))return A.Parts.Contains(Focus);
             if(A.Missing.IsEmpty()!=B.Missing.IsEmpty())return A.Missing.IsEmpty();
-            if((A.Recipe==PC->GardenPinAtOpen)!=(B.Recipe==PC->GardenPinAtOpen))return A.Recipe==PC->GardenPinAtOpen;
+            const int PinA=PC->PinsAtOpen.Find(A.Recipe),PinB=PC->PinsAtOpen.Find(B.Recipe);
+            if(PinA!=PinB)return PinB==INDEX_NONE || (PinA!=INDEX_NONE && PinA<PinB);
             return A.Missing.Num()<B.Missing.Num();
         });
     }
-    // Reserve only the two garden controls. All of the ground above them can be panned.
+    // Only the two garden controls reserve input. The pin strip passes through.
     const float GardenWidth=Mobile?175.f:148.f,GardenHeight=Mobile?67.f:56.f;
     const float GardenX=Mobile?Left+9.f:FMath::Max(9.f,Left-22.f),GardenY=H-GardenHeight-14;
     const float ShopY=GardenY-GardenHeight-10;
@@ -1214,12 +1221,60 @@ void ASeedSporeDefenseHUD::DrawHUD()
             const float BX=GardenX,BY=GardenY;
             const bool Hot=Hit(64,BX,BY,GardenWidth,GardenHeight);
             LeafKey(0,BX,BY,GardenWidth,GardenHeight,Hot||PC->InventoryOpen);
-            if(PC->TrackedRecipe>=0 && !PC->InventoryOpen && GoalTotal>0)
+            if(!PC->InventoryOpen && !PC->ShopOpen && !PC->bRelocating && !PC->Fusing() && !PinRows.IsEmpty())
             {
-                for(int J=0;J<GoalTotal;++J)
-                    MenuRound(BX+GardenWidth*.5f+(J-GoalTotal*.5f)*20,BY+GardenHeight-17,16,6,3,J<GoalTotal-Wanted.Num()?Mint:C(TEXT("466660")));
+                // Pass taps through to the board. Garden handles pinning and unpinning.
+                PinRows.Sort([&](const FSeedGoal& A,const FSeedGoal& B){
+                    return PC->PinnedRecipes.Find(A.Recipe)<PC->PinnedRecipes.Find(B.Recipe);
+                });
+                const float RowStep=FMath::Min(51.f,(ShopY-114.f)/PinRows.Num());
+                for(int Index=0;Index<PinRows.Num();++Index)
+                {
+                    const auto& Pin=PinRows[Index];
+                    const int N=Pin.Parts.Num();
+                    const float Gap=14,ArrowGap=20;
+                    const float D=FMath::Min(RowStep-6,(GardenWidth+14-Gap*(N-1)-ArrowGap)/(N+1));
+                    const float Span=(N+1)*D+(N-1)*Gap+ArrowGap;
+                    float L=GardenX+FMath::Max(0.f,(GardenWidth-Span)*.5f);
+                    const float Mid=ShopY-5-(PinRows.Num()-Index-.5f)*RowStep;
+                    auto Missing=Pin.Missing;
+                    for(int K=0;K<=N;++K)
+                    {
+                        const auto& Id=K==N?Pin.Product:Pin.Parts[K];
+                        const bool Need=K!=N && Missing.RemoveSingle(Id)>0;
+                        const float T=Mid-D*.5f;
+                        const auto* Entry=M->GetReferenceData()->FindTowerRecord(Id);
+                        const int Tier=Entry?SeedSporeGrades::Keys.IndexOfByKey(Entry->GetStringField(TEXT("grade"))):INDEX_NONE;
+                        MenuRound(L-1,T-1,D+2,D+2,D*.5f+1,Ink);
+                        MenuRound(L,T,D,D,D*.5f,K==N?PinBlue:Tier>=0?SeedTints[Tier]:Gold);
+                        MenuRound(L+2,T+2,D-4,D-4,D*.5f-2,Ink);
+                        Portrait(Id,L+2,T+1,D-4);
+                        if(Need)MenuRound(L+1,T+1,D-2,D-2,D*.5f-1,Ink.CopyWithNewOpacity(.54f));
+                        L+=D;
+                        if(K==N-1)Art(TEXT("Arrow"),L+1,Mid-9,18,18,Cream);
+                        else if(K<N-1)
+                        {
+                            const FVector2D Center(L+Gap*.5f,Mid);
+                            for(auto Axis:{FVector2D(4,0),FVector2D(0,4)})
+                                Line(Center-Axis,Center+Axis,Ink,4);
+                            for(auto Axis:{FVector2D(4,0),FVector2D(0,4)})
+                                Line(Center-Axis,Center+Axis,Cream,2);
+                        }
+                        L+=Gap+(K==N-1?ArrowGap-Gap:0.f);
+                    }
+                }
             }
-            ButtonText(PC->InventoryOpen?TEXT("Close"):TEXT("Garden"),BX+10,BY+GardenHeight*.5f-(Mobile?13:11)-(PC->TrackedRecipe>=0&&!PC->InventoryOpen?6:0),GardenWidth-20,Cream,Mobile?1.38f:1.13f,true);
+            ButtonText(PC->InventoryOpen?TEXT("Close"):TEXT("Garden"),BX+10,BY+GardenHeight*.5f-(Mobile?13:11)-(PC->InventoryOpen?0:6),GardenWidth-20,Cream,Mobile?1.38f:1.13f,true);
+            if(!PC->InventoryOpen)
+            {
+                for(int I=0;I<PC->MaxPins;++I)
+                {
+                    const float DotX=BX+GardenWidth*.5f+(I-1.5f)*16.f;
+                    const float DotY=BY+GardenHeight-13.f;
+                    MenuRound(DotX-5,DotY-5,10,10,5,Ink);
+                    MenuRound(DotX-4,DotY-4,8,8,4,I<PC->PinnedRecipes.Num()?PinBlue:FLinearColor::White);
+                }
+            }
         }
 
         if((CoachAction==75)==Foreground)

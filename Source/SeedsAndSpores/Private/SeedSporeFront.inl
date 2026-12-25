@@ -77,7 +77,7 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
             if(Rules->GetModeName()==TEXT("Race")) Rules->CycleMode();
             Rules->bSchool=School;
             CenterLane();
-            TrackedRecipe=PreviewRecipe=INDEX_NONE;
+            ResetPins();
             Front=EFront::Entering;
             Audio->FadeMenuMusic();
             Audio->GardenSound(TEXT("OrchardEnter"));

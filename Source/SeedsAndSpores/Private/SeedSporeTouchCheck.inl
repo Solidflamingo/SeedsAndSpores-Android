@@ -19,6 +19,41 @@
                     if(Panel->CommandAt(FVector2D(x,y))==Cmd){Tap(FVector(x,y,0));return true;}
             return false;
         };
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenPinsCheck")))
+        {
+            if(CaptureTime<.42f)return;
+            if(CaptureStage==0)
+            {
+                ToggleInventory();
+                for(int J=0;J<M->GetReferenceData()->GetRecipeCount() && PinnedRecipes.Num()<MaxPins;++J)
+                {
+                    const auto* Record=M->GetReferenceData()->GetRecipeRecord(J);
+                    if(Record->GetStringField(TEXT("category"))!=TEXT("Special gem"))continue;
+                    PreviewRecipe=J;
+                    ClickCommand(187,{});
+                }
+                const auto Pins=PinnedRecipes;
+                PreviewRecipe=999;
+                ClickCommand(187,{});
+                if(Pins.Num()!=4 || Pins!=PinnedRecipes)UE_LOG(LogTemp,Error,TEXT("Pin limit failed"));
+                ToggleInventory();
+                ToggleInventory();
+                ++CaptureStage;
+                CaptureTime=0;
+            }
+            else if(CaptureStage==1)Shot(TEXT("FourRecipes"));
+            else if(CaptureStage==2){ToggleInventory();++CaptureStage;CaptureTime=0;}
+            else if(CaptureStage==3)Shot(TEXT("FourPins"));
+            else
+            {
+                ToggleInventory();
+                PreviewRecipe=FirstPin();
+                ClickCommand(187,{});
+                if(PinnedRecipes.Num()!=3 || PinnedRecipes.Contains(PreviewRecipe))UE_LOG(LogTemp,Error,TEXT("Unpin failed"));
+                FPlatformMisc::RequestExit(false);
+            }
+            return;
+        }
         if(FParse::Param(FCommandLine::Get(),TEXT("GardenCombinedMove")))
         {
             if(CaptureTime<.48f)return;
@@ -170,7 +205,9 @@
                 {
                     const FVector P(W*x/20.,H*y/14.,0);
                     FVector GroundPoint;
+                    FString SiteProblem;
                     if(Panel->CommandAt(FVector2D(P))==0 && ScreenGround(FVector2D(P),GroundPoint) &&
+                       M->CanPlaceTower({},SeedSporeBoard::Snap(GroundPoint),SiteProblem) &&
                        FVector::Dist2D(GroundPoint,Cam->GetActorLocation())>105)
                         Tap(P);
                 }

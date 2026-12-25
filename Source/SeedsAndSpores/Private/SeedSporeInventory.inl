@@ -86,16 +86,18 @@
                 const bool Down=Hit(80+J,U,Visible,CardW,FMath::Min(V+RowH,LastY)-Visible);
                 const bool Active=Down||PC->GoalPage==80+J;
                 const bool Complete=Goal.Missing.IsEmpty();
-                const bool Tracked=Goal.Recipe==PC->TrackedRecipe;
+                const bool Tracked=PC->PinnedRecipes.Contains(Goal.Recipe);
                 const bool Related=!Previewing && Selected && !M->Draft.Contains(Selected) && Goal.Parts.Contains(Selected->GetTowerId());
                 if(Active||Related||Tracked)MenuRound(U,V,CardW,RowH-5,14,Active?Gold:Tracked?PinBlue:Mint);
                 if(Active||Related||Tracked)MenuRound(U+2,V+2,CardW-4,RowH-9,12,C(TEXT("295042")));
                 else if(Complete)MenuRound(U+2,V+2,CardW-4,RowH-9,12,C(TEXT("1e4837")));
                 else Rect(U+9,V+RowH-4,CardW-18,1,C(TEXT("31604a")));
-                const float D=FMath::Min(RowH-15,300.f/Goal.Parts.Num()-8);
+                constexpr float PlusGap=24.f;
+                const float D=FMath::Min(RowH-15,(293.f-PlusGap*(Goal.Parts.Num()-1))/Goal.Parts.Num());
                 const float TileY=V+(RowH-5-D)*.5f;
                 auto Missing=Goal.Missing;
                 float L=U+9;
+                int PartsLeft=Goal.Parts.Num();
                 for(const auto& Part:Goal.Parts)
                 {
                     const bool Need=Missing.RemoveSingle(Part)>0;
@@ -105,7 +107,14 @@
                         MenuRound(L+D-16,TileY-2,19,19,9,Gold);
                         Txt(TEXT("?"),L+D-16,TileY-2,19,Ink,.91f,true);
                     }
-                    L+=D+8;
+                    L+=D;
+                    if(--PartsLeft>0)
+                    {
+                        const FVector2D Center(L+PlusGap*.5f,TileY+D*.5f);
+                        Line(Center-FVector2D(6,0),Center+FVector2D(6,0),Cream,2.5);
+                        Line(Center-FVector2D(0,6),Center+FVector2D(0,6),Cream,2.5);
+                    }
+                    L+=PlusGap;
                 }
                 const float ResultX=U+342;
                 Art(TEXT("Arrow"),ResultX-34,V+(RowH-31)*.5f,26,26);
@@ -129,7 +138,13 @@
 
             const bool CanPin=Previewing && !Goals[PC->GoalPage-80].Missing.IsEmpty();
             Heading(StarterRecipes?TEXT("Starter recipes"):TEXT("Plant recipes"),X+453,T+39,Practice && Previewing?192:((Overflow||CanPin)?281:489),1.42f);
-            if(CanPin && (!Practice || LessonTarget==187))GardenButton(187,X+746,T+18,196,PC->TrackedRecipe==PC->PreviewRecipe?TEXT("Unpin recipe"):TEXT("Pin recipe"));
+            if(CanPin && (!Practice || LessonTarget==187))
+            {
+                const bool Already=PC->PinnedRecipes.Contains(PC->PreviewRecipe);
+                if(!Already && PC->PinnedRecipes.Num()>=PC->MaxPins)
+                    Txt(TEXT("Unpin one first"),X+746,T+29,196,Gold,1.16f,true);
+                else GardenButton(187,X+746,T+18,196,Already?TEXT("Unpin recipe"):TEXT("Pin recipe"));
+            }
             if(Overflow)
             {
                 if(!CanPin)Txt(Mobile?TEXT("Drag to scroll"):TEXT("Scroll for more"),X+744,T+30,198,Mint,1.03f,true);
