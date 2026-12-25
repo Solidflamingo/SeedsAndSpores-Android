@@ -337,8 +337,8 @@ if(M->bSchool && !GuideOpen)
         else
         {
             // Only this control stays lit. The entire dock used to sit below the shade.
-            const bool Header=Id==31;
-            const float RY=Header?19.5f:Half.Y;
+            const bool Header=Id==31 || Id==75;
+            const float RY=Header?24.5f:Half.Y;
             Spotlight(Center.X,Center.Y,Half.X,RY,false,.71f,16.f);
             if(Header)GuideArrow({Center.X,Center.Y+RY+12},{0,-1});
             else GuideArrow({Center.X,Center.Y-RY-12},{0,1});
@@ -353,17 +353,17 @@ if(M->bSchool && !GuideOpen)
         Txt(Stage.Title,W*.5f-187,Top+11,374,Gold,1.4f,true);
         return;
     }
-    const bool Low=Id==64 || Id==75 || Id==96 || Id==61 || Id==1 || Id==6 || Id==7 || Id==9;
+    const bool Low=Id==64 || Id==2 || Id==96 || Id==61 || Id==1 || Id==6 || Id==7 || Id==9;
     const float BannerW=FMath::Min(Id==60?425.f:Id==96?485.f:Id==7?518.f:650.f,W-350);
     const bool RecipeAction=Id==17 || Id==7 || Id==9 || (Id==6 && M->GetCurrentWave()==3);
     const float L=Id==60?W-BannerW-24:Low && !RecipeAction?FMath::Clamp(float(Anchor.X)-BannerW*.5f,20.f,W-BannerW-20.f):(W-BannerW)*.5f;
     const bool FirstRoll=Id==1 && M->GetCurrentWave()==0;
     const float Extra=FirstRoll?32.f:0.f;
-    const float T=RecipeAction?74.f:(Id==31 || Id==60)?156.f:Low?FMath::Max(66.f,float((Aim.Min.Y-SafeOrigin.Y)/S)-197.f-Extra):
+    const float T=RecipeAction?74.f:(Id==31 || Id==60 || Id==75)?156.f:Low?FMath::Max(66.f,float((Aim.Min.Y-SafeOrigin.Y)/S)-197.f-Extra):
         Id==2720?H*.57f:OnMap && Anchor.Y<195?H-233.f:69.f;
     Textile(-1,L,T,BannerW,102+Extra);
     Txt(Stage.Title,L+14,T+10,BannerW-28,Gold,1.62f,true);
     Txt(Stage.Tip,L+14,T+56,BannerW-28,Cream,1.2f,true);
-    if(FirstRoll)Txt(TEXT("Later, we'll visit the Shop for a better chance at stronger seeds."),L+14,T+89,BannerW-28,Mint,1.16f,true);
+    if(FirstRoll)Txt(TEXT("Later, you can upgrade your garden for better seed odds."),L+14,T+89,BannerW-28,Mint,1.16f,true);
     return;
 }

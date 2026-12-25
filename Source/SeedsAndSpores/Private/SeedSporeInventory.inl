@@ -77,6 +77,13 @@
             }
             PC->RecipeOffset=FMath::Clamp(PC->RecipeOffset,0.f,PC->RecipeLimit);
             const bool Overflow=PC->RecipeLimit>0;
+            if(Overflow)
+            {
+                Canvas->Canvas->Flush_GameThread();
+                Canvas->Canvas->SetRenderTargetScissorRect(FIntRect(
+                    FMath::RoundToInt(SafeOrigin.X+(RowX-3)*S),FMath::RoundToInt(SafeOrigin.Y+FirstY*S),
+                    FMath::RoundToInt(SafeOrigin.X+(RowX+CardW+3)*S),FMath::RoundToInt(SafeOrigin.Y+LastY*S)));
+            }
             for(int J=0;J<Goals.Num();++J)
             {
                 const auto& Goal=Goals[J];
@@ -124,9 +131,11 @@
                     Txt(Complete?FString(TEXT("Ready")):Tracked?FString::Printf(TEXT("Pinned   %d left"),Goal.Missing.Num()):FString::Printf(TEXT("Need %d more"),Goal.Missing.Num()),U+412,V+RowH*.5f+2,190,Complete?Mint:Tracked?PinBlue:Gold,1.02f,true);
                 }
             }
-            // Mask only the scrolling column. The preview and Close stay fixed.
-            Rect(RowX-1,T+14,CardW+2,72,C(TEXT("123531")));
-            Rect(RowX-1,LastY,CardW+2,76,C(TEXT("123531")));
+            if(Overflow)
+            {
+                Canvas->Canvas->Flush_GameThread();
+                Canvas->Canvas->SetRenderTargetScissorRect(FIntRect(0,0,0,0));
+            }
             Rect(RowX-1,T+75,CardW+2,1,C(TEXT("45614e")));
             auto GardenButton=[&](int Key,float LeftFX,float TopFX,float SpanFX,const FString& Label)
             {
@@ -159,24 +168,10 @@
             {
                 const auto& Goal=Goals[PC->GoalPage-80];
 
-                ASeedSporeDefenseGameMode::FWeapon PreviewWeapon{};
-                ASeedSporeTower::FStats ResultStats{};
-                M->ReadWeapon(Goal.Product,PreviewWeapon);
-                ResultStats.Low=PreviewWeapon.Base+(PreviewWeapon.Sides>0?PreviewWeapon.Dice:0);
-                ResultStats.High=PreviewWeapon.Base+PreviewWeapon.Dice*PreviewWeapon.Sides;
-                ResultStats.Interval=PreviewWeapon.Enabled?PreviewWeapon.Interval:0;
-                const FString AbilityFX=Describe(Goal.Product,PreviewWeapon,ResultStats);
-                const bool AirFX=PreviewWeapon.Targets.Contains(TEXT("air")),GroundFX=PreviewWeapon.Targets.Contains(TEXT("ground"));
                 if(!Practice)GardenButton(PC->GoalPage,X+281,T+18,132,TEXT("Back"));
-                Art(TEXT("Glint"),X+99,T+67,236,208,Mint.CopyWithNewOpacity(.32f));
-                Portrait(Goal.Product,X+126,T+69,183);
-                Txt(M->GetTowerDisplayName(Goal.Product),X+27,T+259,386,Gold,1.5f,true);
-                Txt(!PreviewWeapon.Enabled?TEXT("Passive"):AirFX==GroundFX?TEXT("Attacks ground + air"):AirFX?TEXT("Attacks air"):TEXT("Attacks ground"),X+28,T+301,PreviewWeapon.Enabled?289:384,Sky,1.09f,true);
-                if(PreviewWeapon.Enabled)AttackBadge(PreviewWeapon.Type,X+313,T+299,89);
-                StatsLine(X+43,T+348,351,ResultStats,PreviewWeapon.Range);
-                const auto Summary=EffectLines(AbilityFX,39);
-                for(int I=0;I<Summary.Num();++I)
-                    Txt(Summary[I],X+26,T+397+I*21,386,Mint,1.f,true);
+                Art(TEXT("Glint"),X+66,T+101,306,269,Mint.CopyWithNewOpacity(.3f));
+                Portrait(Goal.Product,X+88,T+93,262);
+                Txt(M->GetTowerDisplayName(Goal.Product),X+27,T+374,386,Gold,1.52f,true);
                 Txt(Goal.Missing.IsEmpty()?TEXT("Ingredients ready"):TEXT("Seeds to look for"),X+43,T+(Goal.Missing.IsEmpty()?480:495),259,Gold,1.2f);
                 if(Goal.Missing.IsEmpty())
                 {
@@ -215,17 +210,12 @@
             else if(M->WaitingForGarden && !PC->GardenInspect)
             {
                 Txt(StarterRecipes?TEXT("Preview a recipe. Keep its seeds across rounds."):TEXT("Select a seed to highlight matching recipes."),X+45,T+485,1032,Gold,1.16f,true);
-                Txt(TEXT("Close Garden to visit the Shop."),X+45,T+517,1032,Cream,1.02f,true);
+                Txt(TEXT("Tap your garden level to check seed odds."),X+45,T+517,1032,Cream,1.02f,true);
             }
             else if(Selected && !M->Draft.Contains(Selected))
             {
                 SeedTile(Selected->GetTowerId(),X+33,T+479,62);
-                Txt(Selected->GetBotanicalDisplayName(),X+110,T+482,346,Gold,1.21f);
-                const auto LinesFX=EffectLines(Selected->TraitText(),78);
-                AttackBadge(Selected->CombatStats().Type,X+471,T+480,92);
-                for(int I=0;I<LinesFX.Num();++I)
-                    Txt(LinesFX[I],X+110,T+507+I*19,825,Mint,.99f);
-                PlantProgress(Selected,X+959,T+486,120);
+                Txt(Selected->GetBotanicalDisplayName(),X+111,T+496,884,Gold,1.35f);
             }
             else Txt(StarterRecipes?TEXT("Pick a recipe to see which seeds to keep."):TEXT("Select a seed to highlight its recipes, or preview a plant on the right."),X+45,T+504,1032,Cream,1.16f,true);
             if(Practice)

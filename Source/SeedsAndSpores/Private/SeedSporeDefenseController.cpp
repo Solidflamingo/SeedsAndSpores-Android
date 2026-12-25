@@ -1171,19 +1171,19 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     }
     if(!bTouchMode && ((Key>=10 && Key<=14) || (Key>=200 && Key<1000))) RecipePage=0;
     if(!bTouchMode && Key>0){FlashCommand=Key;FlashUntil=FPlatformTime::Seconds()+.16;}
-    if(bTouchMode || Key==75 || ShopOpen || (Key>=80 && Key<=95) || Key==66 || Key==72 || Key>=1000)
+    if(bTouchMode || Key==2 || Key==25 || Key==78 || Key==75 || ShopOpen || (Key>=80 && Key<=95) || Key==66 || Key==72 || Key>=1000)
     {
         if(Key==77){bRelocating=bTargeting=SwapOpen=false;FeedbackUntil=0;return;}
-        if(Key==75 && !Rules->IsGameOver())
+        if((Key==75 || Key==78) && !Rules->IsGameOver())
         {
-            ResetPlan();
+            BoostPanel=Key==78 && Rules->GetQualityLevel()==8;
             InventoryOpen=false;
             
             ShopOpen=!ShopOpen;
             ShopNoteUntil=0;
             return;
         }
-        if(ShopOpen)
+        if(ShopOpen || Key==2 || Key==25)
         {
             if(Key==76){ShopOpen=false;return;}
             const int Gold=Rules->GetGold();
@@ -1590,7 +1590,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         else if(Phase==2 && M->InBuildPhase() && ReturnTime<0)
         {
             const double Width=Cam->GetViewWidth()/U;
-            if(Width<14.5 || Width>17.1 || FVector::Dist2D(Cam->GetFocus()+FVector(0,.042*Cam->GetViewWidth()+.48*U,0),Cam->GetActorLocation())>10)
+            if(Width<17.95 || Width>21.0 || FVector::Dist2D(Cam->GetFocus()+FVector(0,.042*Cam->GetViewWidth()+.48*U,0),Cam->GetActorLocation())>10)
                 UE_LOG(LogTemp,Error,TEXT("Wave end missed gardener, width %.2f"),Width);
             UE_LOG(LogTemp,Display,TEXT("Wave-end planting width %.2f tiles"),Width);
             bBuilding=true;
@@ -1889,18 +1889,19 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
     {
         auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
         static FString Expected;
+        const bool MossCheck=FParse::Param(FCommandLine::Get(),TEXT("GardenMossCheck"));
         const bool AncientCheck=FParse::Param(FCommandLine::Get(),TEXT("GardenAncientCheck"));
         if(Fusing())
         {
             if(AncientCheck && MergeShow!=EMergeShow::Ancient)
                 UE_LOG(LogTemp,Error,TEXT("Missing Ancient variant"));
-            if(AncientCheck)
+            if(AncientCheck || MossCheck)
             {
                 static int Pose=0;
                 const float Moments[]={.76f,1.06f,4.29f,6.14f};
-                if(Pose<UE_ARRAY_COUNT(Moments) && FusionTime>Moments[Pose])
+                if(Pose<UE_ARRAY_COUNT(Moments) && FusionTime>(MossCheck?(1.35f+.19f*Pose):Moments[Pose]))
                 {
-                    const FString File=FString::Printf(TEXT("AncientCast%d.png"),Pose++);
+                    const FString File=FString::Printf(TEXT("%s%d.png"),MossCheck?TEXT("WatermossKick"):TEXT("AncientCast"),Pose++);
                     FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/File),true,false);
                 }
             }
@@ -1914,7 +1915,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             {
                 if(!M->TryPlaceTower({},Base+FVector(10+I,6,0)*SeedSporeBoard::Cell))
                 {UE_LOG(LogTemp,Error,TEXT("Fusion site unavailable"));FPlatformMisc::RequestExit(false);return;}
-                M->SetReviewPlant(M->Draft.Last().Get(),I<FuseCount?(AncientCheck?TEXT("h03V"):TEXT("h000")):TEXT("h005"));
+                M->SetReviewPlant(M->Draft.Last().Get(),I<FuseCount?(AncientCheck?TEXT("h03V"):MossCheck?TEXT("h03R"):TEXT("h000")):TEXT("h005"));
             }
             SelectTowerSlot(1);
             CaptureTime=0;CaptureStage=1;
@@ -2457,9 +2458,16 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             CaptureStage=1;CaptureTime=0;
         }
         else if(CaptureStage==1 && CaptureTime>.6f)Shot(TEXT("ShopEight"));
-        else if(CaptureStage==2 && CaptureTime>.35f){ClickCommand(76,{});ClickCommand(1,{});CaptureStage=3;CaptureTime=0;}
-        else if(CaptureStage==3 && CaptureTime>.55f)Shot(TEXT("SeedSlots"));
-        else if(CaptureStage==4 && CaptureTime>.4f) FPlatformMisc::RequestExit(false);
+        else if(CaptureStage==2 && CaptureTime>.35f){ClickCommand(76,{});ClickCommand(78,{});CaptureStage=3;CaptureTime=0;}
+        else if(CaptureStage==3 && CaptureTime>.55f)Shot(TEXT("BoostEight"));
+        else if(CaptureStage==4 && CaptureTime>.35f)
+        {
+            ClickCommand(76,{});
+            ClickCommand(1,{});
+            CaptureStage=5;CaptureTime=0;
+        }
+        else if(CaptureStage==5 && CaptureTime>.55f)Shot(TEXT("SeedSlots"));
+        else if(CaptureStage==6 && CaptureTime>.4f) FPlatformMisc::RequestExit(false);
         return;
     }
     if(M->WaveReady && FParse::Param(FCommandLine::Get(),TEXT("GardenWaveBook")))

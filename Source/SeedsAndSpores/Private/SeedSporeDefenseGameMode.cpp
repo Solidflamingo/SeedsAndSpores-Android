@@ -253,7 +253,7 @@ void ASeedSporeDefenseGameMode::SelectRoute(int32 PlayerNumber)
             // Four open tiles between the spawn and the first two-cell-wide hut.
             // Anchors mark the turning tile. Courtyards extend into the inside of each turn.
             static const FIntPoint Court[]={
-                {-19,-8},{-13,-8},{-13,3},{9,3},{9,-8},{-2,-8},{-2,9},{6,9}
+                {-19,-8},{-13,-8},{-13,5},{13,5},{13,-10},{-1,-10},{-1,10},{9,10}
             };
             ActiveRoute.SetNum(UE_ARRAY_COUNT(Court));
             for(int I=0;I<UE_ARRAY_COUNT(Court);++I)
@@ -315,7 +315,7 @@ FVector ASeedSporeDefenseGameMode::HutCenter(int Index) const
 
 namespace
 {
-    constexpr int HeartRadius=3;
+    constexpr int HeartRadius=2;
     constexpr double GroveScale=(2.*HeartRadius+1.)/9.;
 }
 
@@ -326,12 +326,12 @@ void ASeedSporeDefenseGameMode::DressLane()
     const auto& Lane=LaneMasks[ActiveRoutePlayer-1];
     constexpr double Unit=SeedSporeBoard::Cell;
     const bool Full=FullGrove();
-    // Expand the Classic cliff mask to 41 x 32, keeping the cave on
-    // the west edge. The tile pitch and all checkpoint anchors stay fixed.
+    // Expand the Classic cliff mask to 45 x 35, keeping the cave on
+    // the west edge. The tile pitch stays fixed.
     auto GridIndex=[Full,&Lane](int Index,int Origin){
         if(!Full)return FMath::RoundToInt32(Index*SeedSporeBoard::ModelScale/SeedSporeBoard::TileScale);
-        return Origin==25 ? -19+FMath::RoundToInt32(40.*(Index-Lane.X)/(Lane.Width-1))
-                          : -16+FMath::RoundToInt32(31.*(Index-Lane.Y)/(Lane.Height-1));
+        return Origin==25 ? -19+FMath::RoundToInt32(44.*(Index-Lane.X)/(Lane.Width-1))
+                          : -18+FMath::RoundToInt32(34.*(Index-Lane.Y)/(Lane.Height-1));
     };
     GardenBounds=FBox(FVector(GridIndex(Lane.X,25)*Unit,GridIndex(Lane.Y,52)*Unit,0),
         FVector(GridIndex(Lane.X+Lane.Width-1,25)*Unit,GridIndex(Lane.Y+Lane.Height-1,52)*Unit,0)).ExpandBy(100.);
@@ -362,7 +362,9 @@ void ASeedSporeDefenseGameMode::DressLane()
                    TEXT("Toadstools"),TEXT("Lavender"),TEXT("StonePosy"),
                    TEXT("KeeperCottage"),TEXT("Windmill"),TEXT("MillSails"),TEXT("Glasshouse"),TEXT("FarmStand"),TEXT("LilyPool"),TEXT("Allotment0"),TEXT("Allotment1"),TEXT("Allotment2"),TEXT("Pickets"),TEXT("Drift0"),TEXT("Drift1"),TEXT("Drift2"),TEXT("ChimneyPuff"),TEXT("Skipper"),
                    TEXT("Sett3"),TEXT("Sett4"),TEXT("Sett5"),TEXT("Sett6"),TEXT("Sett7"),TEXT("GroveBrook0"),TEXT("GroveBrook1"),TEXT("BrookBridge"),TEXT("HedgeJoin0"),TEXT("HedgeJoin1"),TEXT("KitchenSoil"),TEXT("CourtFence"),TEXT("Weevil"),TEXT("BurrowLoam"),
-                   TEXT("RoseArbor"),TEXT("PetalBank0"),TEXT("PetalBank1"),TEXT("PetalBank2"),TEXT("PetalBank3"),TEXT("HoneyScout")})
+                   TEXT("RoseArbor"),TEXT("PetalBank0"),TEXT("PetalBank1"),TEXT("PetalBank2"),TEXT("PetalBank3"),TEXT("HoneyScout"),
+                   TEXT("Planter"),TEXT("Trowel"),TEXT("Reel0"),TEXT("Reel1"),TEXT("Sprinkler"),
+                   TEXT("Sachet0"),TEXT("Sachet1"),TEXT("Sachet2"),TEXT("Echeveria0"),TEXT("Echeveria1")})
     {
         const int32 Index=Scenery.Num();
         FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/SM_%s.SM_%s"),Index==15 || FCString::Strncmp(Name,TEXT("Sett"),4)==0?TEXT("Trails"):Index>=7 && Index<15?TEXT("Edging"):TEXT("Garden"),Name,Name);
@@ -384,7 +386,7 @@ void ASeedSporeDefenseGameMode::DressLane()
             if(GardenCloth && Surface->GetFName()==TEXT("M_Foliage"))Part->SetMaterial(0,GardenCloth);
         }
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Part->SetCastShadow(Index==3 || Index==15 || Index==47 || Index==54 || (Index>=25 && Index<=34) || (Index>=19 && Index<=23) || (Index>=7 && Index<11));
+        Part->SetCastShadow((Index>=61 && Index<=69) || Index==3 || Index==15 || Index==47 || Index==54 || (Index>=25 && Index<=34) || (Index>=19 && Index<=23) || (Index>=7 && Index<11));
         Part->RegisterComponent();
         Part->SetVisibility(true);
         Part->SetHiddenInGame(false);
@@ -442,7 +444,7 @@ void ASeedSporeDefenseGameMode::DressLane()
         Scenery[Type]->AddInstance(FTransform(FRotator(0,Yaw,0),At,FVector(Scale*SeedSporeBoard::ModelScale)),true);
     };
 #include "SeedSporeVillage.inl"
-    for(int Edge=0;Edge<4;++Edge)
+    if(!Full)for(int Edge=0;Edge<4;++Edge)
     {
         const FVector Start=Edge<2?A:B;
         const FVector Along=(Edge%2?D:C)-Start;
@@ -473,7 +475,7 @@ void ASeedSporeDefenseGameMode::DressLane()
     if(Full)
     {
         // Seven tiles to the west gate, then a final cobble inside the gate.
-        // Only the middle row is passable. Reserve the entire 7x7 animal grove.
+        // Only the middle row is passable. Reserve the entire 5x5 animal grove.
         for(int Depth=-HeartRadius;Depth<=HeartRadius;++Depth)
             for(int Side=-HeartRadius;Side<=HeartRadius;++Side)
             {
@@ -525,7 +527,7 @@ void ASeedSporeDefenseGameMode::DressLane()
             Detail(55+(Strip/2+Band/2+int(K==2))%4,Bud,Patchwork.FRandRange(1.03,1.67),Azimuth+65.);
         }
     }
-    for(int K=0;K<10;++K)Detail(59,FVector(FMath::Lerp(A.X,B.X,(K%5+.5)/5.),K<5?A.Y-2.1*Unit:B.Y+12.6*Unit,A.Z+103.),1.,0.);
+    for(int K=0;K<10;++K)Detail(59,FVector(FMath::Lerp(A.X,B.X,(K%5+.5)/5.),K<5?A.Y-(Full?1.15:2.1)*Unit:B.Y+(Full?1.05:12.6)*Unit,A.Z+103.),1.,0.);
     // Leave the playable cells open. Low ground cover follows the edges of the fixed path.
     for(int K=0;K<104;++K)
     {
@@ -1766,18 +1768,18 @@ bool ASeedSporeDefenseGameMode::UpgradeGemQuality()
     const int32 Cost = GetQualityUpgradeCost();
     if (Cost <= 0)
     {
-        LastActionMessage = TEXT("Seed rarity is already at its maximum.");
+        LastActionMessage = TEXT("Your garden is at level 8.");
         return false;
     }
     if (Gold < Cost)
     {
-        LastActionMessage = FString::Printf(TEXT("Improve rarity costs %d gold."), Cost);
+        LastActionMessage = FString::Printf(TEXT("Upgrading your garden costs %d gold."), Cost);
         return false;
     }
 
     Gold -= Cost;
     ++QualityLevel;
-    LastActionMessage = FString::Printf(TEXT("Seed rarity improved to level %d."), QualityLevel);
+    LastActionMessage = FString::Printf(TEXT("Garden level %d! Your seed odds improved."), QualityLevel);
     return true;
 }
 
@@ -2385,8 +2387,8 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
                     const double T=Time*(.74+.037*K)+K*2.13;
                     const double Phase=T+.41*sin(T*2.);
                     const double Side=K%2?-1.:1.;
-                    const double Radius=.37+.12*(K%3);
-                    const double X=(K<4?-.44:K<8?-1.21:-2.64)+Radius*cos(Phase);
+                    const double Radius=.26+.07*(K%3);
+                    const double X=(K<4?-.44:K<8?-.91:-1.14)+Radius*cos(Phase);
                     const double Y=Side*((K<4?.78:K<8?1.71:2.41)+.32*sin(2*Phase)+.12*(K%3));
                     const FVector P=Gate+SeedSporeBoard::Cell*FVector(X,Y,.084+.009*sin(15*T));
                     const double Yaw=FMath::RadiansToDegrees(FMath::Atan2(Side*.64*cos(2*Phase),-Radius*sin(Phase)));
@@ -2407,7 +2409,7 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
             {
                 const double U=SeedSporeBoard::Cell;
                 const FVector Flower(FMath::Lerp(SceneryBounds.Min.X,SceneryBounds.Max.X,(K%5+.5)/5.),
-                    K<5?SceneryBounds.Min.Y-2.1*U:SceneryBounds.Max.Y+12.6*U,SeedSporeBoard::SoilZ);
+                    K<5?SceneryBounds.Min.Y-(FullGrove()?1.15:2.1)*U:SceneryBounds.Max.Y+(FullGrove()?1.05:12.6)*U,SeedSporeBoard::SoilZ);
                 if(!InAnimationView(Flower))continue;
                 const double Phase=Time*1.36+K*2.7;
                 const FVector Buzz=Flower+FVector(1.47*U*sin(Phase),.35*U*sin(2*Phase),113+43*cos(Phase*4)+7*sin(17*Phase));
@@ -2420,7 +2422,7 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
             {
                 const double T=Time*.83+K*3.7;
                 const FVector Bed=K>=8?FVector(FMath::Lerp(SceneryBounds.Min.X,SceneryBounds.Max.X,(K-7.5)/6.),
-                    SceneryBounds.Max.Y+SeedSporeBoard::Cell*12.75,SeedSporeBoard::SoilZ):K<3?HeartBase:Gate+(East*(K*4.1-11.)-South*1.64)*SeedSporeBoard::Cell;
+                    SceneryBounds.Max.Y+SeedSporeBoard::Cell*(FullGrove()?1.18:12.75),SeedSporeBoard::SoilZ):K<3?HeartBase:Gate+(East*(K*4.1-11.)-South*1.64)*SeedSporeBoard::Cell;
                 if(!InAnimationView(Bed))continue;
                 ButterfliesMoved=true;
                 const FVector P=Bed+FVector(252*FMath::Cos(T*.77),148*FMath::Sin(T),125+34*FMath::Sin(T*2.4));

@@ -294,14 +294,14 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             if(ActiveRoute.IsValidIndex(NextStop) && SeedSporeBoard::Snap(Step)==SeedSporeBoard::Snap(ActiveRoute[NextStop])) ++NextStop;
         if(FullGrove() && ActiveRoute.Num()==8)
         {
-            const int Steps[]={0,6,17,39,50,61,78,86};
-            Check(Ground.Num()==87,TEXT("Classic covers 86 tile steps"));
+            const int Steps[]={0,6,19,45,60,74,94,104};
+            Check(Ground.Num()==105,TEXT("Classic covers 104 tile steps"));
             const auto GridSpan=(GardenBounds.GetSize()-FVector(200.))/SeedSporeBoard::Cell;
-            Check(FMath::IsNearlyEqual(GridSpan.X,40.,.01) && FMath::IsNearlyEqual(GridSpan.Y,31.,.01),TEXT("Classic 41 by 32 tiles"));
-            for(int X=-3;X<=3;++X)for(int Y=-3;Y<=3;++Y)
-                Check(!CanPlaceTower({},HeartBase+FVector(X,Y,0)*SeedSporeBoard::Cell,Why),TEXT("Protected 7x7 Animal Grove"));
-            Check(Ground.Num()>85 && SeedSporeBoard::Snap(Ground[85]).Equals(HeartBase-FVector(3*SeedSporeBoard::Cell,0,0),.01),TEXT("Middle tile at grove entrance"));
-            Check((ActiveRoute.Last()-ActiveRoute[6]).Equals(FVector(8*SeedSporeBoard::Cell,0,0),.01),TEXT("Straight final approach"));
+            Check(FMath::IsNearlyEqual(GridSpan.X,44.,.01) && FMath::IsNearlyEqual(GridSpan.Y,34.,.01),TEXT("Classic 45 by 35 tiles"));
+            for(int X=-2;X<=2;++X)for(int Y=-2;Y<=2;++Y)
+                Check(!CanPlaceTower({},HeartBase+FVector(X,Y,0)*SeedSporeBoard::Cell,Why),TEXT("Protected 5x5 Animal Grove"));
+            Check(Ground.Num()>103 && SeedSporeBoard::Snap(Ground[103]).Equals(HeartBase-FVector(2*SeedSporeBoard::Cell,0,0),.01),TEXT("Middle tile at grove entrance"));
+            Check((ActiveRoute.Last()-ActiveRoute[6]).Equals(FVector(10*SeedSporeBoard::Cell,0,0),.01),TEXT("Straight final approach"));
             for(int K=1;K<ActiveRoute.Num();++K)
             {
                 Check(Ground.IsValidIndex(Steps[K]) && Ground[Steps[K]].Equals(ActiveRoute[K],.001),TEXT("Classic checkpoint spacing"));
@@ -348,9 +348,9 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         if(FullGrove())
         {
             const double Pitch=SeedSporeBoard::Cell;
-            for(int X=-19;X<=21;++X)for(int Y=-16;Y<=15;++Y)
+            for(int X=-19;X<=25;++X)for(int Y=-18;Y<=16;++Y)
             {
-                if(X!=-19 && Y!=15)continue;
+                if(X!=-19 && Y!=16)continue;
                 const FVector Spot(X*Pitch,Y*Pitch,10);
                 const bool Mouth=FVector::Dist2D(Spot,ActiveRoute[0])<Pitch*.1;
                 Check(!CanPlaceTower({},Spot,Problem),TEXT("No planting through the fence or cave"));

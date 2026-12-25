@@ -220,6 +220,14 @@ for j in range(3):
     points=[(-205,-37,177),(-203,-102,122),(-174,-128,76),(-196,-157,24),(-168,-183,7)]
     if j:points=[points[j],(-202-34*j,-146,71),(-258-36*j,-171,21),(-241-48*j,-200,6)]
     for a,b in zip(points,points[1:]):rod('684129',a,b,8-j*2,5-j*2,n=7)
+# Keep the throat and its wave marker in place. Tuck the back of the burrow
+# against the inside of the planter, below its rim, without crossing the lip.
+for i,point in enumerate(verts):
+    v=Vector(point)
+    if v.x<-1.1:
+        v.z*=max(.32,1+(v.x+1.1)*.145)
+        v.x=-1.1-.69*(1-math.exp((v.x+1.1)*.76))
+    verts[i]=v
 finish('BugCavern',0,-10)
 exec((tools/'burrow_loam.py').read_text())
 img=bpy.data.images.new('T_RootPaint',width=256,height=256)

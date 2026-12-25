@@ -1,5 +1,5 @@
     using EPage=ASeedSporeDefenseController::EFront;
-    // The fullscreen film completely covers the arena. Warm the scene back up under the fade.
+    // The garden illustration completely covers the arena. Warm the scene back up under the fade.
     const bool HideArena=!PC->FromRun && PC->Front!=EPage::Playing &&
         (PC->Front!=EPage::Entering || FPlatformTime::Seconds()-PC->MenuChanged<.85);
     if(HideArena!=HidMenuWorld)
@@ -13,7 +13,54 @@
         if(!Audio)return;
         if(!PC->FromRun && PC->MenuEpoch==0)
         {
-            StreamMenu(0);
+            auto Still=[](const TCHAR* File)->UTexture2D*
+            {
+                TArray<uint8> Bytes;
+                if(!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Data")/File)))return nullptr;
+                return FImageUtils::ImportBufferAsTexture2D(Bytes);
+            };
+            static bool StudioShown=false;
+            if(!StudioShown)
+            {
+                static double Began=0.;
+                if(!Began)
+                {
+                    MenuFrame=Still(TEXT("SolidFlamingo.png"));
+                    Began=FPlatformTime::Seconds();
+                }
+                const float U=float(FPlatformTime::Seconds()-Began);
+                if(MenuFrame && U<1.95f)
+                {
+                    Hit(-1,-200,-200,W+400,H+400);
+                    Rect(-200,-200,W+400,H+400,C(TEXT("08221f")));
+                    const float Alpha=FMath::SmoothStep(0.f,.38f,U)*(1-FMath::SmoothStep(1.48f,1.95f,U));
+                    const float Span=H*S*(PC->ReducedMotion?.68f:.64f+.04f*FMath::SmoothStep(0.f,1.8f,U));
+                    static bool Called=false;
+                    if(!Called && U>=.46f)
+                    {
+                        Called=true;
+                        Audio->GardenSound(TEXT("FlamingoHello"));
+                    }
+                    const float Nod=PC->ReducedMotion?0.f:FMath::Clamp((U-.36f)/.72f,0.f,1.f);
+                    const float Bob=FMath::Square(FMath::Sin(PI*Nod));
+                    const float Bank=4.f*FMath::Sin(2*PI*Nod)*Bob;
+                    DrawTexture(MenuFrame,(W*S-Span)*.5f,(H*S-Span)*.5f-Span*.028f*Bob,Span,Span,0,0,1,1,
+                        FLinearColor::White.CopyWithNewOpacity(Alpha),BLEND_Translucent,1.f,false,Bank,FVector2D(.5,.76));
+#if !UE_BUILD_SHIPPING
+                    static bool ShotLogo=false;
+                    if(!ShotLogo && U>.82f && FParse::Param(FCommandLine::Get(),TEXT("GardenMenuCheck")))
+                    {
+                        ShotLogo=true;
+                        FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Studio.png")),true,false);
+                    }
+#endif
+                    return;
+                }
+                StudioShown=true;
+            }
+            TriedMenu=true;
+            MenuFrame=Still(TEXT("FeltGarden.png"));
+            Wordmark=Still(TEXT("Wordmark.png"));
             Audio->SetMenuMusic(true);
             Audio->BeginTitleTrack();
             TrackAt=PC->MenuChanged=PC->MenuEpoch=FPlatformTime::Seconds();
@@ -25,7 +72,7 @@
         PC->GetViewportSize(MenuX,MenuY);
         const float FullW=FMath::Max(MenuX,Canvas->SizeX)+2.f,FullH=FMath::Max(MenuY,Canvas->SizeY)+2.f;
         const float Left=-SafeOrigin.X-1.f,Up=-SafeOrigin.Y-1.f;
-        const float CoverW=FMath::Max(FullW*.83f,FullH*16/9.f),CoverH=CoverW*9/16.f;
+
         const float Age=PC->FromRun?10.f:float(Clock-PC->MenuEpoch);
         const bool Intro=PC->Front==EPage::Title && Age<.85f && !PC->ReducedMotion;
         if(!PlayedBloom && !PC->FromRun && Age>=.32f)
@@ -44,42 +91,24 @@
         Hit(-1,-100,-100,W+200,H+200);
         if(!PC->FromRun)
         {
-            const int32 PriorFrame=LastFrame;
-            // A small amount of scheduling jitter on a 60 Hz screen must not alternate
-            // repeated and skipped frames. Stay within one frame of the wall clock,
-            // including on resume, slower devices and high-refresh displays.
-            const double Position=(Clock-PC->MenuEpoch)*MenuFps;
-            const double Interval=(Clock-PreviousMenuDraw)*MenuFps;
-            PreviousMenuDraw=Clock;
-            const bool InStep=PriorFrame>=0 && FMath::Abs(Interval-1.)<.38 &&
-                FMath::Abs(Position-(PriorFrame+1))<.85;
-            StreamMenu(PC->ReducedMotion?0:(InStep?PriorFrame+1:FMath::RoundToInt(Position)));
-            // Follow the presented frame, including the wrap. Discard stale hits on resume.
-            if((Title || Solo) && !Entering && !PC->ReducedMotion && PriorFrame>=0 &&
-                LastFrame>PriorFrame && LastFrame-PriorFrame<=12)
-            {
-                struct FTitleBeat { int32 Frame; FName Sound; float Gain,Pitch; };
-                static const FTitleBeat Beats[]={
-                    {89,TEXT("BootThock"),.46f,1.04f}, {137,TEXT("BudSpring"),.35f,1.2f},
-                    {172,TEXT("PollenPoof"),.33f,1.2f}, {212,TEXT("AncientAwaken"),.35f,1.09f},
-                    {389,TEXT("PetalVolley"),.44f,1.08f}, {403,TEXT("PollenPoof"),.52f,.89f},
-                    {438,TEXT("BootThock"),.28f,.80f}, {493,TEXT("BudSpring"),.19f,1.32f}
-                };
-                for(const FTitleBeat& Cue:Beats)
-                {
-                    const int32 Due=(LastFrame/LoopFrames)*LoopFrames+Cue.Frame;
-                    if(PriorFrame<Due && Due<=LastFrame)
-                        Audio->GroveCue(Cue.Sound,Cue.Gain*(LastFrame<LoopFrames?1.f:.45f),Cue.Pitch);
-                }
-            }
             auto* Backdrop=MenuFrame.Get();
             Rect(-150,-150,W+300,H+300,Ink);
-            const float GardenFade=PC->ReducedMotion?1.f:FMath::SmoothStep(0.f,.22f,TrackAge);
-            if(Backdrop && GardenFade>0)DrawTexture(Backdrop,Left+(FullW-CoverW)*(FullW>=CoverW?1.f:.44f),Up+(FullH-CoverH)*.5f,CoverW,CoverH,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(GardenFade),BLEND_Translucent);
+            const float GardenFade=PC->ReducedMotion?1.f:FMath::SmoothStep(0.f,.48f,TrackAge);
+            if(Backdrop)
+            {
+                const float Ratio=float(Backdrop->GetSizeX())/Backdrop->GetSizeY();
+                const float TimeFX=PC->ReducedMotion?0.f:TrackAge;
+                const float CoverW=FMath::Max(FullW,FullH*Ratio)*1.033f,CoverH=CoverW/Ratio;
+                const float U=Left+(FullW-CoverW)*.74f+FullW*.007f*FMath::Sin(TimeFX*.204f);
+                const float V=Up+(FullH-CoverH)*.53f+FullH*.009f*FMath::Sin(TimeFX*.141f);
+                const float Day=.5f+.5f*FMath::Cos(TimeFX*.153f);
+                const auto Light=FMath::Lerp(FLinearColor(.74f,.70f,.92f,1),FLinearColor(1.04f,.99f,.92f,1),Day);
+                DrawTexture(Backdrop,U,V,CoverW,CoverH,0,0,1,1,Light.CopyWithNewOpacity(GardenFade),BLEND_Translucent);
+            }
             // Joined triangles interpolate opacity without overlapping translucent strips.
             TArray<FCanvasUVTri> Shade;
             Shade.Reserve(24);
-            auto TintAt=[&](float U){return Ink.CopyWithNewOpacity(1.f-FMath::SmoothStep(.275f,.78f,U));};
+            auto TintAt=[&](float U){return Ink.CopyWithNewOpacity(.51f*(1.f-FMath::SmoothStep(.22f,.81f,U)));};
             for(int J=0;J<12;++J)
             {
                 const float U=J/12.f,V=(J+1)/12.f;
@@ -308,7 +337,7 @@
         }
 #endif
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("1.14.1"),W-92,16,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.14.2"),W-92,16,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Entering)
         {
             Hit(-1,-150,-150,W+300,H+300);
@@ -350,6 +379,24 @@
             CapturedPlant=true;
         }
         if(Elapsed>1.1)Gardener->LookAtPoint(M->GetActiveRoute().Last());
+        if(Elapsed>2.1 && FParse::Param(FCommandLine::Get(),TEXT("BenchCheck")))
+        {
+            static int View=0;
+            if(View<6)
+            {
+                const FVector Center=M->GardenBounds.GetCenter();
+                const FVector Angles[]={{0,0,0},{-21,-12,0},{21,-16,0},{21,16,0},{-21,16,0},{0,-16,0}};
+                Gardener->Zoom(float(SeedSporeBoard::Cell*(View?18.:58.)/Gardener->GetViewWidth()));
+                Gardener->LookAtPoint(Center+Angles[View]*SeedSporeBoard::Cell);
+                if(Elapsed>2.7+1.*View)
+                {
+                    const auto File=FString::Printf(TEXT("Bench%d.png"),View++);
+                    FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/File),true,false);
+                }
+            }
+            else FPlatformMisc::RequestExit(false);
+            return;
+        }
         static bool CapturedHeart=false;
         if(!CapturedHeart && Elapsed>1.6)
         {
@@ -387,4 +434,4 @@
         }
     }
 #endif
-    if(TriedMenu){FilmQueue.Reset();MenuFile.Reset();MenuClip=INDEX_NONE;MenuBytes.Empty();FrameOffsets.Empty();MenuFrame=nullptr;Wordmark=nullptr;LastFrame=INDEX_NONE;PreviousMenuDraw=0.;TriedMenu=false;}
+    if(TriedMenu){MenuFrame=nullptr;Wordmark=nullptr;TriedMenu=false;}

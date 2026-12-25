@@ -1,4 +1,5 @@
 #include "SeedSporeDefenseHUD.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/ScopeExit.h"
 #include "Async/Async.h"
 #include "Kismet/GameplayStatics.h"
@@ -32,7 +33,7 @@
 #include "ImageUtils.h"
 #include "ImageCore.h"
 #include "Misc/FileHelper.h"
-#include "SeedSporeMenuFilm.inl"
+
 
 void ASeedSporeDefenseHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
@@ -412,6 +413,19 @@ void ASeedSporeDefenseHUD::DrawHUD()
             DrawTexture(Tex,Pixel(X*S),Pixel(T*S),Pixel(A*S),Pixel(B*S),
                 .5f*(Slot%2),.5f*(Slot/2),.5f,.5f,Tint,BLEND_Translucent);
     };
+    auto ThreadPortrait=[&](const FString& Key,UTexture2D* Texture,float X,float T,float A,float B)
+    {
+        auto& Item=Embroidered.FindOrAdd(Key);
+        if(!Item)
+        {
+            auto* Fabric=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Gameplay/Loom/M_ThreadPortrait.M_ThreadPortrait"));
+            if(!Fabric)return false;
+            Item=UMaterialInstanceDynamic::Create(Fabric,this);
+            Item->SetTextureParameterValue(TEXT("Portrait"),Texture);
+        }
+        DrawMaterial(Item.Get(),Pixel(X*S),Pixel(T*S),Pixel(A*S),Pixel(B*S),0,0,1,1);
+        return true;
+    };
     auto Art=[&](FString Name,float X,float T,float A,float B,FLinearColor Tint=FLinearColor::White,bool Add=false)
     {
         if(Name==TEXT("Toast")){Textile(-1,X,T,A,B,Tint);return;}
@@ -424,7 +438,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/T_%s.T_%s"),Name==TEXT("Glint")?TEXT("Edging"):TEXT("GroveUI"),*Name,*Name);
             Icons.Add(Name,LoadObject<UTexture2D>(nullptr,*Path));
         }
-        if(auto* Tex=Icons[Name].Get()) DrawTexture(Tex,Pixel(X*S),Pixel(T*S),Pixel((X+A)*S)-Pixel(X*S),Pixel((T+B)*S)-Pixel(T*S),0,0,1,1,Tint,BLEND_Translucent);
+        if(auto* Tex=Icons[Name].Get();Tex && !(Name.StartsWith(TEXT("PestFace")) && ThreadPortrait(Name,Tex,X,T,A,B))) DrawTexture(Tex,Pixel(X*S),Pixel(T*S),Pixel((X+A)*S)-Pixel(X*S),Pixel((T+B)*S)-Pixel(T*S),0,0,1,1,Tint,BLEND_Translucent);
     };
     // The eight button faces share one texture. Keep input bounds stable during feedback.
     auto LeafKey=[&](int Style,float X,float T,float A,float B,bool Pressed,float Alpha=1.f,FLinearColor Dye=FLinearColor::White)
@@ -467,7 +481,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/T_Icon%s.T_Icon%s"),Name==TEXT("Keeper")?TEXT("Garden"):TEXT("Nursery"),*Name,*Name);
             Icons.Add(Name,LoadObject<UTexture2D>(nullptr,*Path));
         }
-        if(auto* Tex=Icons[Name].Get()) DrawTexture(Tex,Pixel(X*S),Pixel(T*S),Pixel(Size*S),Pixel(Size*S),0,0,1,1,FLinearColor::White,BLEND_Translucent);
+        if(auto* Tex=Icons[Name].Get();Tex && !ThreadPortrait(Name,Tex,X,T,Size,Size)) DrawTexture(Tex,Pixel(X*S),Pixel(T*S),Pixel(Size*S),Pixel(Size*S),0,0,1,1,FLinearColor::White,BLEND_Translucent);
     };
 #include "SeedSporeStartMenu.inl"
 #include "SeedSporeScenesHUD.inl"
@@ -508,6 +522,13 @@ void ASeedSporeDefenseHUD::DrawHUD()
     };
     auto Button=[&](int32 Key,FString Label,float X,float T,float Width,bool Active=false)
     {
+        if(T==19 && (Key==31 || Key==3000 || Key==60))
+        {
+            const bool Over=Hit(Key,X,T-6,Width,49);
+            LeafKey(Active?2:0,X,T-6,Width,49,Over);
+            ButtonText(Label,X+12,T+7,Width-24,Active||Over?Cream:Gold,1.21f,true);
+            return;
+        }
         const bool Hover=Hit(Key,X,T-(Mobile?6:0),Width,Mobile?47:35);
         const float Pad=Mobile?2.f:0.f;
         LeafKey(Active?2:0,X,T-Pad,Width,35+2*Pad,Hover);
@@ -822,9 +843,12 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const auto At=Screen(Site);
         const float TileW=AxisX.Size()*SeedSporeBoard::Cell, TileH=AxisY.Size()*SeedSporeBoard::Cell;
         const float Beat=PC->ReducedMotion?1.f:.5f+.5f*FMath::Sin(float(GetWorld()->GetTimeSeconds())*7.f);
-        Art(TEXT("PlantingVines"),At.X-TileW*.5f,At.Y-TileH*.5f,TileW,TileH);
+        const auto Feet=Screen(Gardener->GetActorLocation());
+        // Hide the queued marker before the keeper enters its screen footprint.
+        if(FMath::Abs(Feet.X-At.X)<TileW*1.14 && Feet.Y-At.Y>-.58*TileH && Feet.Y-At.Y<2.08*TileH)return;
+        Textile(0,At.X-TileW*.5f,At.Y-TileH*.5f,TileW,TileH,FLinearColor(.64f,1.46f,.64f,.88f));
         const float D=TileH*(.59f+.18f*Beat);
-        Art(TEXT("Sprig"),At.X-D*.5f,At.Y-D*.5f,D,D);
+        Patch(3,At.X-D*.5f,At.Y-D*.5f,D,D);
     };
     for(const auto& P:PC->GetOrders())PlantMarker(P);
     if(PC->HasPreview() && !GuideOpen)
@@ -1046,9 +1070,9 @@ void ASeedSporeDefenseHUD::DrawHUD()
     };
     if(M->FullGrove() && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen)
     {
-        const auto At=Screen(M->HeartBase+SeedSporeBoard::Cell*FVector(0.,-3.45,.61));
+        const auto At=Screen(M->HeartBase+SeedSporeBoard::Cell*FVector(0.,-2.58,.49));
         const float CX=At.X,CY=FMath::Max(102.f,float(At.Y));
-        if(CX>=63 && CX<=W-63 && At.Y<H-28 && Screen(M->HeartBase+SeedSporeBoard::Cell*FVector(0,3.45,0)).Y>100)
+        if(CX>=63 && CX<=W-63 && At.Y<H-28 && Screen(M->HeartBase+SeedSporeBoard::Cell*FVector(0,2.58,0)).Y>100)
         {
             const float U=FMath::Clamp(Now-M->HeartChangedAt,0.f,1.f);
             const float Pulse=PC->ReducedMotion?0:FMath::Sin(U*PI)*6;
@@ -1125,6 +1149,46 @@ void ASeedSporeDefenseHUD::DrawHUD()
     }
     for(int J=-1;J<=1;++J)MenuRound(StockX+HalfBank-1,BarMid-3+8*J,2,5,1,Gold.CopyWithNewOpacity(.76f));
     Blossom(StockX+2*HalfBank-42,BarTop-5,46,true);
+    // Paid Mythic slots are consumed on the first successful draw. The Ancient
+    // promotion is already adjusted in RollTowerId to stay at one percent.
+    auto SeedPercent=[&](int Level,int Index)->FString
+    {
+        const int BaseRate=M->GradePercent(Level,Index);
+        if(Level==8 && !M->ChanceArmed().IsEmpty() && Index!=5)
+        {
+            const auto* Row=M->GetReferenceData()->GetExtraChanceRecord(M->GetExtraChanceLevel());
+            if(Row)
+            {
+                const double Bonus=Row->GetNumberField(TEXT("eligible_outcomes"))/Row->GetNumberField(TEXT("roll_count"));
+                const double Percent=Index==4?9.+90.*Bonus:BaseRate*(1.-Bonus);
+                if(Percent>0.)return FString::Printf(TEXT("%.1f%%"),Percent);
+            }
+        }
+        return FString::Printf(TEXT("%d%%"),BaseRate);
+    };
+    const float OddsLeft=StockX+2*HalfBank+10;
+    const float SpaceForOdds=W-448-OddsLeft;
+    const bool LowerOdds=SpaceForOdds<366;
+    const float OddsW=LowerOdds?420.f:FMath::Min(484.f,SpaceForOdds);
+    const float OddsX=LowerOdds?FMath::Max(W*.5f-OddsW*.5f,OddsLeft+138):OddsLeft+(SpaceForOdds-OddsW)*.5f;
+    const float OddsY=LowerOdds?BarTop+BarH+7:BarTop;
+    if(!M->IsGameOver() && !M->ExhibitionWave)
+    {
+        const int Level=M->GetQualityLevel();
+        const bool Hot=Hit(75,OddsX,OddsY,OddsW,BarH);
+        LeafKey(0,OddsX,OddsY,OddsW,BarH,Hot);
+        const float Tab=OddsW*.235f;
+        MenuRound(OddsX+Tab-4,OddsY+12,2,25,1,Gold.CopyWithNewOpacity(.58f));
+        Txt(FString::Printf(TEXT("Garden %d"),Level),OddsX+10,OddsY+14,Tab-20,Gold,1.07f,true);
+        const float Column=(OddsW-Tab-26)/6;
+        for(int I=0;I<6;++I)
+        {
+            const float U=OddsX+Tab+I*Column;
+            Txt(SeedPercent(Level,I),U+1,OddsY+11,Column-2,SeedTints[I],1.13f,true);
+            MenuRound(U+.2f*Column,OddsY+34,.6f*Column,3,1.5f,SeedTints[I]);
+        }
+        Chevron(OddsX+OddsW-17,OddsY+24,Gold);
+    }
     if(!M->IsGameOver() && !M->ExhibitionWave && !M->bSchool)
     {
         // Group rapid hits in real time so 8x combat still reads as one reward at a time.
@@ -1176,27 +1240,27 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(DamageBurst && Age<.54f)
         {
             const float Fade=1.f-FMath::SmoothStep(.19f,.54f,Age);
-            const float Lift=PC->UsesReducedMotion()?0.f:12.f*FMath::SmoothStep(0.f,.54f,Age);
+            const float Slide=PC->UsesReducedMotion()?0.f:8.f*FMath::SmoothStep(0.f,.54f,Age);
             const float Size=1.28f+.19f*Heat+.13f*Rank;
             const auto Gain=TEXT("+")+FText::AsNumber(DamageBurst).ToString();
             const float Span=FMath::Clamp(17.f+Gain.Len()*12.f,52.f,130.f);
-            MenuRound(L+DamageW+5,V+6-Lift,Span,30,14,Ink.CopyWithNewOpacity(.85f*Fade));
-            Txt(Gain,L+DamageW+5,V+21-9*Size-Lift,Span,FMath::Lerp(Sun,Amber,Heat).CopyWithNewOpacity(Fade),Size,true);
+            MenuRound(L+DamageW+5+Slide,Mid-18,Span,36,15,Ink.CopyWithNewOpacity(.85f*Fade));
+            Txt(Gain,L+DamageW+5+Slide,Mid-9*Size,Span,FMath::Lerp(Sun,Amber,Heat).CopyWithNewOpacity(Fade),Size,true);
         }
     }
     if(!Planting && !M->IsGameOver())
     {
-        Button(60,FString::Printf(TEXT("Speed  %dx"),M->PlaySpeed()),W-388,19,103,M->PlaySpeed()>1);
+        Button(60,FString::Printf(TEXT("Speed  %dx"),M->PlaySpeed()),W-438,19,110,M->PlaySpeed()>1);
     }
     else if(Planting && !Teaching && !M->bSchool && M->GetRollsLeft() && Mobile && PC->IsBuilding())
     {
         const bool ErrorFX=PC->SiteErrorUntil>Now;
         const FString Note=ErrorFX?PC->SiteError:PC->GetOrders().Num()?FString(TEXT("Planting...")):FString(TEXT("Tap soil to plant"));
-        Art(TEXT("Toast"),BankX,66,360,39);
-        Txt(Note,BankX+10,75,340,ErrorFX?Red:Cream,1.07f,true);
+        Art(TEXT("Toast"),BankX,LowerOdds?121:66,360,39);
+        Txt(Note,BankX+10,LowerOdds?130:75,340,ErrorFX?Red:Cream,1.07f,true);
     }
-    if(CoachAction!=31)Button(31,TEXT("Field guide"),W-273,19,153);
-    Button(3000,TEXT("Menu"),W-108,19,93);
+    if(CoachAction!=31)Button(31,TEXT("Field guide"),W-316,19,182);
+    Button(3000,TEXT("Menu"),W-124,19,108);
 #include "SeedSporeShop.inl"
     auto Describe=[&](const FString& Id,ASeedSporeDefenseGameMode::FWeapon& Base,ASeedSporeTower::FStats& CardStats)
     {
@@ -1323,9 +1387,9 @@ void ASeedSporeDefenseHUD::DrawHUD()
         });
     }
     // Only the two garden controls reserve input. The pin strip passes through.
-    const float GardenWidth=Mobile?175.f:148.f,GardenHeight=Mobile?67.f:56.f;
+    const float GardenWidth=175.f,GardenHeight=67.f;
     const float GardenX=Mobile?Left+9.f:FMath::Max(9.f,Left-22.f),GardenY=H-GardenHeight-14;
-    const float ShopY=GardenY-GardenHeight-10;
+    const float ShopY=GardenY-GardenHeight-10,LifeY=ShopY-57;
     const float CardShift=FMath::Max(0.f,GardenX+GardenWidth+12-Left-166);
     auto GardenControls=[&](bool Foreground)
     {
@@ -1341,7 +1405,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 PinRows.Sort([&](const FSeedGoal& A,const FSeedGoal& B){
                     return PC->PinnedRecipes.Find(A.Recipe)<PC->PinnedRecipes.Find(B.Recipe);
                 });
-                const float RowStep=FMath::Min(51.f,(ShopY-114.f)/PinRows.Num());
+                const float RowStep=FMath::Min(51.f,(LifeY-114.f)/PinRows.Num());
                 for(int Index=0;Index<PinRows.Num();++Index)
                 {
                     const auto& Pin=PinRows[Index];
@@ -1350,7 +1414,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
                     const float D=FMath::Min(RowStep-6,(GardenWidth+14-Gap*(N-1)-ArrowGap)/(N+1));
                     const float Span=(N+1)*D+(N-1)*Gap+ArrowGap;
                     float L=GardenX+FMath::Max(0.f,(GardenWidth-Span)*.5f);
-                    const float Mid=ShopY-5-(PinRows.Num()-Index-.5f)*RowStep;
+                    const float Mid=LifeY-5-(PinRows.Num()-Index-.5f)*RowStep;
                     auto Missing=Pin.Missing;
                     for(int K=0;K<=N;++K)
                     {
@@ -1392,18 +1456,25 @@ void ASeedSporeDefenseHUD::DrawHUD()
             }
         }
 
-        if((CoachAction==75)==Foreground)
+        if(!Foreground && !PC->InventoryOpen && !PC->bRelocating)
         {
-            const int PriceFX=M->GetQualityLevel()<8?M->GetQualityUpgradeCost():M->GetExtraChanceUpgradeCost();
-            const bool CanAfford=PriceFX>0 && M->GetGold()>=PriceFX;
-            const bool ShopHover=Hit(75,GardenX,ShopY,GardenWidth,GardenHeight);
-            if(CanAfford)
+            const bool Max=M->GetQualityLevel()>=8;
+            const int Cost=M->GetQualityUpgradeCost();
+            const bool Ready=!Max && M->GetGold()>=Cost;
+            const bool Over=Hit(Max?78:2,GardenX,ShopY,GardenWidth,GardenHeight);
+            if(Ready)MenuRound(GardenX-3,ShopY-3,GardenWidth+6,GardenHeight+6,18,Gold.CopyWithNewOpacity(.48f*DrawPulse));
+            LeafKey(Ready?3:1,GardenX,ShopY,GardenWidth,GardenHeight,Over);
+            ButtonText(Max?TEXT("Seed boost"):TEXT("Upgrade garden"),GardenX+16,ShopY+(Max?23:12),GardenWidth-32,Ready?Ink:Cream,Max?1.22f:1.06f,true);
+            if(!Max)Txt(FString::Printf(TEXT("%d gold"),Cost),GardenX+10,ShopY+34,GardenWidth-20,Ready?Ink:Gold,1.1f,true);
+            const bool Life=Hit(25,GardenX,LifeY,GardenWidth,49);
+            LeafKey(0,GardenX,LifeY,GardenWidth,49,Life);
+            ButtonText(TEXT("Buy life"),GardenX+11,LifeY+15,97,Cream,1.04f,true);
+            Txt(M->GetLives()>=50?TEXT("Max"):TEXT("10g"),GardenX+110,LifeY+13,51,Gold,1.14f,true);
+            if(PC->ShopNoteUntil>Now && !M->bSchool)
             {
-                MenuRound(GardenX-5,ShopY-5,GardenWidth+10,GardenHeight+10,20,Gold.CopyWithNewOpacity(.50f*DrawPulse));
-                MenuRound(GardenX-2,ShopY-2,GardenWidth+4,GardenHeight+4,17,Cream);
+                Textile(-1,W*.5f-204,H-214,408,51);
+                Txt(PC->ShopNote,W*.5f-193,H-200,386,PC->ShopSuccess?Mint:Gold,1.13f,true);
             }
-            LeafKey(1,GardenX,ShopY,GardenWidth,GardenHeight,ShopHover||CanAfford);
-            ButtonText(TEXT("Shop"),GardenX+10,ShopY+GardenHeight*.5f-(Mobile?13:11),GardenWidth-20,Cream,Mobile?1.38f:1.13f,true);
         }
     };
     GardenControls(false);
@@ -1413,7 +1484,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(Age>=0 && Age<2.f)
         {
             const float Lift=PC->ReducedMotion?0:12*(1-FMath::SmoothStep(0.f,.18f,Age));
-            const float T=ShopY-88+Lift;
+            const float T=LifeY-88+Lift;
             LeafKey(0,GardenX,T,252,74,false);
             Portrait(CompletedGoal,GardenX+8,T+7,58);
             Txt(TEXT("Recipe ready"),GardenX+68,T+8,173,Mint,1.01f,true);
@@ -1778,8 +1849,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(CoachAction!=96 && CoachAction!=60)DimBoard();
         if(CoachAction==31)
         {
-            LiftControl(W-196,36,.09f);
-            Button(31,TEXT("Field guide"),W-273,19,153,true);
+            LiftControl(W-225,36,.09f);
+            Button(31,TEXT("Field guide"),W-316,19,182,true);
             Canvas->Canvas->PopTransform();
         }
         if(CoachAction==64 || CoachAction==75)
@@ -2006,9 +2077,9 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 Txt(FString::Printf(TEXT("%d%%"),Percent),CellX,RowY+7,94,Percent>100?Mint:Percent<100?C(TEXT("ffb29c")):Cream,1.12f,true);
             }
         }
-        Txt(TEXT("100% is full damage before armour. Read across your plant's row."),L,Top+376,925,Cream,1.12f,true);
-        Txt(TEXT("Green deals extra damage"),L+95,Top+407,355,Mint,1.04f,true);
-        Txt(TEXT("Red deals less damage"),L+475,Top+407,355,C(TEXT("ffb29c")),1.04f,true);
+        Txt(TEXT("100% is full damage before armour. Read across your plant's row."),L,Top+370,925,Cream,1.12f,true);
+        Txt(TEXT("Green deals extra damage"),L+95,Top+396,355,Mint,1.04f,true);
+        Txt(TEXT("Red deals less damage"),L+475,Top+396,355,C(TEXT("ffb29c")),1.04f,true);
         return;
     }
     const auto& List=Section<2?Starts[GradeIndex]:Catalog[Section];
@@ -2049,10 +2120,12 @@ void ASeedSporeDefenseHUD::DrawHUD()
     const FString& Id=List[FocusEntry];
     float X=GX+642,T=GY+85;
     Textile(-1,X,T,319,490);
-    Txt(M->GetTowerDisplayName(Id),X+16,T+16,287,Gold,1.35f,true);
+    FString CardName=M->GetTowerDisplayName(Id);
+    if(Section==1)CardName.RemoveFromEnd(TEXT(" Seed"));
+    Txt(CardName,X+27,T+20,265,Gold,1.29f,true);
     FString Latin;
     Data->TryGetTowerScientificName(Id,Latin);
-    Txt(Section==3?TEXT("Ground cover    Enemies walk over it"):Latin,X+14,T+44,291,Dim,.91f,true);
+    Txt(Section==3?TEXT("Ground cover    Enemies walk over it"):Latin,X+22,T+46,275,Dim,.91f,true);
     const float Offset=Section==2?64.f:0.f;
     const float SizeFX=141-Offset;
     Portrait(Id,X+(319-SizeFX)*.5f,T+59,SizeFX);

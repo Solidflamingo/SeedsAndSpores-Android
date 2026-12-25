@@ -29,10 +29,10 @@ namespace SeedSporeBoard
     constexpr double BaseScale = 1.323;
     constexpr double FootprintGrowth = 1.15 * 1.10 * 1.20 * ModelScale;
     constexpr float MinViewWidth = 525.f;
-    constexpr float MaxViewWidth = float(12600. * ModelScale);
     constexpr double TileScale = BaseScale * 1.05 * FootprintGrowth;
     constexpr double Cell = SourceCell * TileScale;
     // Preserve camera framing in world units so growing the board also grows it on screen.
+    constexpr float MaxViewWidth = float(58. * Cell);
     constexpr double FramingUnit = Cell / BoardGrowth;
     // Keep the projected canopy out of the next lane at the gameplay camera pitch.
     constexpr double HedgeWidth = Cell;

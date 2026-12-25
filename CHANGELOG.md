@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.14.2
+
+Android version code 61
+
+* The new SolidFlamingo Games intro leads into an illustrated felt garden. Gentle camera drift and changing daylight replace the looping battle film. Reduced Motion keeps the garden still.
+* Buy Life and Upgrade Garden are available directly beside the board. Tap your Garden level for a breakdown of the six seed odds and a comparison with the next level. At level 8 the upgrade button becomes Seed Boost and your odds stay visible.
+* Classic grows from 41 by 32 to 45 by 35 tiles at the same tile size. Huts 3 to 6 are farther apart and the animals share a 5 by 5 grove.
+* Wave starts pull back 25% farther and the planting camera gives you 10% more room. Damage gains stay centred beside the total.
+* Eight new cobblestone meshes use larger rounded stones with fabric faces and recessed joints. Stitched grass and patches of warm soil now share the meadow. New raised stitches move with the bugs, and the Garden and Field Guide show fabric portraits. The planting cue clears as the keeper approaches.
+* Classic now sits in a giant flowerpot with an embroidered terracotta rim, handles and a wooden potting bench. Look beyond the edge for the watering can, seed packets, trowel and thread reels. Zoom out farther to explore.
+* Upgraded the Plant and Start Wave buttons, the Growth Card, the Garden recipe preview and the Field Guide and Menu touch targets.
+* Each kicked seed now carries its own eye positions through the arc, including Rare Watermoss.
+
 ## 1.14.1
 
 Android version code 60

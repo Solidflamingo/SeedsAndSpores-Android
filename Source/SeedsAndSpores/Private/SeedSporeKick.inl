@@ -44,16 +44,28 @@ for(int J=1;J<Count;++J)
     const double Lift=4.*T*(1.-T);
     const double Peak=FMath::Min(2.32,1.02+.092*Distance+.062*Power);
     const FVector Travel=(RewardSite-Site)*T+FVector(0,0,Peak*Lift*Unit);
-    const double Height=Donor->CrownHeight(),Width=Donor->CrownWidth();
+    const double Height=Donor->CrownHeight();
     if(Flight>=0. && Hit<0.)
     {
         const double Stretch=1.+.17*Lift-.15*(1.-FMath::SmoothStep(0.,.13,Flight));
         Donor->PresentSeed(Travel,Stretch,4.*sin(2.*PI*T));
-        // Both eyes travel with the crown. Project them onto the camera-facing
-        // surface so the expression reads even on tall, asymmetric evolutions.
-        const FVector Face=Donor->StemBase()+Travel+
-            Stretch*(FVector(0,0,.27*Height)+EyeAxis*(.52*Width+.39*Height));
-        FX.Add(SeedFusion::KickEyes,Face,FMath::Clamp(1.42*Width/Unit,.72,1.64)*Stretch,FRotator(0,0,48));
+        // The mesh's live transform carries the twist, launch squash and stage-specific scale.
+        struct FEyeSocket { double X,Y,Z,W; };
+        static const TMap<FString,TArray<FEyeSocket>> Pupils={
+#include "SeedSporeKickSockets.inl"
+        };
+        if(const auto* Eyes=Pupils.Find(Donor->GetTowerId()))
+        {
+            const FTransform Pose=Donor->FlightCrown()->GetComponentTransform();
+            const double CM=Pose.GetScale3D().X;
+            for(const FEyeSocket& Eye:*Eyes)
+            {
+                const FVector At=Pose.TransformPosition(FVector(Eye.X,Eye.Y,Eye.Z));
+                const double R=CM*Eye.W;
+                // Advance only along the orthographic view ray to clear sculpted eyelids.
+                FX.Add(SeedFusion::KickEyes,At+EyeAxis*(R*1.36+Height*.15),R*1.53*100./(11.*Unit),FRotator(0,0,48));
+            }
+        }
         if(Flight<.14)FX.Add(SeedFusion::KickFlash,Site+FVector(0,0,.27*Unit),.8,FRotator(0,0,48));
         FX.BreakGround(Site,Flight,.6);
     }

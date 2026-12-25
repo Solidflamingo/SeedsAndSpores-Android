@@ -72,7 +72,7 @@ if(Opening && (FirstRoll || FirstDefence || GroveView))
     const float SinceLoss=GetWorld()->GetTimeSeconds()-M->HeartChangedAt;
     if(GroveView)
     {
-        const auto Heart=Screen(M->HeartBase+FVector(0,-3.45,.61)*Unit);
+        const auto Heart=Screen(M->HeartBase+FVector(0,-2.58,.49)*Unit);
         const float Y=FMath::Max(38.f,float(Heart.Y));
         MenuRound(Heart.X-60,Y-29,120,58,26,Gold);
         MenuRound(Heart.X-58,Y-27,116,54,24,Ink);

@@ -30,21 +30,21 @@ def outline(center,sites):
     p=[a for i,a in enumerate(p) if (a-p[i-1]).length>2.1]
     ring=[]
     for i,a in enumerate(p):
-        cut=random.uniform(.14,.34)
+        cut=random.uniform(.23,.38)
         ring.extend([a.lerp(p[i-1],cut),a.lerp(p[(i+1)%len(p)],cut)])
     return ring
 def cobble(seed,sites):
     border=outline(seed,sites)
     ct=sum(border,Vector((0,0)))/len(border)
     ct=ct.lerp(seed,.42)
-    z=random.uniform(4.78,6.69)
+    z=random.uniform(5.9,7.1)
     shade=random.choices([1,2,3,4,5,6,8],[13,21,7,10,15,12,6])[0]
     top=palette[random.choice([9,10,12,15,9,10,9])] if hut else palette[shade]
     # The face of each stone tilts independently. Three bevel bands soften the ledge.
     slope=Vector((random.uniform(-.044,.044),random.uniform(-.044,.044)))
     base=len(verts)
     side=len(border)
-    for k,(level,amount) in enumerate([(-.9,1.035),(1.5,1.02),(z-2.45,.925),(z-.57,.82),(z,.68)]):
+    for k,(level,amount) in enumerate([(-.9,1.045),(1.25,1.025),(z-3.5,.945),(z-1.10,.86),(z,.73)]):
         for i,v in enumerate(border):
             q=ct+(v-ct)*amount
             height=level+((q-ct).dot(slope) if k>1 else 0)
@@ -59,17 +59,17 @@ def cobble(seed,sites):
                 face(color,[a,b,b+side,a+side])
     # A shallow domed face, quiet enough to read the route arrows.
     peak=len(verts)
-    verts.append(Vector((ct.x,ct.y,z+random.uniform(.29,.78)))*.01)
+    verts.append(Vector((ct.x,ct.y,z+random.uniform(.65,1.21)))*.01)
     for i in range(side):
         face(top,[base+4*side+i,base+4*side+(i+1)%side,peak])
-    if random.random()<.37:
+    if random.random()<.14:
         # Fine flecks of pale sandstone and a second worn spot.
         for i in range(2):
             a=Vector((random.uniform(-4,4),random.uniform(-4,4)))
             q=ct+a
             r=random.uniform(.7,1.93)
             piece(random.choice(['9d917e','baaa8f','978575']),(q.x,q.y,z+.58+a.dot(slope)),[(-.43,r),(.27,r*.91)],5,(1,.74,1),rough=.18)
-    if random.random()<.48:
+    if random.random()<.28:
         a=random.choice(border).lerp(ct,.102)
         for j in range(random.randint(2,4)):
             h=random.uniform(2.2,4.05)
@@ -82,20 +82,21 @@ def cobble(seed,sites):
 # Periodic neighbours near the boundary, variable central flagstones.
 fixed=random.Random(289)
 rim={}
-for j in range(4):
-    for i in range(4):
-        if i in (0,3) or j in (0,3):
-            rim[i,j]=Vector((i*32-48+fixed.uniform(-8,8),j*32-48+fixed.uniform(-8,8)))
+# Larger padded, hand-cut stones. Preserve shared seam positions on all eight neighbours.
+for j in range(3):
+    for i in range(3):
+        if i!=1 or j!=1:
+            rim[i,j]=Vector(((i-1)*128/3+fixed.uniform(-7,7),(j-1)*128/3+fixed.uniform(-7,7)))
 for kind in range(1 if hut else 8):
     random.seed(kind+141)
-    inner=[Vector((x+random.uniform(-8,8),y+random.uniform(-8,8))) for x in (-16,16) for y in (-16,16)]
-    if kind%3==1:inner=[Vector(t) for t in [(-15,-18),(16,-14),(2,16)]]
-    if kind%3==2:inner.append(Vector((1,2)))
+    inner=[Vector((random.uniform(-8,8),random.uniform(-8,8)))]
+    if kind%3==1:inner=[Vector((-12,6)),Vector((11,-4))]
+    if kind%3==2:inner=[Vector((4,11)),Vector((-6,-12))]
     sites=list(rim.values())+inner
     neighbours=[p+Vector((x,y)) for x in (-128,0,128) for y in (-128,0,128) for p in sites]
-    for p in sites:cobble(p,[q for q in neighbours if (p-q).length_squared<75**2])
+    for p in sites:cobble(p,[q for q in neighbours if (p-q).length_squared<118**2])
     name='SM_SettCourt' if hut else 'SM_Sett'+str(kind)
     save(name)
     obj=bpy.data.objects[name]
     obj.location=(kind%4*1.28,kind//4*1.28,0)
-bpy.ops.wm.save_as_mainfile(filepath=str(out.parents[1]/'Source'/('CourtStones.blend' if hut else 'GardenPaving.blend')))
+bpy.ops.wm.save_as_mainfile(filepath=str(out.parents[1]/'Source'/('CourtStones.blend' if hut else 'CushionPaving.blend')))

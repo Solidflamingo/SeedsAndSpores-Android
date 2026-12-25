@@ -196,7 +196,7 @@ private:
     double FlourishAt=-10;
     FVector FlourishWorld=FVector::ZeroVector;
     FVector SproutSite=FVector::ZeroVector;
-    bool ShopOpen=false;
+    bool ShopOpen=false,BoostPanel=false;
     bool ShopSuccess=false;
     FString ShopNote;
     double ShopNoteUntil=0;

@@ -42,8 +42,8 @@ if(!GuideOpen && !PC->InventoryOpen && !PC->ShopOpen && !M->IsGameOver() &&
     if(Step==CoachStep::Farewell)
     {
         DimBoard();
-        LiftControl(W-196,36,.06f);
-        Button(31,TEXT("Field guide"),W-273,19,153,true);
+        LiftControl(W-225,36,.06f);
+        Button(31,TEXT("Field guide"),W-316,19,182,true);
         Canvas->Canvas->PopTransform();
         // Keep the highlighted Field Guide interactive until the player dismisses the reminder.
         GuideArrow({W-196,65},{0,-1});
@@ -76,10 +76,10 @@ if(!GuideOpen && !PC->InventoryOpen && !PC->ShopOpen && !M->IsGameOver() &&
     }
     else if(SpeedTip)
     {
-        LiftControl(W-336,36,.07f);
-        Button(60,FString::Printf(TEXT("Speed  %dx"),M->CombatSpeed),W-388,19,103,true);
+        LiftControl(W-383,36,.07f);
+        Button(60,FString::Printf(TEXT("Speed  %dx"),M->CombatSpeed),W-438,19,110,true);
         Canvas->Canvas->PopTransform();
-        GuideArrow({W-336,64},{0,-1});
+        GuideArrow({W-383,64},{0,-1});
         Card(LeftTip,TopTip,TEXT("Bugs moving too slowly?"),TEXT("Use Speed to switch between 1x, 2x, 4x and 8x."),true);
         Button(173,TEXT("Keep current speed"),LeftTip+Span*.5f-114,TopTip+100,228);
     }

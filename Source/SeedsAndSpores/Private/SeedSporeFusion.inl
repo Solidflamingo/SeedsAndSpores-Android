@@ -217,7 +217,7 @@ namespace SeedFusion
 void ASeedSporeDefenseController::PrepareFusionMeshes(ASeedSporeDefensePawn* KeeperPawn)
 {
     if(!FusionMeshes.IsEmpty())return;
-    for(const TCHAR* Piece:{TEXT("Root"),TEXT("Shoot"),TEXT("Clod"),TEXT("Dust"),TEXT("Leaf"),TEXT(""),TEXT(""),TEXT("Dew"),TEXT("Star"),TEXT("BloomPetal"),TEXT("Hypha"),TEXT("SporePearl"),TEXT("MistCap"),TEXT("VelvetMat"),TEXT("FruitingMould"),TEXT("MouldVapour"),TEXT("ShovelTurf"),TEXT("SpringFern"),TEXT("SporeHeart"),TEXT("KickEyes"),TEXT("KickCloud"),TEXT("KickFlash")})
+    for(const TCHAR* Piece:{TEXT("Root"),TEXT("Shoot"),TEXT("Clod"),TEXT("Dust"),TEXT("Leaf"),TEXT(""),TEXT(""),TEXT("Dew"),TEXT("Star"),TEXT("BloomPetal"),TEXT("Hypha"),TEXT("SporePearl"),TEXT("MistCap"),TEXT("VelvetMat"),TEXT("FruitingMould"),TEXT("MouldVapour"),TEXT("ShovelTurf"),TEXT("SpringFern"),TEXT("SporeHeart"),TEXT("KickEye"),TEXT("KickCloud"),TEXT("KickFlash")})
     {
         auto* Mesh=NewObject<UInstancedStaticMeshComponent>(KeeperPawn);
         Mesh->SetAbsolute(true,true,true);
@@ -256,7 +256,7 @@ void ASeedSporeDefenseController::FrameWaveStart()
     FromWidth=Cam->GetViewWidth();
     // Keep a wider manual zoom. Cap additional pullback so it doesn't accumulate each round.
     const float CellWidth=float(SeedSporeBoard::Cell);
-    ReturnWidth=FMath::Max(FromWidth,FMath::Clamp(FromWidth*1.12f,22.f*CellWidth,27.f*CellWidth));
+    ReturnWidth=FMath::Max(FromWidth,1.25f*FMath::Clamp(FromWidth*1.12f,22.f*CellWidth,27.f*CellWidth));
     if(ReducedMotion)
     {
         Cam->Zoom(ReturnWidth/FromWidth);
@@ -276,7 +276,7 @@ void ASeedSporeDefenseController::FramePlanting(const FVector* Plot)
     int W=0,H=0;
     GetViewportSize(W,H);
     const double Unit=SeedSporeBoard::Cell;
-    const float BuildWidth=1.12*Unit*FMath::Clamp(7.1*W/FMath::Max(H,1),14.6,17.0);
+    const float BuildWidth=1.10*1.12*Unit*FMath::Clamp(7.1*W/FMath::Max(H,1),14.6,17.0);
     CameraFrom=Cam->GetFocus();
     FromWidth=Cam->GetViewWidth();
     // A placement preserves a player's closer inspection zoom.

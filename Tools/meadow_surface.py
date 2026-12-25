@@ -15,9 +15,10 @@ def wash(freq):
 def mix(a,b,t):
     return (1-t[...,None])*np.array(a,'f')+t[...,None]*np.array(b,'f')
 v=wash(6)*.51+wash(14)*.31+wash(37)*.16+wash(80)*.075+wash(141)*.031
-m=np.clip(.22+v*.93,0,1)
-grass=mix((70,114,75),(137,157,84),np.clip(.46+v*.81+wash(10)*.16,0,1))
-earth=mix((143,112,71),(183,144,88),np.clip(.68+wash(12)*.24,0,1))
+m=np.clip(.13+v*1.17+wash(7)*.17,0,1)
+m=m*m*(3-2*m)
+grass=mix((63,108,68),(137,161,86),np.clip(.46+v*.81+wash(10)*.16,0,1))
+earth=mix((113,68,46),(176,112,72),np.clip(.68+wash(12)*.24,0,1))
 paint=mix(grass,earth,m)
 paint*=(1+wash(3)*.026+wash(39)*.027+wash(134)*.022+wash(482)*.014)[...,None]
 def dab(x,y,rx,ry,a,col,w):
@@ -60,6 +61,23 @@ for k in range(1050):
                     a=o*1.257
                     dab(u+np.cos(a)*4,v+np.sin(a)*4,4,3,a,[223,215,154],.94)
                 dab(u,v,3,3,0,[253,161,45],1)
+# Comb the surface into wool tufts and stitch scattered pairs of folded leaves.
+felt=wash(311)*.034+wash(611)*.039+wash(887)*.02
+paint*=(1+felt)[...,None]
+for k in range(172):
+    x,y=rng.integers(0,N,2)
+    if m[y,x]>.52:continue
+    col=paint[y,x].copy()
+    twist=rng.uniform(-.85,.85)
+    for angle in (twist+.8,twist+2.32):
+        u,v=np.cos(angle),np.sin(angle)
+        size=rng.uniform(11,21)
+        a,b=x+u*size,y+v*size
+        dab(a+2,b-3,size+3,8,angle,col*.48,.75)
+        dab(a,b,size,7,angle,col*[1.18,1.19,.88],.94)
+        dab(a-v*2,b+u*2,size,3,angle,col*[1.37,1.33,.99],.92)
+        for j in (-.5,.24):
+            dab(a+j*size*u,b+j*size*v,4,1.85,angle,[218,217,139],.68)
 rgba=np.ones((N,N,4),np.float32)
 rgba[:,:,:3]=((np.clip(paint,0,255)/255+.055)/1.055)**2.4
 img=bpy.data.images.new("T_GroveLawn",N,N,alpha=False,float_buffer=True)

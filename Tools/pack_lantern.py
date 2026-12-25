@@ -23,4 +23,4 @@ assert len(seen)==660
 assert abs(samples[3]-samples[0]).mean()<1.6*max(abs(samples[0]-samples[1]).mean(),abs(samples[2]-samples[3]).mean())
 for chunk in range(2):
     name=f'Orchard{chunk}.frames'
-    (root/'Saved'/name).replace(root/'Content/Data'/name)
+    (root/'Saved'/name).replace(root/'Tools/TitleArchive'/name)

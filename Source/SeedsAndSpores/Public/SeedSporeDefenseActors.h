@@ -163,6 +163,7 @@ public:
     FVector CrownPoint(FVector Local) const;
     float BlastRadius() const {return FMath::Max3(Splash,HalfSplash,QuarterSplash);}
     float HeatRadius() const {return BurningNow>0?BurnRange:0;}
+    UStaticMeshComponent* FlightCrown() const {return MeshComponent.Get();}
     FVector StemBase() const {return GetActorTransform().TransformPosition(RestOffset);}
     float RollCueUntil=-1.f;
     float RollLift=0.f;

@@ -50,25 +50,9 @@ private:
     double TrackAt=0;
     int64 DamageReadout=0,DamageBucket=0,DamageBurst=0;
     double DamagePulseAt=-1.,DamageBatchAt=-1.;
-    TUniquePtr<FArchive> MenuFile;
-    int32 MenuClip=INDEX_NONE, WindowAt=-1;
-    TArray<uint8> MenuBytes;
-    TArray<int32> FrameOffsets;
-    bool HidMenuWorld=false;
-    struct FMenuDecode
-    {
-        int32 Number;
-        TFuture<TArray64<uint8>> Pixels;
-    };
-    TArray<FMenuDecode> FilmQueue;
-    static constexpr int32 MenuFps=60;
-    static constexpr int32 FramesPerClip=330;
-    static constexpr int32 LoopFrames=2*FramesPerClip;
-    double PreviousMenuDraw=0.;
-    int32 MenuPresented=0;
-    int32 LastFrame=INDEX_NONE;
-    bool TriedMenu=false, PlayedBloom=false;
-    void StreamMenu(int32 Frame);
+    bool HidMenuWorld=false, TriedMenu=false, PlayedBloom=false;
+    UPROPERTY(Transient)
+    TMap<FString,TObjectPtr<class UMaterialInstanceDynamic>> Embroidered;
     UPROPERTY(Transient)
     TObjectPtr<class ULineBatchComponent> GroundRings;
     double CheckTime=0;

@@ -37,16 +37,18 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     if(Round==6 && !SchoolRecapDone)
     {
         if(SchoolSporePage==1)return {SporePath,TEXT("Some spores grow even stronger together!"),TEXT("Combine Fire Coral and Violet Webcap from your garden to grow Lion's Mane.")};
-        if(!ShopOpen)return {75,TEXT("Six waves down!"),TEXT("Tap Shop to see what you can do with all that gold.")};
+        if(!ShopOpen)return {75,TEXT("Six waves down!"),TEXT("Tap your Garden level at the top to see your seed odds.")};
         return {SchoolBoostSeen?76:int(ShopRecap),TEXT(""),TEXT("")};
     }
     if(Round>=6)return {Finish,TEXT("You did it, Gardener!"),TEXT("Ready for your own maze? Try Single Player!")};
     if(!SawCavern)return {2720,TEXT("Who's peeking out of the cave?"),TEXT("Tap the bug to meet our first visitors. Easy means they're weak.")};
     if(Round==1 && !SchoolShop)
     {
-        if(!ShopOpen && (Game->GetQualityLevel()>0 || Game->GetGold()>=Game->GetQualityUpgradeCost()))
-            return {75,TEXT("Great job! We earned some gold."),TEXT("Each bug you beat gives you gold. Tap Shop to spend some!")};
-        if(ShopOpen)return {!Game->GetQualityLevel()?2:SchoolOddsSeen?76:int(Odds),TEXT(""),TEXT("")};
+        if(!Game->GetQualityLevel() && Game->GetGold()>=Game->GetQualityUpgradeCost())
+            return {2,TEXT("You earned gold by beating bugs!"),TEXT("Tap Upgrade Garden to spend 20 gold for better seeds.")};
+        if(!ShopOpen && Game->GetQualityLevel())
+            return {75,TEXT("Your garden grew!"),TEXT("Tap the percentages at the top to see what changed.")};
+        if(ShopOpen)return {SchoolOddsSeen?76:int(Odds),TEXT(""),TEXT("")};
     }
     if(Round==1 && Game->WaveReady && !SchoolGarden)
     {
@@ -312,7 +314,7 @@ void ASeedSporeDefenseController::FrameLesson(ASeedSporeDefenseGameMode* Game,AS
     FVector Goal=Game->GetActiveRoute()[1]+FVector(CenterX,CenterY,0)*Unit;
     // Keep the full route visible during the demonstration. Planting uses the
     // closer gameplay scale and follows distant targets only when necessary.
-    float Width=SeedSporeBoard::FramingUnit*(Row==0?13.f:Row>=3?21.f:16.f);
+    float Width=1.10f*SeedSporeBoard::FramingUnit*(Row==0?13.f:Row>=3?21.f:16.f);
     if(Overview)
     {
         // Follow the first pass, then hold the whole maze in view, including on Next.

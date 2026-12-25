@@ -102,15 +102,17 @@
         const bool HasPlant=PhoneActions.ContainsByPredicate([](const FPhoneAction& A){return A.Id==1;});
         float Total=0;
         for(const auto& A:PhoneActions)if(A.Id!=1)Total+=Span(A.Id)+10;
-        const float End=HasPlant?PlantX-4:W-(M->CanBeginDefense()?258.f:14.f);
+        const float End=HasPlant?PlantX-4:W-(M->CanBeginDefense()?276.f:14.f);
         float X=Stone?Left+484+CardShift:Selected?Left+620+CardShift:End-Total;
         const float Factor=FMath::Clamp((End-X)/FMath::Max(1.f,Total),.1f,1.f);
         for(auto& A:PhoneActions)
         {
             const bool Big=A.Id==1 || A.Id==9;
             const float Width=A.Id==1?PlantWidth:Span(A.Id)*Factor,Height=A.Id==1?106:Big?98:83;
-            const float T=Y+(A.Id==1?49:54)-Height*.5f;
+            const float T=GardenY+GardenHeight-Height;
             if(A.Id==1)X=PlantX;
+            const bool Breathe=A.Id==1 && !CoachPlant && !PC->IsBuilding() && !PC->ReducedMotion;
+            if(Breathe)LiftControl(X+Width*.5f,T+Height*.5f,.029f);
             const bool Hot=Hit(A.Id,X,T,Width,Height);
             if(A.Id==1 && CoachPlant)
             {
@@ -132,7 +134,7 @@
             else if(A.Id==1)
             {
                 ButtonText(A.Name,X+12,T+Height*.5f-18,Width-24,Gold,1.94f,true);
-                if(CoachPlant)Canvas->Canvas->PopTransform();
+                if(CoachPlant || Breathe)Canvas->Canvas->PopTransform();
                 continue;
             }
             else if(A.Id==9 || A.Id==7 || A.Id==8)

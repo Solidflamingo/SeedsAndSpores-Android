@@ -1,6 +1,6 @@
     // Leave a fixed slot under the last seed portrait, clear of the action dock.
-    constexpr float LaunchWidth=178.f*1.25f,LaunchHeight=47.f*1.25f;
-    const float LaunchX=W-22-LaunchWidth,LaunchY=Y+54-LaunchHeight*.5f;
+    constexpr float LaunchWidth=244.f,LaunchHeight=106.f;
+    const float LaunchX=W-22-LaunchWidth,LaunchY=H-14-LaunchHeight;
     if(!PC->bRelocating && M->CanBeginDefense() && (!M->bSchool || PC->NextLesson(M).Key==96) && !PC->InventoryOpen && !PC->ShopOpen && !GuideOpen)
     {
         if(M->PendingTest!=INDEX_NONE && !Selected)
@@ -9,16 +9,16 @@
             Txt(TEXT("Damage test    Use your current plants. No lives at risk."),W*.5f-248,76,496,Gold,1.07f,true);
         }
         const bool Over=Hit(96,LaunchX,LaunchY-4,LaunchWidth,LaunchHeight+8);
-        if(CoachAction==96 || LessonTarget==96)LiftControl(LaunchX+LaunchWidth*.5f,LaunchY+LaunchHeight*.5f,.071f);
+        if(!PC->ReducedMotion)LiftControl(LaunchX+LaunchWidth*.5f,LaunchY+LaunchHeight*.5f,LessonTarget==96?.071f:.032f);
         const float Shine=PC->ReducedMotion?.6f:.5f+.5f*FMath::Sin(Now*4);
         if(LessonTarget==96)
             MenuRound(LaunchX-13,LaunchY-13,LaunchWidth+26,LaunchHeight+26,30,Gold.CopyWithNewOpacity(.09f+.18f*Shine));
         MenuRound(LaunchX-7,LaunchY-7,LaunchWidth+14,LaunchHeight+14,26,Gold.CopyWithNewOpacity(.18f+.4f*Shine));
         LeafKey(3,LaunchX,LaunchY,LaunchWidth,LaunchHeight,Over);
         Motion(EFx::Leaves,{LaunchX+LaunchWidth-9,LaunchY+5},45,LoopFX);
-        Art(TEXT("Arrow"),LaunchX+17,LaunchY+13,32,32,Ink);
-        ButtonText(M->PendingTest!=INDEX_NONE?TEXT("Start test"):TEXT("Start wave"),LaunchX+53,LaunchY+17,149,Ink,1.36f,true);
-        if(CoachAction==96 || LessonTarget==96)Canvas->Canvas->PopTransform();
+        Art(TEXT("Arrow"),LaunchX+17,LaunchY+36,34,34,Ink);
+        ButtonText(M->PendingTest!=INDEX_NONE?TEXT("Start test"):TEXT("Start wave"),LaunchX+53,LaunchY+38,172,Ink,1.65f,true);
+        if(!PC->ReducedMotion)Canvas->Canvas->PopTransform();
     }
     if(Teaching && !GuideOpen && !PC->ShopOpen)
     {
@@ -55,7 +55,7 @@
                     }
             }
             Textile(-1,X,TopFX,SpanFX,108);
-            const FString TitleFX=VisitShop?FString(TEXT("Open Shop")):FinalTip?TEXT("Open Garden"):InspectTip?(Mobile?TEXT("Tap a seed on the right"):TEXT("Click a seed on the right")):
+            const FString TitleFX=VisitShop?FString(TEXT("Upgrade Garden")):FinalTip?TEXT("Open Garden"):InspectTip?(Mobile?TEXT("Tap a seed on the right"):TEXT("Click a seed on the right")):
                 Decide?TEXT("Keep or combine?"):FString::Printf(TEXT("Plant five seeds     %d of 5"),M->Draft.Num());
             const float InsetFX=PlantTip?232:15;
             if(PlantTip)
