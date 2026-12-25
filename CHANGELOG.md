@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.20
+
+Android version code 52
+
+* In the Garden tutorial, a dimmed seed and a question mark show what the recipe still needs. The recipe and the Seeds to look for preview now use the normal rarity borders.
+* The blue glow still helps you spot pinned seeds while planting.
+
 ## 1.12.19
 
 Android version code 51

@@ -64,15 +64,6 @@
                 SeedTile(Unit->GetTowerId(),U+(Step-D)*.5f,V+(76-D)*.5f,D,false,Down||Selected==Unit);
                 if(Ready.Contains(Unit))Motion(EFx::Daisy,{U+Step-8,V+10},25,PC->ReducedMotion?.4f:LoopFX);
             }
-            // Highlight exactly the copies missing from the recipe, including duplicate ingredients.
-            const float SearchPulse=PC->ReducedMotion?1.f:.5f+.5f*FMath::Sin(4.f*Now);
-            auto MissingSeed=[&](const FString& Part,float Left,float Top,float SizeFX,bool Muted)
-            {
-                const float MarginFX=4.f+2.f*SearchPulse;
-                Art(TEXT("Glint"),Left-16,Top-16,SizeFX+32,SizeFX+32,PinBlue.CopyWithNewOpacity(.5f+.35f*SearchPulse));
-                GroveTrim(ETrim::Rim,Left-MarginFX,Top-MarginFX,SizeFX+MarginFX*2,SizeFX+MarginFX*2,PinBlue);
-                SeedTile(Part,Left,Top,SizeFX,Muted);
-            };
             constexpr float RowH=74,ViewH=370,CardW=613;
             const float RowX=X+455,FirstY=T+86,LastY=FirstY+ViewH;
             PC->RecipeWindow=FBox2D(SafeOrigin+FVector2D(RowX,FirstY)*S,SafeOrigin+FVector2D(X+1102,LastY)*S);
@@ -108,8 +99,7 @@
                 for(const auto& Part:Goal.Parts)
                 {
                     const bool Need=Missing.RemoveSingle(Part)>0;
-                    if(Practice && J==0 && Need)MissingSeed(Part,L,TileY,D,true);
-                    else SeedTile(Part,L,TileY,D,Need,Related && Selected->GetTowerId()==Part);
+                    SeedTile(Part,L,TileY,D,Need,!Need && Related && Selected->GetTowerId()==Part);
                     if(Need)
                     {
                         MenuRound(L+D-16,TileY-2,19,19,9,Gold);
@@ -193,11 +183,8 @@
                 {
                     const float Span=FMath::Min(224.f,806.f/Goal.Missing.Num());
                     const float L=X+285+J*Span;
-                    if(Practice)
-                    {
-                        MissingSeed(Goal.Missing[J],L+Span*.5f-26,T+472,52,false);
-                    }
-                    else SeedTile(Goal.Missing[J],L+Span*.5f-23,T+474,46);
+                    const float IconSize=Practice?52.f:46.f;
+                    SeedTile(Goal.Missing[J],L+(Span-IconSize)*.5f,T+(Practice?472:474),IconSize);
                     Txt(M->GetTowerDisplayName(Goal.Missing[J]),L+2,T+(Practice?532:522),Span-4,Practice?Mint:Cream,Practice?1.1f:.95f,true);
                 }
             }
@@ -206,7 +193,7 @@
                 Txt(TEXT("Look what we've saved!"),X+18,T+201,400,Mint,1.26f,true);
                 Txt(TEXT("A recipe tells us which seeds"),X+18,T+266,400,Cream,1.18f,true);
                 Txt(TEXT("we can combine into a plant."),X+18,T+298,400,Cream,1.18f,true);
-                Txt(TEXT("See the grey seed with the blue ring? That's the one we still need."),X+45,T+483,1032,Cream,1.13f,true);
+                Txt(TEXT("See the question mark? That's the seed we still need."),X+45,T+483,1032,Cream,1.13f,true);
                 Txt(TEXT("Tap Silver Ragwort to see what we can grow!"),X+45,T+517,1032,Gold,1.3f,true);
                 GuideArrow({RowX-7,FirstY+34},{1,0});
             }
@@ -232,7 +219,7 @@
                 {
                     const bool Pin=LessonTarget==187;
                     Txt(Pin?TEXT("We're one seed away!"):TEXT("We've pinned it!"),RowX+6,T+241,CardW-12,Gold,1.42f,true);
-                    Txt(Pin?TEXT("All we need is a Common Edelweiss."):TEXT("Look for the blue Pinned label on Edelweiss."),
+                    Txt(Pin?TEXT("All we need is a Common Edelweiss."):TEXT("Look for the blue Pinned label when you plant."),
                         RowX+6,T+288,CardW-12,Cream,1.17f,true);
                     Txt(Pin?TEXT("Tap Pin Recipe so we can spot it later."):TEXT("When it turns up, let's keep it! Tap Close."),
                         RowX+6,T+329,CardW-12,Mint,1.19f,true);
