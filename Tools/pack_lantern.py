@@ -9,7 +9,7 @@ samples=[]
 for chunk in range(2):
     with (root/'Saved'/f'Orchard{chunk}.frames').open('wb') as stream:
         for i in range(1+chunk*360,361+chunk*360):
-            path=root.parent/'Previews/FirstLight'/f'dawn_{i:04d}.jpg'
+            path=root.parent/'Previews/PocketSiege'/f'garden_{i:04d}.jpg'
             data=path.read_bytes()
             seen.add(hashlib.sha256(data).digest())
             with Image.open(path) as frame:

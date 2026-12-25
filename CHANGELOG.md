@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.24
+
+Android version code 56
+
+* The keeper stars in Pocket Siege, a new 60 fps cartoon on the main menu. Four kicks, one Ancient and a very big beetle. Watch for the pullback.
+* A faster instrumental garden jig plays over the action. Boot, shovel, growth and attack sounds follow the animation and get quieter after the first loop.
+* Reduced Motion holds the opening illustration and silences the action cues.
+
 ## 1.12.23
 
 Android version code 55

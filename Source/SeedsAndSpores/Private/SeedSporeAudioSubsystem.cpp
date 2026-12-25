@@ -347,7 +347,7 @@ void USeedSporeAudioSubsystem::SetMenuMusic(bool Title)
     TitleMusic=Title;
     OpeningFilter=false;
     if(MusicComponent) MusicComponent->Stop();
-    auto* Song=LoadObject<USoundWave>(nullptr,Title?TEXT("/Game/Audio/Music/FirstLight.FirstLight"):TEXT("/Game/Audio/Music/BrambleWaltz.BrambleWaltz"));
+    auto* Song=LoadObject<USoundWave>(nullptr,Title?TEXT("/Game/Audio/Music/PocketSiege.PocketSiege"):TEXT("/Game/Audio/Music/BrambleWaltz.BrambleWaltz"));
     if(Song)
     {
         Song->bLooping=true;

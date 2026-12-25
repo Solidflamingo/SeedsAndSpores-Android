@@ -44,7 +44,27 @@
         Hit(-1,-100,-100,W+200,H+200);
         if(!PC->FromRun)
         {
+            const int32 PriorFrame=LastFrame;
             StreamMenu(PC->ReducedMotion?0:int32((Clock-PC->MenuEpoch)*60.));
+            // Follow the presented frame, including the wrap. Discard stale hits on resume.
+            if((Title || Solo) && !Entering && !PC->ReducedMotion && PriorFrame>=0 &&
+                LastFrame>PriorFrame && LastFrame-PriorFrame<=12)
+            {
+                struct FTitleBeat { int32 Frame; FName Sound; float Gain,Pitch; };
+                static const FTitleBeat Beats[]={
+                    {68,TEXT("BootThock"),.38f,.94f}, {113,TEXT("BootThock"),.38f,1.01f},
+                    {158,TEXT("BootThock"),.38f,1.08f}, {203,TEXT("BootThock"),.38f,1.15f},
+                    {238,TEXT("SpadeSlam"),.32f,1.07f}, {248,TEXT("AncientAwaken"),.32f,1.17f},
+                    {426,TEXT("PetalVolley"),.42f,1.1f}, {450,TEXT("PollenPoof"),.50f,.86f},
+                    {532,TEXT("BudSpring"),.26f,1.24f}
+                };
+                for(const FTitleBeat& Cue:Beats)
+                {
+                    const int32 Due=(LastFrame/720)*720+Cue.Frame;
+                    if(PriorFrame<Due && Due<=LastFrame)
+                        Audio->GroveCue(Cue.Sound,Cue.Gain*(LastFrame<720?1.f:.45f),Cue.Pitch);
+                }
+            }
             auto* Backdrop=MenuFrame.Get();
             Rect(-150,-150,W+300,H+300,Ink);
             const float GardenFade=FMath::SmoothStep(0.f,1.42f,TrackAge);
@@ -241,7 +261,7 @@
         if(FParse::Param(FCommandLine::Get(),TEXT("GardenMenuCheck")))
         {
             static int32 IntroSample=0;
-            constexpr float IntroTimes[]={.48f,.75f,1.05f,1.62f};
+            constexpr float IntroTimes[]={.48f,.75f,1.05f,1.62f,2.01f,4.75f,5.84f,7.30f,9.5f,12.1f};
             if(IntroSample<UE_ARRAY_COUNT(IntroTimes) && Age>=IntroTimes[IntroSample])
             {
                 const auto File=FString::Printf(TEXT("Opening%d.png"),IntroSample++);
@@ -250,7 +270,7 @@
             static int32 CheckStep=0;
             static double NextCheck=0;
             const int32 Steps[]={3003,3004,3001,3005};
-            if(Age>5.8 && Clock>NextCheck && CheckStep<UE_ARRAY_COUNT(Steps))
+            if(Age>12.25 && Clock>NextCheck && CheckStep<UE_ARRAY_COUNT(Steps))
             {
                 const int32 Id=Steps[CheckStep];
                 if(Title || PC->Front==EPage::Solo)
@@ -289,7 +309,7 @@
         }
 #endif
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("1.12.23"),W-92,H-42,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.12.24"),W-92,H-42,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Entering)
         {
             Hit(-1,-150,-150,W+300,H+300);
