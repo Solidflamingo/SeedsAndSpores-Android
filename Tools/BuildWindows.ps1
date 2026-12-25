@@ -3,7 +3,7 @@ param([Parameter(Mandatory)][ValidatePattern('^\d+\.\d+(\.\d+)?$')][string]$Vers
     [string]$Engine='A:\Epic Games\UE_5.8')
 $ErrorActionPreference='Stop'
 $project=Split-Path -Parent $PSScriptRoot
-$tag=if($Version -eq '1.7'){'v1.7-win64'}else{"v$Version"}
+$tag=if($Version -in '1.7','1.14.0'){"v$Version-win64"}else{"v$Version"}
 $commit=git -C $project rev-parse --verify "refs/tags/$tag^{commit}"
 if($LASTEXITCODE){throw "Missing release tag $tag"}
 $dir=Join-Path $env:LOCALAPPDATA "GardenWinBuild-$Version-$([guid]::NewGuid().ToString('N'))"

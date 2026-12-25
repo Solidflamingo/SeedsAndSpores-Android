@@ -10,6 +10,11 @@ void ASeedSporeDefenseController::OpenLessonPreview(ASeedSporeDefensePawn* Camer
     LessonView->UpdateResourceImmediate(true);
     LessonCamera=NewObject<USceneCaptureComponent2D>(Camera);
     LessonCamera->bCaptureEveryFrame=false;
+#if PLATFORM_WINDOWS
+    // Keep the desktop renderer's exposure state between manually timed captures.
+    // The arena uses daylight intensity and needs the same exposure as the main view.
+    LessonCamera->bAlwaysPersistRenderingState=true;
+#endif
     LessonCamera->bCaptureOnMovement=false;
     LessonCamera->TextureTarget=LessonView;
     LessonCamera->CaptureSource=SCS_FinalColorLDR;

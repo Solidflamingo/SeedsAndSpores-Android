@@ -8,6 +8,7 @@ Android version code 59
 * Round planting beds and square hut plots have their own sewn edges. Look for the new fabric on the huts, cavern, foliage, grove animals, paths and scenery.
 * Five fabric patterns made in Blender bring out loops, crossed thread and soft fibres. The yarn detail is baked into textures so the game can reuse the existing meshes.
 * The new fabrics follow the models as they move. Dark eyes retain their original colours, and the animal fade still works when a life is gained or lost.
+* The live Poppy and spore lessons on Windows now retain the arena lighting between frames. [Windows source](https://github.com/Solidflamingo/SeedsAndSpores-Android/tree/v1.14.0-win64)
 
 ## 1.13.0
 
