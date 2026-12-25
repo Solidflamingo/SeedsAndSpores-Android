@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.14.0
+
+Android version code 59
+
+* The gardener, seeds, plants, spores, hedges and bugs now wear stitched fabrics. The original models, sizes, animations, rarity colours and gameplay stay the same.
+* Round planting beds and square hut plots have their own sewn edges. Look for the new fabric on the huts, cavern, foliage, grove animals, paths and scenery.
+* Five fabric patterns made in Blender bring out loops, crossed thread and soft fibres. The yarn detail is baked into textures so the game can reuse the existing meshes.
+* The new fabrics follow the models as they move. Dark eyes retain their original colours, and the animal fade still works when a life is gained or lost.
+
 ## 1.13.0
 
 Android version code 58
