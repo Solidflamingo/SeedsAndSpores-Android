@@ -2068,7 +2068,7 @@ void ASeedSporeDefenseGameMode::BeginWaveIntro()
     const FSeedSporeBugStats Bug(*CurrentUnitData);
     float Magic=1;
     DataSubsystem->TryGetDamageMultiplier(TEXT("magic"),Bug.ArmorType,Magic);
-    if(bTestWave)IntroTip=TEXT("Deal as much damage as you can. No lives at risk.");
+    if(bTestWave)IntroTip=TEXT("Every hit adds to your score. No lives at risk.");
     else if(CurrentUnitData->GetBoolField(TEXT("flies")))
         IntroTip=TEXT("They fly over hedges. Use plants that attack air.");
     else if(Magic<.999f)
@@ -2193,6 +2193,7 @@ void ASeedSporeDefenseGameMode::SpawnWaveCreep()
     bool bAir=false;
     CurrentUnitData->TryGetBoolField(TEXT("flies"),bAir);
     Creep->InitializeCreep(*CurrentUnitData,bAir || Ground.IsEmpty()?ActiveRoute:Ground);
+    Creep->bDamageTarget=bTestWave;
     --CreepsToSpawn;
     ++ActiveCreeps;
 }
@@ -2510,6 +2511,17 @@ void ASeedSporeDefenseGameMode::AdvanceWave(float DeltaSeconds)
     FinishWaveIfReady();
 }
 
+void ASeedSporeDefenseGameMode::AwardTestThreshold(ASeedSporeCreep* Creep)
+{
+    const int32 Bonus=ModeName==TEXT("Classic")?(CurrentWaveNumber==14?50:CurrentWaveNumber==28?150:0):0;
+    const int32 Reward=Creep->GetGoldReward()+Bonus;
+    if(Reward<=0)return;
+    AwardCombatGold(Reward);
+    if(auto* PC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
+        PC->OnBugPop(Creep->GetActorLocation(),Reward);
+    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->PlayGold();
+}
+
 void ASeedSporeDefenseGameMode::NotifyCreepDefeated(ASeedSporeCreep* Creep)
 {
     if (Creep == nullptr)
@@ -2522,11 +2534,7 @@ void ASeedSporeDefenseGameMode::NotifyCreepDefeated(ASeedSporeCreep* Creep)
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))UE_LOG(LogTemp,Display,TEXT("FilmDeath %.6f"),GetWorld()->GetTimeSeconds());
 #endif
     ++BugsDefeated;
-    int32 Reward = Creep->GetGoldReward();
-    if (bTestWave && ModeName == TEXT("Classic"))
-    {
-        Reward += CurrentWaveNumber == 14 ? 50 : (CurrentWaveNumber == 28 ? 150 : 0);
-    }
+    const int32 Reward = Creep->GetGoldReward();
     Gold += Reward;
     GoldEarnedTotal += Reward;
     if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))

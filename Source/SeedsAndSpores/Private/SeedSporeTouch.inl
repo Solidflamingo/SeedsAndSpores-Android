@@ -270,7 +270,7 @@ void ASeedSporeDefenseController::TouchEndAt(ETouchIndex::Type Finger,FVector Po
             FlashCommand=TouchCommand; FlashUntil=FPlatformTime::Seconds()+.19;
             ClickCommand(TouchCommand,TouchStart);
         }
-        else if(TourTime<0 && Panel && TouchCommand==0 && !Panel->GuideOpen && Panel->CommandAt(Fingers[0])==0)
+        else if(TourTime<0 && Panel && TouchCommand==0 && !Panel->GuideOpen)
         {
             Fingers[0]=TouchStart;
             PlaceSelectedTower();

@@ -134,6 +134,17 @@
                     if(!ProjectWorldLocationToScreen(Site+FVector(Offset,0,0),Pixel,true) ||
                        !ScreenGround(Pixel,Hit) || !SeedSporeBoard::Snap(Hit).Equals(Site,.001)) ++Misses;
                 }
+            for(const FVector2D Edge:{FVector2D(6,H*.41),FVector2D(W-6,H*.41),
+                FVector2D(W*.54,4),FVector2D(W*.54,H-4),FVector2D(W-H*.26,H*.41)})
+            {
+                FVector GroundEdge;
+                FVector2D PixelBack;
+                ++EdgeTests;
+                if(Panel->CommandAt(Edge)!=0 || !ScreenGround(Edge,GroundEdge) ||
+                   !ProjectWorldLocationToScreen(GroundEdge,PixelBack,true) || (PixelBack-Edge).Size()>1.)
+                    ++Misses;
+            }
+            if(Misses)UE_LOG(LogTemp,Error,TEXT("GardenCheck inaccessible edge taps %d"),Misses);
             UE_LOG(LogTemp,Display,TEXT("GardenCheck tile edge checks=%d misses=%d"),EdgeTests,Misses);
             ProjectWorldLocationToScreen(M->GetActiveRoute()[1],CheckAnchor,true);
             Press(75);

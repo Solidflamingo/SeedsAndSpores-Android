@@ -51,8 +51,8 @@ for(int J=1;J<Count;++J)
         // Both eyes travel with the crown. Project them onto the camera-facing
         // surface so the expression reads even on tall, asymmetric evolutions.
         const FVector Face=Donor->StemBase()+Travel+
-            Stretch*(FVector(0,0,.45*Height)+EyeAxis*(.52*Width+.39*Height));
-        FX.Add(SeedFusion::KickEyes,Face,FMath::Clamp(1.27*Width/Unit,.63,1.46)*Stretch,FRotator(0,0,48));
+            Stretch*(FVector(0,0,.27*Height)+EyeAxis*(.52*Width+.39*Height));
+        FX.Add(SeedFusion::KickEyes,Face,FMath::Clamp(1.42*Width/Unit,.72,1.64)*Stretch,FRotator(0,0,48));
         if(Flight<.14)FX.Add(SeedFusion::KickFlash,Site+FVector(0,0,.27*Unit),.8,FRotator(0,0,48));
         FX.BreakGround(Site,Flight,.6);
     }

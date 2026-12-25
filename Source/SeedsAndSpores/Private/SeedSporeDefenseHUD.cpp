@@ -451,7 +451,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     };
     auto Button=[&](int32 Key,FString Label,float X,float T,float Width,bool Active=false)
     {
-        const bool Hover=Hit(Key,X,T-(Mobile?13:0),Width,Mobile?61:35);
+        const bool Hover=Hit(Key,X,T-(Mobile?6:0),Width,Mobile?47:35);
         const float Pad=Mobile?2.f:0.f;
         LeafKey(Active?2:0,X,T-Pad,Width,35+2*Pad,Hover);
         const float Gutter=FMath::Clamp(.085f*Width,8.f,16.f);
@@ -1064,14 +1064,15 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Txt(FString::FromInt(I?M->GetLives():M->GetGold()),L+43,24,53,I?Cream:Gold,1.17f,true);
     }
     Rect(StockX+HalfBank-.5f,25,1,23,Brass);
+    if(!M->IsGameOver() && !M->ExhibitionWave && !M->bSchool)
+    {
+        Art(TEXT("Toast"),WaveX,65,215,35);
+        Txt(TEXT("Total damage"),WaveX+13,73,103,Dim,.95f);
+        Txt(FText::AsNumber(FMath::RoundToInt64(M->RunDamage)).ToString(),WaveX+113,71,90,Gold,1.07f,true);
+    }
     if(!Planting && !M->IsGameOver())
     {
         Button(60,FString::Printf(TEXT("Speed  %dx"),M->PlaySpeed()),W-388,19,103,M->PlaySpeed()>1);
-        if(M->IsTestWave())
-        {
-            Art(TEXT("Toast"),WaveX,65,193,35);
-            Txt(Amount(M->RoundDamage)+TEXT(" damage"),WaveX+9,72,175,Gold,1.02f,true);
-        }
     }
     else if(Planting && !Teaching && !M->bSchool && M->GetRollsLeft() && Mobile && PC->IsBuilding())
     {

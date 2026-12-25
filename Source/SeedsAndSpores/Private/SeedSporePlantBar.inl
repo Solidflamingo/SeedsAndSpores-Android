@@ -7,7 +7,6 @@
         const float Age=Now-PC->SproutAt;
         const bool NewSeed=N>0 && Age<1.35f && M->Draft.Last().IsValid();
         // A vertical stem holds the five choices in planting order.
-        Hit(-1,X-117,Top,169,5*Step);
         GroveTrim(ETrim::Vine,X-39,Top+.28f*Step,78,4.46f*Step);
         for(int I=0;I<5;++I)
         {
@@ -39,7 +38,10 @@
                     Art(TEXT("Glint"),Mid-Halo*.5f,Crown.Y-Halo*.55f,Halo,Halo*.94f,Tint);
                 }
             }
-            const bool Down=Hit(Plant?10+I:-1,X-(Chosen?218:145),Top+I*Step,Chosen?277:204,Step);
+            // Unrolled sockets and gaps in the stem are decorative. Only the
+            // actual portrait, rarity label and selection tick intercept the board.
+            const bool Down=Plant && ((PC->bContact[0] && PC->TouchCommand==10+I && !PC->bGesture) ||
+                (PC->FlashCommand==10+I && PC->FlashUntil>FPlatformTime::Seconds()));
             const float Pulse=Fresh && !PC->ReducedMotion?FMath::Sin(FMath::Clamp(Age/.45f,0.f,1.f)*PI):0.f;
             const bool Invite=Plant && (LessonTarget==10+I || (!M->bSchool && Chosen && LuckySeeds.Contains(Plant) && Now-LuckyAt<2.5f));
             const float BeatFX=Invite?(PC->ReducedMotion?.65f:.5f+.5f*FMath::Sin(Now*5.4f)):0.f;
@@ -71,6 +73,8 @@
                     GroveTrim(ETrim::Rim,CX-TileD*.5f-10,CY-TileD*.5f-11,TileD+20,TileD+20,Gold.CopyWithNewOpacity(.55f+.44f*BeatFX));
                 }
                 const float TileTop=CY-TileD*.5f-1;
+                Hit(10+I,CX-TileD*.5f,TileTop,TileD,TileD);
+                if(Chosen)Hit(10+I,CX+TileD*.5f,CY-26,50,52);
                 if(LessonTarget==10+I)LessonPortrait=FBox2D(SafeOrigin+FVector2D(CX-TileD*.5f,TileTop)*S,
                     SafeOrigin+FVector2D(CX+TileD*.5f,TileTop+TileD)*S);
                 if(Chosen)
@@ -100,6 +104,7 @@
                     GroveTrim(ETrim::Rim,CX-TileD*.5f-4,TileTop-4,TileD+8,TileD+8,MatchColor);
                 }
                 const float TagY=CY-16,TagX=CX-TileD*.5f-44;
+                Hit(10+I,TagX-49,TagY-2,96,Signal?51:36);
                 GroveTrim(ETrim::Label,TagX-56,TagY-2,123,36,Hue);
                 Txt(SeedSporeGrades::Labels[RankIndex],TagX-47,TagY+4,90,Ink,1.04f,true);
                 SeedTile(Plant->GetTowerId(),CX-TileD*.5f,TileTop,TileD,false,Chosen||Down,true);

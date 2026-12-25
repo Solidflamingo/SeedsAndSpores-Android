@@ -137,6 +137,7 @@ public:
         bool Enabled=true;
     };
     bool ReadWeapon(const FString& TowerId,FWeapon& Out) const;
+    void AwardTestThreshold(ASeedSporeCreep* Creep);
     void NotifyCreepDefeated(ASeedSporeCreep* Creep);
     void NotifyCreepLeaked(ASeedSporeCreep* Creep);
     float CalculateTowerDamage(float BaseDamage, const FString& AttackType, const FString& ArmorType, float Armor) const;

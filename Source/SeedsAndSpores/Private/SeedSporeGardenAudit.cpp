@@ -893,16 +893,23 @@ void ASeedSporeDefenseGameMode::AuditGarden()
                 const float HP=It->GetCurrentHealth();
                 Check(HP==(Wave==14?7500.f:Wave==28?150000.f:1000000.f),TEXT("Classic damage test health"));
                 Check(Wave==14*Tests && RoundDamage==0,TEXT("Damage test order and reset"));
+                const double PriorDamage=RunDamage;
+                const int PriorBugs=BugsDefeated;
+                It->ReceiveHit(HP*2.f);
+                const int AfterBonus=Gold;
                 It->ReceiveHit(1234.f);
+                Check(It->IsAlive() && It->GetCurrentHealth()==HP && BugsDefeated==PriorBugs && Gold==AfterBonus,
+                      TEXT("Test survives overkill, no duplicate reward"));
+                Check(FMath::IsNearlyEqual(RunDamage-PriorDamage,2.*HP+1234.,.01),TEXT("Uncapped hits count once in final score"));
                 const int Before=Lives;
                 for(int Step=0;Step<600 && It->IsAlive();++Step) It->AdvanceCombat(.5f);
-                Check(!It->IsAlive() && Before==Lives && RoundDamage==1234,TEXT("Score without killing test unit"));
+                Check(!It->IsAlive() && Before==Lives && RoundDamage==2.*HP+1234.,TEXT("Score without killing test unit"));
                 UE_LOG(LogTemp,Display,TEXT("ClassicCheck wave=%d HP=%.0f score=%.0f lives=%d"),Wave,HP,RoundDamage,Lives);
             }
         }
         Check(bGameOver || bIntermission,TEXT("Classic transition"));
     }
-    Check(Tests==3 && CurrentWaveNumber==42 && bWon && bGameOver && Lives==25 && RoundDamage==1234,TEXT("Classic finish with surviving boss"));
+    Check(Tests==3 && CurrentWaveNumber==42 && bWon && bGameOver && Lives==25 && RoundDamage==2001234,TEXT("Classic finish with surviving boss"));
     UE_LOG(LogTemp,Display,TEXT("ClassicCheck completed=%d normalUnits=%d tests=%d won=%d score=%.0f"),CurrentWaveNumber,NormalUnits,Tests,int32(bWon),RoundDamage);
     RestartGrove();
     Check(InBuildPhase() && !HasWon() && CurrentWaveNumber==0 && RollsLeft==5 && RoundDamage==0 && Rocks.IsEmpty(),TEXT("Classic replay"));

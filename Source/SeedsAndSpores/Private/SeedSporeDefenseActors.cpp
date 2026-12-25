@@ -78,9 +78,8 @@ FSeedSporeBugStats::FSeedSporeBugStats(const FJsonObject& UnitData)
     }
     // Wave 7 Brood Queen. Combat, the cave and wave book all read this value.
     if (Code.Equals(TEXT("h01C"), ESearchCase::CaseSensitive)) Health *= .80f;
-    // The v7.9 damage tests score starting life minus remaining life. These
-    // totals already include bonuses absent from the raw unit HP fields.
-    // See war3map.j 11928 and 13019 through 13028. IDs are case sensitive.
+    // Test units use these original HP values as one-time gold milestones.
+    // Only an actor spawned for a damage test ignores lethal damage.
     if (Code.Equals(TEXT("h02S"), ESearchCase::CaseSensitive)) Health = 7500.f;
     else if (Code.Equals(TEXT("h02T"), ESearchCase::CaseSensitive)) Health = 150000.f;
     else if (Code.Equals(TEXT("H036"), ESearchCase::CaseSensitive)) Health = 1000000.f;
@@ -404,14 +403,24 @@ void ASeedSporeCreep::UpdateEffects(float DeltaSeconds, TConstArrayView<ASeedSpo
 
 void ASeedSporeCreep::ReceiveHit(float Damage,ASeedSporeTower* Source)
 {
-    if (!bAlive || Damage <= 0.0f)
+    if (!bAlive || !FMath::IsFinite(Damage) || Damage <= 0.0f)
     {
         return;
     }
 
-    const float Applied=FMath::Min(Damage,Health);
-    if(Source) Source->DamageDealt+=Applied;
-    if(auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();Mode && !bLessonPreview && !Mode->ExhibitionWave) {Mode->RoundDamage+=Applied;Mode->RunDamage+=Applied;}
+    // The test ends on arrival at the grove. Its original HP now sets only
+    // the one-time gold threshold, with no cap on hits or damage points.
+    const float Applied=bDamageTarget?Damage:FMath::Min(Damage,Health);
+    if(Source)Source->DamageDealt+=Applied;
+    if(auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();Mode && !bLessonPreview && !Mode->ExhibitionWave)
+    {
+        const double Before=Mode->RoundDamage;
+        Mode->RoundDamage+=Applied;
+        Mode->RunDamage+=Applied;
+        if(bDamageTarget && Before<MaxHealth && Mode->RoundDamage>=MaxHealth)
+            Mode->AwardTestThreshold(this);
+    }
+    if(bDamageTarget)return;
     Health -= Damage;
     if (Health <= 0.0f)
     {

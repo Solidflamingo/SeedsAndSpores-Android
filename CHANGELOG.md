@@ -4,6 +4,8 @@
 
 Android version code 54
 
+* Damage tests run the full route. Every hit counts toward the final score. Track total damage below the wave number and test damage above the bug. Old HP targets still pay their gold once.
+* Empty roll slots and gaps beside the seed portraits no longer block taps on the board.
 * The keeper kicks matching seeds into your chosen tile, with X eyes, a tracking camera, a burst of pollen and new kick sounds. Four matching seeds get three kicks.
 * A lantern orchard animated at 60 fps, new music and a single fade into play replace the old menu sequence.
 * Paired leaves mark duplicates. Matching portraits shimmer and shake while the seeds bob above their rarity rings.

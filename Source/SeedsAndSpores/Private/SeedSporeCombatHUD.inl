@@ -258,16 +258,23 @@
             continue;
         }
 #endif
-        const float Bar=M->IsTestWave()?42:20;
-        const float LifeWidth=2*Bar*It->GetHealthFraction();
-        Round(P.X-Bar-2,P.Y-5,2*Bar+4,9,4,Ink);
-        Rect(P.X-Bar,P.Y-3,2*Bar,5,C(TEXT("4a2a2b")));
-        Rect(P.X-Bar,P.Y-3,LifeWidth,5,It->IsFlying()?Sky:Red);
-        Rect(P.X-Bar,P.Y-3,LifeWidth,1,Cream.CopyWithNewOpacity(.5f));
+        if(It->bDamageTarget)
+        {
+            Round(P.X-63,P.Y-12,126,23,10,Ink);
+            Txt(TEXT("Test +")+Amount(M->RoundDamage),P.X-60,P.Y-11,120,Gold,.96f,true);
+        }
+        else
+        {
+            const float LifeWidth=40*It->GetHealthFraction();
+            Round(P.X-22,P.Y-5,44,9,4,Ink);
+            Rect(P.X-20,P.Y-3,40,5,C(TEXT("4a2a2b")));
+            Rect(P.X-20,P.Y-3,LifeWidth,5,It->IsFlying()?Sky:Red);
+            Rect(P.X-20,P.Y-3,LifeWidth,1,Cream.CopyWithNewOpacity(.5f));
+        }
         const bool Frozen=It->Stunned(),Slow=!Frozen && It->Chilled();
         const int Count=int(Frozen||Slow)+int(It->Poisoned())+int(It->Exposed())+int(It->Scorched());
         float ColX=P.X-(Count-1)*10.f;
-        auto Badge=[&](int Code){StatusGlyph(Code,FVector2D(ColX,P.Y-17),1.f);ColX+=20;};
+        auto Badge=[&](int Code){StatusGlyph(Code,FVector2D(ColX,P.Y-(It->bDamageTarget?24:17)),1.f);ColX+=20;};
         if(Frozen)Badge(0);
         const auto Body=Screen(It->DisplayPoint()+FVector(0,0,42*SeedSporeBoard::PestScale));
         if(It->AreaFlash>0)

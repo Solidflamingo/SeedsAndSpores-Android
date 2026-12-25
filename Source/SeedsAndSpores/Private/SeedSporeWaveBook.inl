@@ -129,7 +129,7 @@
             Txt(Label,RX+258,V,113,Dim,1.06f);
             Txt(Value,RX+372,V-1,248,Tint,1.16f,true);
         };
-        Stat(0,TEXT("HP"),FText::AsNumber(FMath::RoundToInt(Bug.Health)).ToString(),Cream);
+        Stat(0,TEXT("HP"),R.Test?FString(TEXT("Unlimited")):FText::AsNumber(FMath::RoundToInt(Bug.Health)).ToString(),Cream);
         Stat(1,TEXT("Armour"),FString::Printf(TEXT("%g   %s"),Bug.Armor+Bonus,*Kind),Gold);
         Stat(2,TEXT("Speed"),FString::FromInt(FMath::RoundToInt(Bug.MoveSpeed)),Cream);
         Stat(3,TEXT("Enemies"),FString::Printf(TEXT("%d   %s"),R.Count,R.Unit->GetBoolField(TEXT("flies"))?TEXT("Flying"):TEXT("Ground")),Sky);

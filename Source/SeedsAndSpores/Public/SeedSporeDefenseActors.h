@@ -62,6 +62,7 @@ protected:
 private:
     friend class ASeedSporeDefenseController;
     bool bLessonPreview=false;
+    bool bDamageTarget=false;
     void Die(bool bLeaked);
 
     UPROPERTY(VisibleAnywhere)

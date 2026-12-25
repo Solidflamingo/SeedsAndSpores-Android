@@ -226,7 +226,7 @@
         Txt(Title,Info,Top+8,262,Gold,1.24f);
         const FString Kind=CombatLabel(Enemy->GetArmorType(),Defences);
         Txt(FString::Printf(TEXT("%s    Armour %g"),*Kind,Enemy->GetArmor()),Info,Top+36,262,Sky,1.f);
-        Txt(FString::Printf(TEXT("%d of %d HP"),FMath::CeilToInt(Enemy->GetCurrentHealth()),FMath::CeilToInt(Enemy->GetMaxHealth())),Info,Top+61,262,Cream);
+        Txt(Enemy->bDamageTarget?FString(TEXT("Unlimited HP")):FString::Printf(TEXT("%d of %d HP"),FMath::CeilToInt(Enemy->GetCurrentHealth()),FMath::CeilToInt(Enemy->GetMaxHealth())),Info,Top+61,262,Cream);
         Rect(Info,Top+86,259,5,Ink);
         Rect(Info,Top+86,259*Enemy->GetHealthFraction(),5,Mint);
         const int Lost=Enemy->GetLeakPoints();
