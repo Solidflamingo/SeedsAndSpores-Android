@@ -36,22 +36,28 @@ else
         auto* Part=FusionSeeds[(J+1)%Count].Get();
         const FVector Site=Part->GetActorLocation();
         const FVector Last=J?FusionSeeds[J]->GetActorLocation()+Stance*Unit:KeeperHome;
-        const double Sink=FMath::SmoothStep(.78,1.12,Age);
-        const double Lift=FMath::SmoothStep(.32,.68,Age)*(1.-FMath::SmoothStep(.68,.83,Age));
-        const double Hit=FMath::SmoothStep(.65,.84,Age)*(1.-FMath::SmoothStep(.84,1.14,Age));
+        const double Sink=FMath::SmoothStep(.815,.995,Age);
+        const double Hit=FMath::SmoothStep(.76,.83,Age)*(1.-Sink);
         if(Age<BeatTime || J==Count-1)
         {
-            Walk(Last,Site+Stance*Unit,Age/.53,1.62*Lift,1.65*Hit,0.);
+            if(Age<.38)Walk(Last,Site+Stance*Unit,Age/.38,0.,0.,0.);
+            else
+            {
+                Cam->SetActorLocation(Site+Stance*Unit);
+                Cam->SlamSeed(Site,Age);
+            }
             const double Pan=FMath::SmoothStep(0.,.63,Age);
             const auto Prior=J?Last-Stance*Unit-FVector(0,.45*Unit,0):FusionOrigin;
             Frame(FMath::Lerp(Prior,Site-FVector(0,.45*Unit,0),Pan),
                 FMath::Lerp(J?EndWidth:double(FromWidth),EndWidth,Pan)+Unit*sin(PI*Pan));
         }
-        if(Before<J*BeatTime+.81 && Age>=.81)Sound(TEXT("CapTamp"));
+        if(Before<J*BeatTime+.64 && Age>=.64)Sound(TEXT("SpadeWhip"));
+        if(Before<J*BeatTime+.83 && Age>=.83)Sound(TEXT("SpadeSlam"));
         Part->PresentSeed(FVector(0,0,-.44*Unit*Sink),1.-.999*Sink,15*Hit);
         const bool LastCap=J==Count-1;
-        FX.Puff(Site,Age-.8,.39);
-        FX.Colony(Site+FVector(0,0,.055*Unit),Age-(LastCap?.96:.8),LastCap?1.16:.86);
+        FX.BreakGround(Site,Age-.83,LastCap?1.21:1.);
+        FX.Puff(Site,Age-.83,.86);
+        FX.Colony(Site+FVector(0,0,.055*Unit),Age-.96,LastCap?1.16:.86);
         FX.Spores(Site,Age-.84,.62);
     }
     if(Time<Count*BeatTime){FX.Render(FusionMeshes);return;}

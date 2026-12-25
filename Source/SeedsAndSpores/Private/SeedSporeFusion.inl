@@ -2,7 +2,7 @@
 // The beds stay put. Only the crowns and the root balls travel.
 namespace SeedFusion
 {
-    enum EPart { Roots, Tendrils, Earth, Dust, Leaf, MainFX, AccentFX, Dew, Star, Petal, Hypha, PearlMist, Gas, Fan, Pin, Vapour, NumParts };
+    enum EPart { Roots, Tendrils, Earth, Dust, Leaf, MainFX, AccentFX, Dew, Star, Petal, Hypha, PearlMist, Gas, Velvet, Fruit, Vapour, Turf, Fern, Heart, NumParts };
     constexpr double Beat=1.48, Bite=.66, Launch=.87, Descent=1.44;
     constexpr double Cell=SeedSporeBoard::Cell;
     struct FParticles
@@ -28,6 +28,22 @@ namespace SeedFusion
                 if(Flight<1.)
                     Add(Earth,At+Cell*Power*(D*(.10+Flight*(.62+.09*(I%4)))+FVector(0,0,(1.4+.47*(I%5))*Flight*(1.-Flight))),
                         Power*(.55+.19*(I%4))*(1.-Flight*Flight),FRotator(340*Flight,75*I,440*Flight));
+            }
+        }
+        // Chunks peel outwards from the blade. Keep each root ball on a ballistic arc.
+        void BreakGround(FVector At,double Age,double Strength)
+        {
+            if(Age<0. || Age>.81)return;
+            for(int I=0;I<9;++I)
+            {
+                const double T=(Age-.012*(I%4))/(.54+.075*(I%4));
+                if(T<0. || T>=1.)continue;
+                const double A=I*2.4+.29;
+                const double R=.13+Strength*T*(.44+.12*(I%4));
+                const double Z=.045+Strength*T*(1.-T)*(1.18+.36*(I%4));
+                Add(Turf,At+Cell*FVector(R*cos(A),R*sin(A),Z),
+                    Strength*(.78+.10*(I%3))*(1.-FMath::SmoothStep(.54,1.,T)),
+                    FRotator(-280*T,137*I,134*T));
             }
         }
         void Grow(FVector At,double Age)
@@ -57,22 +73,24 @@ namespace SeedFusion
             if(Age<0. || Age>2.3)return;
             for(int I=0;I<9;++I)
             {
-                const double T=Age-.05*(I%3);
+                const double T=Age-.062*((I*3)%5);
                 if(T<=0.)continue;
                 const double A=I*2.4;
                 const FVector D(cos(A),sin(A),0);
-                const double Reach=Strength*(.84+.09*(I%4))*FMath::SmoothStep(0.,.6,T);
-                const double Fade=1.-FMath::SmoothStep(.88,1.61,T);
-                Add(Fan,Bed,1.18*Reach*Fade,FRotator(0,FMath::RadiansToDegrees(A),0));
-                const auto Edge=Bed+D*(.45*Reach*Cell);
-                Add(Pin,Edge,Strength*FMath::SmoothStep(.18,.62,T)*Fade*(.69+.21*(I%3)),FRotator(0,I*137,0));
+                const double Reach=Strength*(.91+.09*(I%4))*FMath::SmoothStep(0.,.66,T);
+                const double Fade=1.-FMath::SmoothStep(1.02,1.87,T);
+                const auto Edge=Bed+D*(.43*Reach*Cell);
+                // The bed spreads first, then the fruiting bodies break through its rim.
+                Add(Velvet,Bed,Reach*Fade,FRotator(0,FMath::RadiansToDegrees(A),0));
+                const double Sprout=FMath::SmoothStep(.34,.86,T);
+                Add(Fruit,Edge,Strength*Sprout*Fade*(.68+.16*(I%3)),FRotator(0,I*137,6*sin(PI*Sprout)));
                 const double Drift=FMath::SmoothStep(.12,1.95,T);
                 const double Swell=FMath::SmoothStep(0.,.45,T)*(1.-FMath::SmoothStep(.64,1.84,T));
                 const auto Curl=D.RotateAngleAxis(45.*Drift,FVector::UpVector);
                 Add(Vapour,Edge+Cell*(Curl*(.32*Drift)+FVector(0,0,.08+(.44+.17*(I%3))*Drift)),
-                    Swell*Strength*(1.12+.25*(I%3)),FRotator(18*Drift,137*I+95*Drift,33*Drift));
+                    Swell*Strength*(.86+.18*(I%3)),FRotator(18*Drift,137*I+95*Drift,33*Drift));
                 Add(PearlMist,Edge+Cell*(Curl*(.23*Drift)+FVector(0,0,.18+1.02*Drift)),
-                    .97*Strength*Swell,FRotator(0,0,45*Drift));
+                    .55*Strength*Swell,FRotator(0,0,45*Drift));
             }
         }
         // A living bridge unfurls from both caps. A luminous knot carries
@@ -92,7 +110,7 @@ namespace SeedFusion
                 return FMath::Lerp(A,B,U)+Cell*Arch*(Across*(K*.19*cos(Flow)+.10*sin(PI*U*2.))+
                     FVector(0,0,Lift+K*.15*sin(Flow)));
             };
-            const int Segments=FMath::Clamp(FMath::CeilToInt((A-B).Size()/Cell*3),10,24);
+            const int Segments=FMath::Clamp(FMath::CeilToInt((A-B).Size()/Cell*4),16,32);
             for(int K=-1;K<=1;++K)
             for(int Side=0;Side<2;++Side)
             {
@@ -110,19 +128,20 @@ namespace SeedFusion
                 }
             }
             if(T<.34)return;
-            for(int J=0;J<12;++J)
+            const double Head=.5+.5*Travel;
+            auto Facing=(Path(Head+.001,0)-Path(Head-.001,0)).Rotation();
+            Facing.Roll=540*T;
+            Add(Heart,Path(Head,0),1.39*Pulse*FMath::SmoothStep(.34,.45,T),Facing);
+            for(int J=1;J<=5;++J)
             {
-                const double U=FMath::Clamp(.5+.5*Travel-.014*J,0.,1.);
-                const auto At=Path(U,0);
-                const double Weight=Pulse*(1.-J/12.);
-                Add(PearlMist,At,Weight*2.7);
-                if(J%3==0)Add(Vapour,At,Weight*1.62,FRotator(0,76*J,130*T));
-                Add(PearlMist,At+Cell*FVector(0,.21*cos(J*2.4+19*T),.21*sin(J*2.4+19*T)),Weight*1.15);
+                const double U=Head-.022*J;
+                const double Weight=Pulse*(1.-J/6.);
+                Add(Vapour,Path(U,0),Weight*.95,FRotator(0,76*J,130*T));
             }
         }
         void Spores(FVector Origin,double Age,double Force)
         {
-            for(int I=0;I<32;++I)
+            for(int I=0;I<19;++I)
             {
                 const double T=(Age-.041*(I%6))/(1.+.26*(I%5));
                 if(T<=0 || T>=1.)continue;
@@ -147,7 +166,7 @@ namespace SeedFusion
                 if(N<Draw.Num())
                 {
                     Batch->ClearInstances();
-                    const int Capacity=I==Fan || I==Pin?18:I==Vapour?24:I==Hypha?144:I==PearlMist?96:I==Leaf?35:I==Tendrils?6:I==Roots?4:I>=MainFX?Draw.Num():13;
+                    const int Capacity=I==Velvet || I==Fruit?18:I==Vapour?24:I==Hypha?192:I==Turf?10:I==Fern?6:I==PearlMist?96:I==Leaf?35:I==Tendrils?6:I==Roots?4:I>=MainFX?Draw.Num():13;
                     while(Draw.Num()<Capacity)Draw.Emplace(FQuat::Identity,Draw[0].GetLocation(),FVector::ZeroVector);
                     Batch->AddInstances(Draw,false,true,false);
                 }
@@ -181,7 +200,7 @@ namespace SeedFusion
 void ASeedSporeDefenseController::PrepareFusionMeshes(ASeedSporeDefensePawn* KeeperPawn)
 {
     if(!FusionMeshes.IsEmpty())return;
-    for(const TCHAR* Piece:{TEXT("Root"),TEXT("Shoot"),TEXT("Clod"),TEXT("Dust"),TEXT("Leaf"),TEXT(""),TEXT(""),TEXT("Dew"),TEXT("Star"),TEXT("BloomPetal"),TEXT("Hypha"),TEXT("SporePearl"),TEXT("MistCap"),TEXT("MouldFan"),TEXT("PinMould"),TEXT("MouldVapour")})
+    for(const TCHAR* Piece:{TEXT("Root"),TEXT("Shoot"),TEXT("Clod"),TEXT("Dust"),TEXT("Leaf"),TEXT(""),TEXT(""),TEXT("Dew"),TEXT("Star"),TEXT("BloomPetal"),TEXT("Hypha"),TEXT("SporePearl"),TEXT("MistCap"),TEXT("VelvetMat"),TEXT("FruitingMould"),TEXT("MouldVapour"),TEXT("ShovelTurf"),TEXT("SpringFern"),TEXT("SporeHeart")})
     {
         auto* Mesh=NewObject<UInstancedStaticMeshComponent>(KeeperPawn);
         Mesh->SetAbsolute(true,true,true);
@@ -387,8 +406,8 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     const float Rate=RevealTime>=0.f || Water?RevealRate():float(SeedFusion::Rate*1.25);
     const int Power=FusionPower;
     const bool Royal=Power>=4;
-    // Speed up every combine beat together. Upgrades have a separate watering sequence.
-    const float Step=FMath::Min(.08f,Dt)*Rate*(Water?1.f:1.15f);
+    // A single playback multiplier keeps shovel contacts, audio and the reveal in sync.
+    const float Step=FMath::Min(.08f,Dt)*Rate*.88f*(Water?1.f:1.15f);
     const double Before=FusionTime;
     FusionTime+=Step;
     const double Time=FusionTime;
@@ -489,7 +508,9 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
                 const double Wind=FMath::SmoothStep(.28,.49,Age)*(1.-FMath::SmoothStep(.49,.67,Age));
                 const double Press=FMath::SmoothStep(.46,.71,Age)*(1.-FMath::SmoothStep(.83,1.,Age));
                 const double Toss=FMath::SmoothStep(.83,1.04,Age)*(1.-FMath::SmoothStep(1.14,1.44,Age));
-                Walk(Last,Site+Stance*Unit,Age/.48,Wind,Press,Toss);
+                const double Spring=sin(PI*FMath::Clamp((Age-.85)/.53,0.,1.));
+                Walk(Last,Site+Stance*Unit+FVector(0,0,Unit*Spring*(Royal?.15:.07)),
+                    Age/.48,1.62*Wind,.78*Press,(Volley || Royal?1.34:1.16)*Toss);
                 const double Pan=FMath::SmoothStep(0.,.51,Age);
                 const double PriorWidth=Prior?FMath::Max(MidWidth,(1.68+.81*Prior->CrownHeight()/Unit)*Aspect*Unit):FromWidth;
                 const double Sweep=FMath::Min(Unit*2.,.19*FVector::Dist2D(Last,Site))*sin(PI*Pan);
@@ -502,7 +523,8 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
             FVector Pos=Stem+FVector(.39*S*Unit,.04*S*Unit,Lift*(Width/Aspect+Unit)*.76);
             double Size=1.-.12*Anticipation-.28*S;
             double Spin=J%2?-98*S:98*S,Pitch=9*Anticipation-47*S;
-            FX.Puff(Stem,Age-.84,.70);
+            FX.Puff(Stem,Age-.84,.64);
+            FX.BreakGround(Site,Age-.84,Royal?.95:.71);
             if(Pull>=1. && Time<RecallAt)
             {
                 Seed->PresentSeed(FVector(0,0,Unit*6),.0001f,0);
@@ -568,7 +590,7 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         Cam->ScoopSeed(Boots,-sin(PI*Ease)*cos(PI*Ease*3.),0,Crouch,Wind,Yaw-11,Jump,Slam);
         FX.Puff(RewardSite+CastStance*Unit,Return-.59,.43);
         const double CastAt=RecallAt+Duration*.685;
-        if(Before<CastAt && Time>=CastAt)Sound(TEXT("ShovelCast"));
+        if(Before<CastAt && Time>=CastAt)Sound(Volley || Power>=3?TEXT("SeedSurge"):TEXT("ShovelCast"));
         if(Return<SeedFusion::Descent)
         {
             FX.Grow(Landing,Return-SeedFusion::Descent+.25);
@@ -596,7 +618,7 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         RevealTime=0;
         RewardName=Result->GetBotanicalDisplayName();
         RewardSite=Result->GetActorLocation();
-        Sound(FusionNetwork?TEXT("CapCrown"):FusionSpore?TEXT("CapBurrow"):TEXT("SoilBurst"));
+        Sound(FusionNetwork?TEXT("CapCrown"):FusionSpore?TEXT("MouldRise"):TEXT("SoilBurst"));
     }
     const double Age=RevealTime;
     RevealTime+=Step;
@@ -644,8 +666,9 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         const FVector Exit=FusionRecipe==INDEX_NONE?KeeperHome:Feet-FVector(2.9*Unit,0,0);
         Walk(Feet,Exit,(Age-.28)/1.10,0,0,0);
     }
-    const double Rise=FusionSpore?FMath::SmoothStep(.09,.8,Age):FMath::SmoothStep(.19,.73,Age);
-    const double Bounce=FMath::SmoothStep(.51,.78,Age)*(1.-FMath::SmoothStep(.78,1.18,Age));
+    const double Rise=FusionSpore?FMath::SmoothStep(.19,1.06,Age):FMath::SmoothStep(.19,.73,Age);
+    const double SettleAt=FusionSpore?Age-.29:Age;
+    const double Bounce=FMath::SmoothStep(.51,.78,SettleAt)*(1.-FMath::SmoothStep(.78,1.18,SettleAt));
     const double Height=Result->CrownHeight();
     // The juvenile stem begins below the soil. Ease it out of the same hole as
     // the roots before settling back to the mesh's natural offset.
@@ -713,7 +736,8 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     else
     {
         FX.Grow(Landing,Age+.25);
-        FX.Puff(Landing,Age,Ancient?1.54:Bud?.92:1.26);
+        FX.Puff(Landing,Age,Ancient?1.34:Bud?.83:1.08);
+        if(Royal || Volley)FX.BreakGround(RewardSite,Age,Ancient?1.36:1.08);
     }
     if(!FusionSpore)SeedFusion::CrownShower(FX,Landing,Age,Power,FusionStyle,Water,Height/Unit);
     if((Ancient || Volley) && FusionRecipe==INDEX_NONE)

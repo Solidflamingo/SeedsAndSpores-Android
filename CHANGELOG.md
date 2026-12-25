@@ -8,6 +8,9 @@ Android version code 53
 * The seed portraits now use the same purple flower, blue mushroom and golden twin seeds as the map. A seed that fits two combinations shows both badges.
 * A soft glow on the seed marks Special recipes in purple, spores in turquoise and pinned seeds in blue. Rarity rings keep their colour and the selection arrow takes priority.
 * In the Garden tutorial, a dimmed seed and a question mark show what the recipe still needs. The recipe and the Seeds to look for preview now use the normal rarity borders.
+* Every combine and upgrade plays 12% slower. The keeper digs, hops and throws harder for powerful recipes. Larger blooms send curling ferns and broken turf out of the bed.
+* Spore recipes now have an overhead shovel strike with a timed dirt impact. Mould spreads along the ground, little mushrooms sprout and a glowing spore travels along the strands between merging colonies.
+* New Blender meshes replace the flat reveal burst. The shovel swing, slam, mould growth and stronger throws have new ElevenLabs sounds.
 * Watered plants shake, spring into bloom and scatter drops from their new leaves. New ElevenLabs sounds follow the growth, with a heavier impact for powerful upgrades.
 
 ## 1.12.19

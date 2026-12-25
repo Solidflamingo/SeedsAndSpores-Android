@@ -15,12 +15,7 @@
             const auto Site=Screen(PC->RewardSite);
             const float Kick=FMath::SmoothStep(.04f,.32f,Age)*(1-FMath::SmoothStep(.39f,1.28f,Age));
             const float Span=H*(.24f+.065f*Strength+.17f*Kick);
-            Art(TEXT("Glint"),Site.X-Span,Site.Y-1.13f*Span,2*Span,2*Span,GoldFX.CopyWithNewOpacity(Kick*(.29f+.08f*Strength)));
-            if(Water || Strength>=3)
-            {
-                // Keep the plant visible through the world-space vines.
-                if(Age>.39f && Age<1.58f)Motion(EFx::Scatter,Site-FVector2D(0,H*.12),H*(.54f+.084f*Strength),(Age-.39f)/1.19f);
-            }
+            Art(TEXT("Glint"),Site.X-Span,Site.Y-1.13f*Span,2*Span,2*Span,GoldFX.CopyWithNewOpacity(Kick*(.16f+.045f*Strength)));
         }
         const float Hold=PC->NameHold();
         if(Age>.54f && Age<2.42f+Hold)
@@ -51,16 +46,6 @@
                 const FLinearColor Jewel[]={C(TEXT("ffcf53")),C(TEXT("7affaa")),C(TEXT("60eaff")),
                     C(TEXT("d49aff")),C(TEXT("ff823e"))};
                 const FLinearColor Hue=PC->FusionRecipe==INDEX_NONE?GoldFX:Jewel[Stage];
-                if(Strength>=3)
-                {
-                    for(int Side:{-1,1})
-                    {
-                        const float U=FMath::Clamp((Age-.70f)/1.46f,0.f,1.f);
-                        const float Radius=H*(.095f+.02f*Strength);
-                        const FVector2D End(W*.5+Side*FMath::Min(W*.34f,H*.57f)*FMath::SmoothStep(0.f,.54f,U),At+Size*8);
-                        if(U>0 && U<1)Motion(EFx::OrchidBloom,End,Radius,U,Hue.CopyWithNewOpacity(Fade));
-                    }
-                }
                 const float Sweep=(Age-.82f)/.87f;
                 const float Pass=Stage>=4 && Age>1.69f?(Age-1.71f)/.55f:Sweep;
                 Title(0,4,Hue*.38f);

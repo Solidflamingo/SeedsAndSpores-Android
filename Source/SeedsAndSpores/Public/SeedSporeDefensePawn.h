@@ -20,6 +20,7 @@ public:
     void FocusRoute(const TArray<FVector>& Route);
     void Kneel(float Drop,float Bend);
     void MoveKeeper(float DeltaSeconds);
+    void SlamSeed(FVector Site,float Age);
     void ScoopSeed(FVector Feet,float Stride,float Wind,float DigIn,float Throw,float Face,float Jump=0,float Cast=0);
     void PanCamera(FVector Direction, float DeltaSeconds);
     void MoveTo(const FVector& Destination);

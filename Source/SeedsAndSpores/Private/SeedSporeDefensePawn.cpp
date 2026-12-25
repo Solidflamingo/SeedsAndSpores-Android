@@ -225,6 +225,26 @@ void ASeedSporeDefensePawn::ScoopSeed(FVector Feet,float Stride,float Wind,float
     Limbs[3]->SetRelativeRotation(FRotator(61*Wind+57*DigIn+110*Throw-13*Stride+44*Cast,-9*DigIn+17*Jump,4+9*Throw+20*Jump));
 }
 
+void ASeedSporeDefensePawn::SlamSeed(FVector Site,float Age)
+{
+    constexpr double Unit=SeedSporeBoard::Cell;
+    const double Wind=FMath::SmoothStep(.38,.68,Age);
+    const double Strike=FMath::SmoothStep(.68,.83,Age);
+    const double Recovery=FMath::SmoothStep(.92,1.28,Age);
+    const double Raise=Wind*(1.-Strike);
+    const double Hit=Strike*(1.-Recovery);
+    const double Hop=.14*sin(PI*FMath::Clamp((Age-.43)/.40,0.,1.));
+    const double Rebound=sin(PI*FMath::SmoothStep(.87,1.18,Age));
+    ScoopSeed(GetActorLocation(),0,0,Hit,0,-11.-18.*Wind*(1.-Recovery),Hop);
+    Keeper->SetRelativeRotation(FRotator(13*Raise-22*Hit+6*Rebound,-11.-18.*Wind*(1.-Recovery),-7*Raise+8*Hit));
+    Limbs[2]->SetRelativeRotation(FRotator(81*Raise-28*Hit,0,-18));
+    Limbs[3]->SetRelativeRotation(FRotator(139*Raise+24*Hit+19*Rebound,0,4+11*Raise));
+    // Align the blade with the soil at contact, including the fitted keeper scale.
+    const FVector Blade=Limbs[3]->GetComponentTransform().TransformPosition(FVector(30,18,-72));
+    const double Contact=FMath::SmoothStep(.75,.83,Age)*(1.-FMath::SmoothStep(.90,1.14,Age));
+    Keeper->AddWorldOffset((Site+FVector(0,0,.045*Unit)-Blade).GetClampedToMaxSize(.27*Unit)*Contact);
+}
+
 void ASeedSporeDefensePawn::PanCamera(FVector Direction, float DeltaSeconds)
 {
     if(!Direction.IsNearlyZero())

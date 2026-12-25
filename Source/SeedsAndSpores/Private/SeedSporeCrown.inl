@@ -4,14 +4,18 @@ static void CrownShower(FParticles& FX,FVector Centre,double Age,int Power,int S
     const double Phase=Style*2.399963;
     const double Hand=Style%2?1.:-1.;
     const int Arms=3+Style%4;
-    if(Water)
+    if(Water || Power>=3)
     {
-        for(int J=0;J<6;++J)
+        const int Count=Power>=4?6:Water?4:3;
+        for(int J=0;J<Count;++J)
         {
-            const double A=J*PI/3+.5;
-            const double Scale=FMath::SmoothStep(0.,.38,Age)*(1.-FMath::SmoothStep(.64,1.38,Age));
-            FX.Add(Tendrils,Centre+FVector(cos(A),sin(A),0)*Cell*.45,
-                Scale*(1.38+.23*(J%3)),FRotator(0,60*J-110*Age,0));
+            const double T=Age-.054*(J%3);
+            const double Open=FMath::SmoothStep(.04,.55,T);
+            const double Fold=FMath::SmoothStep(.80,1.51,T);
+            const double A=Phase+J*2.*PI/Count;
+            const double Scale=(.93+.104*Power+.1*(J%3))*Open*(1.-Fold);
+            FX.Add(Fern,Centre+FVector(cos(A),sin(A),-.055)*Cell*.36,Scale,
+                FRotator(16*(1.-Open),FMath::RadiansToDegrees(A)+Hand*(36*Open-19*Fold),0));
         }
     }
     // A spiral opening like a flower. Stagger each tip so the crown stays readable.
