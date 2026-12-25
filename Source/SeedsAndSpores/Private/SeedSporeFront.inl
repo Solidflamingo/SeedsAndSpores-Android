@@ -14,6 +14,7 @@ void ASeedSporeDefenseController::MenuBack()
 
 void ASeedSporeDefenseController::FrontCommand(int32 Key)
 {
+    if(Key==3002 || Key==3006)return;
     auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>();
     if(!Rules || !Audio) return;
@@ -66,7 +67,6 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         else if(Key==3023 || Key==3024)PlantPage=FMath::Max(0,PlantPage+(Key==3023?-1:1));
         else return;
     }
-    else if(Front==EFront::Title && Key==3002){Front=EFront::Multi;MultiChoice=0;}
     else if((Front==EFront::Pause || Front==EFront::Title) && Key==3003) Front=EFront::Options;
     else if(Front==EFront::Pause && Key==3008) Front=EFront::Leave;
     else if(Front==EFront::Leave && Key==3009)
@@ -75,11 +75,11 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         UGameplayStatics::OpenLevel(this,FName(TEXT("/Game/Maps/SeedSporeArena")));
         return;
     }
-    else if((Solo && (School||Key==3005||Key==3006)) || (Front==EFront::Pause && (Key==3004||Key==3007)))
+    else if((Solo && (School||Key==3005)) || (Front==EFront::Pause && (Key==3004||Key==3007)))
     {
         if(Solo)
         {
-            if((Rules->GetModeName()==TEXT("Race"))!=(Key==3006)) Rules->CycleMode();
+            if(Rules->GetModeName()==TEXT("Race")) Rules->CycleMode();
             Rules->bSchool=School;
             CenterLane();
             TrackedRecipe=PreviewRecipe=INDEX_NONE;

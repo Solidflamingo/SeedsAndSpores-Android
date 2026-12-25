@@ -129,6 +129,25 @@
             auto Tint=[Arrival](FLinearColor Col){Col.A*=Arrival;return Col;};
             const float T=B+Row*(Title?72:91)+16*FMath::Square(1-Arrival);
             const float Inset=4*(1-Arrival);
+            if(Id==3002 || Id==3006)
+            {
+                // Disabled modes have no hit area, pressed pose or chevron.
+                const float Depth=Title?66.f:78.f;
+                const float V=T-(Title?6.f:0.f);
+                const auto Muted=Tint(C(TEXT("b7bfbd")));
+                MenuRound(CX+Inset,T+3,D-2*Inset,Depth,15,Tint(C(TEXT("202629"))));
+                MenuRound(CX+Inset,T,D-2*Inset,Depth,15,Tint(C(TEXT("747e80"))));
+                MenuRound(CX+Inset+2,T+2,D-2*Inset-4,Depth-4,13,Tint(C(TEXT("41494c"))));
+                MenuRound(CX+14+Inset,V+10,55,55,27,Tint(C(TEXT("303638"))));
+                const float LockX=CX+41+Inset;
+                MenuRound(LockX-9,V+24,18,23,9,Muted);
+                MenuRound(LockX-5,V+28,10,14,5,Tint(C(TEXT("303638"))));
+                MenuRound(LockX-13,V+35,26,17,4,Muted);
+                MenuRound(LockX-2,V+40,4,7,2,Tint(C(TEXT("303638"))));
+                ButtonText(Label,CX+85,V+(Sub.IsEmpty()?24:12),D-140,Muted,1.58f);
+                if(!Sub.IsEmpty())Txt(Sub,CX+86,V+43,D-125,Muted,1.0f);
+                return;
+            }
             const bool Over=Arrival>.45f && Hit(Id,CX,T,D,Title?66:80);
             const bool Held=Mobile?(PC->bContact[0] && PC->TouchCommand==Id && !PC->bGesture):Over && PC->IsInputKeyDown(EKeys::LeftMouseButton);
             const float V=T+(Held?4:Over?-2:0)-(Title?6:0);
@@ -151,11 +170,11 @@
         switch(Title?EPage::Title:PC->Front)
         {
         case EPage::Title:
-            MenuButton(3001,0,TEXT("Single Player"),TEXT("Sprig"),!PC->InviteTutorial);
-            MenuButton(3017,1,TEXT("Tutorial"),TEXT("Book"),PC->InviteTutorial);
+            MenuButton(3001,0,TEXT("Single Player"),TEXT("Sprig"),true);
+            MenuButton(3017,1,TEXT("Tutorial"),TEXT("Book"));
             if(PC->InviteTutorial && Age>=1.05f)
             {
-                // A single invitation. All menu choices stay available.
+                // Keep the first-run invitation separate from the button styling.
                 const float Nudge=PC->ReducedMotion?0.f:5.f*FMath::Sin(Age*4);
                 const float Point=CX+D+14+Nudge,Mid=B+105;
                 for(int Pass:{0,1})
@@ -255,10 +274,20 @@
             }
             static int32 CheckStep=0;
             static double NextCheck=0;
-            const int32 Steps[]={3003,3004,3002,3005,3004,3001,3005};
+            const int32 Steps[]={3003,3004,3001,3005};
             if(Age>5.8 && Clock>NextCheck && CheckStep<UE_ARRAY_COUNT(Steps))
             {
                 const int32 Id=Steps[CheckStep];
+                if(Title || PC->Front==EPage::Solo)
+                {
+                    const int Disabled=Title?3002:3006;
+                    const auto Before=PC->Front;
+                    const auto At=CommandAt({(CX+D*.5f)*S,(B+(Title?177.f:221.f))*S});
+                    PC->FrontCommand(Disabled);
+                    if(At>0 || PC->Front!=Before || Buttons.ContainsByPredicate([Disabled](const auto& P){return P.Value==Disabled;}))
+                        {UE_LOG(LogTemp,Error,TEXT("Disabled menu action %d accepted input"),Disabled);}
+                    else UE_LOG(LogTemp,Display,TEXT("Verified disabled menu action %d"),Disabled);
+                }
                 const auto* Found=Buttons.FindByPredicate([Id](const auto& Pair){return Pair.Value==Id;});
                 if(!Found || CommandAt(Found->Key.GetCenter())!=Id)
                 {
@@ -266,7 +295,7 @@
                     FPlatformMisc::RequestExit(false);
                     return;
                 }
-                if(CheckStep==0 || CheckStep==1 || CheckStep==6)
+                if(CheckStep==0 || CheckStep==1 || CheckStep==3)
                 {
                     const FString Path=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Menu%s%d.png"),Mobile?TEXT("Phone"):TEXT("PC"),CheckStep));
                     FScreenshotRequest::RequestScreenshot(Path,true,false);

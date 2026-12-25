@@ -4,6 +4,7 @@
 
 Android version code 47
 
+* Race and Multiplayer are greyed out and locked for now. Tutorial uses the normal button colour and keeps its first-run invitation.
 * Every seed and plant has a Growth Card. Tap one to see its stats in a new vine-trimmed frame. Bluebell's guided tour now introduces the card and walks through damage, attack speed, range, damage type, special abilities and XP.
 * The camera hint sits closer to the action. It waits for a pan or pinch, fades over four seconds, then introduces the Speed button.
 * Watch for pulsing purple borders when a full recipe turns up in one roll. Blue marks pinned ingredients. Green highlights a seed that completes another recipe, with a preview of the plant it unlocks.
