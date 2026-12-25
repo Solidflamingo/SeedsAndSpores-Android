@@ -68,7 +68,7 @@
             auto* Backdrop=MenuFrame.Get();
             Rect(-150,-150,W+300,H+300,Ink);
             const float GardenFade=FMath::SmoothStep(0.f,1.42f,TrackAge);
-            if(Backdrop && GardenFade>0)DrawTexture(Backdrop,Left+(FullW-CoverW)*.5f,Up+(FullH-CoverH)*.5f,CoverW,CoverH,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(GardenFade),BLEND_Translucent);
+            if(Backdrop && GardenFade>0)DrawTexture(Backdrop,Left+(FullW-CoverW)*.81f,Up+(FullH-CoverH)*.5f,CoverW,CoverH,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(GardenFade),BLEND_Translucent);
             // Joined triangles interpolate opacity without overlapping translucent strips.
             TArray<FCanvasUVTri> Shade;
             Shade.Reserve(24);
@@ -150,7 +150,8 @@
             LeafKey(Highlight?3:0,CX+Inset,V+(Title?6:0),D-2*Inset,Title?66:78,Over,Arrival);
             MenuRound(CX+14+Inset,V+10,55,55,27,Tint(Ink.CopyWithNewOpacity(Highlight?.9f:.55f)));
             Art(Pic,CX+23+Inset,V+18,37,37,Tint(FLinearColor::White));
-            ButtonText(Label,CX+85,V+(Sub.IsEmpty()?24:12),D-140,Tint(Letter),1.58f);
+            const bool ShowHint=Id==3017 && PC->InviteTutorial;
+            ButtonText(Label,CX+85,V+(Sub.IsEmpty()?24:12),ShowHint?139.f:D-140,Tint(Letter),ShowHint?1.35f:1.58f);
             if(!Sub.IsEmpty())Txt(Sub,CX+86,V+43,D-125,Highlight?Ink:Mint,1.0f);
             const float End=CX+D-33-Inset+(Over?4:0);
             Line({End-6,V+28},{End+3,V+37},Tint(Letter),3);
@@ -169,19 +170,11 @@
             MenuButton(3017,1,TEXT("Tutorial"),TEXT("Book"));
             if(PC->InviteTutorial && Age>=1.05f)
             {
-                // Keep the first-run invitation separate from the button styling.
-                const float Nudge=PC->ReducedMotion?0.f:5.f*FMath::Sin(Age*4);
-                const float Point=CX+D+14+Nudge,Mid=B+105;
-                for(int Pass:{0,1})
-                {
-                    const float Stroke=Pass?7:13;
-                    const auto Hue=Pass?Gold:Ink;
-                    Line({Point,Mid},{Point+45,Mid},Hue,Stroke);
-                    for(int Dir:{-1,1})Line({Point,Mid},{Point+17,Mid+Dir*17},Hue,Stroke);
-                }
-                MenuRound(Point+54,Mid-23,160,46,19,Ink);
-                Txt(TEXT("Start here"),Point+62,Mid-14,144,Gold,1.35f,true);
-                Hit(3017,Point-4,Mid-29,220,58);
+                // The invitation shares Tutorial's existing hit area and stays off the film.
+                const float HintX=CX+D-161,HintY=B+86;
+                const float Shine=PC->ReducedMotion?1.f:.74f+.26f*FMath::Sin(Age*4);
+                MenuRound(HintX,HintY,112,37,16,Gold.CopyWithNewOpacity(Shine));
+                Txt(TEXT("Start here"),HintX+6,HintY+8,100,Ink,1.05f,true);
                 if(!PC->InviteRecorded && !FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")))
                 {
                     PC->InviteRecorded=true;
@@ -309,7 +302,7 @@
         }
 #endif
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("1.12.24"),W-92,H-42,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.12.25"),W-92,H-42,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Entering)
         {
             Hit(-1,-150,-150,W+300,H+300);
