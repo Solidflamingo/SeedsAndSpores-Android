@@ -740,6 +740,7 @@ bool ASeedSporeTower::FocusEnemy(ASeedSporeCreep* Enemy)
 void ASeedSporeTower::PresentSeed(FVector Offset,float Scale,float Twist,float Pitch)
 {
     // Move only the visible crown. Board coordinates, collision and the recipe stay intact.
+    RollLift=0.f;RollCueUntil=-1.f;
     InSeedFlight=Scale>0.f;
     // Fusion drives growth directly, including freshly rolled seeds and the new sprout.
     BloomTime=0.f;
@@ -776,6 +777,15 @@ void ASeedSporeTower::Tick(float DeltaSeconds)
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("VineLand"));
         }
         if(Age>=1.06f)TransplantAt=-10;
+    }
+    else if(RollCueUntil>=0.f)
+    {
+        const float Clock=GetWorld()->GetTimeSeconds();
+        const bool Active=Clock<=RollCueUntil && Rules && Rules->Draft.Contains(this);
+        const float Goal=Active?SeedSporeBoard::Cell*(.075f+.052f*FMath::Sin(Clock*5.6f+GetActorLocation().X*.003f)):0.f;
+        RollLift=FMath::FInterpTo(RollLift,Goal,DeltaSeconds,16.f);
+        if(!Active && RollLift<.2f){RollLift=0.f;RollCueUntil=-1.f;}
+        MeshComponent->SetRelativeLocation(RestOffset+FVector(0,0,RollLift));
     }
 }
 

@@ -48,6 +48,10 @@ namespace
         {TEXT("SpadeWhip"), TEXT("/Game/Audio/SFX/SpadeWhip.SpadeWhip")},
         {TEXT("MouldRise"), TEXT("/Game/Audio/SFX/MouldRise.MouldRise")},
         {TEXT("SeedSurge"), TEXT("/Game/Audio/SFX/SeedSurge.SeedSurge")},
+        {TEXT("OrchardEnter"), TEXT("/Game/Audio/SFX/OrchardEnter.OrchardEnter")},
+        {TEXT("BootThock"), TEXT("/Game/Audio/SFX/BootThock.BootThock")},
+        {TEXT("PollenPoof"), TEXT("/Game/Audio/SFX/PollenPoof.PollenPoof")},
+        {TEXT("CrownGoal"), TEXT("/Game/Audio/SFX/CrownGoal.CrownGoal")},
         {TEXT("BudShiver"), TEXT("/Game/Audio/SFX/BudShiver.BudShiver")},
         {TEXT("BudBreak"), TEXT("/Game/Audio/SFX/BudBreak.BudBreak")},
         {TEXT("CrownBreak"), TEXT("/Game/Audio/SFX/CrownBreak.CrownBreak")},
@@ -269,8 +273,8 @@ void USeedSporeAudioSubsystem::ApplyLevels()
 
 void USeedSporeAudioSubsystem::FadeMenuMusic()
 {
-    if(MusicComponent) MusicComponent->FadeOut(1.65f,0.f,EAudioFaderCurve::SCurve);
-    if(AmbienceComponent) AmbienceComponent->FadeOut(4.9f,0.f,EAudioFaderCurve::SCurve);
+    if(MusicComponent) MusicComponent->FadeOut(1.32f,0.f,EAudioFaderCurve::SCurve);
+    if(AmbienceComponent) AmbienceComponent->FadeOut(1.32f,0.f,EAudioFaderCurve::SCurve);
 }
 
 // Each phase has its own shuffle. Keep the last track across refills so the
@@ -327,7 +331,7 @@ void USeedSporeAudioSubsystem::SetMenuMusic(bool Title)
     TitleMusic=Title;
     OpeningFilter=false;
     if(MusicComponent) MusicComponent->Stop();
-    auto* Song=LoadObject<USoundWave>(nullptr,Title?TEXT("/Game/Audio/Music/Canopy.Canopy"):TEXT("/Game/Audio/Music/BrambleWaltz.BrambleWaltz"));
+    auto* Song=LoadObject<USoundWave>(nullptr,Title?TEXT("/Game/Audio/Music/Honeylight.Honeylight"):TEXT("/Game/Audio/Music/BrambleWaltz.BrambleWaltz"));
     if(Song)
     {
         Song->bLooping=true;
@@ -597,6 +601,6 @@ void USeedSporeAudioSubsystem::GardenSound(FName Name)
             UGameplayStatics::PlaySound2D(World,Entry->Get(),Volume*EffectsLevel/5.f,FMath::FRandRange(.97f,1.03f));
             return;
         }
-        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("HedgeRise")?.22f:Name==TEXT("VineLift")?.91f:Name==TEXT("VineLand")?.97f:Name==TEXT("LuckyBloom")?.82f:Name==TEXT("VineFusion")?.81f:Name==TEXT("SproutAscend")?.76f:Name==TEXT("PlantSurge")?.78f:Name==TEXT("GrowthDew")?.58f:Name==TEXT("RecipeBud")?.68f:Name==TEXT("LeafJournal")?1.08f:Name==TEXT("SeedPouch")?1.25f:Name==TEXT("WavePress")?.84f:Name==TEXT("BudClick")?.88f:Name==TEXT("LogoBloom")?.38f:Highest?1.12f:Mythic?1.02f:Epic?.86f:Rare?.62f:Green?.45f:Reveal?.31f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Epic?1.f:Rare?1.12f:Green?1.08f:1.f):FMath::FRandRange(.95f,1.04f));
+        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("HedgeRise")?.22f:Name==TEXT("VineLift")?.91f:Name==TEXT("VineLand")?.97f:Name==TEXT("LuckyBloom")?.82f:Name==TEXT("VineFusion")?.81f:Name==TEXT("SproutAscend")?.76f:Name==TEXT("PlantSurge")?.78f:Name==TEXT("GrowthDew")?.58f:Name==TEXT("RecipeBud")?.68f:Name==TEXT("LeafJournal")?1.08f:Name==TEXT("SeedPouch")?1.25f:Name==TEXT("WavePress")?.84f:Name==TEXT("OrchardEnter")?.85f:Name==TEXT("BootThock")?.95f:Name==TEXT("BudClick")?.88f:Name==TEXT("LogoBloom")?.38f:Highest?1.12f:Mythic?1.02f:Epic?.86f:Rare?.62f:Green?.45f:Reveal?.31f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Epic?1.f:Rare?1.12f:Green?1.08f:1.f):FMath::FRandRange(.95f,1.04f));
     }
 }

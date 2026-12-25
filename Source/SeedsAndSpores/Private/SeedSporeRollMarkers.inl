@@ -15,7 +15,7 @@ if(!GuideOpen && !PC->InventoryOpen && !PC->ShopOpen && !M->ExhibitionWave &&
         if(Root.X< -50 || Root.X>W+50 || Root.Y<0 || Root.Y>H+240)return;
         const double Size=PixelSize*(Count>1?.78:1.);
         const double TimeFX=PC->ReducedMotion?0.:double(Now);
-        const double Top=Plant->CrownHeight()+Plant->CrownWidth()*.18*AxisY.Size()/AxisZ.Size();
+        const double Top=Plant->RollLift+Plant->CrownHeight()+Plant->CrownWidth()*.18*AxisY.Size()/AxisZ.Size();
         const double Height=Top+(.52*Size+2.+1.1*sin(TimeFX*3.4))/AxisZ.Size();
         FVector Anchor=Base+FVector(0,0,Height);
         // Stacked tiles can project the cue onto the seed in the row above.

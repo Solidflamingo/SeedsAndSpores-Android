@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.12.22
+
+Android version code 54
+
+* The keeper kicks matching seeds into your chosen tile, with X eyes, a tracking camera, a burst of pollen and new kick sounds. Four matching seeds get three kicks.
+* A lantern orchard animated at 60 fps, new music and a single fade into play replace the old menu sequence.
+* Paired leaves mark duplicates. Matching portraits shimmer and shake while the seeds bob above their rarity rings.
+* The west and south fence tiles are closed to planting and ground bugs. The cavern still works as the entrance.
+* The keeper view is 12% wider at the start and between rounds. Starting a wave clears the selection.
+* Move hides the growth card and puts a red Cancel button in the bottom right. Growth cards explain effects in plain language.
+
 ## 1.12.21
 
 Android version code 53

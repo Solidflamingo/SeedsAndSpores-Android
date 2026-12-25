@@ -34,16 +34,25 @@ oval('6f35a3',(0,0,23),(19,19,12),n=12)
 oval('fff6cd',(0,0,30),(14,14,9),n=12)
 export('Bloom')
 
-# Two matching honey kernels, each with its own green shoot and raised seam.
+# Two veined, honey-gold leaves meet in a single climbing stem.
+# Face upward as well as forward so the pair stays legible at the gameplay pitch.
 for side in (-1,1):
-    p=(side*20,0,-4)
-    angle=side*.25
-    piece('743919',p,[(-25,8),(-19,17),(-4,19),(10,15),(25,3)],11,rot=(0,angle,0))
-    piece('ffbd38',(p[0],0,0),[(-19,14),(-9,19),(3,19),(15,12),(24,3)],11,rot=(0,angle,0))
-    for front in (-1,1):
-        oval('fff6cd',(side*22,front*16,3),(3.8,3.8,11),(0,angle,0),n=6)
-    piece('188363',(side*25,0,17),[(0,4),(8,10),(17,9),(26,1)],7,(1,.52,1),(0,side*.68,0))
-    piece('afdd45',(side*25,-1,20),[(0,3),(9,10),(16,8),(25,1)],7,(1,.51,1),(0,side*.68,0))
+    def pt(t,w=0,depth=0):
+        return (side*(3+37*t-12*w), 23*t-12+9*w-depth, 49*t-22+13*w+depth)
+    for j in range(9):
+        t=j/8
+        a=sin(pi*t)**.68
+        verts.extend(Vector(pt(t,k*a,h*a))*.01 for k,h in [(-.94,0),(-.63,4),(0,8),(.63,4),(.94,0),(0,-8)])
+        if not j:continue
+        for k,c in enumerate(['ffbd38','fff6cd','ffbd38','ffbd38','743919','743919']):
+            u=len(verts)-6+k
+            v=len(verts)-6+(k+1)%6
+            f=(u-6,u,v,v-6)
+            faces.append(f if side==1 else f[::-1]);inks.append(palette.index(c))
+    branch('743919',[pt(t,0,8*sin(pi*t)**.68) for t in (0,.22,.51,.84)],2.4,.75)
+    branch('ffbd38',[(0,-19,-35),(0,-12,-21),pt(.27,0,5)],6,3)
+oval('fff6cd',(0,-17,-22),(6,6,6),n=9)
+piece('ffbd38',(0,14,22),[(-12,1),(-3,5),(0,11),(3,5),(13,1)],8,rot=(-.65,0,0))
 export('Twins')
 for i,ob in enumerate(bpy.context.scene.objects):
     ob.location.x=i*1.25

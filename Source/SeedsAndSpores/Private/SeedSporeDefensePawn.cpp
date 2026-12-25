@@ -225,6 +225,23 @@ void ASeedSporeDefensePawn::ScoopSeed(FVector Feet,float Stride,float Wind,float
     Limbs[3]->SetRelativeRotation(FRotator(61*Wind+57*DigIn+110*Throw-13*Stride+44*Cast,-9*DigIn+17*Jump,4+9*Throw+20*Jump));
 }
 
+// Time zero is toe contact. The planted foot carries the weight through the swing.
+void ASeedSporeDefensePawn::BootSeed(FVector Feet,FVector Target,float Heading,double Time)
+{
+    const double Wind=FMath::SmoothStep(-.41,-.15,Time);
+    const double Swing=FMath::SmoothStep(-.15,.045,Time);
+    const double Follow=Swing*(1.-FMath::SmoothStep(.11,.5,Time));
+    const double Back=Wind*(1.-Swing);
+    ScoopSeed(Feet,0,0,0,0,Heading);
+    Keeper->SetRelativeRotation(FRotator(-14*Back+16*Follow,Heading,-8*Wind+4*Follow));
+    Limbs[1]->SetRelativeRotation(FRotator(-62*Back+79*Follow,0,-4));
+    Limbs[2]->SetRelativeRotation(FRotator(55*Back-34*Follow,0,-34*Wind));
+    Limbs[3]->SetRelativeRotation(FRotator(-28*Back+47*Follow,0,18*Wind));
+    const FVector Toe=Limbs[1]->GetComponentTransform().TransformPosition(FVector(12,0,-31));
+    const double Lock=FMath::SmoothStep(-.15,0.,Time)*(1.-FMath::SmoothStep(0.,.22,Time));
+    Keeper->AddWorldOffset((Target-Toe).GetClampedToMaxSize(.31*SeedSporeBoard::Cell)*Lock);
+}
+
 void ASeedSporeDefensePawn::SlamSeed(FVector Site,double Age)
 {
     constexpr double Unit=SeedSporeBoard::Cell;

@@ -378,13 +378,13 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(auto* Tex=Icons[Name].Get()) DrawTexture(Tex,Pixel(X*S),Pixel(T*S),Pixel((X+A)*S)-Pixel(X*S),Pixel((T+B)*S)-Pixel(T*S),0,0,1,1,Tint,BLEND_Translucent);
     };
     // The eight button faces share one texture. Keep input bounds stable during feedback.
-    auto LeafKey=[&](int Style,float X,float T,float A,float B,bool Pressed,float Alpha=1.f)
+    auto LeafKey=[&](int Style,float X,float T,float A,float B,bool Pressed,float Alpha=1.f,FLinearColor Dye=FLinearColor::White)
     {
         static const FString KeyAtlas=TEXT("LeafKeys");
         if(!Icons.Contains(KeyAtlas))Icons.Add(KeyAtlas,LoadObject<UTexture2D>(nullptr,TEXT("/Game/Art/Gameplay/GroveUI/T_LeafKeys.T_LeafKeys")));
         if(auto* Face=Icons[KeyAtlas].Get())
             DrawTexture(Face,Pixel((X-2)*S),Pixel((T-3)*S),Pixel((X+A+2)*S)-Pixel((X-2)*S),Pixel((T+B+3)*S)-Pixel((T-3)*S),
-                .5f*(Style%2),.25f*(Style/2),.5f,.25f,Pressed?FLinearColor(1.24f,1.24f,1.24f,Alpha):FLinearColor::White.CopyWithNewOpacity(Alpha),BLEND_Translucent);
+                .5f*(Style%2),.25f*(Style/2),.5f,.25f,Dye*(Pressed?FLinearColor(1.24f,1.24f,1.24f,Alpha):FLinearColor::White.CopyWithNewOpacity(Alpha)),BLEND_Translucent);
     };
     enum class ETrim{Rim,Inset,Wreath,Socket,Vine,Label,Tab,Wave,Bank,Plant,Book,Tick};
     auto GroveTrim=[&](ETrim Style,float X,float T,float A,float B,FLinearColor Tint=FLinearColor::White)
@@ -1104,8 +1104,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(Kind==TEXT("ACct") && Num(TEXT("Ocr2"),2)>1) TraitTags.Add(FString::Printf(TEXT("%g%% chance of %gx damage"),Num(TEXT("Ocr1"),20),Num(TEXT("Ocr2"),2)));
         if(Kind==TEXT("Aspo")) TraitTags.Add(FString::Printf(TEXT("Poison %g per sec   Slows by %.0f%%"),Num(TEXT("Spo1")),100*Num(TEXT("Spo2"),.5f)));
         if(Kind==TEXT("Aroc")) {TraitTags.Remove(TEXT("Hits nearby bugs")); TraitTags.Add(Num(TEXT("Efk3"))?FString::Printf(TEXT("Hits %d bugs"),1+int32(Num(TEXT("Efk3")))):FString(TEXT("Hits all bugs in range")));}
-        if(Kind==TEXT("SCae")) TraitTags.Add(FString::Printf(TEXT("Allies +%.0f%% attack speed"),100*Num(TEXT("Oae2"))));
-        if(Kind==TEXT("ACac") && Num(TEXT("Cac1"))>0) TraitTags.Add(FString::Printf(TEXT("Allies +%.0f%% damage"),100*Num(TEXT("Cac1"))));
+        if(Kind==TEXT("SCae")) TraitTags.Add(FString::Printf(TEXT("Nearby allies attack %.0f%% faster"),100*Num(TEXT("Oae2"))));
+        if(Kind==TEXT("ACac") && Num(TEXT("Cac1"))>0) TraitTags.Add(FString::Printf(TEXT("Nearby allies deal %.0f%% more damage"),100*Num(TEXT("Cac1"))));
         if(Kind==TEXT("AHad")) TraitTags.Add(FString::Printf(TEXT("%g armor aura"),Num(TEXT("Had1"))));
         if(Kind==TEXT("Afra")) TraitTags.Add(TEXT("Slows by 20%"));
         if(Kind==TEXT("AIcb")) TraitTags.Add(FString::Printf(TEXT("Removes %g armor"),Num(TEXT("Iarp"),5)));
@@ -1523,7 +1523,6 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Txt(Hint,W*.5f+65-Span*.5f+8,Y-83,Span-16,Cream,1,true);
     }
     const float Welcome=float(FPlatformTime::Seconds()-PC->PlantPromptAt);
-    if(Welcome<.52f)Rect(-150,-150,W+300,H+300,Ink.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.52f,Welcome)));
 #include "SeedSporeUpgradePreview.inl"
     if(PC->PendingRecipe!=INDEX_NONE)
     {
@@ -1666,7 +1665,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Txt(Buff->Label+TEXT("  ")+Buff->Value,L+91,Top+12,272,Buff->Tint,1.18f);
             Txt(Buff->Source->GetBotanicalDisplayName(),L+91,Top+43,272,Cream,1.05f);
             FString Detail=BuffOpen==2040?FString::Printf(TEXT("Level %d    %d XP"),Selected->PlantLevel(),Selected->GetKills()):
-                BuffOpen==2043?FString::Printf(TEXT("Attack speed    %.1fs left"),Stats.HasteLeft):
+                BuffOpen==2043?FString::Printf(TEXT("+100%% attack speed for %.1fs"),Stats.HasteLeft):
                 BuffOpen==2042?TEXT("Increases attacks per second"):TEXT("Increases damage per attack");
             Txt(Detail,L+91,Top+75,270,Dim,.98f);
             return;

@@ -47,7 +47,7 @@
     struct FBuffChip { int Key; ASeedSporeTower* Source; FString Label,Value; FLinearColor Tint; };
     TArray<FBuffChip,TInlineAllocator<4>> Buffs;
     float ChipX=0,ChipY=0;
-    if(Teaching && M->WaitingForGarden && (M->ViewedTips&24)!=24)
+    if(PC->bRelocating || (Teaching && M->WaitingForGarden && (M->ViewedTips&24)!=24))
     {
         // The first Garden and Shop callouts occupy the plant card slot.
     }

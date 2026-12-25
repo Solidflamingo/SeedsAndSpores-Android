@@ -598,6 +598,16 @@ void ASeedSporeDefenseGameMode::DressLane()
             if(!Remove.IsEmpty())Group->RemoveInstances(Remove,true);
         }
     }
+    // The west and south fences occupy the outer cells. Reserve them after
+    // scenery generation, without adding another row of visible rocks.
+    if(Full)
+    {
+        const FIntPoint WestEdge=Grid(GardenBounds.Min),SouthEdge=Grid(GardenBounds.Max);
+        const FIntPoint Inlet=Grid(ActiveRoute[0]);
+        for(int Y=WestEdge.Y;Y<=SouthEdge.Y;++Y)
+            if(Y!=Inlet.Y)Rim.Add(FIntPoint(WestEdge.X,Y));
+        for(int X=WestEdge.X;X<=SouthEdge.X;++X)Rim.Add(FIntPoint(X,SouthEdge.Y));
+    }
     PrepareSanctuary();
     for(auto Component:Scenery)
         if(auto* Cluster=Cast<UHierarchicalInstancedStaticMeshComponent>(Component.Get()))
@@ -1265,7 +1275,7 @@ bool ASeedSporeDefenseGameMode::CanPlaceTower(const FString& TowerId, const FVec
     const auto Snapped=SeedSporeBoard::Snap(Location);
     const FIntPoint Tile(FMath::RoundToInt32(Snapped.X/SeedSporeBoard::Cell),FMath::RoundToInt32(Snapped.Y/SeedSporeBoard::Cell));
     if(NoPlant.Contains(Tile)){Reason=TEXT("Keep the gate, huts and grove clear.");return false;}
-    if(Rim.Contains(Tile)) {Reason=TEXT("Permanent rock. Build inside the ridge.");return false;}
+    if(Rim.Contains(Tile)) {Reason=TEXT("Build inside the garden fence.");return false;}
     if(!FullGrove())for (const FVector& Mine : MineLocations)
     {
         if (FVector::DistSquared2D(Location, Mine) < FMath::Square(315.0))

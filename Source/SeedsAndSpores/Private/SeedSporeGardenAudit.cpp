@@ -344,6 +344,18 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         if(!Initial.IsValidIndex(RoadIndex)){Check(false,TEXT("Missing road"));continue;}
         const FVector SiteOnRoad=SeedSporeBoard::Snap(Initial[RoadIndex]);
         FString Problem;
+        if(FullGrove())
+        {
+            const double Pitch=SeedSporeBoard::Cell;
+            for(int X=-19;X<=21;++X)for(int Y=-16;Y<=15;++Y)
+            {
+                if(X!=-19 && Y!=15)continue;
+                const FVector Spot(X*Pitch,Y*Pitch,10);
+                const bool Mouth=FVector::Dist2D(Spot,ActiveRoute[0])<Pitch*.1;
+                Check(!CanPlaceTower({},Spot,Problem),TEXT("No planting through the fence or cave"));
+                Check(Rim.Contains(FIntPoint(X,Y))!=Mouth,TEXT("Only the cave admits bugs on the west and south fence"));
+            }
+        }
         Check(!Rim.IsEmpty() && CanPlaceTower({},SiteOnRoad,Problem),TEXT("Open maze lane"));
         if(!Rim.IsEmpty())
         {

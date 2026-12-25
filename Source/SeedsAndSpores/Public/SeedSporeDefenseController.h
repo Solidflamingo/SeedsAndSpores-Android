@@ -128,6 +128,7 @@ private:
     EMergeShow MergeShow=EMergeShow::Bud;
     int FusionRecipe=INDEX_NONE, FusionStrength=0;
     int WaterBranch=INDEX_NONE, FusionPower=0, FusionStyle=0;
+    FVector LastKickSpot=FVector::ZeroVector;
     FVector KeeperHome=FVector::ZeroVector;
     UPROPERTY(Transient)
     TArray<TObjectPtr<class UInstancedStaticMeshComponent>> FusionMeshes;

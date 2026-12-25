@@ -80,7 +80,7 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
             TrackedRecipe=PreviewRecipe=INDEX_NONE;
             Front=EFront::Entering;
             Audio->FadeMenuMusic();
-            Audio->GardenSound(TEXT("GardenStart"));
+            Audio->GardenSound(TEXT("OrchardEnter"));
         }
         else
         {

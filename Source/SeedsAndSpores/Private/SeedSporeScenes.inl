@@ -41,7 +41,7 @@ void ASeedSporeDefenseController::AnimateScene(float Dt)
         Door.Z=KeeperStart.Z;
         const FVector Wide=Game->HutCenter(1)+FVector(9.,6.,0.)*Unit;
         const double MaxWidth=SeedSporeBoard::MaxViewWidth;
-        const double PlayWidth=FMath::Min(MaxWidth,FMath::Max(17.5*Unit,SceneWidth*1.58));
+        const double PlayWidth=FMath::Min(MaxWidth,1.12*FMath::Max(17.5*Unit,SceneWidth*1.58));
         const FVector Focus=FMath::Lerp(KeeperStart,Game->HutCenter(1),.38);
         const float Pan=ReducedMotion?(T>=1.96f?1.f:0.f):Ease(1.92f,3.84f);
         Frame(FMath::Lerp(Wide,Focus,Pan),FMath::Lerp(MaxWidth,PlayWidth,Pan));

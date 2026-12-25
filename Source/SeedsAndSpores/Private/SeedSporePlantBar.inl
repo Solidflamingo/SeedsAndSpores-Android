@@ -22,13 +22,14 @@
             const bool Pair=Plant && PairSeeds.Contains(Plant);
             const bool OneShot=Spore || SpecialPlant;
             const FString* Finish=Needed && Wanted.Num()==1?&GoalProduct:Plant?Finishers.Find(Plant->GetTowerId()):nullptr;
-            const bool Signal=OneShot || Needed || Finish;
+            const bool Signal=OneShot || Needed || Finish || Pair;
             const auto MatchColor=Spore?SporeTint:OneShot?OneShotPurple:Needed?PinBlue:Finish?RecipeGreen:Gold;
             // Soft light at the crown, leaving the soil rim and selection arrow alone.
-            if((OneShot || Needed) && !PC->InventoryOpen && !PC->ShopOpen && !PC->Fusing() &&
+            if(Signal && !PC->InventoryOpen && !PC->ShopOpen && !PC->Fusing() &&
                 PC->TourTime<0 && !Plant->IsHidden())
             {
-                const auto Crown=Screen(Plant->GetActorLocation()+FVector(0,0,Plant->CrownHeight()*.69));
+                if(!PC->ReducedMotion)Plant->RollCueUntil=GetWorld()->GetTimeSeconds()+.1f;
+                const auto Crown=Screen(Plant->GetActorLocation()+FVector(0,0,Plant->RollLift+Plant->CrownHeight()*.62));
                 const float Width=FMath::Max(9.f,float(Plant->CrownWidth()*AxisX.Size()));
                 const float Halo=Width*(1.17f+.21f*DrawPulse);
                 const auto Tint=MatchColor.CopyWithNewOpacity(.32f+.4f*DrawPulse);
@@ -42,7 +43,11 @@
             const float Pulse=Fresh && !PC->ReducedMotion?FMath::Sin(FMath::Clamp(Age/.45f,0.f,1.f)*PI):0.f;
             const bool Invite=Plant && (LessonTarget==10+I || (!M->bSchool && Chosen && LuckySeeds.Contains(Plant) && Now-LuckyAt<2.5f));
             const float BeatFX=Invite?(PC->ReducedMotion?.65f:.5f+.5f*FMath::Sin(Now*5.4f)):0.f;
-            const float CX=X-(Invite?12+BeatFX*6:0)-(CoachChoice?12.f:0.f)-(Chosen?68.f:0.f)-Pulse*9-(Down&&!PC->ReducedMotion?5.f:0.f);
+            // A brief, staggered shake with a rest between beats. Tap slots stay stationary.
+            const float Cycle=FMath::Frac(float(Now*.54f+.063f*I));
+            const float Wiggle=Signal && !PC->ReducedMotion && Cycle<.33f?
+                4.f*FMath::Sin(Cycle*38.f)*FMath::Sin(Cycle*9.52f):0.f;
+            const float CX=X+Wiggle-(Invite?12+BeatFX*6:0)-(CoachChoice?12.f:0.f)-(Chosen?68.f:0.f)-Pulse*9-(Down&&!PC->ReducedMotion?5.f:0.f);
             const float D=Size+(Chosen?7.f:0.f)+Pulse*5;
             if(Chosen || (Down && Plant))
             {
@@ -83,6 +88,12 @@
                     const float Beat=PC->ReducedMotion?.65f:.5f+.5f*FMath::Sin(Now*5.1f);
                     const float Blur=D*(.89f+.27f*Beat);
                     Art(TEXT("Glint"),CX-Blur,CY-Blur,2*Blur,2*Blur,MatchColor.CopyWithNewOpacity(.53f+.45f*Beat));
+                    if(!PC->ReducedMotion)
+                    {
+                        const double Orbit=Now*3.+I;
+                        const float SPX=CX+.52f*TileD*cos(Orbit),SPY=CY+.52f*TileD*sin(Orbit);
+                        Art(TEXT("Glint"),SPX-14,SPY-14,28,28,MatchColor);
+                    }
                     const float Spread=5+Beat*5;
                     GroveTrim(ETrim::Rim,CX-TileD*.5f-Spread,TileTop-Spread,TileD+2*Spread,TileD+2*Spread,
                         MatchColor.CopyWithNewOpacity(.50f+.36f*Beat));
@@ -95,7 +106,7 @@
                 if(Signal)
                 {
                     MenuRound(TagX-48,TagY+27,96,22,10,MatchColor);
-                    Txt(Spore?TEXT("Spore"):OneShot?TEXT("Special"):Needed?TEXT("Pinned"):TEXT("Last seed"),TagX-46,TagY+28,92,Ink,.93f,true);
+                    Txt(Spore?TEXT("Spore"):OneShot?TEXT("Special"):Needed?TEXT("Pinned"):Finish?TEXT("Last seed"):TEXT("Pair"),TagX-46,TagY+28,92,Ink,.93f,true);
                 }
                 // The rail shows the matching Blender portraits even while the arrow
                 // takes priority in the world. Leave the lower corner for a recipe result.

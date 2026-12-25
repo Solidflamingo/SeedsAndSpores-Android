@@ -45,6 +45,17 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(File),true,false);
         }
     }
+    if(PC->FusionSeeds.Num()==2 && PC->FusionRecipe==INDEX_NONE)
+    {
+        static int KickShot=0;
+        const float Times[]={1.16f,1.56f,2.31f};
+        const TCHAR* Names[]={TEXT("Boot.png"),TEXT("Flight.png"),TEXT("Poof.png")};
+        if(KickShot<UE_ARRAY_COUNT(Times) && PC->FusionTime>=Times[KickShot])
+        {
+            const auto File=FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Names[KickShot++];
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(File),true,false);
+        }
+    }
     if(PC->FusionSeeds.Num()==3 && PC->FusionTime>1.02f && PC->FusionTime<1.19f)
     {
         static int InFlight=-1;

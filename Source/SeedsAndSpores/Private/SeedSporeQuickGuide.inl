@@ -1,7 +1,7 @@
     // Leave a fixed slot under the last seed portrait, clear of the action dock.
     constexpr float LaunchWidth=178.f*1.25f,LaunchHeight=47.f*1.25f;
     const float LaunchX=W-22-LaunchWidth,LaunchY=Y+54-LaunchHeight*.5f;
-    if(M->CanBeginDefense() && (!M->bSchool || PC->NextLesson(M).Key==96) && !PC->InventoryOpen && !PC->ShopOpen && !GuideOpen)
+    if(!PC->bRelocating && M->CanBeginDefense() && (!M->bSchool || PC->NextLesson(M).Key==96) && !PC->InventoryOpen && !PC->ShopOpen && !GuideOpen)
     {
         if(M->PendingTest!=INDEX_NONE && !Selected)
         {

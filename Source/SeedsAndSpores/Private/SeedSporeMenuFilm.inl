@@ -1,7 +1,7 @@
 // Decode only the current video frame. The same staged data works on Android and Win64.
 void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
 {
-    if(!TriedMenu && Frame<1290)
+    if(!TriedMenu && Frame<720)
     {
         TriedMenu=true;
         const FString Folder=FPaths::ProjectContentDir()/TEXT("Data");
@@ -10,10 +10,10 @@ void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
             Wordmark=FImageUtils::ImportBufferAsTexture2D(Logo);
 
     }
-    if(LastFrame==Frame || Frame<0 || Frame>=1290)return;
-    // Only one clip plays at a time. BeforeLanding retains the last decoded texture.
-    const int32 Clip=Frame>=960?1:0;
-    const int32 LocalFrame=Frame-Clip*960;
+    if(LastFrame==Frame || Frame<0 || Frame>=720)return;
+    // Only one clip plays at a time.
+    const int32 Clip=Frame>=360?1:0;
+    const int32 LocalFrame=Frame-Clip*360;
     if(MenuClip!=Clip)
     {
         PendingFilm=TFuture<TArray64<uint8>>();
@@ -22,13 +22,13 @@ void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
         FrameOffsets.Add(0);
         WindowAt=-1;
         MenuFile.Reset(IFileManager::Get().CreateFileReader(*(FPaths::ProjectContentDir()/TEXT("Data")/
-            (Clip?TEXT("Landing.frames"):TEXT("Dewdrop.frames")))));
+            (Clip?TEXT("Orchard1.frames"):TEXT("Orchard0.frames")))));
     }
     if(!MenuFile || MenuFile->IsError())return;
     if(PendingFilm.IsValid() && !PendingFilm.IsReady())return;
     // Grow a tiny seek index as frames are requested. Read ahead a few frames
     // at a time through Unreal's packaged filesystem, including on Android.
-    constexpr int32 WindowSize=512*1024;
+    constexpr int32 WindowSize=2*1024*1024;
     auto Read=[&](int32 At,int32 Length)->const uint8*
     {
         const int64 Remaining=MenuFile->TotalSize()-At;
@@ -59,12 +59,12 @@ void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
     if(!Encoded)return;
     auto Decode=[](const uint8* Data,int32 Count)->TArray64<uint8>{
         FImage Image;
-        if(!FImageUtils::DecompressImage(Data,Count,Image) || Image.SizeX!=1024 || Image.SizeY!=576)return {};
+        if(!FImageUtils::DecompressImage(Data,Count,Image) || Image.SizeX!=1440 || Image.SizeY!=810)return {};
         if(Image.Format!=ERawImageFormat::BGRA8)Image.ChangeFormat(ERawImageFormat::BGRA8,EGammaSpace::sRGB);
         return MoveTemp(Image.RawData);
     };
     TArray64<uint8> ReadyPixels;
-    if(TabletFilm && MenuFrame)
+    if(MenuFrame && LastFrame/360==Clip)
     {
         // Never wait on a worker or enqueue stale frames. Worker owns its bytes, never the HUD.
         const int32 Completed=PendingFrame;
@@ -76,21 +76,21 @@ void ASeedSporeDefenseHUD::StreamMenu(int32 Frame)
         Frame=Completed;
     }
     else ReadyPixels=Decode(Encoded,Bytes);
-    if(ReadyPixels.Num()!=1024*576*4)return;
+    if(ReadyPixels.Num()!=1440*810*4)return;
     if(!MenuFrame)
     {
-        MenuFrame=UTexture2D::CreateTransient(1024,576,PF_B8G8R8A8,NAME_None,ReadyPixels);
+        MenuFrame=UTexture2D::CreateTransient(1440,810,PF_B8G8R8A8,NAME_None,ReadyPixels);
         MenuFrame->SRGB=true;
         MenuFrame->UpdateResource();
     }
     else
     {
-        auto* Region=new FUpdateTextureRegion2D(0,0,0,0,1024,576);
+        auto* Region=new FUpdateTextureRegion2D(0,0,0,0,1440,810);
         auto* Pixels=new TArray64<uint8>(MoveTemp(ReadyPixels));
-        MenuFrame->UpdateTextureRegions(0,1,Region,4096,4,Pixels->GetData(),
+        MenuFrame->UpdateTextureRegions(0,1,Region,5760,4,Pixels->GetData(),
             [Pixels](uint8*,const FUpdateTextureRegion2D* Part){delete Pixels;delete Part;});
     }
-    if(LastFrame==INDEX_NONE || (Clip && LastFrame<960))
+    if(LastFrame==INDEX_NONE || (Clip && LastFrame<360))
         UE_LOG(LogTemp,Display,TEXT("GardenMenu clip=%d decoded=%d buffer=%d"),Clip,LocalFrame,MenuBytes.Num());
     LastFrame=Frame;
 }

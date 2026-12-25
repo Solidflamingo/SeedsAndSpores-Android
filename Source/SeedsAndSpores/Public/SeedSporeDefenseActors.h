@@ -163,6 +163,8 @@ public:
     float BlastRadius() const {return FMath::Max3(Splash,HalfSplash,QuarterSplash);}
     float HeatRadius() const {return BurningNow>0?BurnRange:0;}
     FVector StemBase() const {return GetActorTransform().TransformPosition(RestOffset);}
+    float RollCueUntil=-1.f;
+    float RollLift=0.f;
     void PresentSeed(FVector Offset,float Scale,float Twist,float Pitch=0.f);
     float BloomRemaining() const {return BloomTime;}
     UStaticMeshComponent* GetKernel() const {return Kernel.Get();}

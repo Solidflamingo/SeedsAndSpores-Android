@@ -2,7 +2,7 @@
 // The beds stay put. Only the crowns and the root balls travel.
 namespace SeedFusion
 {
-    enum EPart { Roots, Tendrils, Earth, Dust, Leaf, MainFX, AccentFX, Dew, Star, Petal, Hypha, PearlMist, Gas, Velvet, Fruit, Vapour, Turf, Fern, Heart, NumParts };
+    enum EPart { Roots, Tendrils, Earth, Dust, Leaf, MainFX, AccentFX, Dew, Star, Petal, Hypha, PearlMist, Gas, Velvet, Fruit, Vapour, Turf, Fern, Heart, KickEyes, KickCloud, KickFlash, NumParts };
     constexpr float Playback=.88f;
     constexpr double Beat=1.48, Bite=.66, Launch=.87, Descent=1.44;
     constexpr double Cell=SeedSporeBoard::Cell;
@@ -12,6 +12,22 @@ namespace SeedFusion
         void Add(EPart Type,FVector At,double Scale,FRotator Spin={0,0,0})
         {
             if(Scale>.001)Items[Type].Emplace(Spin.Quaternion(),At,FVector(Scale*Cell/100.));
+        }
+        void ComicBurst(FVector Site,double Age,double Force)
+        {
+            if(Age<0 || Age>.74)return;
+            const FVector Center=Site+FVector(0,0,.38*Cell);
+            if(Age<.22)
+                Add(KickFlash,Center,Force*(1.13+Age*3.1),FRotator(0,0,48));
+            for(int I=0;I<7;++I)
+            {
+                const double T=FMath::Clamp(Age/(.49+.078*(I%4)),0.,1.);
+                const double Angle=2*PI*I/7.;
+                const double Spread=Force*(.14+.73*T*(2.-T));
+                const FVector Offset(cos(Angle)*Spread,.33*sin(Angle)*Spread,.24*T+.49*sin(Angle)*Spread);
+                const double Radius=Force*(.83+.18*sin(I*7.1))*(1.-FMath::SmoothStep(.24,1.,T));
+                Add(KickCloud,Center+Offset*Cell,Radius,FRotator(75*T,38*I+T*60,0));
+            }
         }
         void Puff(FVector At,double Age,double Power)
         {
@@ -201,7 +217,7 @@ namespace SeedFusion
 void ASeedSporeDefenseController::PrepareFusionMeshes(ASeedSporeDefensePawn* KeeperPawn)
 {
     if(!FusionMeshes.IsEmpty())return;
-    for(const TCHAR* Piece:{TEXT("Root"),TEXT("Shoot"),TEXT("Clod"),TEXT("Dust"),TEXT("Leaf"),TEXT(""),TEXT(""),TEXT("Dew"),TEXT("Star"),TEXT("BloomPetal"),TEXT("Hypha"),TEXT("SporePearl"),TEXT("MistCap"),TEXT("VelvetMat"),TEXT("FruitingMould"),TEXT("MouldVapour"),TEXT("ShovelTurf"),TEXT("SpringFern"),TEXT("SporeHeart")})
+    for(const TCHAR* Piece:{TEXT("Root"),TEXT("Shoot"),TEXT("Clod"),TEXT("Dust"),TEXT("Leaf"),TEXT(""),TEXT(""),TEXT("Dew"),TEXT("Star"),TEXT("BloomPetal"),TEXT("Hypha"),TEXT("SporePearl"),TEXT("MistCap"),TEXT("VelvetMat"),TEXT("FruitingMould"),TEXT("MouldVapour"),TEXT("ShovelTurf"),TEXT("SpringFern"),TEXT("SporeHeart"),TEXT("KickEyes"),TEXT("KickCloud"),TEXT("KickFlash")})
     {
         auto* Mesh=NewObject<UInstancedStaticMeshComponent>(KeeperPawn);
         Mesh->SetAbsolute(true,true,true);
@@ -225,6 +241,12 @@ void ASeedSporeDefenseController::PrepareFusionMeshes(ASeedSporeDefensePawn* Kee
 // relative to the crown, with the same screen centre on tablets and phones.
 void ASeedSporeDefenseController::FrameWaveStart()
 {
+    SelectedWorldTower.Reset();
+    SelectedRock.Reset();
+    SelectedEnemy.Reset();
+    TouchDetails.Reset();
+    MineOpen=SwapOpen=bRelocating=bTargeting=false;
+    ViewedRecipe=INDEX_NONE;
     auto* Cam=Cast<ASeedSporeDefensePawn>(GetPawn());
     if(!Cam)return;
     CancelCameraEase();
@@ -254,7 +276,7 @@ void ASeedSporeDefenseController::FramePlanting(const FVector* Plot)
     int W=0,H=0;
     GetViewportSize(W,H);
     const double Unit=SeedSporeBoard::Cell;
-    const float BuildWidth=Unit*FMath::Clamp(7.1*W/FMath::Max(H,1),14.6,17.0);
+    const float BuildWidth=1.12*Unit*FMath::Clamp(7.1*W/FMath::Max(H,1),14.6,17.0);
     CameraFrom=Cam->GetFocus();
     FromWidth=Cam->GetViewWidth();
     // A placement preserves a player's closer inspection zoom.
@@ -404,6 +426,7 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     SeedFusion::FParticles FX;
     // Accelerate the scoops and merge. Give special recipes a full second to perform after impact.
     const bool Water=WaterBranch!=INDEX_NONE;
+    const bool Kicking=!Water && FusionRecipe==INDEX_NONE;
     const float Rate=RevealTime>=0.f || Water?RevealRate():float(SeedFusion::Rate*1.25);
     const int Power=FusionPower;
     const bool Royal=Power>=4;
@@ -479,7 +502,11 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     if(RevealTime<0)
     {
         for(auto Seed:FusionSeeds)if(!Seed.IsValid()){Finish(false);return;}
-        if(FusionSpore)
+        if(Kicking)
+        {
+#include "SeedSporeKick.inl"
+        }
+        else if(FusionSpore)
         {
 #include "SeedSporeMycelium.inl"
         }
@@ -641,6 +668,11 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         else Walk(Away,KeeperHome,(Age-1.39)/1.03,0,0,0);
         if(Age<.91 && RevealTime>=.91)Sound(TEXT("HedgeBrush"));
         FX.Puff(Away,Age-.9,.53);
+    }
+    else if(Kicking)
+    {
+        FX.ComicBurst(RewardSite,Age,1.+.075*Power);
+        Walk(LastKickSpot,KeeperHome,(Age-.14)/1.14,0,0,0);
     }
     else if(FusionSpore)
     {

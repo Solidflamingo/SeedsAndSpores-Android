@@ -292,19 +292,19 @@ FString ASeedSporeTower::Signature(const FString& Id)
     static const TMap<FString,FString> Info={
         {TEXT("h01N"),TEXT("12.5% chance to trap for 1.5s")},
         {TEXT("h02V"),TEXT("12.5% chance to trap for 1.5s")},
-        {TEXT("h035"),TEXT("1% gold   1% stun for 2s")},
-        {TEXT("h040"),TEXT("20% frost blast   250 at center")},
-        {TEXT("h041"),TEXT("20% frost blast   350 at center")},
-        {TEXT("h02U"),TEXT("10% lightning   9 targets")},
-        {TEXT("n001"),TEXT("15% slow   20% haste for 5s")},
-        {TEXT("n002"),TEXT("Holds for 1.5s   +20 per kill")},
-        {TEXT("n003"),TEXT("Holds for 2.5s   strips 12 armor")},
-        {TEXT("n00C"),TEXT("10 per kill + 20 per wave")},
-        {TEXT("n005"),TEXT("Stacking fire   blast on death")},
-        {TEXT("n008"),TEXT("Venom every 2s for 20s")},
-        {TEXT("n009"),TEXT("25% spell   5% for 3 gold")},
-        {TEXT("n00A"),TEXT("40% spell   5% for gold")},
-        {TEXT("n000"),TEXT("Ground reach 130   Air reach 850")}
+        {TEXT("h035"),TEXT("1% chance for gold    1% chance to stun for up to 2s")},
+        {TEXT("h040"),TEXT("20% chance of frost blast    Deals 250 damage at the centre")},
+        {TEXT("h041"),TEXT("20% chance of frost blast    Deals 350 damage at the centre")},
+        {TEXT("h02U"),TEXT("10% chance to shock up to 9 bugs")},
+        {TEXT("n001"),TEXT("Slows bugs by 15%    20% chance to fire twice as fast for 5s")},
+        {TEXT("n002"),TEXT("Stops bugs for 1.5s    +20 damage per kill")},
+        {TEXT("n003"),TEXT("Stops bugs for 2.5s    Removes 12 armour")},
+        {TEXT("n00C"),TEXT("Damage grows by 10 per kill and 20 per wave")},
+        {TEXT("n005"),TEXT("Each hit burns more    Burning bugs explode on death")},
+        {TEXT("n008"),TEXT("Poisons bugs every 2s for 20s")},
+        {TEXT("n009"),TEXT("25% chance to cast a random spell    5% chance to earn 3 gold")},
+        {TEXT("n00A"),TEXT("40% chance to cast a random spell    5% chance to earn gold")},
+        {TEXT("n000"),TEXT("Range of 130 on land and 850 in the air")}
     };
     return Info.FindRef(Id);
 }
@@ -314,14 +314,14 @@ FString ASeedSporeTower::TraitText() const
     TArray<FString> Parts;
     FString Unique=Signature(TowerId);
     if(!Unique.IsEmpty()) Parts.Add(Unique);
-    if(PoisonRate>0) Parts.Add(FString::Printf(TEXT("Poison %g per sec"),PoisonRate));
-    if(SlowSeconds>0 && TowerId!=TEXT("n001")) Parts.Add(FString::Printf(TEXT("Slows by %.0f%%"),(1-SlowFactor)*100));
-    if(BurnPerSecond>0) Parts.Add(FString::Printf(TEXT("Burn %g per sec"),BurnPerSecond));
-    if(Splash>0 && !bSpore) Parts.Add(FString::Printf(TEXT("Area damage in %g range"),Splash));
+    if(PoisonRate>0) Parts.Add(FString::Printf(TEXT("Poison deals %g damage per second"),PoisonRate));
+    if(SlowSeconds>0 && TowerId!=TEXT("n001")) Parts.Add(FString::Printf(TEXT("Slows bugs by %.0f%%"),(1-SlowFactor)*100));
+    if(BurnPerSecond>0) Parts.Add(FString::Printf(TEXT("Burns bugs for %g damage per second"),BurnPerSecond));
+    if(Splash>0 && !bSpore) Parts.Add(FString::Printf(TEXT("Hits all bugs within %g of impact"),Splash));
     for(auto Crit:Criticals)
         if(Crit.Scale>1) Parts.Add(FString::Printf(TEXT("%g%% chance of %gx damage"),Crit.Chance,Crit.Scale));
     if(MaxTargets>1) Parts.Add(MaxTargets==MAX_int32?FString(TEXT("Hits all bugs in range")):FString::Printf(TEXT("Hits %d bugs"),MaxTargets));
-    if(ArmorPenalty>0) Parts.Add(FString::Printf(TEXT("Removes %g armor"),ArmorPenalty));
+    if(ArmorPenalty>0) Parts.Add(FString::Printf(TEXT("Removes %g armour"),ArmorPenalty));
     float DamageAura=0,SpeedAura=0,ArmorAura=0,SlowAura=0;
     for(const auto& A:Auras)
     {
@@ -330,11 +330,11 @@ FString ASeedSporeTower::TraitText() const
         ArmorAura=FMath::Max(ArmorAura,A.Armor);
         SlowAura=FMath::Max(SlowAura,A.Slow);
     }
-    if(DamageAura) Parts.Add(FString::Printf(TEXT("Allies +%.0f%% damage"),100*DamageAura));
-    if(SpeedAura) Parts.Add(FString::Printf(TEXT("Allies +%.0f%% attack speed"),100*SpeedAura));
-    if(ArmorAura) Parts.Add(FString::Printf(TEXT("Nearby bugs lose %g armor"),ArmorAura));
+    if(DamageAura) Parts.Add(FString::Printf(TEXT("Nearby allies deal %.0f%% more damage"),100*DamageAura));
+    if(SpeedAura) Parts.Add(FString::Printf(TEXT("Nearby allies attack %.0f%% faster"),100*SpeedAura));
+    if(ArmorAura) Parts.Add(FString::Printf(TEXT("Nearby bugs lose %g armour"),ArmorAura));
     if(SlowAura) Parts.Add(FString::Printf(TEXT("Slows nearby bugs by %.0f%%"),100*SlowAura));
-    if(!Parts.Num()) return bSpore?TEXT("Walkable ground cover"):TEXT("");
+    if(!Parts.Num()) return bSpore?TEXT("Bugs can walk over this spore"):TEXT("");
     return FString::Join(Parts,TEXT("    "));
 }
 

@@ -2,7 +2,7 @@
     TabletFilm=Mobile && BackdropY>0 && double(BackdropX)/BackdropY<1.9;
     // The fullscreen film completely covers the arena. Warm the scene back up under the fade.
     const bool HideArena=TabletFilm && !PC->FromRun && PC->Front!=EPage::Playing &&
-        (PC->Front!=EPage::Entering || FPlatformTime::Seconds()-PC->MenuChanged<4.12);
+        (PC->Front!=EPage::Entering || FPlatformTime::Seconds()-PC->MenuChanged<.85);
     if(HideArena!=HidMenuWorld)
     {
         UGameplayStatics::SetEnableWorldRendering(this,!HideArena);
@@ -22,32 +22,11 @@
         const double Clock=FPlatformTime::Seconds();
         const bool Entering=PC->Front==EPage::Entering;
         const float TimeIn=float(Clock-PC->MenuChanged);
-        if(Entering)
-        {
-            if(!BeforeLanding){BeforeLanding=MenuFrame;MenuFrame=nullptr;}
-            StreamMenu(960+(PC->ReducedMotion?261:FMath::Min(329,int32(TimeIn*60))));
-            if(!KeeperLanded && TimeIn>=1.58f){KeeperLanded=true;Audio->GardenSound(TEXT("SoilThump"));}
-            if(!SpadeOut && TimeIn>=3.34f){SpadeOut=true;Audio->GardenSound(TEXT("SpadeTwang"));}
-        }
         int32 MenuX=0,MenuY=0;
         PC->GetViewportSize(MenuX,MenuY);
         const float FullW=FMath::Max(MenuX,Canvas->SizeX)+2.f,FullH=FMath::Max(MenuY,Canvas->SizeY)+2.f;
         const float Left=-SafeOrigin.X-1.f,Up=-SafeOrigin.Y-1.f;
         const float CoverW=FMath::Max(FullW,FullH*16/9.f),CoverH=CoverW*9/16.f;
-        auto DrawLanding=[&](){
-            const float Fade=FMath::SmoothStep(0.f,.82f,TimeIn);
-            if(MenuFrame)DrawTexture(MenuFrame,Left+(FullW-CoverW)*.5f,Up+(FullH-CoverH)*.5f,CoverW,CoverH,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(Fade),BLEND_Translucent);
-            if(M->bSchool)
-                Rect(-150,-150,W+300,H+300,Ink.CopyWithNewOpacity(FMath::SmoothStep(4.66f,5.48f,TimeIn)));
-            if(TimeIn>=(M->bSchool?5.48f:4.66f))PC->ClickCommand(3020,{});
-        };
-        if(Entering && TimeIn>=.82f)
-        {
-            Hit(-1,-150,-150,W+300,H+300);
-            Rect(-150,-150,W+300,H+300,Ink);
-            DrawLanding();
-            return;
-        }
         const float Age=PC->FromRun?10.f:float(Clock-PC->MenuEpoch);
         const bool Intro=PC->Front==EPage::Title && Age<1.95f && !PC->ReducedMotion;
         if(!PlayedBloom && !PC->FromRun && Age>=.72f)
@@ -57,19 +36,17 @@
         }
         const float TrackAge=TrackAt?float(Clock-TrackAt):0.f;
         if(!PC->FromRun && !Entering) Audio->UpdateTitleIntro(TrackAge);
-        const float Beat=PC->ReducedMotion?0.f:float(FMath::Fmod(TrackAge*123./60.,32.));
-        const float Pulse=PC->ReducedMotion?0.f:FMath::Square(FMath::Max(0.f,FMath::Cos(Beat*2*PI)));
-        const float Ease=Entering || PC->ReducedMotion?1.f:FMath::Clamp(float(Clock-PC->MenuChanged)*6.f,0.f,1.f);
-        const float Shift=14*FMath::Square(1-Ease);
+        const float Pulse=PC->ReducedMotion?0.f:.5f+.5f*FMath::Sin(TrackAge*1.55f);
+        const bool Solo=PC->Front==EPage::Solo || (Entering && !M->bSchool);
         const bool Title=PC->Front==EPage::Title || (Entering && M->bSchool);
         const bool Multi=PC->Front==EPage::Multi;
         const float L=W*.061f, D=397.f;
-        const float Top=(H-566)*.5f-(Title?20.f:0.f)+FMath::Min(36.f,20.f+.16f*(H-620.f));
+        const float Top=(H-566)*.5f-((Title || Solo)?20.f:0.f)+FMath::Min(36.f,20.f+.16f*(H-620.f));
         Hit(-1,-100,-100,W+200,H+200);
         if(!PC->FromRun)
         {
-            if(!Entering)StreamMenu(int32(Beat*30)%960);
-            auto* Backdrop=Entering?BeforeLanding.Get():MenuFrame.Get();
+            StreamMenu(PC->ReducedMotion?0:int32(FMath::Fmod(Clock-PC->MenuEpoch,12.)*60.));
+            auto* Backdrop=MenuFrame.Get();
             Rect(-150,-150,W+300,H+300,Ink);
             const float GardenFade=FMath::SmoothStep(0.f,1.42f,TrackAge);
             if(Backdrop && GardenFade>0)DrawTexture(Backdrop,Left+(FullW-CoverW)*.5f,Up+(FullH-CoverH)*.5f,CoverW,CoverH,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(GardenFade),BLEND_Translucent);
@@ -93,7 +70,7 @@
             Gradient.BlendMode=SE_BLEND_Translucent;
             Canvas->DrawItem(Gradient);
             const float Rise=Intro?FMath::SmoothStep(.19f,1.16f,Age):1.f;
-            const float Pop=.90f+.10f*Rise+.046f*FMath::Sin(PI*Rise);
+            const float Pop=1.f;
             const float LogoAlpha=FMath::SmoothStep(0.f,.7f,Rise);
             const float LW=(D+77+4*Pulse)*FMath::Max(.001f,Pop);
             if(Rise>0)
@@ -109,8 +86,6 @@
             MenuRound(L+338,Top+176,54,31,15,Gold.CopyWithNewOpacity(Trim));
             Txt(TEXT("TD"),L+338,Top+180,54,Ink.CopyWithNewOpacity(Trim),1.22f,true);
             }
-            if(Intro && Age>.68f && Age<1.21f && !PC->ReducedMotion)
-                Motion(EFx::Scatter,{L+D*.5f,Top+98},470,(Age-.68f)*1.875f);
             }
         }
         else
@@ -122,14 +97,14 @@
         }
         const float CX=PC->FromRun?(W-D)*.5f:L;
         const float StartY=PC->FromRun?(H-320)*.5f:Top+221;
-        const float B=StartY+Shift-(PC->Front==EPage::Solo?74.f:0.f);
+        const float B=StartY-(Solo?91.f:0.f);
         auto MenuButton=[&](int Id,int Row,const TCHAR* Label,const TCHAR* Pic,bool Highlight=false,const FString& Sub=FString())
         {
             const float Arrival=Intro?FMath::SmoothStep(.30f,.98f,Age-Row*.055f):1.f;
             if(Arrival<=0)return;
             auto Tint=[Arrival](FLinearColor Col){Col.A*=Arrival;return Col;};
-            const float T=B+Row*(Title?72:91)+16*FMath::Square(1-Arrival);
-            const float Inset=4*(1-Arrival);
+            const float T=B+Row*(Title?72:91);
+            const float Inset=0.f;
             if(Id==3002 || Id==3006)
             {
                 // Disabled modes have no hit area, pressed pose or chevron.
@@ -199,7 +174,7 @@
             MenuButton(3003,3,TEXT("Settings"),TEXT("Sun"));
             {
                 const float Alpha=Intro?FMath::SmoothStep(.47f,1.14f,Age):1.f;
-                const float QuitY=B+289+8*(1-Alpha);
+                const float QuitY=B+289;
                 const bool Over=Alpha>.45f && Hit(3015,CX+91,QuitY,215,54);
                 LeafKey(6,CX+91,QuitY,215,54,Over,Alpha);
                 ButtonText(TEXT("Quit"),CX+91,QuitY+14,215,Cream.CopyWithNewOpacity(Alpha),1.32f,true);
@@ -314,9 +289,16 @@
             if(Age>15) FPlatformMisc::RequestExit(false);
         }
 #endif
-        if(Entering){DrawLanding();return;}
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("1.12.21"),W-92,H-42,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.12.22"),W-92,H-42,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        if(Entering)
+        {
+            Hit(-1,-150,-150,W+300,H+300);
+            Rect(-SafeOrigin.X/S-4,-SafeOrigin.Y/S-4,ShadeWidth+8,ShadeHeight+8,
+                 Ink.CopyWithNewOpacity(FMath::SmoothStep(.02f,1.36f,TimeIn)));
+            if(TimeIn>=1.40f)PC->ClickCommand(3020,{});
+            return;
+        }
         if(Age<.78f)
             Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.78f,Age)));
         return;
@@ -365,17 +347,4 @@
         }
     }
 #endif
-    // Keep playing the final frames over the live wide shot. Only the film fades.
-    if(TriedMenu && !M->bSchool && PC->Scene==ASeedSporeDefenseController::EScene::Arrival && PC->SceneAge<.82f)
-    {
-        const float Age=PC->SceneAge;
-        StreamMenu(960+(PC->ReducedMotion?261:FMath::Min(329,int32((4.66f+Age)*60))));
-        if(MenuFrame)
-        {
-            const float Width=FMath::Max(ShadeWidth*S+4,(ShadeHeight*S+4)*16/9.f), Height=Width*9/16.f;
-            DrawTexture(MenuFrame,-SafeOrigin.X+(ShadeWidth*S-Width)*.5f,-SafeOrigin.Y+(ShadeHeight*S-Height)*.5f,
-                Width,Height,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(1.f-FMath::SmoothStep(0.f,.82f,Age)),BLEND_Translucent);
-            return;
-        }
-    }
-    if(TriedMenu){PendingFilm=TFuture<TArray64<uint8>>();MenuFile.Reset();MenuClip=INDEX_NONE;MenuBytes.Empty();FrameOffsets.Empty();MenuFrame=nullptr;Wordmark=nullptr;BeforeLanding=nullptr;LastFrame=INDEX_NONE;TriedMenu=false;}
+    if(TriedMenu){PendingFilm=TFuture<TArray64<uint8>>();MenuFile.Reset();MenuClip=INDEX_NONE;MenuBytes.Empty();FrameOffsets.Empty();MenuFrame=nullptr;Wordmark=nullptr;LastFrame=INDEX_NONE;TriedMenu=false;}

@@ -46,9 +46,6 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<class UTexture2D> Wordmark;
     UPROPERTY(Transient)
-    TObjectPtr<class UTexture2D> BeforeLanding;
-    bool KeeperLanded=false, SpadeOut=false;
-    UPROPERTY(Transient)
     TArray<TObjectPtr<class UTexture2D>> CornerMasks;
     double TrackAt=0;
     TUniquePtr<FArchive> MenuFile;

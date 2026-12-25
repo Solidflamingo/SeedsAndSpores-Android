@@ -1,4 +1,11 @@
-    if(DraftSeed && !M->GetRollsLeft() && !PhoneActions.IsEmpty() && !GuideOpen)
+    if(PC->bRelocating && !GuideOpen && Selected)
+    {
+        const float CancelX=W-239,CancelY=Y+5;
+        const bool Pressed=Hit(63,CancelX,CancelY,217,98);
+        LeafKey(3,CancelX,CancelY,217,98,Pressed,1.f,FLinearColor(.63f,.073f,.18f));
+        ButtonText(TEXT("Cancel"),CancelX+10,CancelY+31,197,Cream,1.62f,true);
+    }
+    else if(DraftSeed && !M->GetRollsLeft() && !PhoneActions.IsEmpty() && !GuideOpen)
     {
         const int Count=PhoneActions.Num();
         const float Start=Left+628+CardShift,End=W-20;
@@ -112,12 +119,12 @@
             }
             const bool CoachUpgrade=A.Id==17 && LessonTarget==17;
             if(CoachUpgrade)LiftControl(X+Width*.5f,T+Height*.5f,.055f);
-            LeafKey(A.Id==9?5:A.Id==1 || CoachUpgrade?2:6,X,T,Width,Height,Hot);
+            LeafKey(A.Id==9?5:A.Id==1 || A.Id==63 || CoachUpgrade?2:6,X,T,Width,Height,Hot);
             const float D=Big?49:FMath::Min(38.f,Width-8);
             if(A.Id==63)
             {
-                ButtonText(A.Name,X+8,T+(PC->bRelocating?28:13),Width-16,Cream,1.36f,true);
-                if(!PC->bRelocating)Txt(TEXT("15 gold"),X+8,T+44,Width-16,Gold,1.17f,true);
+                ButtonText(A.Name,X+8,T+13,Width-16,Cream,1.36f,true);
+                Txt(TEXT("15 gold"),X+8,T+44,Width-16,Gold,1.17f,true);
             }
             else if(A.Id==1)
             {
