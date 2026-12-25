@@ -53,14 +53,13 @@
             if(Special)
             {
                 Art(TEXT("Glint"),X-6,T+6,92,92,Lavender.CopyWithNewOpacity(.48f*DrawPulse));
-                Art(Spore?TEXT("RollSpore"):TEXT("RollBloom"),X+Width-31,T-3,29,29);
                 Motion(EFx::Leaves,{X+12,T+94},35,LoopFX);
             }
-            const float D=FMath::Min(Special?92.f:66.f,Width*.26f);
+            const bool TextOnly=Special || Merge;
+            const float D=FMath::Min(66.f,Width*.26f);
             if(Keep) Portrait(Selected->GetTowerId(),X+10,T+52-D*.5f,D);
-            else if(Special || Merge) Portrait(A.Picture,X+10,T+52-D*.5f,D);
-            else Art(*A.Picture,X+10,T+52-D*.5f,D,D);
-            const float LabelX=X+D+15,SpanFX=Width-D-29;
+            else if(!TextOnly) Art(*A.Picture,X+10,T+52-D*.5f,D,D);
+            const float LabelX=TextOnly?X+13:X+D+15,SpanFX=TextOnly?Width-26:Width-D-29;
             if(Merge || Special)
             {
                 FString Result=M->GetTowerDisplayName(A.Picture);
@@ -98,7 +97,8 @@
         PhoneActions.StableSort([&](const FPhoneAction& A,const FPhoneAction& B){return Priority(A.Id)<Priority(B.Id);});
         auto Span=[](int Id){return Id==9 || Id==1?217.f:Id==17?164.f:128.f;};
         // Plant has its own fixed touch target even when inspecting a draft seed.
-        const float PlantX=W-22-217;
+        constexpr float PlantWidth=244.f;
+        const float PlantX=W-22-PlantWidth;
         const bool HasPlant=PhoneActions.ContainsByPredicate([](const FPhoneAction& A){return A.Id==1;});
         float Total=0;
         for(const auto& A:PhoneActions)if(A.Id!=1)Total+=Span(A.Id)+10;
@@ -108,8 +108,8 @@
         for(auto& A:PhoneActions)
         {
             const bool Big=A.Id==1 || A.Id==9;
-            const float Width=A.Id==1?217.f:Span(A.Id)*Factor,Height=Big?98:83;
-            const float T=Y+54-Height*.5f;
+            const float Width=A.Id==1?PlantWidth:Span(A.Id)*Factor,Height=A.Id==1?106:Big?98:83;
+            const float T=Y+(A.Id==1?49:54)-Height*.5f;
             if(A.Id==1)X=PlantX;
             const bool Hot=Hit(A.Id,X,T,Width,Height);
             if(A.Id==1 && CoachPlant)
@@ -121,7 +121,8 @@
             if(CoachUpgrade)LiftControl(X+Width*.5f,T+Height*.5f,.055f);
             if(A.Id==17)
                 LeafKey(3,X,T,Width,Height,Hot,1.f,FLinearColor(1.f,.81f,.48f));
-            else LeafKey(A.Id==9?5:A.Id==1 || A.Id==63?2:6,X,T,Width,Height,Hot);
+            else if(A.Id==1)LeafKey(2,X,T,Width,Height,Hot,1.f,FLinearColor(1.62f,1.58f,.94f));
+            else LeafKey(A.Id==9?5:A.Id==63?2:6,X,T,Width,Height,Hot);
             const float D=Big?49:FMath::Min(38.f,Width-8);
             if(A.Id==63)
             {
@@ -130,13 +131,17 @@
             }
             else if(A.Id==1)
             {
-                ButtonText(A.Name,X+12,T+Height*.5f-15,Width-24,Gold,1.68f,true);
+                ButtonText(A.Name,X+12,T+Height*.5f-18,Width-24,Gold,1.94f,true);
                 if(CoachPlant)Canvas->Canvas->PopTransform();
                 continue;
             }
+            else if(A.Id==9 || A.Id==7 || A.Id==8)
+            {
+                ButtonText(A.Name,X+12,T+Height*.5f-16,Width-24,Gold,1.52f,true);
+            }
             else
             {
-                if(A.Id==9 || A.Id==17) Portrait(A.Picture,X+(Width-D)*.5f,T+8,D);
+                if(A.Id==17) Portrait(A.Picture,X+(Width-D)*.5f,T+8,D);
                 else Art(A.Picture,X+(Width-D)*.5f,T+8,D,D);
                 ButtonText(A.Name,X+11,T+D+11,Width-22,A.Id==17?Ink:Big?Gold:Cream,Big?1.52f:1.13f,true);
             }
@@ -176,14 +181,13 @@
                 ButtonText(A.Name,X+6,T+17,Width-12,Cream,1.12f,true);
                 continue;
             }
-            if(Merge && Selected)
+            if(A.Id==9) ButtonText(A.Name,X+8,T+28,Width-16,Gold,1.25f,true);
+            else if(Merge && Selected)
             {
-                Icon(Selected,X+Width*.5f-28,T+12,38);
-                Icon(Selected,X+Width*.5f-4,T+12,38);
                 FString First,Species;
                 A.Name.Split(TEXT(" "),&First,&Species);
-                ButtonText(First,X+4,T+42,Width-8,Cream,1.19f,true);
-                ButtonText(Species,X+4,T+62,Width-8,Gold,1.23f,true);
+                ButtonText(First,X+4,T+15,Width-8,Cream,1.19f,true);
+                ButtonText(Species,X+4,T+43,Width-8,Gold,1.23f,true);
             }
             else
             {

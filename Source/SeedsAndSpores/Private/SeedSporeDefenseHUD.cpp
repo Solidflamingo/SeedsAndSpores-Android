@@ -178,7 +178,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Face=NewObject<UFont>(this);
         Face->FontCacheType=EFontCacheType::Runtime;
         Face->GetMutableInternalCompositeFont()=FCompositeFont(TEXT("Garden"),
-            FPaths::ProjectContentDir()/TEXT("Data/Type/Signika.ttf"),EFontHinting::Auto,EFontLoadingPolicy::LazyLoad);
+            FPaths::ProjectContentDir()/TEXT("Data/Type/NunitoGarden.ttf"),EFontHinting::Auto,EFontLoadingPolicy::LazyLoad);
         Face->GetMutableInternalCompositeFont().DefaultTypeface.Fonts.Emplace(FName(TEXT("Bree")),
             FPaths::ProjectContentDir()/TEXT("Data/Type/BreeSerif.ttf"),EFontHinting::Auto,EFontLoadingPolicy::LazyLoad);
     }
@@ -224,13 +224,17 @@ void ASeedSporeDefenseHUD::DrawHUD()
         auto* Sheet=Icons[SheetKey].Get();
         Str.ToUpperInline();
         TArray<FString> Parts;
-        Str.ParseIntoArrayWS(Parts);
-        int Width=-10;
+        // Use the same display figures for the bank and fast-changing score.
+        const bool Figures=FChar::IsDigit(Str[0]) && !Str.Contains(TEXT(" ")) && !Str.EndsWith(TEXT("G")) && !Str.EndsWith(TEXT("X"));
+        const int Gap=Figures?0:10;
+        if(Figures){for(const TCHAR Ch:Str) Parts.Add(FString::Chr(Ch));}
+        else Str.ParseIntoArrayWS(Parts);
+        int Width=-Gap;
         for(const auto& Part:Parts)
         {
             auto* Word=Words.Find(Part);
             if(!Word || !Sheet){Txt(Str,X,T,Span,Color,Size,Center);return;}
-            Width+=Word->Width+10;
+            Width+=Word->Width+Gap;
         }
         if(Width<=0)return;
         const float Ratio=FMath::Min(Span/Width,(Mobile?.455f:.423f)*Size);
@@ -258,7 +262,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
                         (B-A)*UV,41/2048.f,FLinearColor(1,1,1,Opacity),BLEND_Translucent);
                 }
             }
-            Cursor+=(Wd.Width+10)*Ratio;
+            Cursor+=(Wd.Width+Gap)*Ratio;
         }
     };
     // Draw the border and press state on the same contour at the final pixel scale.
@@ -292,8 +296,49 @@ void ASeedSporeDefenseHUD::DrawHUD()
             if(XS[I+1]>XS[I] && YS[J+1]>YS[J])DrawTexture(MenuMaskPtr,XS[I],YS[J],XS[I+1]-XS[I],YS[J+1]-YS[J],U[I],U[J],U[I+1]-U[I],U[J+1]-U[J],Tint,BLEND_Translucent);
     };
     const auto& Round=MenuRound;
+    // Use the same cloth on small controls, full panels and the growth card.
+    // Keep the seams near the edge even when stats and labels change the shape.
+    auto Textile=[&](int Face,float X,float Y,float A,float B,FLinearColor Tint=FLinearColor::White)
+    {
+        const bool Sheet=Face>=0;
+        static const FString KeysName=TEXT("TitleStitches"),PanelName=TEXT("SewnPanel");
+        const FString& Key=Sheet?KeysName:PanelName;
+        if(!Icons.Contains(Key))
+        {
+            TArray<uint8> Bytes;
+            FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Data")/(Key+TEXT(".png"))));
+            Icons.Add(Key,FImageUtils::ImportBufferAsTexture2D(Bytes));
+        }
+        auto* Cloth=Icons[Key].Get();
+        if(!Cloth||A<=0||B<=0)return;
+        const float X0=Sheet?20.f:0.f,X1=Sheet?1663.f:1672.f;
+        const float Y0=Sheet?(43.f+Face*294.f):0.f,Y1=Sheet?Y0+269.f:938.f;
+        const float Lip=Sheet?FMath::Clamp(B*.31f,9.f,20.f):FMath::Clamp(B*.107f,9.f,29.f);
+        const float Hems=FMath::Min(A*.48f,Lip),Sides=FMath::Min(B*.48f,Lip);
+        const float U[]={X0,X0+105,X1-105,X1},V[]={Y0,Y0+(Sheet?73:108),Y1-(Sheet?73:108),Y1};
+        const float XS[]={Pixel(X*S),Pixel((X+Hems)*S),Pixel((X+A-Hems)*S),Pixel((X+A)*S)};
+        const float YS[]={Pixel(Y*S),Pixel((Y+Sides)*S),Pixel((Y+B-Sides)*S),Pixel((Y+B)*S)};
+        for(int J=0;J<3;++J)for(int I=0;I<3;++I)
+            if(XS[I+1]>XS[I] && YS[J+1]>YS[J])
+                DrawTexture(Cloth,XS[I],YS[J],XS[I+1]-XS[I],YS[J+1]-YS[J],
+                    U[I]/1672.f,V[J]/941.f,(U[I+1]-U[I])/1672.f,(V[J+1]-V[J])/941.f,Tint,BLEND_Translucent);
+    };
+    auto Blossom=[&](float X,float Y,float Width,bool Flip=false)
+    {
+        static const FString Floral=TEXT("NeedleBloom");
+        if(!Icons.Contains(Floral))
+        {
+            TArray<uint8> Bytes;
+            FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Data/NeedleBloom.png")));
+            Icons.Add(Floral,FImageUtils::ImportBufferAsTexture2D(Bytes));
+        }
+        if(auto* Detail=Icons[Floral].Get())
+            DrawTexture(Detail,Pixel(X*S),Pixel(Y*S),Width*S,Width*S*.34f,
+                Flip?1:0,Flip?1:0,Flip?-1:1,Flip?-1:1,FLinearColor::White,BLEND_Translucent);
+    };
     auto Frame=[&](float X,float T,float A,float B,FLinearColor Fill,FLinearColor Edge)
     {
+        if(A>=150 && B>=39 && Fill.A>.9f && Edge==Brass){Textile(-1,X,T,A,B);return;}
         Round(X,T+3,A,B,14,C(TEXT("142421")));
         Round(X,T,A,B,14,Edge);
         Round(X+2,T+2,A-4,B-4,12,Fill);
@@ -302,27 +347,13 @@ void ASeedSporeDefenseHUD::DrawHUD()
     // Symmetric frame keeps header, body and scrolling masks inside one inset.
     auto Panel=[&](float X,float Y,float A,float B,bool Divide=true)
     {
-        MenuRound(X-2,Y-1,A+4,B+6,18,C(TEXT("0b191c")));
-        MenuRound(X,Y,A,B,16,C(TEXT("daab63")));
-        MenuRound(X+2,Y+2,A-4,B-4,14,C(TEXT("55402b")));
-        MenuRound(X+4,Y+4,A-8,B-8,12,C(TEXT("123531")));
-        // Eight slices retain the same stem width on the shop and compact confirmations.
-        static const FString Key=TEXT("PanelVine");
-        if(!Icons.Contains(Key))
-        {
-            TArray<uint8> Bytes;
-            FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Data/Type/PanelVine.png")));
-            Icons.Add(Key,FImageUtils::ImportBufferAsTexture2D(Bytes));
-        }
-        if(auto* Vine=Icons[Key].Get())
-        {
-            const float U[]={0,64/1024.f,960/1024.f,1},V[]={0,64/544.f,480/544.f,1};
-            const float XS[]={Pixel(X*S),Pixel((X+64)*S),Pixel((X+A-64)*S),Pixel((X+A)*S)};
-            const float YS[]={Pixel(Y*S),Pixel((Y+64)*S),Pixel((Y+B-64)*S),Pixel((Y+B)*S)};
-            for(int J=0;J<3;++J)for(int I=0;I<3;++I)if(I!=1||J!=1)
-                DrawTexture(Vine,XS[I],YS[J],XS[I+1]-XS[I],YS[J+1]-YS[J],U[I],V[J],U[I+1]-U[I],V[J+1]-V[J],FLinearColor::White.CopyWithNewOpacity(.88f),BLEND_Translucent);
-        }
+        Textile(-1,X-2,Y-2,A+4,B+5);
         if(Divide)Rect(X+26,Y+75,A-52,1,C(TEXT("45614e")));
+        if(A>610 && B>280)
+        {
+            Blossom(X-4,Y+B-23,84);
+            Blossom(X+A-80,Y-5,84,true);
+        }
     };
     auto Heading=[&](const FString& Label,float X,float MidY,float Span,float FontSize=1.5f)
     {
@@ -368,8 +399,26 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(!PC->ReducedMotion && AgeFX>=0 && AgeFX<.534f)
             Motion(EFx::Scatter,(PC->MenuPoint-SafeOrigin)/S,120,AgeFX*1.875f);
     };
+    static const FString Patches=TEXT("ThreadIcons");
+    if(!Icons.Contains(Patches))
+    {
+        TArray<uint8> Bytes;
+        FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Data/ThreadIcons.png")));
+        Icons.Add(Patches,FImageUtils::ImportBufferAsTexture2D(Bytes));
+    }
+    auto Patch=[&](int Slot,float X,float T,float A,float B,FLinearColor Tint=FLinearColor::White)
+    {
+        if(auto* Tex=Icons[Patches].Get())
+            DrawTexture(Tex,Pixel(X*S),Pixel(T*S),Pixel(A*S),Pixel(B*S),
+                .5f*(Slot%2),.5f*(Slot/2),.5f,.5f,Tint,BLEND_Translucent);
+    };
     auto Art=[&](FString Name,float X,float T,float A,float B,FLinearColor Tint=FLinearColor::White,bool Add=false)
     {
+        if(Name==TEXT("Toast")){Textile(-1,X,T,A,B,Tint);return;}
+        if(Name==TEXT("Gold") || Name==TEXT("Heart") || Name==TEXT("Sprig"))
+        {
+            Patch(Name==TEXT("Gold")?0:Name==TEXT("Heart")?1:3,X,T,A,B,Tint);return;
+        }
         if(!Icons.Contains(Name))
         {
             FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/T_%s.T_%s"),Name==TEXT("Glint")?TEXT("Edging"):TEXT("GroveUI"),*Name,*Name);
@@ -380,15 +429,23 @@ void ASeedSporeDefenseHUD::DrawHUD()
     // The eight button faces share one texture. Keep input bounds stable during feedback.
     auto LeafKey=[&](int Style,float X,float T,float A,float B,bool Pressed,float Alpha=1.f,FLinearColor Dye=FLinearColor::White)
     {
-        static const FString KeyAtlas=TEXT("LeafKeys");
-        if(!Icons.Contains(KeyAtlas))Icons.Add(KeyAtlas,LoadObject<UTexture2D>(nullptr,TEXT("/Game/Art/Gameplay/GroveUI/T_LeafKeys.T_LeafKeys")));
-        if(auto* Face=Icons[KeyAtlas].Get())
-            DrawTexture(Face,Pixel((X-2)*S),Pixel((T-3)*S),Pixel((X+A+2)*S)-Pixel((X-2)*S),Pixel((T+B+3)*S)-Pixel((T-3)*S),
-                .5f*(Style%2),.25f*(Style/2),.5f,.25f,Dye*(Pressed?FLinearColor(1.24f,1.24f,1.24f,Alpha):FLinearColor::White.CopyWithNewOpacity(Alpha)),BLEND_Translucent);
+        // The slate strip takes dye for the cocoa, blueberry and violet actions.
+        static const FLinearColor Yarn[]={
+            {1.08f,1.22f,1.12f},{1.16f,.55f,.24f},{1.32f,2.24f,1.45f},{1.18f,1.28f,1.12f},
+            {.25f,1.14f,1.64f},{.92f,.44f,1.82f},{.25f,.46f,.43f},{.68f,.73f,.75f}
+        };
+        static constexpr int Faces[]={1,2,1,0,2,2,2,2};
+        const int K=FMath::Clamp(Style,0,7);
+        const float Lift=Pressed?1.27f:1.f;
+        Textile(Faces[K],X-1,T-1,A+2,B+3,Yarn[K]*Dye*FLinearColor(Lift,Lift,Lift,Alpha));
     };
     enum class ETrim{Rim,Inset,Wreath,Socket,Vine,Label,Tab,Wave,Bank,Plant,Book,Tick};
     auto GroveTrim=[&](ETrim Style,float X,float T,float A,float B,FLinearColor Tint=FLinearColor::White)
     {
+        if(Style==ETrim::Socket || Style==ETrim::Inset){Patch(2,X-A*.018f,T-B*.024f,A*1.036f,B*1.036f,Tint);return;}
+        if(Style==ETrim::Rim){MenuRound(X,T,A,B,A*.5f,Tint);return;}
+        if(Style==ETrim::Label){Textile(2,X,T,A,B,Tint*FLinearColor(4.9f,5.1f,5.3f,1));return;}
+        if(Style==ETrim::Bank || Style==ETrim::Plant || Style==ETrim::Tab){Textile(-1,X,T,A,B,Tint);return;}
         static const FIntVector4 Region[]={
             {0,0,256,256},{256,0,256,256},{512,0,256,256},{768,0,256,256},
             {1024,0,160,960},{1192,0,528,136},{1192,142,528,136},
@@ -687,7 +744,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const float Lip=Rail?FMath::Clamp(D*.032f,1.75f,3.f):0.f;
         GroveTrim(ETrim::Rim,X-Lip,T-Lip,D+2*Lip,D+2*Lip,Rim);
         GroveTrim(ETrim::Inset,X,T,D,D);
-        Portrait(Id,X+D*.055f,T+D*.03f,D*.89f);
+        Portrait(Id,X+D*.092f,T+D*.078f,D*.816f);
         if(Missing)GroveTrim(ETrim::Inset,X,T,D,D,C(TEXT("b8c9c4")).CopyWithNewOpacity(.55f));
         if(Lit || (Rail && RankId>=3))GroveTrim(ETrim::Wreath,X,T,D,D);
     };
@@ -997,7 +1054,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             const float Pulse=PC->ReducedMotion?0:FMath::Sin(U*PI)*6;
             const auto Accent=U<.65f?(M->HeartDelta<0?Red:Mint):Gold;
             MenuRound(CX-62,CY-28,124,56,25,Accent);
-            MenuRound(CX-59,CY-25,118,50,22,Ink);
+            Textile(-1,CX-60,CY-26,120,52);
             Art(TEXT("Heart"),CX-44-Pulse,CY-16-Pulse,33+2*Pulse,33+2*Pulse);
             Txt(FString::FromInt(M->GetLives()),CX-10,CY-16,59,Cream,1.7f,true);
             if(U<1)Txt(FString::Printf(TEXT("%+d"),M->HeartDelta),CX+61,CY-14-30*U,66,Accent.CopyWithNewOpacity(1-U*U),1.72f,true);
@@ -1043,9 +1100,12 @@ void ASeedSporeDefenseHUD::DrawHUD()
     const float HeaderShift=Mobile?CornerOffset:-6.f;
     const float WaveX=HeaderShift+14;
     const int WaveNumber=FMath::Min(M->GetCurrentWave()+int(Planting && M->PendingTest==INDEX_NONE),M->bSchool?6:M->GetFinalWave());
-    const bool WaveHot=Hit(36,WaveX,7,127,57);
-    LeafKey(0,WaveX,16,127,41,WaveHot);
-    Txt(FString::Printf(TEXT("Wave %d"),WaveNumber),WaveX+7,24,113,Gold,1.18f,true);
+    constexpr float BarTop=13.f,BarH=49.f,BarMid=BarTop+BarH*.5f;
+    constexpr float WaveW=160.f,HalfBank=108.f;
+    const bool WaveHot=Hit(36,WaveX,BarTop-4,WaveW,BarH+8);
+    LeafKey(0,WaveX,BarTop,WaveW,BarH,WaveHot);
+    Art(TEXT("Sun"),WaveX+11,BarMid-16,32,32);
+    ButtonText(FString::Printf(TEXT("Wave %d"),WaveNumber),WaveX+45,BarMid-12,WaveW-58,Gold,1.34f,true);
     auto Chevron=[&](float X,float V,FLinearColor Hue)
     {
         Line({X-5,V-2},{X,V+3},Hue,2.4f);
@@ -1053,17 +1113,18 @@ void ASeedSporeDefenseHUD::DrawHUD()
     };
     const bool IsAir=M->AirWave();
     const float BankX=W*.5f-180;
-    const float StockX=WaveX+135;
-    constexpr float HalfBank=107.f;
-    GroveTrim(ETrim::Bank,StockX,12,2*HalfBank,49);
-    Hit(-1,StockX,12,2*HalfBank,49);
+    const float StockX=WaveX+WaveW+8;
+    LeafKey(0,StockX,BarTop,2*HalfBank,BarH,false);
+    Hit(-1,StockX,BarTop,2*HalfBank,BarH);
     for(int I=0;I<2;++I)
     {
         const float L=StockX+I*HalfBank;
-        Art(I?TEXT("Heart"):TEXT("Gold"),L+15,24,25,25);
-        Txt(FString::FromInt(I?M->GetLives():M->GetGold()),L+43,24,53,I?Cream:Gold,1.17f,true);
+        const float IconMid=L+28;
+        Art(I?TEXT("Heart"):TEXT("Gold"),IconMid-13,BarMid-13,26,26);
+        ButtonText(FString::FromInt(I?M->GetLives():M->GetGold()),L+42,BarMid-12,HalfBank-56,I?C(TEXT("ffdad0")):Gold,1.34f,true);
     }
-    Rect(StockX+HalfBank-.5f,25,1,23,Brass);
+    for(int J=-1;J<=1;++J)MenuRound(StockX+HalfBank-1,BarMid-3+8*J,2,5,1,Gold.CopyWithNewOpacity(.76f));
+    Blossom(StockX+2*HalfBank-42,BarTop-5,46,true);
     if(!M->IsGameOver() && !M->ExhibitionWave && !M->bSchool)
     {
         // Group rapid hits in real time so 8x combat still reads as one reward at a time.
@@ -1090,13 +1151,28 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const float Rank=FMath::Clamp((FMath::LogX(10.f,float(Total+1))-3.f)/4.f,0.f,1.f);
         const float Flash=FMath::Square(1.f-FMath::Clamp(Age/.33f,0.f,1.f));
         const float Kick=PC->UsesReducedMotion()?0.f:Flash*(.65f+2.2f*Heat+1.7f*Rank);
-        const float L=WaveX+Kick*FMath::Sin(89.f*Age), V=65.f+Kick*.68f*FMath::Cos(71.f*Age);
+        const float L=WaveX+Kick*FMath::Sin(89.f*Age), V=BarTop+BarH+7.f+Kick*.68f*FMath::Cos(71.f*Age);
         const auto Amber=C(TEXT("ffb334")),Sun=C(TEXT("ffe48d"));
-        if(Flash>.01f)MenuRound(L-2,V-2,268,43,19,Amber.CopyWithNewOpacity(Flash*(.2f+.3f*Heat)));
-        GroveTrim(ETrim::Bank,L,V,264,39,FLinearColor(1.f+.6f*Flash,1.f+.24f*Flash,1.f,1.f));
-        Txt(TEXT("Total damage"),L+11,V+9,110,Gold,1.05f,true);
-        Rect(L+125,V+10,1,19,Brass);
-        Txt(FText::AsNumber(Total).ToString(),L+131,V+7,120,FMath::Lerp(Sun,Cream,Flash),1.32f+.12f*Rank+.06f*Kick,true);
+        constexpr float DamageW=WaveW+8+2*HalfBank;
+        if(Flash>.01f)MenuRound(L-2,V-2,DamageW+4,50,16,Amber.CopyWithNewOpacity(Flash*(.2f+.3f*Heat)));
+        Textile(2,L-1,V-1,DamageW+2,BarH+3,FLinearColor(.74f+.57f*Rank+.85f*Flash,.27f+.14f*Rank+.32f*Flash,.17f,1));
+        static const FString Bolt=TEXT("NeedleBolt");
+        if(!Icons.Contains(Bolt))
+        {
+            TArray<uint8> Bytes;
+            FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Data/NeedleBolt.png")));
+            Icons.Add(Bolt,FImageUtils::ImportBufferAsTexture2D(Bytes));
+        }
+        const float BoltRadius=12.5f+2.f*Flash;
+        const float Mid=V+BarH*.5f;
+        if(auto* Badge=Icons[Bolt].Get()) DrawTexture(Badge,(L+27-BoltRadius)*S,(Mid-BoltRadius)*S,
+            2*BoltRadius*S,2*BoltRadius*S,0,0,1,1,FLinearColor::White,BLEND_Translucent);
+        Blossom(L-4,V+BarH-10,49);
+        ButtonText(TEXT("Total damage"),L+45,Mid-10.5f,157,Cream,1.17f,true,DamageBurst && Age<.43f?Age/.43f:-1.f,Heat);
+        for(int J=-1;J<=1;++J)MenuRound(L+211,Mid-3+7*J,2,5,1,Gold.CopyWithNewOpacity(.8f));
+        const float CounterScale=1.45f+.16f*Rank+.06f*Kick;
+        ButtonText(FText::AsNumber(Total).ToString(),L+222,Mid-9*CounterScale,DamageW-238,
+            FMath::Lerp(FMath::Lerp(Sun,Amber,Rank),Cream,Flash),CounterScale,true);
         if(DamageBurst && Age<.54f)
         {
             const float Fade=1.f-FMath::SmoothStep(.19f,.54f,Age);
@@ -1104,8 +1180,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
             const float Size=1.28f+.19f*Heat+.13f*Rank;
             const auto Gain=TEXT("+")+FText::AsNumber(DamageBurst).ToString();
             const float Span=FMath::Clamp(17.f+Gain.Len()*12.f,52.f,130.f);
-            MenuRound(L+267,V+6-Lift,Span,30,14,Ink.CopyWithNewOpacity(.85f*Fade));
-            Txt(Gain,L+267,V+21-9*Size-Lift,Span,FMath::Lerp(Sun,Amber,Heat).CopyWithNewOpacity(Fade),Size,true);
+            MenuRound(L+DamageW+5,V+6-Lift,Span,30,14,Ink.CopyWithNewOpacity(.85f*Fade));
+            Txt(Gain,L+DamageW+5,V+21-9*Size-Lift,Span,FMath::Lerp(Sun,Amber,Heat).CopyWithNewOpacity(Fade),Size,true);
         }
     }
     if(!Planting && !M->IsGameOver())
@@ -1302,13 +1378,14 @@ void ASeedSporeDefenseHUD::DrawHUD()
                     }
                 }
             }
-            ButtonText(PC->InventoryOpen?TEXT("Close"):TEXT("Garden"),BX+10,BY+GardenHeight*.5f-(Mobile?13:11)-(PC->InventoryOpen?0:6),GardenWidth-20,Cream,Mobile?1.38f:1.13f,true);
+            ButtonText(PC->InventoryOpen?TEXT("Close"):TEXT("Garden"),BX+10,BY+GardenHeight*.5f-(Mobile?13:11),GardenWidth-20,Cream,Mobile?1.38f:1.13f,true);
             if(!PC->InventoryOpen)
             {
+                MenuRound(BX+GardenWidth*.5f-28,BY+GardenHeight-14,56,14,7,Ink);
                 for(int I=0;I<PC->MaxPins;++I)
                 {
                     const float DotX=BX+GardenWidth*.5f+(I-(PC->MaxPins-1)*.5f)*16.f;
-                    const float DotY=BY+GardenHeight-13.f;
+                    const float DotY=BY+GardenHeight-7.f;
                     MenuRound(DotX-5,DotY-5,10,10,5,Ink);
                     MenuRound(DotX-4,DotY-4,8,8,4,I<PC->PinnedRecipes.Num()?PinBlue:FLinearColor::White);
                 }
@@ -1735,7 +1812,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
         const float X=W*.5f-356,Baseline=72-(PC->ReducedMotion?0:20*(1-FMath::SmoothStep(0.f,.22f,Welcome)));
         MenuRound(X,Baseline,712,106,22,Gold.CopyWithNewOpacity(Opacity));
-        MenuRound(X+2,Baseline+2,708,102,20,Ink.CopyWithNewOpacity(Opacity));
+        Textile(-1,X+2,Baseline+2,708,102,FLinearColor::White.CopyWithNewOpacity(Opacity));
         Txt(TEXT("Start planting!"),X,Baseline+10,712,Gold.CopyWithNewOpacity(Opacity),1.93f,true);
         Txt(TEXT("Your plants shoot bugs. Make the bugs take the long way."),X+12,Baseline+61,688,Cream.CopyWithNewOpacity(Opacity),1.32f,true);
         if(Welcome<3.65f)
@@ -1768,7 +1845,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Buttons.Reset();
         Hit(198,-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight);
         MenuRound(L,Top,406,137,16,BadgeColors[E.Group]);
-        MenuRound(L+2,Top+2,402,133,14,Ink);
+        Textile(-1,L+2,Top+2,402,133);
         if(!E.Id.IsEmpty())Portrait(E.Id,L+9,Top+27,73);
         Txt(E.Name,L+90,Top+11,295,BadgeColors[E.Group],1.17f);
         Txt(E.Plant,L+90,Top+40,296,Cream,1.08f);
@@ -1792,7 +1869,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Buttons.Reset();
             Hit(198,-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight);
             MenuRound(L,Top,374,115,17,Buff->Tint);
-            MenuRound(L+2,Top+2,370,111,15,Ink);
+            Textile(-1,L+2,Top+2,370,111);
             Icon(Buff->Source,L+9,Top+20,72);
             Txt(Buff->Label+TEXT("  ")+Buff->Value,L+91,Top+12,272,Buff->Tint,1.18f);
             Txt(Buff->Source->GetBotanicalDisplayName(),L+91,Top+43,272,Cream,1.05f);
@@ -1836,7 +1913,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Hit(-1,L,Top,440,Height);
         MenuRound(L,Top+4,440,Height,20,Ink);
         MenuRound(L,Top,440,Height,20,Brass);
-        MenuRound(L+2,Top+2,436,Height-4,18,C(TEXT("102928")));
+        Textile(-1,L+2,Top+2,436,Height-4);
         SeedTile(Selected->GetTowerId(),L+14,Top+9,39);
         Txt(CombatLabel(Stats.Type,Attacks)+TEXT(" damage"),L+65,Top+14,295,Gold,1.28f);
         Hit(198,L+379,Top,61,56);
@@ -1971,7 +2048,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(!List.IsValidIndex(FocusEntry))return;
     const FString& Id=List[FocusEntry];
     float X=GX+642,T=GY+85;
-    MenuRound(X,T,319,490,14,Ink);
+    Textile(-1,X,T,319,490);
     Txt(M->GetTowerDisplayName(Id),X+16,T+16,287,Gold,1.35f,true);
     FString Latin;
     Data->TryGetTowerScientificName(Id,Latin);

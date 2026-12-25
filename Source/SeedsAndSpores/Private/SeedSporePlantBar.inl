@@ -1,8 +1,9 @@
     if(Planting && !M->WaveReady && !GuideOpen && !M->IsGameOver())
     {
-        const float Step=FMath::Min(104.f,(Y-78)/5.f);
+        const float Top=84.f;
+        const float Step=FMath::Min(104.f,(Y-Top-6)/5.f);
         const float Size=Step-9;
-        const float X=W-61,Top=68.f;
+        const float X=W-63;
         const int N=M->Draft.Num();
         const float Age=Now-PC->SproutAt;
         const bool NewSeed=N>0 && Age<1.35f && M->Draft.Last().IsValid();

@@ -35,7 +35,7 @@
         ButtonText(TEXT("Menu"),W-146,30,118,Cream,1.23f,true);
         if(Selected || Stone)
         {
-            MenuRound(20,H-106,422,88,15,Ink.CopyWithNewOpacity(.95f));
+            Textile(-1,20,H-106,422,88);
             if(Selected)Portrait(Selected->GetTowerId(),30,H-98,70);
             Txt(Selected?Selected->GetBotanicalDisplayName():FString(TEXT("Hedge")),108,H-95,316,Gold,1.29f);
             Txt(Selected?FString::Printf(TEXT("Level %d    %d XP    Range %d"),Selected->PlantLevel(),Selected->GetKills(),FMath::RoundToInt(float(Selected->GetRange()))):FString(TEXT("Blocks ground bugs")),108,H-57,316,Cream,1.06f);
@@ -48,7 +48,7 @@
         Curtain(.32f);
         Headline(Run.Won?TEXT("Grove saved"):TEXT("You lose"),H*.11f,3.14f,Run.Won?Mint:C(TEXT("ffad7f")),1);
         const float L=(W-794)*.5f,Top=H-216;
-        MenuRound(L,Top,794,102,16,Ink.CopyWithNewOpacity(.96f));
+        Textile(-1,L,Top,794,102);
         const double Progress=PC->ReducedMotion?1.:FMath::SmoothStep(0.,.87,double(ElapsedScene));
         Txt(FString::Printf(TEXT("Wave %d"),Run.Wave),L+12,Top+16,185,Cream,1.43f,true);
         Txt(FString::Printf(TEXT("Score   %lld"),FMath::RoundToInt64(Run.Points()*Progress)),L+196,Top+12,350,Gold,1.79f,true);

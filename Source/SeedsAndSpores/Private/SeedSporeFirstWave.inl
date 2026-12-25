@@ -35,8 +35,7 @@ if(!GuideOpen && !PC->InventoryOpen && !PC->ShopOpen && !M->IsGameOver() &&
     const float TopTip=SpeedTip?146.f:80.f;
     auto Card=[&](float X,float V,const FString& Heading,const FString& Body,bool More){
         const float High=More?153:99;
-        MenuRound(X,V,Span,High,18,Gold);
-        MenuRound(X+2,V+2,Span-4,High-4,16,Ink);
+        Textile(-1,X,V,Span,High);
         Txt(Heading,X+13,V+10,Span-26,Gold,1.55f,true);
         Txt(Body,X+14,V+56,Span-28,Cream,1.15f,true);
     };

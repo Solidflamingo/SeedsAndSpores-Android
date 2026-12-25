@@ -5,7 +5,7 @@
     {
         if(M->PendingTest!=INDEX_NONE && !Selected)
         {
-            MenuRound(W*.5f-260,67,520,42,16,Ink);
+            Textile(-1,W*.5f-260,67,520,42);
             Txt(TEXT("Damage test    Use your current plants. No lives at risk."),W*.5f-248,76,496,Gold,1.07f,true);
         }
         const bool Over=Hit(96,LaunchX,LaunchY-4,LaunchWidth,LaunchHeight+8);
@@ -29,8 +29,7 @@
         if(VisitGuide && !PC->InventoryOpen)
         {
             GuideArrow({W-196,78},{0,-1});
-            MenuRound(W-558,169,516,104,20,Gold);
-            MenuRound(W-555,172,510,98,17,Ink);
+            Textile(-1,W-558,169,516,104);
             Txt(TEXT("Open the Field guide"),W-548,182,496,Gold,1.65f,true);
             Txt(TEXT("See how hedges give plants more shots."),W-548,227,496,Cream,1.22f,true);
         }
@@ -55,8 +54,7 @@
                         GuideArrow({Btn.X,(Pair.Key.Min.Y-SafeOrigin.Y)/S-8},{0,1});
                     }
             }
-            MenuRound(X,TopFX,SpanFX,108,22,Gold);
-            MenuRound(X+3,TopFX+3,SpanFX-6,102,19,Ink);
+            Textile(-1,X,TopFX,SpanFX,108);
             const FString TitleFX=VisitShop?FString(TEXT("Open Shop")):FinalTip?TEXT("Open Garden"):InspectTip?(Mobile?TEXT("Tap a seed on the right"):TEXT("Click a seed on the right")):
                 Decide?TEXT("Keep or combine?"):FString::Printf(TEXT("Plant five seeds     %d of 5"),M->Draft.Num());
             const float InsetFX=PlantTip?232:15;

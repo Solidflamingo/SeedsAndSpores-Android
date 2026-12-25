@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.13.0
+
+Android version code 58
+
+* The gardener kicks off a new stitched main menu film. Four seeds grow into an Ancient Sunflower, a beetle gets a surprise, and a sparrow reveals the scale of the battle.
+* A new woodland theme loops under the menu, with the kick, bloom and pollen sounds timed to the action. The HD film runs on a 60 fps timeline using motion interpolation.
+* Sewn buttons, a new title patch and a rounder typeface carry through to the Field Guide, Garden, Shop, wave details, tutorial and growth cards. The right-hand seed slots have embroidered centres and separate rarity rims.
+* Wave, gold and lives share a baseline. The damage counter has a stitched lightning patch, Garden has a centred label, and Plant has a larger tap area. Combine buttons use centred text and leave portraits to the confirmation screen.
+* The meadow, scenery and cobblestone edges have new textile details. Tile placement, bug routes, models and combat balance are unchanged.
+* The title buttons sway gently with fixed tap areas. Turn Menu motion off in Settings to keep them still.
+
 ## 1.12.25
 
 Android version code 57

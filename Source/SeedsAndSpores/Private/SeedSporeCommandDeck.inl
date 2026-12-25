@@ -137,7 +137,9 @@
         }
         const float StatsY=Tour?63.f:Mobile?60.f:51.f;
         const float StatsH=Tour?44.f:Mobile?42.f:38.f;
-        Art(TEXT("GrowthCard"),X-4,T-5,448,CardHeight+10+Extra);
+        Textile(-1,X-4,T-5,448,CardHeight+10+Extra);
+        Blossom(X-7,T+CardHeight+Extra-15,66);
+        Blossom(X+399,T-6,46,true);
         const float Strip=T+StatsY+(Rows==0 && !Tour?(Mobile?11.f:7.f):0.f);
         MenuRound(X+12,Strip,416,StatsH,9,C(TEXT("193d38")));
         const int CardFocus=LessonTarget==2705 && PC->SchoolCardAge>=1.f && !PC->SchoolClosing?PC->SchoolStatPage:0;

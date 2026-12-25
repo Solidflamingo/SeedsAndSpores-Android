@@ -25,7 +25,7 @@
         PC->GetViewportSize(MenuX,MenuY);
         const float FullW=FMath::Max(MenuX,Canvas->SizeX)+2.f,FullH=FMath::Max(MenuY,Canvas->SizeY)+2.f;
         const float Left=-SafeOrigin.X-1.f,Up=-SafeOrigin.Y-1.f;
-        const float CoverW=FMath::Max(FullW,FullH*16/9.f),CoverH=CoverW*9/16.f;
+        const float CoverW=FMath::Max(FullW*.83f,FullH*16/9.f),CoverH=CoverW*9/16.f;
         const float Age=PC->FromRun?10.f:float(Clock-PC->MenuEpoch);
         const bool Intro=PC->Front==EPage::Title && Age<1.95f && !PC->ReducedMotion;
         if(!PlayedBloom && !PC->FromRun && Age>=.72f)
@@ -39,7 +39,7 @@
         const bool Solo=PC->Front==EPage::Solo || (Entering && !M->bSchool);
         const bool Title=PC->Front==EPage::Title || (Entering && M->bSchool);
         const bool Multi=PC->Front==EPage::Multi;
-        const float L=W*.061f, D=397.f;
+        const float L=W*.035f, D=397.f;
         const float Top=(H-566)*.5f-((Title || Solo)?20.f:0.f)+FMath::Min(36.f,20.f+.16f*(H-620.f));
         Hit(-1,-100,-100,W+200,H+200);
         if(!PC->FromRun)
@@ -52,11 +52,10 @@
             {
                 struct FTitleBeat { int32 Frame; FName Sound; float Gain,Pitch; };
                 static const FTitleBeat Beats[]={
-                    {68,TEXT("BootThock"),.38f,.94f}, {113,TEXT("BootThock"),.38f,1.01f},
-                    {158,TEXT("BootThock"),.38f,1.08f}, {203,TEXT("BootThock"),.38f,1.15f},
-                    {238,TEXT("SpadeSlam"),.32f,1.07f}, {248,TEXT("AncientAwaken"),.32f,1.17f},
-                    {426,TEXT("PetalVolley"),.42f,1.1f}, {450,TEXT("PollenPoof"),.50f,.86f},
-                    {532,TEXT("BudSpring"),.26f,1.24f}
+                    {116,TEXT("BootThock"),.46f,1.04f}, {168,TEXT("BudSpring"),.35f,1.2f},
+                    {204,TEXT("PollenPoof"),.33f,1.2f}, {244,TEXT("AncientAwaken"),.35f,1.09f},
+                    {429,TEXT("PetalVolley"),.44f,1.08f}, {448,TEXT("PollenPoof"),.52f,.89f},
+                    {491,TEXT("BootThock"),.28f,.80f}, {547,TEXT("BudSpring"),.19f,1.32f}
                 };
                 for(const FTitleBeat& Cue:Beats)
                 {
@@ -68,11 +67,11 @@
             auto* Backdrop=MenuFrame.Get();
             Rect(-150,-150,W+300,H+300,Ink);
             const float GardenFade=FMath::SmoothStep(0.f,1.42f,TrackAge);
-            if(Backdrop && GardenFade>0)DrawTexture(Backdrop,Left+(FullW-CoverW)*.81f,Up+(FullH-CoverH)*.5f,CoverW,CoverH,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(GardenFade),BLEND_Translucent);
+            if(Backdrop && GardenFade>0)DrawTexture(Backdrop,Left+(FullW-CoverW)*(FullW>=CoverW?1.f:.44f),Up+(FullH-CoverH)*.5f,CoverW,CoverH,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(GardenFade),BLEND_Translucent);
             // Joined triangles interpolate opacity without overlapping translucent strips.
             TArray<FCanvasUVTri> Shade;
             Shade.Reserve(24);
-            auto TintAt=[&](float U){return C(TEXT("061f21")).CopyWithNewOpacity(.85f*(1-FMath::SmoothStep(.1f,1.f,U)));};
+            auto TintAt=[&](float U){return Ink.CopyWithNewOpacity(1.f-FMath::SmoothStep(.275f,.78f,U));};
             for(int J=0;J<12;++J)
             {
                 const float U=J/12.f,V=(J+1)/12.f;
@@ -91,20 +90,11 @@
             const float Rise=Intro?FMath::SmoothStep(.19f,1.16f,Age):1.f;
             const float Pop=1.f;
             const float LogoAlpha=FMath::SmoothStep(0.f,.7f,Rise);
-            const float LW=(D+77+4*Pulse)*FMath::Max(.001f,Pop);
+            const float LW=(D+38+4*Pulse)*FMath::Max(.001f,Pop);
             if(Rise>0)
             {
-            if(Wordmark) DrawTexture(Wordmark,(L+D*.5f-LW*.5f)*S,(Top+106-LW*.225f-Pulse)*S,LW*S,LW*.45f*S,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(LogoAlpha),BLEND_Translucent);
+            if(Wordmark) DrawTexture(Wordmark,(L+D*.5f-LW*.5f)*S,(Top+102-LW*.222f-Pulse)*S,LW*S,LW*.444f*S,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(LogoAlpha),BLEND_Translucent);
             else Txt(TEXT("Seeds & Spores"),L,Top+90,D,Gold.CopyWithNewOpacity(LogoAlpha),2.6f,true);
-            if(Rise>.42f){
-            const float Trim=FMath::SmoothStep(.42f,.98f,Rise);
-            Art(TEXT("Sprig"),L+350,Top+28-3*Pulse,53,53,FLinearColor::White.CopyWithNewOpacity(Trim));
-            Motion(EFx::Daisy,{L+24,Top+63},38,LoopFX,FLinearColor::White.CopyWithNewOpacity(Trim));
-            Motion(EFx::Leaves,{L+394,Top+147},38,LoopFX,FLinearColor::White.CopyWithNewOpacity(Trim));
-            MenuRound(L+335,Top+173,60,37,17,Ink.CopyWithNewOpacity(Trim));
-            MenuRound(L+338,Top+176,54,31,15,Gold.CopyWithNewOpacity(Trim));
-            Txt(TEXT("TD"),L+338,Top+180,54,Ink.CopyWithNewOpacity(Trim),1.22f,true);
-            }
             }
         }
         else
@@ -117,6 +107,14 @@
         const float CX=PC->FromRun?(W-D)*.5f:L;
         const float StartY=PC->FromRun?(H-320)*.5f:Top+221;
         const float B=StartY-(Solo?91.f:0.f);
+        // Move the complete key as a unit. Leave the touch targets anchored to the layout.
+        auto TitleNudge=[&](int32 Row)->float
+        {
+            if(!Title || PC->FromRun || PC->ReducedMotion)return 0.f;
+            const float Drift=Age*2.9f-Row*1.37f;
+            return FMath::SmoothStep(.8f,1.6f,Age)*
+                (1.85f*FMath::Sin(Drift)+.62f*FMath::Sin(Drift*2.7f));
+        };
         auto MenuButton=[&](int Id,int Row,const TCHAR* Label,const TCHAR* Pic,bool Highlight=false,const FString& Sub=FString())
         {
             const float Arrival=Intro?FMath::SmoothStep(.30f,.98f,Age-Row*.055f):1.f;
@@ -129,11 +127,9 @@
                 // Disabled modes have no hit area, pressed pose or chevron.
                 const float Depth=Title?66.f:78.f;
                 const float V=T-(Title?6.f:0.f);
-                const auto Muted=Tint(C(TEXT("b7bfbd")));
-                MenuRound(CX+Inset,T+3,D-2*Inset,Depth,15,Tint(C(TEXT("202629"))));
-                MenuRound(CX+Inset,T,D-2*Inset,Depth,15,Tint(C(TEXT("747e80"))));
-                MenuRound(CX+Inset+2,T+2,D-2*Inset-4,Depth-4,13,Tint(C(TEXT("41494c"))));
-                MenuRound(CX+14+Inset,V+10,55,55,27,Tint(C(TEXT("303638"))));
+                const auto Muted=Tint(C(TEXT("d2d4c8")));
+                Textile(2,CX+Inset,T,D-2*Inset,Depth,Tint(FLinearColor(.59f,.65f,.66f)));
+                MenuRound(CX+19+Inset,V+15,45,45,22,Tint(C(TEXT("303638"))));
                 const float LockX=CX+41+Inset;
                 MenuRound(LockX-9,V+24,18,23,9,Muted);
                 MenuRound(LockX-5,V+28,10,14,5,Tint(C(TEXT("303638"))));
@@ -146,14 +142,15 @@
             const bool Over=Arrival>.45f && Hit(Id,CX,T,D,Title?66:80);
             const bool Held=Mobile?(PC->bContact[0] && PC->TouchCommand==Id && !PC->bGesture):Over && PC->IsInputKeyDown(EKeys::LeftMouseButton);
             const float V=T+(Held?4:Over?-2:0)-(Title?6:0);
-            const auto Letter=Highlight?C(TEXT("352617")):Cream;
-            LeafKey(Highlight?3:0,CX+Inset,V+(Title?6:0),D-2*Inset,Title?66:78,Over,Arrival);
-            MenuRound(CX+14+Inset,V+10,55,55,27,Tint(Ink.CopyWithNewOpacity(Highlight?.9f:.55f)));
-            Art(Pic,CX+23+Inset,V+18,37,37,Tint(FLinearColor::White));
+            const auto Letter=Highlight?C(TEXT("331a09")):Cream;
+            const float KeyLeft=CX+TitleNudge(Row);
+            LeafKey(Highlight?3:0,KeyLeft+Inset,V+(Title?6:0),D-2*Inset,Title?66:78,Over,Arrival);
+            MenuRound(KeyLeft+19+Inset,V+15,45,45,22,Tint(Ink.CopyWithNewOpacity(Highlight?.9f:.55f)));
+            Art(Pic,KeyLeft+23+Inset,V+19,37,37,Tint(FLinearColor::White));
             const bool ShowHint=Id==3017 && PC->InviteTutorial;
-            ButtonText(Label,CX+85,V+(Sub.IsEmpty()?24:12),ShowHint?139.f:D-140,Tint(Letter),ShowHint?1.35f:1.58f);
-            if(!Sub.IsEmpty())Txt(Sub,CX+86,V+43,D-125,Highlight?Ink:Mint,1.0f);
-            const float End=CX+D-33-Inset+(Over?4:0);
+            ButtonText(Label,KeyLeft+85,V+(Sub.IsEmpty()?24:12),ShowHint?139.f:D-140,Tint(Letter),ShowHint?1.35f:1.58f);
+            if(!Sub.IsEmpty())Txt(Sub,KeyLeft+86,V+43,D-125,Highlight?Ink:Mint,1.0f);
+            const float End=KeyLeft+D-33-Inset+(Over?4:0);
             Line({End-6,V+28},{End+3,V+37},Tint(Letter),3);
             Line({End+3,V+37},{End-6,V+46},Tint(Letter),3);
         };
@@ -171,7 +168,7 @@
             if(PC->InviteTutorial && Age>=1.05f)
             {
                 // The invitation shares Tutorial's existing hit area and stays off the film.
-                const float HintX=CX+D-161,HintY=B+86;
+                const float HintX=CX+TitleNudge(1)+D-161,HintY=B+86;
                 const float Shine=PC->ReducedMotion?1.f:.74f+.26f*FMath::Sin(Age*4);
                 MenuRound(HintX,HintY,112,37,16,Gold.CopyWithNewOpacity(Shine));
                 Txt(TEXT("Start here"),HintX+6,HintY+8,100,Ink,1.05f,true);
@@ -188,8 +185,9 @@
                 const float Alpha=Intro?FMath::SmoothStep(.47f,1.14f,Age):1.f;
                 const float QuitY=B+289;
                 const bool Over=Alpha>.45f && Hit(3015,CX+91,QuitY,215,54);
-                LeafKey(6,CX+91,QuitY,215,54,Over,Alpha);
-                ButtonText(TEXT("Quit"),CX+91,QuitY+14,215,Cream.CopyWithNewOpacity(Alpha),1.32f,true);
+                const float QuitLeft=CX+91+TitleNudge(4);
+                LeafKey(6,QuitLeft,QuitY,215,54,Over,Alpha);
+                ButtonText(TEXT("Quit"),QuitLeft,QuitY+14,215,Cream.CopyWithNewOpacity(Alpha),1.32f,true);
             }
             break;
         case EPage::Entering:
@@ -302,7 +300,7 @@
         }
 #endif
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("1.12.25"),W-92,H-42,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.13.0"),W-92,16,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Entering)
         {
             Hit(-1,-150,-150,W+300,H+300);
@@ -354,8 +352,32 @@
         }
         if(Elapsed>2.1)
         {
-            UE_LOG(LogTemp,Display,TEXT("GardenMenuCheck reached gameplay"));
-            FPlatformMisc::RequestExit(false);
+            if(FParse::Param(FCommandLine::Get(),TEXT("GardenUICheck")))
+            {
+                static int Stage=0;
+                static double OpenedAt=-1.;
+                if(Stage<8 && OpenedAt<0 && Elapsed>=2.2+Stage*1.6)
+                {
+                    if(Stage==0)GuideCommand(31);
+                    if(Stage==1)GuideCommand(163);
+                    if(Stage>=2 && Stage<=4)GuideCommand(31+Stage);
+                    if(Stage==5)GuideCommand(36);
+                    if(Stage==6){GuideCommand(31);PC->ShopOpen=true;}
+                    if(Stage==7){PC->ShopOpen=false;PC->InventoryOpen=true;}
+                    OpenedAt=Elapsed;
+                }
+                if(OpenedAt>=0 && Elapsed>OpenedAt+1.12)
+                {
+                    OpenedAt=-1.;
+                    const auto File=FString::Printf(TEXT("UICheck%d.png"),Stage++);
+                    FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/File),true,false);
+                }
+            }
+            if(Elapsed>16.5 || !FParse::Param(FCommandLine::Get(),TEXT("GardenUICheck")))
+            {
+                UE_LOG(LogTemp,Display,TEXT("GardenMenuCheck reached gameplay"));
+                FPlatformMisc::RequestExit(false);
+            }
         }
     }
 #endif

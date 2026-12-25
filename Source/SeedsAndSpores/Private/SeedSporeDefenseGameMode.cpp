@@ -157,7 +157,7 @@ void ASeedSporeDefenseGameMode::FitArenaBoard()
         }
         Board->SetMobility(EComponentMobility::Movable);
         Board->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        auto* Meadow=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Gameplay/Garden/M_GroveLawn.M_GroveLawn"));
+        auto* Meadow=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Gameplay/Garden/M_SewnLawn.M_SewnLawn"));
         Board->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane")));
         Board->SetMaterial(0,Meadow);
         Board->SetWorldLocationAndRotation(FVector(0,0,SeedSporeBoard::SoilZ),FRotator::ZeroRotator);
@@ -354,6 +354,8 @@ void ASeedSporeDefenseGameMode::DressLane()
     }
     for(auto Component:Scenery) Component->DestroyComponent();
     Scenery.Reset();
+    auto* BorderCloth=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Gameplay/Garden/M_QuiltBorder.M_QuiltBorder"));
+    auto* GardenCloth=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Gameplay/Garden/M_QuiltGarden.M_QuiltGarden"));
     for(auto Name:{TEXT("Sett0"),TEXT("Sett1"),TEXT("Sett2"),TEXT("Hedge"),TEXT("Grass0"),TEXT("Grass1"),TEXT("Grass2"),
                    TEXT("GroveTree0"),TEXT("GroveTree1"),TEXT("GroveTree2"),TEXT("GroveTree3"),TEXT("Wild0"),TEXT("Wild1"),TEXT("Wild2"),TEXT("Wild3"),TEXT("Rimrock"),
                    TEXT("Meadow0"),TEXT("Meadow1"),TEXT("Meadow2"),TEXT("GeraniumPots"),TEXT("Apiary"),TEXT("BirdBath"),
@@ -376,6 +378,11 @@ void ASeedSporeDefenseGameMode::DressLane()
         else Part=NewObject<UInstancedStaticMeshComponent>(this);
         Part->SetMobility(EComponentMobility::Movable);
         Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+        if(const auto* Surface=Part->GetMaterial(0))
+        {
+            if(BorderCloth && Surface->GetFName()==TEXT("M_Border"))Part->SetMaterial(0,BorderCloth);
+            if(GardenCloth && Surface->GetFName()==TEXT("M_Foliage"))Part->SetMaterial(0,GardenCloth);
+        }
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Part->SetCastShadow(Index==3 || Index==15 || Index==47 || Index==54 || (Index>=25 && Index<=34) || (Index>=19 && Index<=23) || (Index>=7 && Index<11));
         Part->RegisterComponent();
@@ -561,6 +568,34 @@ void ASeedSporeDefenseGameMode::DressLane()
         PrevStone=Stone;
         Scenery[Paving[Stone]]->AddInstance(FTransform(FQuat::Identity,P,FVector(SeedSporeBoard::TileScale)),true);
     }
+    // Thread runs along exposed verges only. Keep crossings, doors and the walkable
+    // middle clear. One instanced group, no collision or per-frame work.
+    auto* Stitch=NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
+    Stitch->SetMobility(EComponentMobility::Movable);
+    Stitch->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
+    Stitch->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Gameplay/Garden/M_Thread.M_Thread")));
+    Stitch->SetCastShadow(false);
+    Stitch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Stitch->SetCanEverAffectNavigation(false);
+    Stitch->RegisterComponent();
+    Scenery.Add(Stitch);
+    TArray<FTransform> ThreadPoses;
+    for(const FVector& Site:RoadTiles)
+    {
+        if(NoPlant.Contains(Grid(Site)))continue;
+        for(const FVector& Out:{FVector::ForwardVector,FVector::BackwardVector,FVector::LeftVector,FVector::RightVector})
+        {
+            const auto Adjacent=SeedSporeBoard::Snap(Site+Out*Unit);
+            if(RoadTiles.Contains(Adjacent)||NoPlant.Contains(Grid(Adjacent)))continue;
+            const FVector Along(-Out.Y,Out.X,0);
+            for(int J=-1;J<=1;++J)
+            {
+                const FVector Spot=Site+(Out*.513+Along*(J/3.))*Unit+FVector(0,0,.034*Unit);
+                ThreadPoses.Emplace(FRotator(0.,Along.Rotation().Yaw+2*J,0.),Spot,FVector(.195,.033,.019)*(Unit/100.));
+            }
+        }
+    }
+    if(!ThreadPoses.IsEmpty())Stitch->AddInstances(ThreadPoses,false,true,false);
     for(const FIntPoint& Tile:Rim)
     {
         FVector At(Tile.X*Unit,Tile.Y*Unit,A.Z);

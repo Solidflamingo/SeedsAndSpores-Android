@@ -84,8 +84,7 @@ if(M->bSchool && !GuideOpen)
             Art(GatePortrait.IsEmpty()?FString(TEXT("Bug")):GatePortrait,Bug.X-20,Bug.Y-20,40,40);
         }
         const float Width=FMath::Min(W-36,946.f),X=(W-Width)*.5f,T=H-106;
-        MenuRound(X,T,Width,96,16,Gold);
-        MenuRound(X+2,T+2,Width-4,92,14,Ink);
+        Textile(-1,X,T,Width,96);
         Txt(Stage.Title,X+18,T+10,Width-223,Gold,1.48f,true);
         FString FirstLine,SecondLine;
         if(Stage.Tip.Split(TEXT("\n"),&FirstLine,&SecondLine))
@@ -108,8 +107,7 @@ if(M->bSchool && !GuideOpen)
             const bool Advanced=Id==2716;
             const float Size=Advanced?476.f:390.f;
             const float CX=W*.5f,T=(H-Size)*.5f;
-            MenuRound(CX-405,T,810,Size,20,SporeTint);
-            MenuRound(CX-402,T+3,804,Size-6,17,Ink);
+            Textile(-1,CX-405,T,810,Size);
             Txt(Stage.Title,CX-380,T+20,760,Gold,1.65f,true);
             Txt(Stage.Tip,CX-380,T+69,760,Cream,1.23f,true);
             if(Advanced)
@@ -151,8 +149,7 @@ if(M->bSchool && !GuideOpen)
         if(Row==4)
         {
             const float CX=W*.5f,T=H*.5f-243;
-            MenuRound(CX-405,T,810,486,22,Gold);
-            MenuRound(CX-402,T+3,804,480,19,Ink);
+            Textile(-1,CX-405,T,810,486);
             Txt(Stage.Title,CX-380,T+15,760,Gold,1.75f,true);
             Txt(Stage.Tip,CX-380,T+56,760,Cream,1.27f,true);
             if(PC->LessonView)
@@ -168,8 +165,7 @@ if(M->bSchool && !GuideOpen)
             return;
         }
         const float CX=W*.5f,T=H*.5f-192;
-        MenuRound(CX-411,T,822,384,24,Gold);
-        MenuRound(CX-408,T+3,816,378,21,Ink);
+        Textile(-1,CX-411,T,822,384);
         Txt(Stage.Title,CX-390,T+17,780,Gold,1.84f,true);
         Txt(Stage.Tip,CX-388,T+(Row==2?56:68),776,Cream,1.31f,true);
         if(Row==2)Txt(TEXT("When this happens, combine them right away!!"),CX-388,T+87,776,Mint,1.26f,true);
@@ -210,8 +206,7 @@ if(M->bSchool && !GuideOpen)
         if(!M->IsGameOver())return;
         DimBoard();
         const float L=W*.5f-346,T=H*.5f-122;
-        MenuRound(L,T,692,244,24,Gold);
-        MenuRound(L+3,T+3,686,238,21,Ink);
+        Textile(-1,L,T,692,244);
         Txt(Stage.Title,L+18,T+28,656,Gold,2.1f,true);
         Txt(Stage.Tip,L+20,T+96,652,Cream,1.28f,true);
         const bool Over=Hit(Id,L+210,T+153,272,68);
@@ -247,8 +242,7 @@ if(M->bSchool && !GuideOpen)
             Hit(2731+I,Origin.X+K*P.X,Origin.Y+K*P.Y,K*P.W,K*P.H);
         }
         const float BW=FMath::Min(W-38,FMath::Max(850.f,Span+18)),L=(W-BW)*.5f,Top=(LessonStats.Max.Y-SafeOrigin.Y)/S+22;
-        MenuRound(L,Top,BW,111,18,Brass);
-        MenuRound(L+2,Top+2,BW-4,107,16,Ink);
+        Textile(-1,L,Top,BW,111);
         const auto& PageText=CardParts[Page];
         Txt(PageText.Title,L+137,Top+10,BW-274,Gold,1.47f,true);
         Txt(PageText.Tip,L+131,Top+49,BW-262,Cream,1.17f,true);
@@ -270,8 +264,7 @@ if(M->bSchool && !GuideOpen)
         const float L=FMath::Clamp(float(At.X)-Span*.5f,20.f,W-Span-20.f);
         const float Top=Id!=2709?74.f:At.Y-(Aim.bIsValid?Aim.GetSize().Y/(2*S):44)-200;
         if(Aim.bIsValid)GuideArrow({At.X,Top+188},{0,1});
-        MenuRound(L,Top,Span,102,16,Gold);
-        MenuRound(L+2,Top+2,Span-4,98,14,Ink);
+        Textile(-1,L,Top,Span,102);
         Txt(Stage.Title,L+15,Top+12,Span-194,Gold,1.5f,true);
         Txt(Stage.Tip,L+15,Top+56,Span-194,Cream,1.14f,true);
         const bool Hot=Hit(Id,L+Span-163,Top+20,148,62);
@@ -356,8 +349,7 @@ if(M->bSchool && !GuideOpen)
     if(Id==2700)
     {
         const float Top=Anchor.Y<156?H-166:72;
-        MenuRound(W*.5f-199,Top,398,53,16,Gold);
-        MenuRound(W*.5f-197,Top+2,394,49,14,Ink);
+        Textile(-1,W*.5f-199,Top,398,53);
         Txt(Stage.Title,W*.5f-187,Top+11,374,Gold,1.4f,true);
         return;
     }
@@ -369,8 +361,7 @@ if(M->bSchool && !GuideOpen)
     const float Extra=FirstRoll?32.f:0.f;
     const float T=RecipeAction?74.f:(Id==31 || Id==60)?156.f:Low?FMath::Max(66.f,float((Aim.Min.Y-SafeOrigin.Y)/S)-197.f-Extra):
         Id==2720?H*.57f:OnMap && Anchor.Y<195?H-233.f:69.f;
-    MenuRound(L,T,BannerW,102+Extra,17,Gold);
-    MenuRound(L+2,T+2,BannerW-4,98+Extra,15,Ink);
+    Textile(-1,L,T,BannerW,102+Extra);
     Txt(Stage.Title,L+14,T+10,BannerW-28,Gold,1.62f,true);
     Txt(Stage.Tip,L+14,T+56,BannerW-28,Cream,1.2f,true);
     if(FirstRoll)Txt(TEXT("Later, we'll visit the Shop for a better chance at stronger seeds."),L+14,T+89,BannerW-28,Mint,1.16f,true);
