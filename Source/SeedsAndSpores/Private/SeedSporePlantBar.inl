@@ -39,8 +39,6 @@
             {
                 const int RankIndex=FMath::Clamp(Plant->GrowthTier(),0,5);
                 const auto Hue=SeedTints[RankIndex];
-                if(LessonTarget==7 && M->GetCurrentWave()==4 && Selected && Plant->GetTowerId()==Selected->GetTowerId())
-                    GroundArc(Plant->GetActorLocation(),SeedSporeBoard::Cell*(.442f+.035f*LessonPulse),Gold,3.f+2.f*LessonPulse,true);
                 if(RankIndex>=2) Art(TEXT("Glint"),CX-D*.72f,CY-D*.79f,D*1.44f,D*1.44f,Hue.CopyWithNewOpacity(.52f+Pulse*.4f));
                 const float TutorialLift=CoachChoice && !PC->ReducedMotion && (!CoachDecision || Chosen)?
                     4.f*FMath::Square(.5f+.5f*FMath::Sin(4.3f*Now-I*.54f)):0.f;
@@ -73,7 +71,6 @@
                     GroveTrim(ETrim::Rim,CX-TileD*.5f-Spread,TileTop-Spread,TileD+2*Spread,TileD+2*Spread,
                         MatchColor.CopyWithNewOpacity(.50f+.36f*Beat));
                     GroveTrim(ETrim::Rim,CX-TileD*.5f-4,TileTop-4,TileD+8,TileD+8,MatchColor);
-                    if(Finish || OneShot)GroundArc(Plant->GetActorLocation(),SeedSporeBoard::Cell*(.44+.026*Beat),MatchColor,3.f+Beat,true);
                 }
                 const float TagY=CY-16,TagX=CX-TileD*.5f-44;
                 GroveTrim(ETrim::Label,TagX-56,TagY-2,123,36,Hue);
@@ -148,7 +145,6 @@
                     Frame(L,CY-22,207,44,Ink,Hue);
                     Txt(Plant->GetBotanicalDisplayName(),L+9,CY-11,190,Hue,1.07f,true);
                 }
-                if(Down && !Chosen) GroundArc(Plant->GetActorLocation(),62+4*FMath::Sin(Now*5),Gold,2.5f);
             }
             else if(I==N && PC->IsBuilding())
             {

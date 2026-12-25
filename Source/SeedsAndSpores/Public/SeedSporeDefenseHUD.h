@@ -81,6 +81,10 @@ private:
     TWeakObjectPtr<ASeedSporeTower> LastDrawSeed;
     TWeakObjectPtr<ASeedSporeTower> DrawSelection;
     int32 DrawPage=INDEX_NONE;
-    TArray<TWeakObjectPtr<ASeedSporeTower>> LuckySeeds,SporeSeeds;
+    TArray<TWeakObjectPtr<ASeedSporeTower>> LuckySeeds,SporeSeeds,BloomSeeds,PairSeeds;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<class UStaticMeshComponent>> RollMarkers;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<class UStaticMesh>> MarkerMeshes;
     TSet<FString> DrawProducts;
 };

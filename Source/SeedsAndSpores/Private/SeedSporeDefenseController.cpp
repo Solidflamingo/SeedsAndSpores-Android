@@ -1650,6 +1650,45 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         CaptureTime=0;
         ++CaptureStage;
     };
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenRollCheck")))
+    {
+        if(CaptureTime<(CaptureStage==1?2.5f:.85f))return;
+        auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+        if(!CaptureStage)
+        {
+            const auto Base=SeedSporeBoard::Snap(M->GetActiveRoute()[0]);
+            const TCHAR* Choices[]={TEXT("h00H"),TEXT("h009"),TEXT("h005"),TEXT("h004"),TEXT("h00C")};
+            for(int I=0;I<5;++I)
+            {
+                if(!M->TryPlaceTower({},Base+FVector(10+I,6,0)*SeedSporeBoard::Cell) ||
+                    !M->SetReviewPlant(M->Draft.Last().Get(),Choices[I]))
+                {UE_LOG(LogTemp,Error,TEXT("Marker check site %d failed"),I);FPlatformMisc::RequestExit(false);return;}
+            }
+            SelectedWorldTower.Reset();
+            CancelCameraEase();
+            Cam->Zoom(11.*SeedSporeBoard::Cell/Cam->GetViewWidth());
+            Cam->LookAtPoint(Base+FVector(12,5,0)*SeedSporeBoard::Cell);
+            CaptureStage=1; CaptureTime=0;
+        }
+        else if(CaptureStage==1)Shot(TEXT("RollHints"));
+        else if(CaptureStage==2)
+        {
+            SelectTowerSlot(0);
+            CaptureStage=3;CaptureTime=0;
+        }
+        else if(CaptureStage==3)Shot(TEXT("RollArrow"));
+        else if(CaptureStage==4)
+        {
+            M->SetReviewPlant(M->Draft[4].Get(),TEXT("h00H"));
+            SelectedWorldTower.Reset();
+            Cam->Zoom(1.36f);
+            Cam->LookAtPoint(M->Draft[2]->GetActorLocation()-FVector(0,SeedSporeBoard::Cell,0));
+            CaptureStage=5;CaptureTime=0;
+        }
+        else if(CaptureStage==5)Shot(TEXT("RollPair"));
+        else FPlatformMisc::RequestExit(false);
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))
     {
         const bool Welcome=FParse::Param(FCommandLine::Get(),TEXT("GardenWelcome"));

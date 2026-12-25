@@ -143,12 +143,12 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     if(!Game->Draft.IsValidIndex(Slot) || !Game->Draft[Slot].IsValid())return {0,TEXT(""),TEXT("")};
     if(SchoolPick!=Round || SelectedWorldTower!=Game->Draft[Slot])
     {
-        if(Round==5)return {10+Slot,TEXT("See the turquoise glow?"),TEXT("Tap the top seed to make a spore from this roll.")};
+        if(Round==5)return {10+Slot,TEXT("Spot the blue mushrooms?"),TEXT("Tap the top seed to make a spore from this roll.")};
         if(Round==3)return {10+Slot,TEXT("We found our pinned seed!"),
             TEXT("The blue glow marks a seed we pinned. Tap Edelweiss!")};
         if(Round==0)return {10+Slot,TEXT("Meet Bluebell!"),TEXT("Tap the blue seed on the right.")};
-        if(Round==2)return {10+Slot,TEXT("A Special recipe!"),TEXT("Purple borders mean you rolled a whole recipe. Tap Oak!")};
-        if(Round==4)return {10+Slot,TEXT("Two Poppies!"),TEXT("Tap the glowing Poppy. Can you spot its twin?")};
+        if(Round==2)return {10+Slot,TEXT("Purple flowers mean Special!"),TEXT("Purple borders mean you rolled a whole recipe. Tap Oak!")};
+        if(Round==4)return {10+Slot,TEXT("Twin seeds mean a match!"),TEXT("Tap the glowing Poppy. Can you spot its twin?")};
         return {10+Slot,TEXT("Let's try Sunflower!"),TEXT("Tap Sunflower on the right. It can hit two bugs at once!")};
     }
     if(SchoolExplained!=Round)

@@ -6,6 +6,7 @@
 #include "SeedSporeGrades.h"
 #include "Engine/Canvas.h"
 #include "Components/LineBatchComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "CanvasItem.h"
 #include "CanvasTypes.h"
 #include "Framework/Application/SlateApplication.h"
@@ -39,6 +40,8 @@ void ASeedSporeDefenseHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
     // These world-space overlays have no actor owner to unregister them on map exit.
     if(IsValid(GroundRings.Get())) GroundRings->DestroyComponent();
     GroundRings=nullptr;
+    for(auto& Marker:RollMarkers)if(IsValid(Marker.Get()))Marker->DestroyComponent();
+    RollMarkers.Reset();
     Super::EndPlay(EndPlayReason);
 }
 
@@ -128,6 +131,12 @@ void ASeedSporeDefenseHUD::CheckSchool(ASeedSporeDefenseGameMode* M,ASeedSporeDe
 void ASeedSporeDefenseHUD::DrawHUD()
 {
     Super::DrawHUD();
+    int32 UsedMarkers=0;
+    ON_SCOPE_EXIT
+    {
+        for(int32 N=UsedMarkers;N<RollMarkers.Num();++N)
+            if(RollMarkers[N]->IsVisible())RollMarkers[N]->SetVisibility(false);
+    };
 #if WITH_EDITOR
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenMazePlate")))return;
 #endif
@@ -543,7 +552,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     const float DrawPulse=PC->ReducedMotion?1.f:.76f+.24f*FMath::Sin(Now*5);
     if(M->Draft.IsEmpty())
     {
-        LastDrawSeed.Reset(); DrawSelection.Reset(); DrawType.Reset(); LuckySeeds.Reset();SporeSeeds.Reset();
+        LastDrawSeed.Reset(); DrawSelection.Reset(); DrawType.Reset(); LuckySeeds.Reset();SporeSeeds.Reset();BloomSeeds.Reset();PairSeeds.Reset();
         DrawProducts.Reset(); DrawPage=INDEX_NONE; LuckyAt=-10;
     }
     else if(LastDrawSeed!=M->Draft.Last() || DrawSelection.Get()!=Selected || (Selected && DrawType!=Selected->GetTowerId()) || DrawPage!=PC->RecipePage)
@@ -551,7 +560,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const bool Added=LastDrawSeed!=M->Draft.Last();
         DrawType=Selected?Selected->GetTowerId():FString();
         LastDrawSeed=M->Draft.Last(); DrawSelection=Selected; DrawPage=PC->RecipePage;
-        LuckySeeds.Reset();SporeSeeds.Reset();
+        LuckySeeds.Reset();SporeSeeds.Reset();BloomSeeds.Reset();PairSeeds.Reset();
         TArray<ASeedSporeTower*> Used;
         FString Product;
         auto Highlight=[&]()
@@ -562,12 +571,25 @@ void ASeedSporeDefenseHUD::DrawHUD()
         // Preview only. The combine command still requires all five placements.
         bool Discovered=false;
         auto* Book=M->GetReferenceData();
+        // Include duplicates while planting, but never signal a capped tier.
+        for(const auto& Item:M->Draft)if(auto* Seed=Item.Get())
+        {
+            FString PairResult;
+            if(Book && M->Draft.ContainsByPredicate([&](const auto& Other){
+                return Other.IsValid() && Other.Get()!=Seed && Other->GetTowerId()==Seed->GetTowerId();
+            }) && Book->TryResolveEqualMerge(Seed->GetTowerId(),2,PairResult))PairSeeds.Add(Seed);
+        }
         for(int R=0;Book && R<Book->GetRecipeCount();++R)
         {
             for(auto Seed:M->Draft)
             {
                 if(!M->MatchRecipe(Seed.Get(),R,Used,Product,true)) continue;
-                if(Product.StartsWith(TEXT("n00")))for(auto* Piece:Used)SporeSeeds.AddUnique(Piece);
+                auto& Match=Product.StartsWith(TEXT("n00"))?SporeSeeds:BloomSeeds;
+                // A recipe can use either copy of a matching seed.
+                for(auto* Piece:Used)
+                    for(const auto& Candidate:M->Draft)
+                        if(Candidate.IsValid() && Candidate->GetTowerId()==Piece->GetTowerId())
+                            Match.AddUnique(Candidate.Get());
                 const bool First=Added && !DrawProducts.Contains(Product);
                 if(LuckySeeds.IsEmpty() || (First && !Discovered)) Highlight();
                 if(First){DrawProducts.Add(Product);Discovered=true;}
@@ -621,41 +643,13 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(WasClear && Ready.Num() && LuckySeeds.IsEmpty())
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Ready"));
     }
-    if(!M->ExhibitionWave && !M->IsGameOver() && !Gardener->IsHidden()) for(auto P:Ready) if(P.IsValid() && !LuckySeeds.Contains(P))
-    {
-        auto V=P->GetActorLocation();
-        auto Base=Screen(V);
-        const double Buffer=(P->CrownWidth()+P->CrownHeight())*FMath::Max(AxisX.Size(),AxisZ.Size())+80;
-        if(Base.X < -Buffer || Base.X>W+Buffer || Base.Y < -Buffer || Base.Y>H+Buffer)continue;
-        Art(TEXT("Glint"),Base.X-30,Base.Y-14,60,36,FLinearColor(1,.52f,.05f,.28f),true);
-        const float R=FMath::Max(61.f,P->CrownWidth()*.51f);
-        GroundArc(V,R+5*FMath::Sin(5*Now),Gold,1.55f);
-        for(int J=0;J<6;++J)
-        {
-            float A=Now*2+J*PI/3,L=FMath::Frac(Now*.77f+J*.1667f);
-            Spark(Screen(V+FVector(R*cos(A),R*sin(A),16+L*P->CrownHeight()*.94f)),3*FMath::Sin(L*PI),Gold);
-        }
-    }
-    if(!GuideOpen && !Gardener->IsHidden()) for(auto P:LuckySeeds) if(P.IsValid())
-    {
-        const FVector Foot=P->GetActorLocation();
-        const float Radius=float(SeedSporeBoard::Cell*.48);
-        GroundArc(Foot,Radius+4,SporeSeeds.Contains(P)?SporeTint:Violet,5,true);
-        GroundArc(Foot,Radius+7,Lavender.CopyWithNewOpacity(DrawPulse),1.7f,true);
-        const auto Center=Screen(Foot);
-        Art(TEXT("Glint"),Center.X-40,Center.Y-27,80,50,Violet.CopyWithNewOpacity(.38f*DrawPulse));
-        for(int I=0;I<4;++I)
-        {
-            const float A=I*PI*.5f+(PC->ReducedMotion?0.f:Now*1.6f);
-            Spark(Screen(Foot+FVector(Radius*cos(A),Radius*sin(A),19)),4*DrawPulse,Lavender);
-        }
-    }
+#include "SeedSporeRollMarkers.inl"
     const FLinearColor SeedTints[]={C(TEXT("e4e4ce")),C(TEXT("8dee81")),C(TEXT("ffcf57")),C(TEXT("e7a2ff")),C(TEXT("ff7200")),C(TEXT("ff5273"))};
     if(Selected)
     {
         const bool IsSeed=!Selected->IsSpore() && !Selected->IsHybrid();
         const int Rank=FMath::Clamp(Selected->GrowthTier(),0,5);
-        const auto Hue=SporeSeeds.Contains(Selected)?SporeTint:LuckySeeds.Contains(Selected)?Violet:IsSeed?SeedTints[Rank]:Mint;
+        const auto Hue=IsSeed?SeedTints[Rank]:Mint;
         const auto Foot=Selected->GetActorLocation();
         const float RadiusFX=float(SeedSporeBoard::Cell*.465);
         GroundArc(Foot,RadiusFX,Hue,3.f,IsSeed);
@@ -690,7 +684,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const int RankId=Entry?SeedSporeGrades::Keys.IndexOfByKey(Entry->GetStringField(TEXT("grade"))):INDEX_NONE;
         const auto Rim=RankId>=0?SeedTints[RankId]:Gold;
         if(Lit) GroveTrim(ETrim::Rim,X-3,T-3,D+6,D+6,Cream);
-        GroveTrim(ETrim::Rim,X,T,D,D,Rim);
+        const float Lip=Rail?FMath::Clamp(D*.032f,1.75f,3.f):0.f;
+        GroveTrim(ETrim::Rim,X-Lip,T-Lip,D+2*Lip,D+2*Lip,Rim);
         GroveTrim(ETrim::Inset,X,T,D,D);
         Portrait(Id,X+D*.055f,T+D*.03f,D*.89f);
         if(Missing)GroveTrim(ETrim::Inset,X,T,D,D,C(TEXT("b8c9c4")).CopyWithNewOpacity(.55f));
@@ -979,7 +974,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
 #if WITH_EDITOR
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))return;
 #endif
-    if(!M->bSchool && M->Coach!=ASeedSporeDefenseGameMode::ECoach::Remove)MarkSelection();
+    if((!M->bSchool || (Selected && M->Draft.Contains(Selected))) && M->Coach!=ASeedSporeDefenseGameMode::ECoach::Remove)MarkSelection();
     auto DrawFeedback=[&]()
 #include "SeedSporeFeedback.inl"
     ;

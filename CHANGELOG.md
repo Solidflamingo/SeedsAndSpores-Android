@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.12.19
+
+Android version code 51
+
+* Seed beds keep their rarity color when a combination is available. The spore, special recipe and matching seed cues now float above the seeds.
+* Look for a spinning blue mushroom for a spore, a purple flower for a special plant, or two golden seeds for a matching pair. A seed can show more than one option.
+* Tap a seed to replace its symbols with the selection arrow. Choose another seed and the symbols return.
+* The right-hand seed portraits have thicker rarity rims. Recipe colors and labels stay on the outside.
+* The tutorial and Field Guide explain the symbols. Reduced motion keeps the new Blender models still.
+
 ## 1.12.18
 
 Android version code 50
