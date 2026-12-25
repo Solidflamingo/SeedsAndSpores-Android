@@ -1,6 +1,6 @@
     if(PC->ShopOpen && !GuideOpen && !M->IsGameOver())
     {
-        const bool Recap=M->bSchool && M->GetCurrentWave()==5;
+        const bool Recap=M->bSchool && M->GetCurrentWave()==6;
         const bool Practice=M->bSchool && !PC->SchoolShop && !Recap;
         const bool Bought=M->GetQualityLevel()>0;
         const bool ShopLesson=M->WaitingForGarden && (M->ViewedTips&8);

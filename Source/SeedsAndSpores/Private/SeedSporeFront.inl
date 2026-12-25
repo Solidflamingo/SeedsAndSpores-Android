@@ -32,9 +32,9 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         Rules->QuickGuide=false;
         Rules->ViewedTips=0;
         PlantPromptAt=FPlatformTime::Seconds();
-        if((Rules->bSchool || !FinishedGuide) && Rules->GetActiveRoute().Num()>=2)
+        if((Rules->bSchool || !FinishedGuide) && Rules->FullGrove() && Rules->GetActiveRoute().Num()>=2)
         {
-            MazeSlide=0; TourPage=Rules->bSchool?int(WelcomeTour):0; TourTime=0;
+            TourPage=Rules->bSchool?int(WelcomeTour):int(PlantTour); TourTime=0;
             bContact[0]=bContact[1]=bSteer=bGesture=false;
             DisableInput(this);
         }

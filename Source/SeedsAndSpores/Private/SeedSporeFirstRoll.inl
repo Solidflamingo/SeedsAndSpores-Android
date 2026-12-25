@@ -3,16 +3,26 @@
 void ASeedSporeDefenseController::FrameFirstRoll(ASeedSporeDefenseGameMode* Mode,ASeedSporeDefensePawn* Keeper,float Dt)
 {
     const double Unit=SeedSporeBoard::Cell;
-    const auto Middle=SeedSporeBoard::Snap(Mode->GetActiveRoute()[1]+FVector(-1,4,0)*Unit);
     int32 W=0,H=0;
     GetViewportSize(W,H);
     const double Aspect=double(W)/FMath::Max(H,1);
-    const double Back=TourPage==DefenceTour?(ReducedMotion?1.:FMath::SmoothStep(.0,1.4,double(TourTime))):0.;
-    const double Width=Unit*FMath::Lerp(FMath::Max(8.6,4.35*Aspect),FMath::Max(10.,6.65*Aspect),Back);
+    if(TourPage==GroveTour)
+    {
+        Keeper->Zoom(Unit*FMath::Max(12.,9.95*Aspect)/Keeper->GetViewWidth());
+        Keeper->LookAtPoint(Mode->HeartBase+FVector(-2.,1.24,0)*Unit-FVector(0,.042*Keeper->GetViewWidth(),0));
+        return;
+    }
+    const bool More=TourPage>=SecondRollTour;
+    const auto Hut=SeedSporeBoard::Snap(Mode->GetActiveRoute()[1]);
+    const auto Middle=Hut+(More?FVector(2,7,0):FVector(-1,4,0))*Unit;
+    const double Back=(TourPage==DefenceTour || TourPage==MazeTour)?(ReducedMotion?1.:FMath::SmoothStep(.0,1.4,double(TourTime))):0.;
+    const double Width=Unit*(More?FMath::Lerp(FMath::Max(11.,6.4*Aspect),FMath::Max(12.,7.85*Aspect),Back):
+        FMath::Lerp(FMath::Max(8.6,4.35*Aspect),FMath::Max(11.,7.25*Aspect),Back));
     Keeper->Zoom(Width/Keeper->GetViewWidth());
-    Keeper->LookAtPoint(Middle+FVector(.63*Back,.31-.64*Back,0)*Unit-FVector(0,.042*Width,0));
+    const FVector Focus=More?Hut+FVector(.55,5.7-.83*Back,0)*Unit:Middle+FVector(.30*Back,.31-.55*Back,0)*Unit;
+    Keeper->LookAtPoint(Focus-FVector(0,.042*Width,0));
 
-    if(TourPage==PlantTour)
+    if(TourPage==PlantTour || TourPage==SecondRollTour)
     {
         const int Index=5-Mode->GetRollsLeft();
         const auto Plot=Middle+FVector(Index-2,0,0)*Unit;
@@ -33,15 +43,16 @@ void ASeedSporeDefenseController::FrameFirstRoll(ASeedSporeDefenseGameMode* Mode
             if(TourTime>=PlantAt)
             {
                 if(Mode->TryPlaceTower({},Plot))TourDug=false;
-                else {UE_LOG(LogTemp,Warning,TEXT("First roll demo could not plant at %s"),*Plot.ToString()); AdvanceIntro();return;}
+                else {UE_LOG(LogTemp,Warning,TEXT("First roll demo could not plant at %s"),*Plot.ToString()); TourPage=GroveTour; AdvanceIntro();return;}
             }
         }
         else
         {
-            const auto Aside=Middle+FVector(3.69,-.95,0)*Unit;
+            const auto Aside=Middle+FVector(3.34,-.95,0)*Unit;
+            const int Pick=More?0:3;
             if(FVector::Dist2D(Keeper->GetActorLocation(),Aside)>8.)Keeper->MoveTo(Aside);
-            else Keeper->FacePlant(Middle+FVector(Unit,0,0));
-            if(TourTime>=5.76f && Mode->Draft.IsValidIndex(3))Mode->Keep(Mode->Draft[3].Get());
+            else Keeper->FacePlant(Middle+FVector((Pick-2)*Unit,0,0));
+            if(TourTime>=5.76f && Mode->Draft.IsValidIndex(Pick))Mode->Keep(Mode->Draft[Pick].Get());
         }
     }
     Keeper->MoveKeeper(Dt);
@@ -52,20 +63,19 @@ void ASeedSporeDefenseController::AdvanceIntro()
     auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());
     if(!Rules || !Keeper)return;
-    if(TourPage==WelcomeTour)
-    {
-        Rules->LeaveWelcome();
-        TourKeeper=Keeper->GetActorLocation();
-        Keeper->StopPlanting();
-        TourDug=false;
-    }
-    else if(TourPage==PlantTour && Rules->WaveReady)
+    if(TourPage==WelcomeTour)Rules->LeaveWelcome();
+    else if(TourPage==PlantTour || TourPage==SecondRollTour)
     {
         Rules->DemonstrateDefence();
-        if(!Rules->ExhibitionWave)TourPage=DefenceTour;
+        if(!Rules->ExhibitionWave)TourPage=GroveTour;
     }
-    else if(TourPage==PlantTour)TourPage=DefenceTour;
-    if(TourPage==DefenceTour)
+    else if(TourPage==DefenceTour)
+    {
+        Rules->NextTeachingRoll();
+        TourDug=false;
+    }
+    else if(TourPage==MazeTour)Rules->DemonstrateGrove();
+    if(TourPage==GroveTour)
     {
         Rules->LeaveWelcome();
         Keeper->StopPlanting();
@@ -76,5 +86,4 @@ void ASeedSporeDefenseController::AdvanceIntro()
     ++TourPage;
     TourTime=0;
     TourFade=-1.f;
-    if(TourPage==1 && Rules->bSchool)MazeSlide=2;
 }

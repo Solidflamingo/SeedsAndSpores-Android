@@ -45,12 +45,6 @@ public:
     void CelebrateTower(ASeedSporeTower* Tower,bool Special,const TArray<ASeedSporeTower*>& Ingredients);
     double WaveAt=-10;
     FString WaveCaption;
-    int GroveDemoLoss() const
-    {
-        if(TourPage!=2 || TourTime<0)return -1;
-        return ReducedMotion?1:FMath::Min(3,int(FMath::Fmod(TourTime,6.4f)/1.65f));
-    }
-    bool FirstGroveDemo() const {return TourTime<6.4f;}
     enum class EScene : uint8 { None, Arrival, Defeat, Results, Inspect, Retry };
     EScene Scene=EScene::None;
     float SceneAge=0, SceneWidth=0;
@@ -110,8 +104,8 @@ private:
     bool TakePhoto(class ASeedSporeDefenseGameMode* Game,const FString& Slot);
     bool FromRun=false, ReducedMotion=false, ShowPathArrows=true;
     int32 MultiChoice=0;
-    enum : int32 { WelcomeTour=-3, PlantTour=-2, DefenceTour=-1 };
-    int32 TourPage=0, MazeSlide=0;
+    enum : int32 { WelcomeTour=-3, PlantTour=-2, DefenceTour=-1, SecondRollTour=0, MazeTour=1, GroveTour=2 };
+    int32 TourPage=0;
     float TourFade=-1.f;
     FVector TourKeeper=FVector::ZeroVector;
     bool TourDug=false;
@@ -155,6 +149,8 @@ private:
     void ShowSpores(class ASeedSporeDefenseGameMode* Game,ASeedSporeDefensePawn* Camera,float Dt);
     void CloseLessonPreview();
     int SchoolSporePage=0;
+    bool SchoolMovedSpore=false;
+    bool FusionSpore=false, FusionNetwork=false;
     FString LessonFormula;
     UPROPERTY(Transient) TObjectPtr<class ASeedSporeTower> LessonTrap;
     UPROPERTY(Transient) TObjectPtr<class ASeedSporeCreep> LessonBug;
@@ -162,7 +158,7 @@ private:
     static constexpr int32 StatPages=7;
     static constexpr float CameraHintSeconds=4.f;
     int32 SchoolStatPage=0, PreviewedRound=-1;
-    float SchoolCardAge=0.f, RouteAge=0.f;
+    float SchoolCardAge=0.f, SchoolRangeMix=0.f, RouteAge=0.f;
     bool SchoolClosing=false, SchoolCardDone=false, SchoolMoveSeen=false;
     double RouteCursor() const;
     bool SawCavern=false, InviteTutorial=false, InviteRecorded=false;

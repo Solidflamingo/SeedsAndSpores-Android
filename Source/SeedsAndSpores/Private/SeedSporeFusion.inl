@@ -2,7 +2,7 @@
 // The beds stay put. Only the crowns and the root balls travel.
 namespace SeedFusion
 {
-    enum EPart { Roots, Tendrils, Earth, Dust, Leaf, MainFX, AccentFX, Dew, Star, Petal, NumParts };
+    enum EPart { Roots, Tendrils, Earth, Dust, Leaf, MainFX, AccentFX, Dew, Star, Petal, Hypha, PearlMist, Gas, NumParts };
     constexpr double Beat=1.48, Bite=.66, Launch=.87, Descent=1.44;
     constexpr double Cell=SeedSporeBoard::Cell;
     struct FParticles
@@ -48,6 +48,44 @@ namespace SeedFusion
                 const double R=(.76+.15*(I%4))*sin(T*PI*.63);
                 Add(Leaf,At+FVector(R*cos(A),R*sin(A),(.68+.18*(I%4))*sin(PI*T))*Cell,
                     (.6+.18*(I%3))*(1.-T*T),FRotator(I*17+T*390,T*141+33*I,T*300));
+            }
+        }
+        // Unit X on the Blender strand spans one cell. Follow the world-space
+        // endpoints, including height, even when two spores are far apart.
+        void Thread(FVector A,FVector B,double T)
+        {
+            const double Reach=FMath::SmoothStep(.0,.62,T);
+            const double Pulse=FMath::SmoothStep(.0,.18,T)*(1.-FMath::SmoothStep(.78,1.,T));
+            if(Pulse<.001)return;
+            const FVector Across=(B-A).GetSafeNormal2D().RotateAngleAxis(90.,FVector::UpVector);
+            for(int K=-1;K<=1;++K)
+            {
+                FVector Prior=A;
+                for(int J=1;J<=20;++J)
+                {
+                    const double U=Reach*J/20.;
+                    const double Arch=sin(PI*U);
+                    const auto P=FMath::Lerp(A,B,U)+Cell*Arch*(Across*(K*.21*cos(U*11.+T*9.))+
+                        FVector(0,0,.28+K*.17*sin(U*11.+T*9.)));
+                    const FVector V=P-Prior;
+                    Items[Hypha].Emplace(V.Rotation().Quaternion(),Prior,FVector(V.Size()*1.05,Cell*Pulse,Cell*Pulse)*.01);
+                    if(J%3==0 || J==20)Add(PearlMist,P,Pulse*(J==20?2.5:1.1+.42*cos(U*28.-T*34.)));
+                    Prior=P;
+                }
+            }
+        }
+        void Spores(FVector Origin,double Age,double Force)
+        {
+            for(int I=0;I<32;++I)
+            {
+                const double T=(Age-.041*(I%6))/(1.+.26*(I%5));
+                if(T<=0 || T>=1.)continue;
+                const double A=I*2.4+1.5*T;
+                const double R=(.24+.14*(I%6))*sqrt(T)*Force;
+                const auto At=Origin+Cell*FVector(R*cos(A),R*sin(A),T*(.5+.2*(I%5))*Force);
+                const double Fade=sin(PI*sqrt(T));
+                if(I%4==0)Add(Gas,At,Force*Fade*(.92+.12*(I%3)),FRotator(0,I*63+120*T,90*T));
+                Add(PearlMist,At+FVector(0,0,.11*Cell),Force*Fade*(.68+.21*(I%4)),FRotator(I*16,0,46*T));
             }
         }
         void Render(const TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Batches)
@@ -97,7 +135,7 @@ namespace SeedFusion
 void ASeedSporeDefenseController::PrepareFusionMeshes(ASeedSporeDefensePawn* KeeperPawn)
 {
     if(!FusionMeshes.IsEmpty())return;
-    for(const TCHAR* Piece:{TEXT("Root"),TEXT("Shoot"),TEXT("Clod"),TEXT("Dust"),TEXT("Leaf"),TEXT(""),TEXT(""),TEXT("Dew"),TEXT("Star"),TEXT("BloomPetal")})
+    for(const TCHAR* Piece:{TEXT("Root"),TEXT("Shoot"),TEXT("Clod"),TEXT("Dust"),TEXT("Leaf"),TEXT(""),TEXT(""),TEXT("Dew"),TEXT("Star"),TEXT("BloomPetal"),TEXT("Hypha"),TEXT("SporePearl"),TEXT("MistCap")})
     {
         auto* Mesh=NewObject<UInstancedStaticMeshComponent>(KeeperPawn);
         Mesh->SetAbsolute(true,true,true);
@@ -245,6 +283,8 @@ bool ASeedSporeDefenseController::BeginFusion(ASeedSporeDefenseGameMode* Game,in
     if(Row)Row->TryGetStringField(TEXT("grade"),Grade);
     const int Rank=SeedSporeGrades::Keys.IndexOfByKey(Grade);
     const bool DraftRecipe=!Count && Game->Draft.Contains(Choice);
+    FusionSpore=Row && USeedSporeDataSubsystem::IsSporeRecord(*Row);
+    FusionNetwork=FusionSpore && Choice->IsSpore() && !Water;
     if(Rank==5 || BloomStages.FindRef(Product)>=6)MergeShow=EMergeShow::Ancient;
     else if(DraftRecipe)MergeShow=EMergeShow::OneShot;
     else if(!Count || Rank>=3 || Count==4)MergeShow=EMergeShow::Bloom;
@@ -364,6 +404,12 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     if(RevealTime<0)
     {
         for(auto Seed:FusionSeeds)if(!Seed.IsValid()){Finish(false);return;}
+        if(FusionSpore)
+        {
+#include "SeedSporeMycelium.inl"
+        }
+        else
+        {
         // The receiving seed is dug up last. Every root leaves the frame before recall.
         for(int J=0;J<Count;++J)
         {
@@ -474,6 +520,7 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
             FX.Render(FusionMeshes);
             return;
         }
+        }
         // Only mutate the board once, at impact. Never consume a different
         // ingredient if the preview became invalid during the shot.
         for(auto Seed:FusionSeeds)Seed->PresentSeed({},0,0);
@@ -494,7 +541,7 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         RevealTime=0;
         RewardName=Result->GetBotanicalDisplayName();
         RewardSite=Result->GetActorLocation();
-        Sound(TEXT("SoilBurst"));
+        Sound(FusionNetwork?TEXT("CapCrown"):FusionSpore?TEXT("CapBurrow"):TEXT("SoilBurst"));
     }
     const double Age=RevealTime;
     RevealTime+=Step;
@@ -504,7 +551,7 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     if(FusionRecipe!=INDEX_NONE && Age<SeedFusion::FlourishStart && RevealTime>=SeedFusion::FlourishStart)
         if(const auto* Bloom=SeedFusion::Signature(Result->GetTowerId()))Sound(Bloom->Cue);
     const FVector Feet=RewardSite+CastStance*Unit;
-    if((Water || Power>=2) && Age<.51 && RevealTime>=.51)
+    if(!FusionSpore && (Water || Power>=2) && Age<.51 && RevealTime>=.51)
         Sound(Power>=4?TEXT("CrownNova"):TEXT("CrownBurst"));
     if(Water)
     {
@@ -515,6 +562,10 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         else Walk(Away,KeeperHome,(Age-1.39)/1.03,0,0,0);
         if(Age<.91 && RevealTime>=.91)Sound(TEXT("SoilThump"));
         FX.Puff(Away,Age-.9,.53);
+    }
+    else if(FusionSpore)
+    {
+        if(!FusionNetwork)Walk(RewardSite+Stance*Unit,KeeperHome,Age/1.08,0,0,0);
     }
     else if(Age<.28)
         Cam->ScoopSeed(Feet,0,0,0,0,-11,0,1.-FMath::SmoothStep(0.,.28,Age));
@@ -561,9 +612,10 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     if(Age<VoiceAt && RevealTime>=VoiceAt && (!Show || Show->Kind!=SeedFusion::EShow::Peas))
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
             Audio->BotanicalSound(TEXT("Silver"),RewardSite,false,.92f+.038f*Power,false,FName(*Result->GetTowerId()));
-    FX.Grow(Landing,Age+.25);
+    if(FusionSpore)FX.Spores(Landing,Age,FusionNetwork?1.66:1.1);
+    else FX.Grow(Landing,Age+.25);
     FX.Puff(Landing,Age,Ancient?1.54:Bud?.92:1.26);
-    SeedFusion::CrownShower(FX,Landing,Age,Power,FusionStyle,Water,Height/Unit);
+    if(!FusionSpore)SeedFusion::CrownShower(FX,Landing,Age,Power,FusionStyle,Water,Height/Unit);
     if((Ancient || Volley) && FusionRecipe==INDEX_NONE)
     {
         const double T=FMath::Clamp((Age-.45)/1.62,0.,1.);

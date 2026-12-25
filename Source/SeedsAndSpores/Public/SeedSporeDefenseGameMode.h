@@ -112,6 +112,10 @@ public:
     bool bSchool=false;
     // The bookends use normal combat on a temporary board, outside the five lessons.
     int32 ExhibitionWave=0;
+    int32 TeachingRoll=0;
+    void NextTeachingRoll();
+    void DemonstrateGrove();
+    void StopDemoBugs();
     void StartExhibition(bool Welcome);
     void DemonstrateDefence();
     void LeaveWelcome();

@@ -3,9 +3,9 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
 {
     using Page=ASeedSporeDefenseController::EFront;
     static double Since=FPlatformTime::Seconds(),Last=Since;
-    static int Steps=0,Swipes=0,LastShot=-1;
+    static int Steps=0,LastShot=-1;
     const double Time=FPlatformTime::Seconds();
-    if(Time-Last>95 || Steps>100 || Time-Since>350)
+    if(Time-Last>95 || Steps>125 || Time-Since>350)
     {
         UE_LOG(LogTemp,Error,TEXT("School stalled: round %d rolls %d key %d reason %s"),M->GetCurrentWave(),M->GetRollsLeft(),PC->NextLesson(M).Key,*PC->SiteError);
         FPlatformMisc::RequestExit(false);
@@ -24,6 +24,8 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Shot),true,false);
         }
     }
+    if(PC->FusionSpore && PC->Fusing() && PC->RevealTime<0 && PC->FusionTime>.81f && PC->FusionTime<1.1f)
+        FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide/Tamp.png")),true,false);
     if(PC->FusionSeeds.Num()==3 && PC->FusionTime>1.02f && PC->FusionTime<1.19f)
     {
         static int InFlight=-1;
@@ -112,30 +114,19 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
         PC->ClickCommand(2706,{});
         Last=Time;
     }
-    const bool SporeDemo=Action==2715 || Action==2716;
+    const bool SporeDemo=Action==2716;
     if(SporeDemo)
     {
-        if(Time-Last>8. && !PC->LessonTrap)
-        {
-            UE_LOG(LogTemp,Error,TEXT("Missing Fire Coral trap"));
-            FPlatformMisc::RequestExit(false);
-        }
-        static int GoldBefore=-1, Shot=0;
-        static double DamageBefore=0.;
-        if(GoldBefore<0){GoldBefore=M->GetGold();DamageBefore=M->RunDamage;}
-        if(PC->LessonAge>.35f && (!PC->LessonView || !IsValid(PC->LessonTrap) || M->GetActiveCreepCount() ||
-            M->GetGold()!=GoldBefore || M->RunDamage!=DamageBefore || M->GetLives()!=25 || !M->WaveReady ||
-            !M->CoachPlant.IsValid() || M->CoachPlant->GetTowerId()!=TEXT("h03X")))
-            UE_LOG(LogTemp,Error,TEXT("Spore example altered the guided game"));
-        const float Moments[]={.68f,1.72f,3.74f,1.1f,2.25f,3.65f};
-        if(Shot<UE_ARRAY_COUNT(Moments) && Action==(Shot<3?2715:2716) && PC->LessonAge>=Moments[Shot])
+        static int Shot=0;
+        if(PC->LessonAge>.35f && (!PC->LessonView || PC->LessonModels.Num()!=3 || M->GetActiveCreepCount() || M->GetLives()!=25 || !PC->SchoolMovedSpore))
+            UE_LOG(LogTemp,Error,TEXT("Advanced spore demonstration failed"));
+        const float Moments[]={.4f,1.58f,2.54f,3.1f,4.02f};
+        if(Shot<UE_ARRAY_COUNT(Moments) && PC->LessonAge>=Moments[Shot])
         {
             const bool Phone=FParse::Param(FCommandLine::Get(),TEXT("PhoneLesson"));
             const auto File=FString::Printf(TEXT("%sTrap%d.png"),Phone?TEXT("Phone"):TEXT("Tablet"),Shot++);
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/File),true,false);
         }
-        if(Action==2716 && PC->LessonAge>4.1f && PC->LessonHit<0)
-            UE_LOG(LogTemp,Error,TEXT("Fire Coral did not hit the passing bug"));
     }
     const bool PoppyDemo=Action==2704 && M->GetCurrentWave()==4;
     if(PoppyDemo)
@@ -151,12 +142,12 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
         if(PC->LessonAge>.2f && (!PC->LessonView || M->Draft.Num()!=5 || !M->CanMerge(PC->GetSelectedWorldTower(),2,PreviewPair)))
             UE_LOG(LogTemp,Error,TEXT("Poppy example did not preserve the original pair"));
     }
-    if(Intro && PC->TourPage<0)
+    if(Intro)
     {
         const bool Phone=FParse::Param(FCommandLine::Get(),TEXT("PhoneLesson"));
         static int Shot=0;
-        const int Pages[]={-3,-2,-2,-2,-1,-1};
-        const float Moments[]={.8f,1.2f,3.3f,5.2f,1.7f,4.7f};
+        const int Pages[]={-3,-2,-2,-2,-1,-1,0,0,0,1,1,2,2};
+        const float Moments[]={.8f,1.2f,3.3f,5.2f,1.7f,4.7f,1.7f,4.8f,6.3f,2.5f,5.0f,1.0f,3.5f};
         if(Shot<UE_ARRAY_COUNT(Pages) && PC->TourPage==Pages[Shot] && PC->TourTime>=Moments[Shot])
         {
             const auto File=FString::Printf(TEXT("%sRoll%d.png"),Phone?TEXT("Phone"):TEXT("Tablet"),Shot++);
@@ -165,7 +156,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
     }
     const bool Watching=(SporeDemo && PC->LessonAge<4.23f) || (PoppyDemo && PC->LessonAge<3.36f) || (Action==2703 && !M->IsGameOver() && PC->FinaleTime<10.15f) ||
         (Intro && (PC->TourFade>=0.f || (Action==94 && PC->TourTime<3.5f) ||
-        (Action==95 && PC->TourTime<7.2f) || (Action==96 && PC->TourTime<8.0f)));
+        (Action==95 && PC->TourTime<7.2f) || (Action==96 && PC->TourTime<8.0f) || (Action==97 && PC->TourTime<7.f) || (Action==98 && PC->TourTime<6.f) || (Action==99 && PC->TourTime<5.f)));
     if(!Watching && Action && Time-Last>(TitlePage?2.6:Intro?.49:Action==2708?2.74:Action==96?1.85:.42))
     {
         const auto* Match=Buttons.FindByPredicate([&](const auto& B){return B.Value==Action && CommandAt(B.Key.GetCenter())==Action && (Action!=31 || B.Key.GetSize().X<700);});
@@ -197,7 +188,11 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             if(LastShot!=Steps)
             {
                 LastShot=Steps;
-                if(Intro && Action==97 && (M->ExhibitionWave || M->Rocks.Num() || M->GetActiveCreepCount() || M->GetGold()!=10 || M->RunDamage!=0 || M->GetRollsLeft()!=5))
+                if(Intro && Action==98 && (M->Rocks.Num()!=8 || !M->CoachPlant.IsValid() || M->CoachPlant->GetTowerId()!=TEXT("h005") || M->ExhibitionWave!=5))
+                    UE_LOG(LogTemp,Error,TEXT("Second roll demo missing Poppy, hedges or live wave"));
+                if(Intro && Action==99 && M->GetLives()!=24)
+                    UE_LOG(LogTemp,Error,TEXT("Grove lesson did not cost exactly one life"));
+                if(!Intro && Action==2720 && (M->GetLives()!=25 || M->ExhibitionWave || M->Rocks.Num() || M->GetActiveCreepCount() || M->GetGold()!=10 || M->RunDamage!=0 || M->GetRollsLeft()!=5))
                     UE_LOG(LogTemp,Error,TEXT("Exhibition left state in the first lesson"));
                 if(M->GetCurrentWave()==3 && M->WaveReady &&
                     (Action==2702 || (Action==2704 && (!M->CoachPlant.IsValid() || PC->SelectedWorldTower!=M->CoachPlant))))
@@ -209,7 +204,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             else
             {
                 UE_LOG(LogTemp,Display,TEXT("School step %d action %d wave %d lives %d kept %s"),Steps,Action,M->GetCurrentWave(),M->GetLives(),M->CoachPlant.IsValid()?*M->CoachPlant->GetTowerId():TEXT("none"));
-                if(!Intro && Action==2700 && M->GetRollsLeft()<5 && FVector::Dist2D(PC->PlantStand,Gardener->GetActorLocation())>10)
+                if(!Intro && Action==2700 && !PC->bRelocating && M->GetRollsLeft()<5 && FVector::Dist2D(PC->PlantStand,Gardener->GetActorLocation())>10)
                     UE_LOG(LogTemp,Error,TEXT("School keeper stepped out early"));
                 if(Action==96 && !Intro)
                 {
@@ -245,9 +240,12 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                     UE_LOG(LogTemp,Display,TEXT("School tile corners %d"),Checks);
                     if(Misses || Checks<4)UE_LOG(LogTemp,Error,TEXT("School missed corners %d"),Misses);
                     if(M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School lost lives before wave %d"),N+1);
-                    static const TCHAR* const Expected[]={TEXT("h001"),TEXT("e000"),TEXT("h03X"),TEXT("h01A"),TEXT("h00C")};
-                    if(N>4 || !M->CoachPlant.IsValid() || M->CoachPlant->GetTowerId()!=Expected[N])
+                    static const TCHAR* const Expected[]={TEXT("h001"),TEXT("e000"),TEXT("h03X"),TEXT("h01A"),TEXT("h00C"),TEXT("n000")};
+                    if(N>5 || !M->CoachPlant.IsValid() || M->CoachPlant->GetTowerId()!=Expected[N])
                         UE_LOG(LogTemp,Error,TEXT("School unexpected plant on wave %d"),N+1);
+                    if(N==5 && (!PC->SchoolMovedSpore || !M->CoachPlant.IsValid() ||
+                        !M->Ground.ContainsByPredicate([&](const FVector& Q){return FVector::Dist2D(Q,M->CoachPlant->GetActorLocation())<10.;})))
+                        UE_LOG(LogTemp,Error,TEXT("Fire Coral not on the live route"));
                     if(N==2 || N==4)
                     {
                         // Both ground waves must double back under hut one. The last
@@ -267,15 +265,14 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                 ++Steps;Last=Time;
                 if(Action==2703)
                 {
-                    if(PC->SchoolSporePage!=2 || PC->LessonBug || PC->LessonTrap || !PC->SchoolRecapDone || !PC->SchoolBoostSeen || PC->LessonView || !PC->SchoolOddsSeen || PC->SchoolRouteSeen!=4 || !PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || M->GetQualityLevel()!=1 || M->GetCurrentWave()!=5 || M->IsGameOver() || M->ExhibitionWave!=39 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
+                    if(PC->SchoolSporePage!=2 || PC->LessonBug || PC->LessonTrap || !PC->SchoolRecapDone || !PC->SchoolBoostSeen || PC->LessonView || !PC->SchoolOddsSeen || PC->SchoolRouteSeen!=5 || !PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || M->GetQualityLevel()!=1 || M->GetCurrentWave()!=6 || M->IsGameOver() || M->ExhibitionWave!=39 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
                     FPlatformMisc::RequestExit(false);
                 }
                 else if(PC->bTouchMode)
                 {
-                    const bool Swipe=Action==98 && Swipes<3;
-                    const FVector A=Swipe?FVector(720,400,0):FVector(P,0);
+                    const FVector A(P,0);
                     PC->TouchStartAt(ETouchIndex::Touch1,A);
-                    PC->TouchEndAt(ETouchIndex::Touch1,Swipe?A+FVector(Swipes++==1?410:-410,0,0):A);
+                    PC->TouchEndAt(ETouchIndex::Touch1,A);
                 }
                 else PC->ClickCommand(Action,P);
             }

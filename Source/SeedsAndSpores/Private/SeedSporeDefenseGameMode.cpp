@@ -965,7 +965,7 @@ void ASeedSporeDefenseGameMode::Keep(ASeedSporeTower* Choice,bool Combined)
                 }
     }
     WaveReady=true;
-    if(bSchool)CoachPlant=Choice;
+    if(bSchool || TeachingRoll)CoachPlant=Choice;
     WaitingForGarden=QuickGuide && CurrentWaveNumber==0;
     if(WaitingForGarden)
     {
@@ -1600,7 +1600,7 @@ int ASeedSporeDefenseGameMode::GradePercent(int Level,int Grade) const
 bool ASeedSporeDefenseGameMode::RollTowerId(FString& OutTowerId, bool& bBonusHit, int32 ForcedRoll, int32 PromotionRoll)
 {
     bBonusHit = false;
-    if(bSchool)
+    if(bSchool || TeachingRoll)
     {
         // After the first shop purchase, show both Common and Uncommon seeds.
         // Snap Pea uses only wave three. Wave five teaches a same-grade pair.
@@ -1609,7 +1609,8 @@ bool ASeedSporeDefenseGameMode::RollTowerId(FString& OutTowerId, bool& bBonusHit
             {TEXT("h00A"),TEXT("e000"),TEXT("h004"),TEXT("h00B"),TEXT("h002")},
             {TEXT("h008"),TEXT("h03T"),TEXT("h005"),TEXT("h003"),TEXT("h002")},
             {TEXT("h000"),TEXT("h005"),TEXT("e001"),TEXT("h03S"),TEXT("h002")},
-            {TEXT("h005"),TEXT("h00A"),TEXT("h005"),TEXT("h000"),TEXT("h002")}
+            {TEXT("h005"),TEXT("h00A"),TEXT("h005"),TEXT("h000"),TEXT("h002")},
+            {TEXT("h00H"),TEXT("h002"),TEXT("h000"),TEXT("h003"),TEXT("h009")}
         };
         if(CurrentWaveNumber<0 || CurrentWaveNumber>=UE_ARRAY_COUNT(Lessons) || RollsLeft<1 || RollsLeft>5)return false;
         OutTowerId=Lessons[CurrentWaveNumber][5-RollsLeft];
@@ -2015,9 +2016,9 @@ const FJsonObject* ASeedSporeDefenseGameMode::CavernUnit(int& Number,bool& Test)
 {
     Test=PendingTest!=INDEX_NONE || (!InBuildPhase() && IsTestWave());
     Number=CurrentWaveNumber+int(InBuildPhase() && !Test);
-    if(bSchool && Number>5)return nullptr;
+    if(bSchool && Number>6)return nullptr;
     if(!LastBugSpawned())return DisplayWaveUnit();
-    if(!DataSubsystem.IsValid() || (bSchool && CurrentWaveNumber>=5))return nullptr;
+    if(!DataSubsystem.IsValid() || (bSchool && CurrentWaveNumber>=6))return nullptr;
     for(int I=CurrentTestIndex+1;I<DataSubsystem->GetTestCount();++I)
     {
         const auto* Row=DataSubsystem->GetTestRecord(I);
@@ -2498,11 +2499,12 @@ void ASeedSporeDefenseGameMode::AdvanceWave(float DeltaSeconds)
     SpawnTimer -= DeltaSeconds;
     if(ExhibitionWave)
     {
-        if(ExhibitionWave==1)
+        if(TeachingRoll==3)return;
+        if(TeachingRoll)
         {
             if(SpawnTimer<=0.f && ActiveCreeps<9)
             {
-                AddExhibitionBug(ExhibitionChecks[0]-1);
+                AddExhibitionBug(0);
                 SpawnTimer=1.18f;
             }
             return;
@@ -2559,7 +2561,7 @@ void ASeedSporeDefenseGameMode::NotifyCreepLeaked(ASeedSporeCreep* Creep)
         return;
     }
     ActiveCreeps = FMath::Max(0, ActiveCreeps - 1);
-    if(ExhibitionWave)return;
+    if(ExhibitionWave && TeachingRoll!=3)return;
     // The extra test unit measures damage and is not a regular leak.
     if (bTestWave)
     {
@@ -2569,7 +2571,7 @@ void ASeedSporeDefenseGameMode::NotifyCreepLeaked(ASeedSporeCreep* Creep)
     HeartChangedAt=GetWorld()->GetTimeSeconds();
     Lives+=HeartDelta;
     if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
-        LocalPC->OnGardenLeak();
+        if(!TeachingRoll)LocalPC->OnGardenLeak();
     if (USeedSporeAudioSubsystem* Audio = GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
     {
         Audio->PlayCreepLeak(Creep->GetActorLocation());

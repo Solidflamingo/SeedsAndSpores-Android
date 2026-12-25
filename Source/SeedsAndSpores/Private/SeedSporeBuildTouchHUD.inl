@@ -88,20 +88,6 @@
                 Ring(Site,49,Cream,2.4f);
             }
         }
-        for(const FVector& Site:PC->GetOrders())
-        {
-            Tile(Site,Gold,false);
-            const FVector2D Point=Screen(Site);
-            Rect(Point.X-32,Point.Y+19,64,7,Ink);
-            Rect(Point.X-31,Point.Y+20,62*PC->PlantTime/PC->PlantDuration,5,Mint);
-            if(PC->PlantTime>0)
-            {
-                const float Growth=PC->PlantTime/PC->PlantDuration;
-                const float D=PC->ReducedMotion?22.f:13+13*Growth+9*FMath::Sin(Growth*PI);
-                if(!PC->ReducedMotion)Ring(Site,60-28*Growth,Mint.CopyWithNewOpacity(Growth),2);
-                Art(TEXT("Sprig"),Point.X-D*.5,Point.Y-D-12,D,D);
-            }
-        }
         if(PC->SiteErrorUntil>Now) Tile(PC->BadSite,Red,true);
     }
     if(!GuideOpen && !PC->ReducedMotion && Now-PC->SproutAt<.8 && M->Draft.Num())

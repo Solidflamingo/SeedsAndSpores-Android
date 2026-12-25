@@ -25,18 +25,18 @@ static const FShow* Signature(const FString& Product)
         {TEXT("h017"),{EShow::Hydrangea,TEXT("Bloom"),TEXT("Dew"),TEXT("CrownHydrangea")}},
         {TEXT("h019"),{EShow::Cereus,TEXT("Star"),TEXT("Fluff"),TEXT("CrownCereus")}},
         {TEXT("h014"),{EShow::Cannon,TEXT("NectarFire"),TEXT("Leaf"),TEXT("CrownCannon")}},
-        {TEXT("n000"),{EShow::Coral,TEXT("Wick"),TEXT("EmberPetal"),TEXT("CrownCoral")}},
-        {TEXT("n00C"),{EShow::Cage,TEXT("Root"),TEXT("Sap"),TEXT("CrownCage")}},
-        {TEXT("n002"),{EShow::Webcap,TEXT("Ring"),TEXT("NectarBloom"),TEXT("CrownWebcap")}},
-        {TEXT("n004"),{EShow::Turkey,TEXT("BloomPetal"),TEXT("Frond"),TEXT("CrownTurkey")}},
-        {TEXT("n008"),{EShow::DeathCap,TEXT("Puff"),TEXT("NectarSap"),TEXT("CrownSpore")}},
-        {TEXT("n00E"),{EShow::Chanterelle,TEXT("Chime"),TEXT("Corona"),TEXT("CrownChanterelle")}},
-        {TEXT("n001"),{EShow::Ruby,TEXT("Sap"),TEXT("NectarBerry"),TEXT("CrownRuby")}},
-        {TEXT("n009"),{EShow::Earthstar,TEXT("Star"),TEXT("Corona"),TEXT("CrownEarthstar")}},
-        {TEXT("n003"),{EShow::Mane,TEXT("Fluff"),TEXT("Pearl"),TEXT("CrownMane")}},
-        {TEXT("n00A"),{EShow::Puffball,TEXT("Pearl"),TEXT("Fluff"),TEXT("CrownPuffball")}},
-        {TEXT("n00F"),{EShow::Tooth,TEXT("IceBud"),TEXT("Rime"),TEXT("CrownFrost")}},
-        {TEXT("n005"),{EShow::Ghost,TEXT("Cap"),TEXT("Ripple"),TEXT("CrownGhost")}}
+        {TEXT("n000"),{EShow::Coral,TEXT("Wick"),TEXT("EmberPetal"),TEXT("CapCoral")}},
+        {TEXT("n00C"),{EShow::Cage,TEXT("Root"),TEXT("Sap"),TEXT("CapCage")}},
+        {TEXT("n002"),{EShow::Webcap,TEXT("Ring"),TEXT("NectarBloom"),TEXT("CapWeb")}},
+        {TEXT("n004"),{EShow::Turkey,TEXT("BloomPetal"),TEXT("Frond"),TEXT("CapFan")}},
+        {TEXT("n008"),{EShow::DeathCap,TEXT("Puff"),TEXT("NectarSap"),TEXT("CapVenom")}},
+        {TEXT("n00E"),{EShow::Chanterelle,TEXT("Chime"),TEXT("Corona"),TEXT("CapFlute")}},
+        {TEXT("n001"),{EShow::Ruby,TEXT("Sap"),TEXT("NectarBerry"),TEXT("CapRuby")}},
+        {TEXT("n009"),{EShow::Earthstar,TEXT("Star"),TEXT("Corona"),TEXT("CapStar")}},
+        {TEXT("n003"),{EShow::Mane,TEXT("Fluff"),TEXT("Pearl"),TEXT("CapMane")}},
+        {TEXT("n00A"),{EShow::Puffball,TEXT("Pearl"),TEXT("Fluff"),TEXT("CapPuff")}},
+        {TEXT("n00F"),{EShow::Tooth,TEXT("IceBud"),TEXT("Rime"),TEXT("CapFrost")}},
+        {TEXT("n005"),{EShow::Ghost,TEXT("Cap"),TEXT("Ripple"),TEXT("CapSpirit")}}
     };
     return Shows.Find(Product);
 }

@@ -81,6 +81,6 @@ private:
     TWeakObjectPtr<ASeedSporeTower> LastDrawSeed;
     TWeakObjectPtr<ASeedSporeTower> DrawSelection;
     int32 DrawPage=INDEX_NONE;
-    TArray<TWeakObjectPtr<ASeedSporeTower>> LuckySeeds;
+    TArray<TWeakObjectPtr<ASeedSporeTower>> LuckySeeds,SporeSeeds;
     TSet<FString> DrawProducts;
 };

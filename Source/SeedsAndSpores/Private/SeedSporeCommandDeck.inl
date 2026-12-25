@@ -66,8 +66,10 @@
         if(LessonTarget==2705)
         {
             const float Progress=FMath::SmoothStep(.08f,1.f,PC->SchoolCardAge);
-            const float K=FMath::Lerp(1.f,FMath::Min(1.84f,FMath::Min((W-60)/450.f,(H-244)/(159.f+Extra))),Progress);
-            X=FMath::Lerp(X,W*.5f-220*K,Progress)/K;
+            const float NormalK=FMath::Lerp(1.f,FMath::Min(1.84f,FMath::Min((W-60)/450.f,(H-244)/(159.f+Extra))),Progress);
+            const float Shift=FMath::SmoothStep(0.f,1.f,PC->SchoolRangeMix);
+            const float K=FMath::Lerp(NormalK,FMath::Min(1.45f,W*.46f/440.f),Shift);
+            X=FMath::Lerp(FMath::Lerp(X,W*.5f-220*K,Progress),W-22-440*K,Shift)/K;
             T=FMath::Lerp(T,(H-112-(149+Extra)*K)*.5f,Progress)/K;
             S*=K;
             LessonStats=FBox2D(SafeOrigin+FVector2D(X,T)*S,SafeOrigin+FVector2D(X+440,T+149+Extra)*S);
@@ -79,7 +81,7 @@
             Txt(TEXT("Seed stats"),X+9,T-34,175,Gold,1.24f);
             GuideArrow({X+187,T-10},{0,1});
         }
-        const auto PickColor=LuckySeeds.Contains(Selected)?OneShotPurple:
+        const auto PickColor=SporeSeeds.Contains(Selected)?SporeTint:LuckySeeds.Contains(Selected)?OneShotPurple:
             Wanted.Contains(Selected->GetTowerId())?PinBlue:Finishers.Contains(Selected->GetTowerId())?RecipeGreen:Gold;
         if(DraftSeed)
         {

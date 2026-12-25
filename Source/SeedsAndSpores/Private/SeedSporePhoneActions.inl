@@ -10,13 +10,14 @@
         {
             const auto& A=PhoneActions[I];
             const bool Keep=A.Id==6,Special=A.Id==9,Merge=A.Id==7 || A.Id==8;
+            const bool Spore=Special && A.Picture.StartsWith(TEXT("n00"));
             const float Width=Unit*(Special?1.07f:1.f),X=NextX;
             NextX+=Width+16;
             const bool Hot=Hit(A.Id,X,Y-4,Width,105);
             const bool GuidedCombine=LessonTarget==A.Id && (Merge || Special);
             if(GuidedCombine)
             {
-                const FLinearColor Halo=Special?Lavender:Gold;
+                const FLinearColor Halo=Spore?SporeTint:Special?Lavender:Gold;
                 MenuRound(X-10,Y-13,Width+20,123,27,Halo.CopyWithNewOpacity(.13f+.37f*LessonPulse));
                 MenuRound(X-5,Y-9,Width+10,115,24,Halo.CopyWithNewOpacity(.42f+.55f*LessonPulse));
             }
@@ -38,10 +39,10 @@
             }
             if(Special)
             {
-                MenuRound(X-7,T-6,Width+14,119,28,Violet.CopyWithNewOpacity(.34f*DrawPulse));
-                MenuRound(X-4,T-3,Width+8,113,26,Violet);
+                MenuRound(X-7,T-6,Width+14,119,28,(Spore?SporeTint:Violet).CopyWithNewOpacity(.34f*DrawPulse));
+                MenuRound(X-4,T-3,Width+8,113,26,Spore?SporeTint:Violet);
             }
-            LeafKey(Special?5:Keep?3:Merge?4:6,X,T,Width,105,Hot||Held);
+            LeafKey(Spore?4:Special?5:Keep?3:Merge?4:6,X,T,Width,105,Hot||Held);
             if(Special)
             {
                 Art(TEXT("Glint"),X-6,T+6,92,92,Lavender.CopyWithNewOpacity(.48f*DrawPulse));
@@ -73,7 +74,7 @@
                     ButtonText(Result,LabelX,T+66,SpanFX,Gold,1.18f,true);
                     continue;
                 }
-                ButtonText(Special?FString(TEXT("Special combine")):A.Name,LabelX,T+21,SpanFX,Special?Lavender:Cream,Special?1.52f:1.34f,true);
+                ButtonText(A.Name,LabelX,T+21,SpanFX,Spore?SporeTint:Special?Lavender:Cream,Special?1.52f:1.34f,true);
                 ButtonText(Result,LabelX,T+58,SpanFX,Gold,Special?1.35f:1.27f,true);
             }
             else if(Keep)

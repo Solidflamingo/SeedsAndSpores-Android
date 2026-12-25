@@ -1,12 +1,15 @@
 // Only the board, world-space teaching cues and a caption are visible.
-const bool FirstRoll=PC->TourTime>=0 && PC->TourPage==ASeedSporeDefenseController::PlantTour;
-const bool FirstDefence=PC->TourTime>=0 && PC->TourPage==ASeedSporeDefenseController::DefenceTour;
-if(FirstRoll || FirstDefence)
+using Tour=ASeedSporeDefenseController;
+const bool More=PC->TourPage==Tour::SecondRollTour || PC->TourPage==Tour::MazeTour;
+const bool FirstRoll=PC->TourPage==Tour::PlantTour || PC->TourPage==Tour::SecondRollTour;
+const bool FirstDefence=PC->TourPage==Tour::DefenceTour || PC->TourPage==Tour::MazeTour;
+const bool GroveView=PC->TourPage==Tour::GroveTour;
+if(Opening && (FirstRoll || FirstDefence || GroveView))
 {
     const int Planted=5-M->GetRollsLeft();
     const bool Chosen=Planted==5 && M->CoachPlant.IsValid();
     const auto Unit=SeedSporeBoard::Cell;
-    const auto Middle=SeedSporeBoard::Snap(M->GetActiveRoute()[1]+FVector(-1,4,0)*Unit);
+    const auto Middle=SeedSporeBoard::Snap(M->GetActiveRoute()[1]+(More?FVector(2,7,0):FVector(-1,4,0))*Unit);
     const double Beat=PC->ReducedMotion?0.:.5+.5*sin(Age*5.);
     if(FirstRoll && !Chosen)
     {
@@ -23,11 +26,7 @@ if(FirstRoll || FirstDefence)
             Line({B.X,A.Y},B,Tint,3);
             Line(B,{A.X,B.Y},Tint,3);
             Line({A.X,B.Y},A,Tint,3);
-            if(Hot)
-            {
-                const float Size=FMath::Min(62.,(B.Y-A.Y)*.68);
-                Art(TEXT("Sprig"),(A.X+B.X-Size)*.5,(A.Y+B.Y-Size)*.5,Size,Size);
-            }
+            if(Hot)PlantMarker(Site);
         }
     }
     if(FirstRoll && Planted==5)
@@ -41,8 +40,9 @@ if(FirstRoll || FirstDefence)
             Txt(Name,At.X-91,TagY+8,182,Tint,1.37f,true);
             GuideArrow({At.X,TagY+119+5*Beat},{0,1});
         };
-        Label(Middle+FVector(Unit,0,0),Chosen?TEXT("Bluebell"):TEXT("Keep Bluebell"),Gold);
-        if(Chosen && Age>6.1f)Label(Middle-FVector(Unit,0,0),TEXT("Hedge"),Mint);
+        if(More)Label(Middle-FVector(2*Unit,0,0),Chosen?TEXT("Poppy"):TEXT("Keep Poppy"),Gold);
+        else Label(Middle+FVector(Unit,0,0),Chosen?TEXT("Bluebell"):TEXT("Keep Bluebell"),Gold);
+        if(!More && Chosen && Age>6.1f)Label(Middle-FVector(Unit,0,0),TEXT("Hedge"),Mint);
     }
     if(FirstDefence)
     {
@@ -68,13 +68,48 @@ if(FirstRoll || FirstDefence)
             Offset-=Span;
         }
     }
-    const bool CanAdvance=FirstRoll?Chosen && Age>=6.55f:Age>=3.5f;
+    const bool Lost=GroveView && M->GetLives()<25;
+    const float SinceLoss=GetWorld()->GetTimeSeconds()-M->HeartChangedAt;
+    if(GroveView)
+    {
+        const auto Heart=Screen(M->HeartBase+FVector(0,-3.45,.61)*Unit);
+        const float Y=FMath::Max(38.f,float(Heart.Y));
+        MenuRound(Heart.X-60,Y-29,120,58,26,Gold);
+        MenuRound(Heart.X-58,Y-27,116,54,24,Ink);
+        Art(TEXT("Heart"),Heart.X-46,Y-17,34,34);
+        Txt(FString::FromInt(M->GetLives()),Heart.X-9,Y-18,60,Lost?Gold:Cream,1.85f,true);
+        if(Lost && SinceLoss<1.55f)
+            Txt(TEXT("-1"),Heart.X+61,Y-18-(PC->ReducedMotion?0:14*SinceLoss),66,
+                FLinearColor(1,.25f,.14f,1-FMath::SmoothStep(.85f,1.55f,SinceLoss)),1.98f,true);
+    }
+    const bool CanAdvance=FirstRoll?Chosen && Age>=6.55f:GroveView?(Lost && SinceLoss>.95f):Age>=(More?5.f:3.5f);
     const float Span=CanAdvance?W-314:W-76;
     FString Lead,Body;
-    if(FirstDefence)
+    if(GroveView)
+    {
+        Lead=TEXT("Each animal is one life");
+        Body=Lost?TEXT("That bug cost us one life. If we lose every animal, the game ends."):
+            TEXT("Watch the bug on the path. What happens if it reaches the grove?");
+    }
+    else if(More && FirstDefence)
+    {
+        Lead=TEXT("Now we've made a maze!");
+        Body=TEXT("Follow the arrows. Bugs go right, then left, giving both seeds more time to shoot.");
+    }
+    else if(More && Chosen)
+    {
+        Lead=TEXT("Poppy joins Bluebell!");
+        Body=TEXT("Four new hedges block the shortcut. Let's see where the bugs go now.");
+    }
+    else if(More)
+    {
+        Lead=Planted==5?TEXT("Let's keep Poppy!"):TEXT("Next round, five more seeds");
+        Body=Planted==5?TEXT("The other four will grow into hedges."):TEXT("We left a gap on the right last time. Now we'll leave one on the left.");
+    }
+    else if(FirstDefence)
     {
         Lead=TEXT("Your seeds shoot at bugs automatically!");
-        Body=TEXT("Ground bugs go around hedges. That gives your seeds more time to protect the grove.");
+        Body=TEXT("Bugs visit each hut on their way to the grove. See how the hedges send them right?");
     }
     else if(Chosen)
     {
@@ -100,6 +135,10 @@ if(FirstRoll || FirstDefence)
         LeafKey(3,BX,BY,219,72,Over);
         ButtonText(TEXT("Next"),BX+5,BY+20,209,Ink,1.64f,true);
     }
+#if WITH_EDITOR
+    if(CanAdvance && PC->TourFade<0 && (FParse::Param(FCommandLine::Get(),TEXT("GardenLessonCheck")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("GardenMenuCheck"))))PC->ClickCommand(97+PC->TourPage,{});
+#endif
     const float Cover=FMath::Max(1.f-FMath::SmoothStep(0.f,.38f,Age),FMath::SmoothStep(0.f,.32f,PC->TourFade));
     if(Cover>0 && !PC->ReducedMotion)Rect(Left,Top,ShadeWidth,ShadeHeight,Ink.CopyWithNewOpacity(Cover));
     return;

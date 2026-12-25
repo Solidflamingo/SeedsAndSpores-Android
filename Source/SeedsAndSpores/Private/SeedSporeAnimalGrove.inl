@@ -50,7 +50,7 @@ void ASeedSporeDefenseGameMode::UpdateSanctuary(const ASeedSporeDefenseControlle
     constexpr double U=SeedSporeBoard::Cell*GroveScale;
     const double T=GetWorld()->GetTimeSeconds();
     const bool Still=Viewer->UsesReducedMotion();
-    const int LessonLoss=Viewer->GroveDemoLoss();
+    const int LessonLoss=TeachingRoll==3?25-Lives:-1;
     const int Count=LessonLoss>=0?25-LessonLoss:FMath::Clamp(Lives,0,50);
     const double Distance=FVector::Dist2D(HeartBase,ViewCentre)/U;
     const bool Visible=Distance<.64*Width/U+6.;
@@ -65,7 +65,7 @@ void ASeedSporeDefenseGameMode::UpdateSanctuary(const ASeedSporeDefenseControlle
     if(AnimalCount!=Count)
     {
         for(int I=FMath::Min(AnimalCount,Count);I<FMath::Max(AnimalCount,Count);++I)PetTime[I]=T;
-        if(LessonLoss>=0 && !Still && Viewer->FirstGroveDemo())
+        if(LessonLoss>=0 && !Still)
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GroveCue(TEXT("GroveLeave"),.48f);
         AnimalCount=Count;
         NextGroveFrame=0;

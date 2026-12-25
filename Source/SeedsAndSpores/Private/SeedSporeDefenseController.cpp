@@ -246,7 +246,6 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
     }
     if(TourTime>=0)
     {
-        const auto& Route=Mode->GetActiveRoute();
         if(TourFade>=0.f)
         {
             TourFade+=FMath::Min(DeltaSeconds,.075f);
@@ -254,23 +253,25 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         }
         if(TourTime==0)
         {
-            if(TourPage==(Mode->bSchool?int(WelcomeTour):0)){TourReturn=KeeperPawn->GetFocus();TourWidth=KeeperPawn->GetViewWidth();}
-            int32 ViewX=0,ViewY=0;
-            GetViewportSize(ViewX,ViewY);
-            const float Width=TourPage<0?SeedSporeBoard::MaxViewWidth:TourPage==2?float(SeedSporeBoard::Cell*FMath::Max(14.,12.4*ViewX/FMath::Max(1,ViewY))):
-                float(SeedSporeBoard::Cell*FMath::Max(11.,6.*ViewX/FMath::Max(1,ViewY)));
-            KeeperPawn->Zoom(Width/KeeperPawn->GetViewWidth());
+            if(TourPage==(Mode->bSchool?int(WelcomeTour):int(PlantTour)))
+            {
+                TourReturn=KeeperPawn->GetFocus();
+                TourWidth=KeeperPawn->GetViewWidth();
+            }
+            if(TourPage==PlantTour)
+            {
+                TourKeeper=KeeperPawn->GetActorLocation();
+                KeeperPawn->StopPlanting();
+                TourDug=false;
+                Mode->TeachingRoll=1;
+            }
         }
         TourTime+=FMath::Min(DeltaSeconds,.075f);
         if(TourPage==WelcomeTour)
         {
             FrameExhibition(Mode,KeeperPawn,TourTime,true);
         }
-        else if(TourPage<0)FrameFirstRoll(Mode,KeeperPawn,DeltaSeconds);
-        else if(TourPage<=1)
-            KeeperPawn->LookAtPoint((Route[0]+Route[1])*.5);
-        else if(TourPage==2)
-            KeeperPawn->LookAtPoint(Mode->HeartBase+FVector(-1.05,1.24,0)*SeedSporeBoard::Cell-FVector(0,.042*KeeperPawn->GetViewWidth(),0));
+        else if(TourPage<=GroveTour)FrameFirstRoll(Mode,KeeperPawn,DeltaSeconds);
         else
         {
             KeeperPawn->Zoom(TourWidth/KeeperPawn->GetViewWidth());
@@ -307,7 +308,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         AnimateScene(DeltaSeconds);
         return;
     }
-    if(Mode->bSchool && SchoolRecapDone && Mode->GetCurrentWave()==5 && !Mode->IsGameOver() && (Mode->InBuildPhase() || Mode->ExhibitionWave))
+    if(Mode->bSchool && SchoolRecapDone && Mode->GetCurrentWave()==6 && !Mode->IsGameOver() && (Mode->InBuildPhase() || Mode->ExhibitionWave))
     {
         FinaleTime=FMath::Max(0.f,FinaleTime)+FMath::Min(DeltaSeconds,.075f);
         if(FinaleTime>=1.f)FrameExhibition(Mode,KeeperPawn,FinaleTime-1.f,false);
@@ -997,18 +998,10 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     if(Key>0 && !Mouse.IsNearlyZero()){ClickAt=FPlatformTime::Seconds();MenuPoint=Mouse;}
     if(TourTime>=0)
     {
-        if(TourPage==1 && ((Key>=2710 && Key<=2713) || (Key==98 && MazeSlide<3)))
-        {
-            const auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
-            MazeSlide=FMath::Max(Rules && Rules->bSchool?2:0,Key==98?MazeSlide+1:Key-2710);
-            TourTime=0;
-            if(auto* Sound=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Sound->GardenSound(TEXT("Tap"));
-            return;
-        }
         if(TourPage<3 && Key==97+TourPage)
         {
             if(TourFade>=0.f || (TourPage==PlantTour && TourTime<6.55f) || (TourPage==DefenceTour && TourTime<3.5f))return;
-            if(!ReducedMotion && TourPage<0)TourFade=0.f;
+            if(!ReducedMotion)TourFade=0.f;
             else AdvanceIntro();
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Tap"));
         }
@@ -1516,6 +1509,45 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
     CaptureTime+=DeltaSeconds;
 #if WITH_EDITOR
 #include "SeedSporeSanctuaryPreview.inl"
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenNetworkCheck")))
+    {
+        static int RecipeNo=0;
+        static bool Started=false;
+        static const TCHAR* const Pairs[][3]={{TEXT("n000"),TEXT("n002"),TEXT("n003")},
+            {TEXT("n009"),TEXT("n008"),TEXT("n00A")},{TEXT("n00C"),TEXT("n00E"),TEXT("n00F")},
+            {TEXT("n001"),TEXT("n004"),TEXT("n005")}};
+        if(RecipeNo>=UE_ARRAY_COUNT(Pairs) || CaptureTime<.68f)return;
+        if(Fusing())
+        {
+            if(RecipeNo==0 && FusionTime>1.57f && FusionTime<1.70f)
+                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide/SporeLink.png")),true,false);
+            if(RecipeNo==0 && RevealTime>1.05f && RevealTime<1.14f)
+                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide/SporeResult.png")),true,false);
+            return;
+        }
+        if(Started)
+        {
+            if(ReturnTime>=0)return;
+            if(!SelectedWorldTower.IsValid() || SelectedWorldTower->GetTowerId()!=Pairs[RecipeNo][2] ||
+                FMath::Abs(CastChecked<ASeedSporeDefensePawn>(GetPawn())->GetViewWidth()-ReturnWidth)>2.f)
+                {UE_LOG(LogTemp,Error,TEXT("Spore network result or camera failed"));}
+            else UE_LOG(LogTemp,Display,TEXT("Verified spore network %s"),Pairs[RecipeNo][2]);
+            Started=false;
+            if(++RecipeNo==UE_ARRAY_COUNT(Pairs)){FPlatformMisc::RequestExit(false);return;}
+        }
+        for(int I=0;I<2;++I)
+        {
+            const auto At=SeedSporeBoard::Snap(M->GetActiveRoute()[1]+FVector(3+I*5,2+2*RecipeNo,0)*SeedSporeBoard::Cell);
+            auto* Plant=GetWorld()->SpawnActor<ASeedSporeTower>(At,FRotator::ZeroRotator);
+            if(!Plant || !M->SetReviewPlant(Plant,Pairs[RecipeNo][I])){UE_LOG(LogTemp,Error,TEXT("Spore setup"));FPlatformMisc::RequestExit(false);return;}
+            if(!I)SelectedWorldTower=Plant;
+        }
+        auto Matches=M->MatchingRecipes(SelectedWorldTower.Get());
+        ViewedRecipe=Matches.IsEmpty()?INDEX_NONE:Matches[0];
+        Started=BeginFusion(M,0);
+        if(!Started || !FusionNetwork){UE_LOG(LogTemp,Error,TEXT("Spore network missing"));FPlatformMisc::RequestExit(false);}
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenPlantCameraCheck")))
     {
         auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
@@ -1552,6 +1584,12 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             bBuilding=true;
             MarkSite(Site);
             Phase=3;
+        }
+        else if(Phase==3 && !Orders.IsEmpty() && PlantTime>0.f)
+        {
+            static bool Captured=false;
+            if(!Captured)FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide/VineOrder.png")),true,false);
+            Captured=true;
         }
         else if(Phase==3 && Orders.IsEmpty() && ReturnTime<0)
         {
@@ -2806,7 +2844,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
         if(CaptureStage==0 && !M->QuickGuide)
         {
             M->QuickGuide=true;
-            TourPage=0; TourTime=0;
+            TourPage=PlantTour; TourTime=0;
             DisableInput(this);
             return;
         }

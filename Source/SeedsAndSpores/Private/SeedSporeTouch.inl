@@ -262,16 +262,6 @@ void ASeedSporeDefenseController::TouchEndAt(ETouchIndex::Type Finger,FVector Po
     const int32 I=static_cast<int32>(Finger);
     if(!bTouchMode || I<0 || I>1 || !bContact[I]) return;
     TouchSlide(Finger,Position);
-    if(I==0 && !bGesture && TourTime>=0 && TourPage==1)
-    {
-        const FVector2D Delta=Fingers[0]-TouchStart;
-        int32 W,H;GetViewportSize(W,H);
-        if(FMath::Abs(Delta.X)>FMath::Max(32.,W*.045) && FMath::Abs(Delta.X)>1.35*FMath::Abs(Delta.Y))
-        {
-            bGesture=true;
-            ClickCommand(2710+FMath::Clamp(MazeSlide+(Delta.X<0?1:-1),0,3),{});
-        }
-    }
     if(I==0 && !bGesture)
     {
         const auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());

@@ -105,51 +105,35 @@ if(M->bSchool && !GuideOpen)
         DimBoard();
         auto SporeCard=[&]()
         {
-            const bool Walk=Id==2716;
-            const float Size=Walk?480.f:534.f;
+            const bool Advanced=Id==2716;
+            const float Size=Advanced?476.f:390.f;
             const float CX=W*.5f,T=(H-Size)*.5f;
-            MenuRound(CX-405,T,810,Size,20,Gold);
+            MenuRound(CX-405,T,810,Size,20,SporeTint);
             MenuRound(CX-402,T+3,804,Size-6,17,Ink);
-            Txt(Stage.Title,CX-380,T+15,760,Gold,1.68f,true);
-            Txt(Stage.Tip,CX-380,T+56,760,Cream,1.25f,true);
-            const float ClipWidth=Walk?750.f:660.f;
-            if(PC->LessonView)
-                DrawTexture(PC->LessonView.Get(),(CX-ClipWidth*.5f)*S,(T+(Walk?96:86))*S,ClipWidth*S,ClipWidth*.3f*S,0,0,1,1,FLinearColor::White,BLEND_Opaque);
-            if(Walk)
+            Txt(Stage.Title,CX-380,T+20,760,Gold,1.65f,true);
+            Txt(Stage.Tip,CX-380,T+69,760,Cream,1.23f,true);
+            if(Advanced)
             {
-                for(int Tile:{-2,-1,1,2})
-                {
-                    if(IsValid(PC->LessonBug) && FMath::Abs(PC->LessonBugX-Tile)<.55f)continue;
-                    PathArrow({CX+Tile*750.f/5.2f,T+239.f},{1,0},FLinearColor::White,1.82f);
-                }
-                if(IsValid(PC->LessonBug) && FMath::Abs(PC->LessonBugX)<2.25f)
-                {
-                    const float X=CX+PC->LessonBugX*750.f/5.2f;
-                    const float HP=PC->LessonBug->GetHealthFraction();
-                    const float Flash=PC->LessonHit<0.f?0.f:FMath::Clamp(1.f-(PC->LessonAge-PC->LessonHit)*2.f,0.f,1.f);
-                    MenuRound(X-44,T+147,88,15,6,Ink);
-                    Rect(X-40,T+151,80,7,FLinearColor(.39f,.07f,.025f));
-                    Rect(X-40,T+151,80*HP,7,Flash>.3f?Gold:Mint);
-                }
-                Txt(TEXT("Put Fire Coral on the bugs' path so it hits them as they pass."),CX-380,T+336,760,Mint,1.22f,true);
-                Txt(TEXT("Follow the white arrows to find a good spot."),CX-380,T+368,760,Cream,1.17f,true);
+                if(PC->LessonView)DrawTexture(PC->LessonView.Get(),(CX-375)*S,(T+116)*S,750*S,225*S,0,0,1,1,FLinearColor::White,BLEND_Opaque);
+                const bool Merged=PC->LessonFrame>=2.36f;
+                Txt(Merged?TEXT("Lion's Mane"):TEXT("Fire Coral    +    Violet Webcap"),CX-370,T+353,740,SporeTint,1.37f,true);
+                if(!PC->ReducedMotion && PC->LessonAge<3.f)return;
             }
             else
             {
-                Txt(PC->LessonFormula,CX-380,T+292,760,Gold,1.16f,true);
-                Rect(CX-330,T+326,660,1,Brass);
-                Txt(TEXT("Combine certain spores in your garden to grow even stronger ones!"),CX-380,T+336,760,Mint,1.14f,true);
-                static const TCHAR* const Caps[]={TEXT("n000"),TEXT("n002"),TEXT("n003")};
-                for(int I=0;I<3;++I)
+                const FString Ids[]={M->Draft[0]->GetTowerId(),M->Draft[4]->GetTowerId(),TEXT("n000")};
+                for(int J=0;J<3;++J)
                 {
-                    const float X=CX+(I-1)*202;
-                    Portrait(Caps[I],X-33,T+363,66);
-                    FString Name=M->GetTowerDisplayName(Caps[I]);
-                    Name.RemoveFromEnd(TEXT(" Spore"));
-                    Txt(Name,X-95,T+429,190,I==2?Gold:Cream,1.12f,true);
+                    const float X=CX+(J-1)*247;
+                    MenuRound(X-60,T+123,120,120,60,SporeTint);
+                    MenuRound(X-56,T+127,112,112,56,Ink);
+                    Portrait(Ids[J],X-52,T+131,104);
+                    FString Name=M->GetTowerDisplayName(Ids[J]);
+                    Name.RemoveFromEnd(TEXT(" Seed"));
+                    Txt(Name,X-117,T+258,234,J==2?Gold:Cream,1.12f,true);
                 }
-                Txt(TEXT("+"),CX-126,T+373,50,Gold,1.75f,true);
-                GuideArrow({CX+136,T+397},{1,0});
+                Txt(TEXT("+"),CX-153,T+155,59,Gold,2.14f,true);
+                GuideArrow({CX+161,T+183},{1,0});
             }
             const float NextY=T+Size-73;
             const bool Hot=Hit(Id,CX-110,NextY,220,58);
@@ -243,6 +227,20 @@ if(M->bSchool && !GuideOpen)
         const auto Origin=(LessonStats.Min-SafeOrigin)/S;
         const float Span=LessonStats.GetSize().X/S, K=Span/440.f;
         const int Page=PC->SchoolStatPage;
+        if(Page==3 && PC->SchoolRangeMix>.95f && M->CoachPlant.IsValid())
+        {
+            auto Foot=M->CoachPlant->GetActorLocation();
+            Foot.Z=SeedSporeBoard::SoilZ+SeedSporeBoard::SoilTop+6.;
+            const auto Edge=Screen(Foot+FVector(M->CoachPlant->GetRange()*SeedSporeBoard::ModelScale,0,0));
+            const FVector2D Anchor(Origin.X,Origin.Y+85*K);
+            if(Edge.X<Anchor.X-10)
+            {
+                Line(Anchor,Edge,Ink,7);
+                Line(Anchor,Edge,Gold,3);
+                MenuRound(Edge.X-10,Edge.Y-10,20,20,10,Ink);
+                MenuRound(Edge.X-7,Edge.Y-7,14,14,7,Gold);
+            }
+        }
         for(int I=1;I<PC->StatPages;++I)
         {
             const auto& P=CardParts[I];
@@ -328,7 +326,7 @@ if(M->bSchool && !GuideOpen)
         const auto Half=Aim.GetSize()/(2*S);
         const bool Tile=Id==2700;
         const int RoundFX=M->GetCurrentWave();
-        const bool RecipeStep=(RoundFX==2 || RoundFX==3);
+        const bool RecipeStep=(RoundFX==2 || RoundFX==3 || RoundFX==5);
         if(Id==60)GuideArrow({Center.X,Center.Y+Half.Y+12},{0,-1});
         else if(Id==96)GuideArrow({Center.X,Center.Y-Half.Y-12},{0,1});
         else if(OnBar)

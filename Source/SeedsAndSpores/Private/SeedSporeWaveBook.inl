@@ -6,7 +6,7 @@
         int Active=0;
         const int Current=FromCavern?GateWave:FMath::Min(M->GetFinalWave(),M->GetCurrentWave()+int(Planting && M->PendingTest==INDEX_NONE));
         const bool Test=FromCavern?GateTest:M->PendingTest!=INDEX_NONE || (!Planting && M->IsTestWave());
-        for(int N=1;N<=(M->bSchool?5:M->GetFinalWave());++N)
+        for(int N=1;N<=(M->bSchool?6:M->GetFinalWave());++N)
         {
             const auto* Record=Data->GetWaveRecord(N-1);
             if(!Record)continue;

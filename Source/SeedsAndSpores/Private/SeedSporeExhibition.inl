@@ -156,14 +156,14 @@ void ASeedSporeDefenseGameMode::StartExhibition(bool Welcome)
 // changes. Exhibition damage, leaks and rewards never reach the guided run.
 void ASeedSporeDefenseGameMode::DemonstrateDefence()
 {
-    if(!bSchool || !InBuildPhase() || !WaveReady || !DataSubsystem.IsValid())return;
-    const auto* Row=DataSubsystem->GetWaveRecord(0);
+    if(!TeachingRoll || !InBuildPhase() || !WaveReady || !DataSubsystem.IsValid())return;
+    const auto* Row=DataSubsystem->GetWaveRecord(TeachingRoll==2?4:0);
     if(!Row)return;
     const int Hut=Ground.IndexOfByPredicate([&](const FVector& P){
         return SeedSporeBoard::Snap(P)==SeedSporeBoard::Snap(ActiveRoute[1]);
     });
     if(Hut<1)return;
-    ExhibitionWave=1;
+    ExhibitionWave=TeachingRoll==2?5:1;
     CurrentUnitData=Row->GetObjectField(TEXT("standard"));
     ExhibitionChecks.Reset();
     ExhibitionChecks.Add(Hut);
@@ -173,13 +173,51 @@ void ASeedSporeDefenseGameMode::DemonstrateDefence()
     SpawnTimer=.9f;
     bIntermission=false;
     WaveReady=false;
+    if(TeachingRoll==2)AddExhibitionBug(Hut+3);
     AddExhibitionBug(Hut+1);
     AddExhibitionBug(Hut-1);
+    AddExhibitionBug(0);
+}
+
+void ASeedSporeDefenseGameMode::StopDemoBugs()
+{
+    for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It)It->Destroy();
+    ActiveCreeps=0;
+    ExhibitionChecks.Reset();
+    ExhibitionWave=0;
+    CurrentUnitData.Reset();
+}
+
+void ASeedSporeDefenseGameMode::NextTeachingRoll()
+{
+    StopDemoBugs();
+    TeachingRoll=2;
+    WaveReady=false;
+    CoachPlant.Reset();
+    PrepareRound();
+}
+
+void ASeedSporeDefenseGameMode::DemonstrateGrove()
+{
+    StopDemoBugs();
+    TeachingRoll=3;
+    ExhibitionWave=1;
+    CombatSpeed=2;
+    CombatRemainder=0;
+    bIntermission=false;
+    CurrentUnitData=DataSubsystem->GetWaveRecord(0)->GetObjectField(TEXT("standard"));
+    const int32 Start=FMath::Max(0,Ground.Num()-7);
+    for(int32 J=1;J+1<ActiveRoute.Num();++J)
+        ExhibitionChecks.Add(Ground.IndexOfByPredicate([&](const FVector& P){
+            return SeedSporeBoard::Snap(P)==SeedSporeBoard::Snap(ActiveRoute[J]);
+        }));
+    AddExhibitionBug(Start);
 }
 
 void ASeedSporeDefenseGameMode::LeaveWelcome()
 {
-    if(!bSchool)return;
+    if(!bSchool && !TeachingRoll)return;
+    TeachingRoll=0;
     ExhibitionWave=0;
     ExhibitionChecks.Reset();
     ResetRun();

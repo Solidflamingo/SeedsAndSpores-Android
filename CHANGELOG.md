@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.12.17
+
+Android version code 49
+
+* A new sixth tutorial wave lets you roll five seeds, grow Fire Coral and spend 15 gold to move it into the bugs' path. Watch the bugs walk over it, then see Fire Coral and Violet Webcap combine into Lion's Mane before the Shop recap.
+* Turquoise borders, drifting spores and a Spore label identify the seeds in a spore recipe. The action button also says Spore. Purple still marks Special plant recipes and blue marks pinned seeds.
+* The keeper taps seeds into the soil to grow basic spores. For advanced combinations the camera pulls back to show the two spores connecting, then follows the energy to the new spore. Each of the twelve spores has its own reveal and sound.
+* Added Blender-made clouds, glowing strands and particles, plus 16 new ElevenLabs sound effects for spore combinations.
+* The opening demonstration now plays through a second roll. Watch Poppy join Bluebell and see the bugs weave between both sets of hedges. A live bug reaching the grove shows how one animal and one life are lost. You start the guided game with all 25 lives.
+* The Growth Card moves aside during the Range lesson and points to the edge of Bluebell's actual range.
+* In regular play and the tutorial, a vine-framed soil tile with a pulsing leaf marks where the keeper will plant. Reduced motion keeps the leaf still.
+
 ## 1.12.16
 
 Android version code 48

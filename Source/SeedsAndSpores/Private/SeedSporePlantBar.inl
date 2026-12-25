@@ -17,10 +17,11 @@
 
             const bool Chosen=Plant && Plant==Selected;
             const bool Needed=Plant && PC->TrackedRecipe>=0 && Wanted.Contains(Plant->GetTowerId());
-            const bool OneShot=Plant && LuckySeeds.Contains(Plant);
+            const bool Spore=Plant && SporeSeeds.Contains(Plant);
+            const bool OneShot=Spore || (Plant && LuckySeeds.Contains(Plant));
             const FString* Finish=Needed && Wanted.Num()==1?&GoalProduct:Plant?Finishers.Find(Plant->GetTowerId()):nullptr;
             const bool Signal=OneShot || Needed || Finish;
-            const auto MatchColor=OneShot?OneShotPurple:Needed?PinBlue:Finish?RecipeGreen:Gold;
+            const auto MatchColor=Spore?SporeTint:OneShot?OneShotPurple:Needed?PinBlue:Finish?RecipeGreen:Gold;
             const bool Down=Hit(Plant?10+I:-1,X-(Chosen?218:145),Top+I*Step,Chosen?277:204,Step);
             const float Pulse=Fresh && !PC->ReducedMotion?FMath::Sin(FMath::Clamp(Age/.45f,0.f,1.f)*PI):0.f;
             const bool Invite=Plant && (LessonTarget==10+I || (!M->bSchool && Chosen && LuckySeeds.Contains(Plant) && Now-LuckyAt<2.5f));
@@ -81,9 +82,20 @@
                 if(Signal)
                 {
                     MenuRound(TagX-48,TagY+27,96,22,10,MatchColor);
-                    Txt(OneShot?TEXT("Special"):Needed?TEXT("Pinned"):TEXT("Last seed"),TagX-46,TagY+28,92,Ink,.93f,true);
+                    Txt(Spore?TEXT("Spore"):OneShot?TEXT("Special"):Needed?TEXT("Pinned"):TEXT("Last seed"),TagX-46,TagY+28,92,Ink,.93f,true);
                 }
-                if(OneShot)
+                if(Spore)
+                {
+                    for(int J=0;J<5;++J)
+                    {
+                        const float Phase=PC->ReducedMotion?.2f*J:FMath::Frac(J*.2f+Now*.71f);
+                        const float Radius=2.2f+1.8f*FMath::Sin(PI*Phase);
+                        const float Px=CX+TileD*(.39f+.12f*FMath::Sin(J*3+Phase*6));
+                        const float Py=CY-TileD*(.04f+.53f*Phase);
+                        MenuRound(Px-Radius,Py-Radius,Radius*2,Radius*2,Radius,SporeTint.CopyWithNewOpacity(1-Phase*.78f));
+                    }
+                }
+                else if(OneShot)
                 {
                     const float Bloom=24+3*DrawPulse;
                     MenuRound(CX+D*.22f,CY-D*.54f,Bloom,Bloom,Bloom*.5f,C(TEXT("682396")));
