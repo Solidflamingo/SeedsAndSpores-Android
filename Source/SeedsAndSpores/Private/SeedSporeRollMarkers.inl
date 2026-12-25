@@ -4,7 +4,7 @@ if(!GuideOpen && !PC->InventoryOpen && !PC->ShopOpen && !M->ExhibitionWave &&
    !M->IsGameOver() && !Gardener->IsHidden() && !PC->Fusing() && PC->TourTime<0)
 {
     const double Tile=SeedSporeBoard::Cell;
-    const double PixelSize=FMath::Clamp(Tile*AxisX.Size()*.44,21.,40.);
+    const double PixelSize=FMath::Clamp(Tile*AxisX.Size()*.29,14.,27.);
     auto ShowCue=[&](ASeedSporeTower* Plant,bool Spore,bool Bloom,bool Pair)
     {
         if(!Plant || Plant==Selected || Plant->IsHidden())return;
@@ -15,9 +15,25 @@ if(!GuideOpen && !PC->InventoryOpen && !PC->ShopOpen && !M->ExhibitionWave &&
         if(Root.X< -50 || Root.X>W+50 || Root.Y<0 || Root.Y>H+240)return;
         const double Size=PixelSize*(Count>1?.78:1.);
         const double TimeFX=PC->ReducedMotion?0.:double(Now);
-        const double Top=Plant->CrownHeight()+Plant->CrownWidth()*.25*AxisY.Size()/AxisZ.Size();
-        const double Height=Top+(.54*Size+4.+1.65*sin(TimeFX*3.4))/AxisZ.Size();
-        const FVector Anchor=Base+FVector(0,0,Height);
+        const double Top=Plant->CrownHeight()+Plant->CrownWidth()*.18*AxisY.Size()/AxisZ.Size();
+        const double Height=Top+(.52*Size+2.+1.1*sin(TimeFX*3.4))/AxisZ.Size();
+        FVector Anchor=Base+FVector(0,0,Height);
+        // Stacked tiles can project the cue onto the seed in the row above.
+        // Tuck it beside its own crown instead, keeping the pair together.
+        if(M->Draft.Contains(Plant))
+        {
+            const auto Tip=Screen(Anchor);
+            for(const auto& Other:M->Draft)
+            {
+                if(!Other.IsValid() || Other.Get()==Plant)continue;
+                const auto Foot=Screen(Other->GetActorLocation());
+                if(FMath::Abs(Foot.X-Tip.X)>.45*Tile*AxisX.Size() || Foot.Y>=Root.Y)continue;
+                if(Tip.Y>Foot.Y+.45*Tile*AxisY.Size() || Tip.Y<Foot.Y-Other->CrownHeight()*AxisZ.Size()-Size)continue;
+                Anchor.X+=Tile*(Count>1?.34:.41);
+                Anchor.Z=Base.Z+Height*.65;
+                break;
+            }
+        }
         int Index=0;
         auto Place=[&](int Kind)
         {

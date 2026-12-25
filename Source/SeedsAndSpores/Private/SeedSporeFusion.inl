@@ -441,12 +441,20 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
                 FX.Add(I%5?SeedFusion::Dew:SeedFusion::Leaf,Arc,.28+.077*(I%4),FRotator(240*T,I*39,180*T));
             }
             FX.Grow(Landing,Time-1.42);
+            if(Before<1.34 && Time>=1.34)Sound(TEXT("BudShiver"));
+            if(Time>=1.33 && !ReducedMotion)
+            {
+                // Wind up at the roots while the water lands. The soil bed never moves.
+                const double U=FMath::Clamp((Time-1.33)/.41,0.,1.);
+                const double Shake=sin(4*PI*U)*sin(PI*U);
+                const double Tuck=FMath::SmoothStep(.52,1.,U);
+                Result->PresentSeed({},1.+.07*Shake-.52*Tuck,9.*Shake,5.*Shake);
+            }
         }
         if(Time<1.74){FX.Render(FusionMeshes);return;}
         if(!Game->TryUpgradePlacedTower(Result,WaterBranch)){Finish(false);return;}
         UpgradeBranch=0;FeedbackUntil=0;RevealTime=0;
         RewardName=Result->GetBotanicalDisplayName();
-        Sound(TEXT("SoilBurst"));
     }
     if(RevealTime<0)
     {
@@ -592,13 +600,14 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     }
     const double Age=RevealTime;
     RevealTime+=Step;
-    if(Water && Age<.24 && RevealTime>=.24)Sound(TEXT("CrownTumble"));
+    if(Water && Age<.24 && RevealTime>=.24)Sound(Royal?TEXT("CrownBreak"):TEXT("BudBreak"));
+    if(Water && Age<.66 && RevealTime>=.66)Sound(TEXT("BudSparkle"));
     if(!Water && FusionRecipe==INDEX_NONE && Age<.40 && RevealTime>=.40)
         Sound(Ancient?TEXT("AncientAwaken"):Bud?TEXT("BudSpring"):TEXT("CanopyOpen"));
     if(FusionRecipe!=INDEX_NONE && Age<SeedFusion::FlourishStart && RevealTime>=SeedFusion::FlourishStart)
         if(const auto* Bloom=SeedFusion::Signature(Result->GetTowerId()))Sound(Bloom->Cue);
     const FVector Feet=RewardSite+CastStance*Unit;
-    if(!FusionSpore && (Water || Power>=2) && Age<.51 && RevealTime>=.51)
+    if(!Water && !FusionSpore && Power>=2 && Age<.51 && RevealTime>=.51)
         Sound(Power>=4?TEXT("CrownNova"):TEXT("CrownBurst"));
     if(Water)
     {
@@ -607,7 +616,7 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         const FVector Away=RewardSite+FVector(-1.57-.98*T*(2.-T),.23+.24*T,0)*Unit;
         if(Age<1.39)Cam->ScoopSeed(Away,Hop*sin(T*17),2.8*Hop,1.42*Land,1.55*Hop,-8-28*Hop,.72*Hop,1.-FMath::SmoothStep(0.,.24,Age));
         else Walk(Away,KeeperHome,(Age-1.39)/1.03,0,0,0);
-        if(Age<.91 && RevealTime>=.91)Sound(TEXT("SoilThump"));
+        if(Age<.91 && RevealTime>=.91)Sound(TEXT("HedgeBrush"));
         FX.Puff(Away,Age-.9,.53);
     }
     else if(FusionSpore)
@@ -663,13 +672,37 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         }
         else Turn=(Show->Kind==Kind::Silver?32.:10.)*sin(PI*TShow)*sin(2*PI*TShow);
     }
-    Result->PresentSeed(Buried*(1.-Rise)+FVector(0,0,.116*Unit*Bounce),
+    if(Water)
+    {
+        // The new crown unfurls in place, overshoots, then settles back on its stem.
+        const double Open=FMath::SmoothStep(.14,.67,Age);
+        const double Spring=FMath::Clamp((Age-.56)/1.04,0.,1.);
+        const double Settle=ReducedMotion?0.:sin(3.5*PI*Spring)*FMath::Square(1.-Spring);
+        const double Stretch=.30+.70*Open+(Royal?.27:.21)*Settle;
+        Result->PresentSeed({},Stretch,ReducedMotion?0.:22.*(Open-1.)+11.*Settle,6.*Settle);
+        if(!ReducedMotion && Age>.51 && Age<1.66)
+        {
+            // Water shaken off the new leaves follows the height of the growing crown.
+            const int Drops=Royal?13:9;
+            for(int J=0;J<Drops;++J)
+            {
+                const double T=(Age-.51-.043*(J%4))/.98;
+                if(T<=0. || T>=1.)continue;
+                const double A=J*2.4+FusionStyle;
+                const double R=Result->CrownWidth()*.23+Unit*(.53+.09*(J%4))*T;
+                const double Z=Height*.69*(1.-T*T)+Unit*(1.5+.25*(J%3))*T*(1.-T);
+                FX.Add(J%3?SeedFusion::Dew:SeedFusion::Leaf,Landing+FVector(R*cos(A),R*sin(A),Z),
+                    (.42+.06*(J%3))*sin(PI*T),FRotator(160*T,32*J,220*T));
+            }
+        }
+    }
+    else Result->PresentSeed(Buried*(1.-Rise)+FVector(0,0,.116*Unit*Bounce),
         .001+.999*Rise+.115*Bounce-.086*Recoil,(-1.+Rise)*36.+Bounce*5.+Turn,-8.*Bounce+10.*Recoil);
     if(Show)SeedFusion::Perform(FX,*Show,*Result,TShow);
     // Echo the resulting species once the burst has cleared. Snap Pea already
     // has two timed calls tied to the volleys from its mouths.
     const double VoiceAt=SeedFusion::FlourishStart+.17;
-    if(Age<VoiceAt && RevealTime>=VoiceAt && (!Show || Show->Kind!=SeedFusion::EShow::Peas))
+    if(!Water && Age<VoiceAt && RevealTime>=VoiceAt && (!Show || Show->Kind!=SeedFusion::EShow::Peas))
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
             Audio->BotanicalSound(TEXT("Silver"),RewardSite,false,.92f+.038f*Power,false,FName(*Result->GetTowerId()));
     if(FusionSpore)

@@ -44,6 +44,10 @@ namespace
         {TEXT("WavePress"), TEXT("/Game/Audio/SFX/WavePress.WavePress")},
         {TEXT("EpicSprout"), TEXT("/Game/Audio/SFX/EpicSprout.EpicSprout")},
         {TEXT("MythicBloom"), TEXT("/Game/Audio/SFX/MythicBloom.MythicBloom")},
+        {TEXT("BudShiver"), TEXT("/Game/Audio/SFX/BudShiver.BudShiver")},
+        {TEXT("BudBreak"), TEXT("/Game/Audio/SFX/BudBreak.BudBreak")},
+        {TEXT("CrownBreak"), TEXT("/Game/Audio/SFX/CrownBreak.CrownBreak")},
+        {TEXT("BudSparkle"), TEXT("/Game/Audio/SFX/BudSparkle.BudSparkle")},
         {TEXT("CrownSplash"), TEXT("/Game/Audio/SFX/CrownSplash.CrownSplash")},
         {TEXT("CrownNova"), TEXT("/Game/Audio/SFX/CrownNova.CrownNova")},
         {TEXT("CrownBurst"), TEXT("/Game/Audio/SFX/CrownBurst.CrownBurst")},
@@ -569,6 +573,12 @@ void USeedSporeAudioSubsystem::GardenSound(FName Name)
             return;
         }
         NextCue.Add(Name,UiTime+(Name==TEXT("GrowthDew")?.85:.075));
+        if(Name==TEXT("BudBreak") || Name==TEXT("CrownBreak") || Name==TEXT("BudShiver") || Name==TEXT("BudSparkle"))
+        {
+            const float Gain=Name==TEXT("BudShiver")?.45f:Name==TEXT("BudSparkle")?.32f:.86f;
+            UGameplayStatics::PlaySound2D(World,Entry->Get(),Gain*EffectsLevel/5.f,FMath::FRandRange(.98f,1.02f));
+            return;
+        }
         // These are layered over the reveal impact and the species' own sound.
         if(Name.ToString().StartsWith(TEXT("Crown")))
         {

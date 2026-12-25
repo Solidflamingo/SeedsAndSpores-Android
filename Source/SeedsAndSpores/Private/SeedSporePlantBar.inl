@@ -18,10 +18,26 @@
             const bool Chosen=Plant && Plant==Selected;
             const bool Needed=Plant && PC->TrackedRecipe>=0 && Wanted.Contains(Plant->GetTowerId());
             const bool Spore=Plant && SporeSeeds.Contains(Plant);
-            const bool OneShot=Spore || (Plant && LuckySeeds.Contains(Plant));
+            const bool SpecialPlant=Plant && BloomSeeds.Contains(Plant);
+            const bool Pair=Plant && PairSeeds.Contains(Plant);
+            const bool OneShot=Spore || SpecialPlant;
             const FString* Finish=Needed && Wanted.Num()==1?&GoalProduct:Plant?Finishers.Find(Plant->GetTowerId()):nullptr;
             const bool Signal=OneShot || Needed || Finish;
             const auto MatchColor=Spore?SporeTint:OneShot?OneShotPurple:Needed?PinBlue:Finish?RecipeGreen:Gold;
+            // Soft light at the crown, leaving the soil rim and selection arrow alone.
+            if((OneShot || Needed) && !PC->InventoryOpen && !PC->ShopOpen && !PC->Fusing() &&
+                PC->TourTime<0 && !Plant->IsHidden())
+            {
+                const auto Crown=Screen(Plant->GetActorLocation()+FVector(0,0,Plant->CrownHeight()*.69));
+                const float Width=FMath::Max(9.f,float(Plant->CrownWidth()*AxisX.Size()));
+                const float Halo=Width*(1.17f+.21f*DrawPulse);
+                const auto Tint=MatchColor.CopyWithNewOpacity(.32f+.4f*DrawPulse);
+                for(float Side:{-1.f,1.f})
+                {
+                    const float Mid=Crown.X+Side*.39f*Width;
+                    Art(TEXT("Glint"),Mid-Halo*.5f,Crown.Y-Halo*.55f,Halo,Halo*.94f,Tint);
+                }
+            }
             const bool Down=Hit(Plant?10+I:-1,X-(Chosen?218:145),Top+I*Step,Chosen?277:204,Step);
             const float Pulse=Fresh && !PC->ReducedMotion?FMath::Sin(FMath::Clamp(Age/.45f,0.f,1.f)*PI):0.f;
             const bool Invite=Plant && (LessonTarget==10+I || (!M->bSchool && Chosen && LuckySeeds.Contains(Plant) && Now-LuckyAt<2.5f));
@@ -81,24 +97,21 @@
                     MenuRound(TagX-48,TagY+27,96,22,10,MatchColor);
                     Txt(Spore?TEXT("Spore"):OneShot?TEXT("Special"):Needed?TEXT("Pinned"):TEXT("Last seed"),TagX-46,TagY+28,92,Ink,.93f,true);
                 }
-                if(Spore)
+                // The rail shows the matching Blender portraits even while the arrow
+                // takes priority in the world. Leave the lower corner for a recipe result.
+                int BadgeIndex=0;
+                auto Badge=[&](const TCHAR* Name)
                 {
-                    for(int J=0;J<5;++J)
-                    {
-                        const float Phase=PC->ReducedMotion?.2f*J:FMath::Frac(J*.2f+Now*.71f);
-                        const float Radius=2.2f+1.8f*FMath::Sin(PI*Phase);
-                        const float Px=CX+TileD*(.39f+.12f*FMath::Sin(J*3+Phase*6));
-                        const float Py=CY-TileD*(.04f+.53f*Phase);
-                        MenuRound(Px-Radius,Py-Radius,Radius*2,Radius*2,Radius,SporeTint.CopyWithNewOpacity(1-Phase*.78f));
-                    }
-                }
-                else if(OneShot)
-                {
-                    const float Bloom=24+3*DrawPulse;
-                    MenuRound(CX+D*.22f,CY-D*.54f,Bloom,Bloom,Bloom*.5f,C(TEXT("682396")));
-                    Motion(EFx::OrchidBloom,{CX+D*.22f+Bloom*.5f,CY-D*.54f+Bloom*.5f},Bloom*1.16f,LoopFX);
-                }
-                else if(Ready.Contains(Plant)) Motion(EFx::Daisy,{CX+D*.38f,CY-D*.35f},33,LoopFX);
+                    const float Dia=FMath::Clamp(TileD*.37f,21.f,29.f);
+                    const float Side=BadgeIndex==0?.355f:BadgeIndex==1?-.355f:0.f;
+                    const float BX=CX+TileD*Side,BY=CY-TileD*(BadgeIndex<2?.353f:.424f);
+                    ++BadgeIndex;
+                    MenuRound(BX-Dia*.5f,BY-Dia*.5f,Dia,Dia,Dia*.5f,Ink);
+                    Art(Name,BX-Dia*.5f,BY-Dia*.5f,Dia,Dia);
+                };
+                if(Spore)Badge(TEXT("RollSpore"));
+                if(SpecialPlant)Badge(TEXT("RollBloom"));
+                if(Pair)Badge(TEXT("RollTwins"));
 
                 if(Finish && !OneShot)
                 {

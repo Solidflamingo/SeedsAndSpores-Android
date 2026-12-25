@@ -1,11 +1,14 @@
 # Changelog
 
-## 1.12.20
+## 1.12.21
 
-Android version code 52
+Android version code 53
 
+* Smaller floating symbols leave more room for the seeds. If a symbol would cover a seed in the row above, it moves to the side.
+* The seed portraits now use the same purple flower, blue mushroom and golden twin seeds as the map. A seed that fits two combinations shows both badges.
+* A soft glow on the seed marks Special recipes in purple, spores in turquoise and pinned seeds in blue. Rarity rings keep their colour and the selection arrow takes priority.
 * In the Garden tutorial, a dimmed seed and a question mark show what the recipe still needs. The recipe and the Seeds to look for preview now use the normal rarity borders.
-* The blue glow still helps you spot pinned seeds while planting.
+* Watered plants shake, spring into bloom and scatter drops from their new leaves. New ElevenLabs sounds follow the growth, with a heavier impact for powerful upgrades.
 
 ## 1.12.19
 

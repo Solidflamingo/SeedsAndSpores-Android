@@ -46,7 +46,7 @@
             if(Special)
             {
                 Art(TEXT("Glint"),X-6,T+6,92,92,Lavender.CopyWithNewOpacity(.48f*DrawPulse));
-                Motion(EFx::OrchidBloom,{X+Width-10,T+10},41,LoopFX);
+                Art(Spore?TEXT("RollSpore"):TEXT("RollBloom"),X+Width-31,T-3,29,29);
                 Motion(EFx::Leaves,{X+12,T+94},35,LoopFX);
             }
             const float D=FMath::Min(Special?92.f:66.f,Width*.26f);

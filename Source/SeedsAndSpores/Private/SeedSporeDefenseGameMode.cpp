@@ -1818,7 +1818,9 @@ bool ASeedSporeDefenseGameMode::TryUpgradePlacedTower(ASeedSporeTower* SelectedT
     RefreshPath();
     if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
         LocalPC->CelebrateTower(SelectedTower,false,{});
-    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("SproutAscend"));
+    // The watering sequence times its own impact to the moment the bud opens.
+    if(auto* PC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()); !PC || !PC->Fusing())
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("BudBreak"));
     LastActionMessage.Reset();
     return true;
 }

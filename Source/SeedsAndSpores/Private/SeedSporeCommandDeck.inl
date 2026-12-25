@@ -81,7 +81,7 @@
             Txt(TEXT("Seed stats"),X+9,T-34,175,Gold,1.24f);
             GuideArrow({X+187,T-10},{0,1});
         }
-        const auto PickColor=SporeSeeds.Contains(Selected)?SporeTint:LuckySeeds.Contains(Selected)?OneShotPurple:
+        const auto PickColor=SporeSeeds.Contains(Selected)?SporeTint:BloomSeeds.Contains(Selected)?OneShotPurple:
             Wanted.Contains(Selected->GetTowerId())?PinBlue:Finishers.Contains(Selected->GetTowerId())?RecipeGreen:Gold;
         if(DraftSeed)
         {
