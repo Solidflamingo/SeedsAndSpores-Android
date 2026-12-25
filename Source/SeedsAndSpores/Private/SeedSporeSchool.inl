@@ -12,7 +12,7 @@ namespace GroveLesson
             {{-3,2},{0,4},{3,3},{2,4},{-4,3}},
             {{-5,4},{3,0},{3,1},{3,2},{1,4}},
             {{1,2},{3,-1},{-2,5},{-5,5},{-2,4}},
-            {{-1,6},{-3,6},{3,-2},{-2,3},{-2,6}}
+            {{-1,6},{3,-2},{-3,6},{-2,3},{-2,6}}
         };
         const auto Tile=Plan[Round][Index];
         return SeedSporeBoard::Snap(Game->GetActiveRoute()[1]+FVector(Tile.X,Tile.Y,0)*SeedSporeBoard::Cell);
