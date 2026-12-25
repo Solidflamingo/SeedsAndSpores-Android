@@ -1,7 +1,7 @@
 from pathlib import Path
 import unreal as u
 src=Path(u.Paths.project_dir()).resolve().parent/'Exports'/'GroveUI'
-for f in [src/'T_GroveTrims.png']:
+for f in [src/'T_GroveTrims.png',src/'T_GrowthCard.png']:
     t=u.AssetImportTask()
     t.filename=str(f)
     t.destination_path='/Game/Art/Gameplay/GroveUI'

@@ -167,6 +167,11 @@ void ASeedSporeDefenseController::UpdateSeedCamera(ASeedSporeDefensePawn* Cam,fl
     if(Clock>=Duration)Clock=-1.f;
 }
 
+float ASeedSporeDefenseController::RevealRate() const
+{
+    return SeedFusion::Rate*(WaterBranch!=INDEX_NONE || FusionRecipe!=INDEX_NONE?1.f:1.25f);
+}
+
 bool ASeedSporeDefenseController::BeginFusion(ASeedSporeDefenseGameMode* Game,int Count,int Upgrade)
 {
     if(Fusing())return true;
@@ -263,10 +268,10 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     SeedFusion::FParticles FX;
     // Accelerate the scoops and merge. Give special recipes a full second to perform after impact.
     const bool Water=WaterBranch!=INDEX_NONE;
-    const bool SignatureReveal=Water || (FusionRecipe!=INDEX_NONE && RevealTime>=0.f);
+    const float Rate=RevealTime>=0.f || Water?RevealRate():float(SeedFusion::Rate*1.25);
     const int Power=FusionPower;
     const bool Royal=Power>=4;
-    const float Step=FMath::Min(.08f,Dt)*SeedFusion::Rate*(SignatureReveal?1.:1.25);
+    const float Step=FMath::Min(.08f,Dt)*Rate;
     const double Before=FusionTime;
     FusionTime+=Step;
     const double Time=FusionTime;
@@ -549,5 +554,5 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     const double Rebound=sin(PI*FMath::Clamp((Age-.38)/.5,0.,1.));
     const double Breathing=Water?FMath::Lerp(FMath::Max(6.8,Aspect*(2.6+.7*Height/Unit))*Unit,RevealWidth,Focus):Width;
     Frame(RewardSite-FVector(Water?.54*Unit*(1.-Focus):0,FMath::Lerp((Water?.65:.45)*Unit,.042*Breathing+.29*Height-.09*Unit,Focus),0),Breathing*(1.+.013*Power*Rebound));
-    if(RevealTime>=2.45f)Finish(true);
+    if(RevealTime>=2.45f+NameHold())Finish(true);
 }

@@ -131,10 +131,21 @@ private:
     TArray<TObjectPtr<class UInstancedStaticMeshComponent>> FusionMeshes;
     void PrepareFusionMeshes(ASeedSporeDefensePawn* KeeperPawn);
     float FusionTime=0.f,RevealTime=-1.f;
+    // RevealTime runs faster for seed pairs. Give both kinds of combine half a real second.
+    float RevealRate() const;
+    float NameHold() const {return WaterBranch==INDEX_NONE?.5f*RevealRate():0.f;}
     FVector FusionOrigin=FVector::ZeroVector;
     bool LessonBloom() const {return Fusing() && RevealTime>=0.f;}
     int32 SchoolPick=-1, SchoolExplained=-1;
-    static constexpr int32 StatPages=5;
+    bool SchoolBoostSeen=false,SchoolRecapDone=false;
+    UPROPERTY(Transient) TObjectPtr<class UTextureRenderTarget2D> PoppyView;
+    UPROPERTY(Transient) TObjectPtr<class USceneCaptureComponent2D> PoppyCamera;
+    UPROPERTY(Transient) TArray<TObjectPtr<class UStaticMeshComponent>> PoppyModels;
+    float PoppyAge=0.f,PoppyFrame=-1.f;
+    void ShowPoppies(class ASeedSporeDefenseGameMode* Game,ASeedSporeDefensePawn* Camera,float Dt);
+    void ClosePoppies();
+    static constexpr int32 StatPages=7;
+    static constexpr float CameraHintSeconds=4.f;
     int32 SchoolStatPage=0, PreviewedRound=-1;
     float SchoolCardAge=0.f, RouteAge=0.f;
     bool SchoolClosing=false, SchoolCardDone=false, SchoolMoveSeen=false;

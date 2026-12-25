@@ -11,13 +11,13 @@ if(M->bSchool && !GuideOpen)
     Buttons.Insert(TPair<FBox2D,int32>(FBox2D(FVector2D(-1,-1),FVector2D(BackdropX+1,BackdropY+1)),-1),0);
     if(!Id && Stage.Title.IsEmpty())
     {
-        if(M->GetCurrentWave()==1 && !M->InBuildPhase() && PC->CameraHintAge>=0.f && PC->CameraHintFade<4.f)
+        if(!M->InBuildPhase() && PC->CameraHintAge>=0.f && PC->CameraHintFade<PC->CameraHintSeconds)
         {
             // No button or modal here. The player can start a drag directly over the hint.
             const float Age=PC->CameraHintAge;
-            const float Fade=FMath::SmoothStep(0.f,.22f,Age-FMath::Max(PC->CameraHintFade,0.f))*
-                (1.f-FMath::SmoothStep(0.f,4.f,PC->CameraHintFade));
-            const float X=W-254.f,Y=H*.53f-80.f;
+            const float Fade=FMath::SmoothStep(0.f,.22f,Age)*
+                (1.f-FMath::SmoothStep(0.f,PC->CameraHintSeconds,PC->CameraHintFade));
+            const float X=W*.68f-116.f,Y=H*.51f-80.f;
             const float Pulse=PC->ReducedMotion?.8f:.5f+.5f*FMath::Sin(Age*5.f);
             const float Drift=PC->ReducedMotion?0.f:19.f*FMath::Sin(Age*3.4f);
             const float CX=X+116.f,CY=Y+28.f;
@@ -104,6 +104,25 @@ if(M->bSchool && !GuideOpen)
         Buttons.Reset();Hit(-1,-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight);
         DimBoard();
         const int Row=M->GetCurrentWave();
+        if(Row==4)
+        {
+            const float CX=W*.5f,T=H*.5f-243;
+            MenuRound(CX-405,T,810,486,22,Gold);
+            MenuRound(CX-402,T+3,804,480,19,Ink);
+            Txt(Stage.Title,CX-380,T+15,760,Gold,1.75f,true);
+            Txt(Stage.Tip,CX-380,T+56,760,Cream,1.27f,true);
+            if(PC->PoppyView)
+                DrawTexture(PC->PoppyView.Get(),(CX-375)*S,(T+99)*S,750*S,225*S,0,0,1,1,FLinearColor::White,BLEND_Opaque);
+            Txt(TEXT("2 matching seeds"),CX-365,T+340,350,Cream,1.22f,true);
+            Txt(TEXT("1 tier higher"),CX-365,T+371,350,Mint,1.29f,true);
+            Txt(TEXT("4 matching seeds"),CX+15,T+340,350,Cream,1.22f,true);
+            Txt(TEXT("2 tiers higher"),CX+15,T+371,350,Gold,1.29f,true);
+            Rect(CX,T+341,1,57,Brass);
+            const bool Hot=Hit(Id,CX-110,T+412,220,58);
+            LeafKey(3,CX-110,T+412,220,58,Hot);
+            ButtonText(TEXT("Next"),CX-110,T+426,220,Ink,1.47f,true);
+            return;
+        }
         const float CX=W*.5f,T=H*.5f-192;
         MenuRound(CX-411,T,822,384,24,Gold);
         MenuRound(CX-408,T+3,816,378,21,Ink);
@@ -122,9 +141,11 @@ if(M->bSchool && !GuideOpen)
                 const bool Result=I==3;
                 const float X=CX+(Result?270.f:-294.f+I*169.f);
                 const float D=Result?116+7*LessonPulse:92;
-                MenuRound(X-D*.5f-3,T+175-D*.5f-3,D+6,D+6,D*.5f+3,Result?Gold:Mint);
+                MenuRound(X-D*.5f-3,T+175-D*.5f-3,D+6,D+6,D*.5f+3,Result?Gold:Row==2?Violet:Mint);
                 MenuRound(X-D*.5f,T+175-D*.5f,D,D,D*.5f,Ink);
-                Portrait(Code,X-D*.5f,T+175-D*.5f,D,!Result);
+                // Use the centred seed-picker art. The sprouting mesh portraits include loose soil.
+                const float IconD=D*.91f;
+                Portrait(Code,X-IconD*.5f,T+175-IconD*.5f,IconD);
                 FString Name=M->GetTowerDisplayName(Code);
                 Name.RemoveFromEnd(TEXT(" Seed"));
                 for(const TCHAR* Prefix:{TEXT("Common "),TEXT("Rare "),TEXT("Epic "),TEXT("Mythic ")})Name.RemoveFromStart(Prefix);
@@ -161,32 +182,20 @@ if(M->bSchool && !GuideOpen)
         if(!LessonStats.bIsValid || PC->SchoolCardAge<1.f || PC->SchoolClosing)return;
         const auto Origin=(LessonStats.Min-SafeOrigin)/S;
         const float Span=LessonStats.GetSize().X/S, K=Span/440.f;
-        struct FPart {float X,Y,W,H; const TCHAR* Title;const TCHAR* Tip;};
-        static constexpr FPart Parts[]={
-            {12,65,310,42,TEXT("How hard and how often?"),TEXT("Damage is per hit. Attack speed is shots per second.")},
-            {325,65,103,42,TEXT("How far can we shoot?"),TEXT("Bluebell can hit ground and flying bugs inside its range.")},
-            {310,29,123,35,TEXT("Which bugs take more damage?"),TEXT("Bloom hits Royal armour harder. Tap Bloom in play to compare.")},
-            {12,109,416,30,TEXT("Here's Bluebell's special trick!"),TEXT("Slower bugs give your plants time for more shots.")},
-            {312,3,118,25,TEXT("Watch Bluebell grow!"),TEXT("Each bug it defeats gives it 1 XP. Every 10 XP adds 10% damage.")}};
-        static_assert(UE_ARRAY_COUNT(Parts)==ASeedSporeDefenseController::StatPages);
         const int Page=PC->SchoolStatPage;
-        for(int I=0;I<PC->StatPages;++I)
+        for(int I=1;I<PC->StatPages;++I)
         {
-            const auto& P=Parts[I];
-            const float L=Origin.X+K*P.X,Top=Origin.Y+K*P.Y;
-            Hit(2731+I,L,Top,K*P.W,K*P.H);
-            if(I!=Page)continue;
-            MenuRound(L,Top,P.W*K,P.H*K,10,Gold.CopyWithNewOpacity(.12f+.06f*LessonPulse));
-            Rect(L+10,Top+P.H*K-3,P.W*K-20,3,Gold);
+            const auto& P=CardParts[I];
+            Hit(2731+I,Origin.X+K*P.X,Origin.Y+K*P.Y,K*P.W,K*P.H);
         }
         const float BW=FMath::Min(W-38,FMath::Max(850.f,Span+18)),L=(W-BW)*.5f,Top=(LessonStats.Max.Y-SafeOrigin.Y)/S+22;
         MenuRound(L,Top,BW,111,18,Brass);
         MenuRound(L+2,Top+2,BW-4,107,16,Ink);
-        const auto& PageText=Parts[Page];
-        Txt(PageText.Title,L+137,Top+10,BW-274,Gold,1.38f,true);
-        Txt(PageText.Tip,L+131,Top+49,BW-262,Cream,1.11f,true);
+        const auto& PageText=CardParts[Page];
+        Txt(PageText.Title,L+137,Top+10,BW-274,Gold,1.47f,true);
+        Txt(PageText.Tip,L+131,Top+49,BW-262,Cream,1.17f,true);
         for(int I=0;I<PC->StatPages;++I)
-            MenuRound(W*.5f+(I-2)*19-4,Top+87,8,8,4,I==Page?Gold:Dim);
+            MenuRound(W*.5f+(I-(PC->StatPages-1)*.5f)*19-4,Top+87,8,8,4,I==Page?Gold:Dim);
         auto Nav=[&](int Key,float X,const TCHAR* Label){
             const bool Hot=Hit(Key,X,Top+25,113,61);
             LeafKey(Key==Id?3:1,X,Top+25,113,61,Hot);

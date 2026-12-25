@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.12.15
+
+Android version code 47
+
+* Every seed and plant has a Growth Card. Tap one to see its stats in a new vine-trimmed frame. Bluebell's guided tour now introduces the card and walks through damage, attack speed, range, damage type, special abilities and XP.
+* The camera hint sits closer to the action. It waits for a pan or pinch, fades over four seconds, then introduces the Speed button.
+* Watch for pulsing purple borders when a full recipe turns up in one roll. Blue marks pinned ingredients. Green highlights a seed that completes another recipe, with a preview of the plant it unlocks.
+* Corrected the size and alignment of the Sunflower portrait alongside Bluebell and Edelweiss. Combined seed and plant names stay on screen another half second before the camera pulls back.
+* The flying lesson explains why every fourth wave follows the cobblestones straight past your hedges.
+* A live 3D Poppy example shows how four identical seeds from the same roll jump two tiers. Tap Next to combine your own pair for a one-tier upgrade.
+* After wave five, revisit the Garden shop to see how gold improves seed odds and how Seed boost helps you target a Mythic seed at rarity level 8. Close the shop to see the finale.
+
 ## 1.12.14
 
 Android version code 46

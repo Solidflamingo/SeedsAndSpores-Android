@@ -22,11 +22,12 @@
                 if(Age>.39f && Age<1.58f)Motion(EFx::Scatter,Site-FVector2D(0,H*.12),H*(.54f+.084f*Strength),(Age-.39f)/1.19f);
             }
         }
-        if(Age>.54f && Age<2.42f)
+        const float Hold=PC->NameHold();
+        if(Age>.54f && Age<2.42f+Hold)
         {
             const float In=FMath::SmoothStep(.54f,.84f,Age);
             const float Punch=.14f*FMath::Sin(PI*FMath::Clamp((Age-.74f)/.32f,0.f,1.f));
-            const float Fade=FMath::SmoothStep(.54f,.70f,Age)*(1.f-FMath::SmoothStep(1.92f,2.42f,Age));
+            const float Fade=FMath::SmoothStep(.54f,.70f,Age)*(1.f-FMath::SmoothStep(1.92f+Hold,2.42f+Hold,Age));
             const float Wiggle=FMath::Exp(-3.5f*FMath::Max(0.f,Age-.80f))*In;
             const float Pop=.46f+.54f*In+Punch;
             const float Size=3.60f*Pop,Span=W*.82f*Pop;

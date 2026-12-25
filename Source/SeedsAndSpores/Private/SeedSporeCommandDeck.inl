@@ -79,7 +79,8 @@
             Txt(TEXT("Seed stats"),X+9,T-34,175,Gold,1.24f);
             GuideArrow({X+187,T-10},{0,1});
         }
-        const auto PickColor=LuckySeeds.Contains(Selected)?Violet:Gold;
+        const auto PickColor=LuckySeeds.Contains(Selected)?OneShotPurple:
+            Wanted.Contains(Selected->GetTowerId())?PinBlue:Finishers.Contains(Selected->GetTowerId())?RecipeGreen:Gold;
         if(DraftSeed)
         {
             MenuRound(X-8,T-8,456,165+Extra,26,PickColor.CopyWithNewOpacity(.22f*DrawPulse));
@@ -127,26 +128,34 @@
                 }
             }
         }
-        GroveTrim(ETrim::Plant,X-5,T-5,450,159+Extra);
+        Art(TEXT("GrowthCard"),X-4,T-6,448,160+Extra);
+        MenuRound(X+12,T+63,416,44,9,C(TEXT("193d38")));
+        const int CardFocus=LessonTarget==2705 && PC->SchoolCardAge>=1.f && !PC->SchoolClosing?PC->SchoolStatPage:0;
+        if(CardFocus)
+        {
+            const auto& Part=CardParts[CardFocus];
+            MenuRound(X+Part.X,T+Part.Y,Part.W,Part.H,9,Gold.CopyWithNewOpacity(.12f+.10f*LessonPulse));
+            Rect(X+Part.X+12,T+Part.Y+Part.H-2,Part.W-24,2,Gold);
+        }
         SeedTile(Selected->GetTowerId(),X+11,T+6,59);
         const float HeaderWidth=DraftSeed?345.f:224.f;
         FString ShownName=Selected->GetBotanicalDisplayName();
         if(!DraftSeed)ShownName.RemoveFromEnd(TEXT(" Seed"));
-        Txt(ShownName,X+82,T+8,HeaderWidth,Gold,1.26f);
-        Txt(Stats.Target,X+82,T+35,Stats.Type.IsEmpty()?345.f:224.f,(!Stats.Type.IsEmpty() && !Stats.Target.Contains(IsAir?TEXT("air"):TEXT("ground")))?Red:Sky,1.03f);
+        Txt(ShownName,X+78,T+7,HeaderWidth,Gold,1.31f);
+        Txt(Stats.Target,X+78,T+35,Stats.Type.IsEmpty()?345.f:224.f,(!Stats.Type.IsEmpty() && !Stats.Target.Contains(IsAir?TEXT("air"):TEXT("ground")))?Red:Sky,1.03f);
         if(!Stats.Type.IsEmpty() && M->GetReferenceData())
         {
-            const bool HoverType=Hit(197,X+312,T+29,123,37);
-            GroveTrim(ETrim::Tab,X+312,T+29,121,35,HoverType||MatchupOpen?FLinearColor(1.45f,1.45f,1.33f,1):FLinearColor::White);
-            Txt(CombatLabel(Stats.Type,Attacks),X+318,T+35,85,Cream,1.f,true);
-            Chevron(X+413,T+47,Gold);
+            const bool HoverType=Hit(197,X+310,T+28,123,35);
+            GroveTrim(ETrim::Tab,X+310,T+28,120,34,HoverType||MatchupOpen?FLinearColor(1.45f,1.45f,1.33f,1):FLinearColor::White);
+            Txt(CombatLabel(Stats.Type,Attacks),X+316,T+34,85,CardFocus==4?Gold:Cream,1.f,true);
+            Chevron(X+411,T+46,Gold);
         }
         if(!DraftSeed){
 
             const FString Rank=Selected->PlantLevel()>=ASeedSporeTower::MaxPlantLevel?TEXT("Max level"):FString::Printf(TEXT("Lv %d   %d/%d XP"),Selected->PlantLevel(),Selected->GetKills(),Selected->PlantLevel()*ASeedSporeTower::XPPerLevel);
-            Txt(Rank,X+317,T+8,110,Mint,.94f,true);
+            Txt(Rank,X+309,T+8,112,CardFocus==6?Gold:Mint,.94f,true);
         }
-        StatsLine(X+12,T+67,416,Stats,Selected->GetRange());
+        StatsLine(X+12,T+66,416,Stats,Selected->GetRange());
         int Row=0;
         for(int I=0;I<Effects.Num();++Row)
         {
@@ -159,7 +168,8 @@
                 const bool Fire=Effect.Contains(TEXT("burn")) || Effect.Contains(TEXT("fire"));
                 const float U=X+12+J*211,V=T+110+Row*30;
                 if(Count==2 && J==1)Rect(U-4,V+5,1,15,Brass);
-                Txt(Effect,U+5,V+2,Width-10,Cold?Sky:Fire?Gold:Mint,1.f,true);
+                const float Pad=Row==Rows-1?(Count==2?20.f:36.f):6.f;
+                Txt(Effect,U+Pad,V+4,Width-2*Pad,Cold?Sky:Fire?Gold:Mint,1.04f,true);
             }
         }
         if(Selected->ManaFraction()>=0)

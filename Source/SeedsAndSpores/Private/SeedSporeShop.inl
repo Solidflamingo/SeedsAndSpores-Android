@@ -1,11 +1,15 @@
     if(PC->ShopOpen && !GuideOpen && !M->IsGameOver())
     {
-        const bool Practice=M->bSchool && !PC->SchoolShop;
+        const bool Recap=M->bSchool && M->GetCurrentWave()==5;
+        const bool Practice=M->bSchool && !PC->SchoolShop && !Recap;
         const bool Bought=M->GetQualityLevel()>0;
         const bool ShopLesson=M->WaitingForGarden && (M->ViewedTips&8);
         if(ShopLesson) M->ViewedTips|=16;
-        const float X=W*.5f-520,T=H*.5f-270;
         Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,Ink.CopyWithNewOpacity(.78f));
+        const float OriginalScale=S;
+        const float Factor=Recap?FMath::Min(1.f,(H-127)/540.f):1.f;
+        TGuardValue<float> RestoreScale(S,S*Factor);
+        const float X=W*.5f/Factor-520,T=(H-(Recap?111.f:0.f))*.5f/Factor-270;
         Hit(76,0,0,W,H);
         Hit(-1,X,T,1040,540);
         Panel(X,T,1040,540);
@@ -73,7 +77,7 @@
             }
             return;
         }
-        KeyButton(76,X+866,T+18,142,TEXT("Close"),true);
+        if(!Recap)KeyButton(76,X+866,T+18,142,TEXT("Close"),true);
         const bool Show=PC->ShopNoteUntil>Now;
         auto Card=[&](int Key,int I,FString Pic,FString Name,FString Rank,FString Desc,FString More,int Price)
         {
@@ -155,6 +159,25 @@
                     Txt(FString::Printf(TEXT("%d%%"),Next),MidFX+16,T+449,HalfFX,Next>Prev?Mint:Cream,1.38f,true);
                 }
             }
+        }
+        if(Recap)
+        {
+            // Keep the actual shop visible, but only allow the two tour controls.
+            const bool Boost=PC->SchoolBoostSeen;
+            GuideArrow({X+(Boost?850.f:190.f),T+106-5*LessonPulse},{0,1});
+            S=OriginalScale;
+            Buttons.Reset();
+            Hit(-1,-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight);
+            const float RecapX=W*.5f-510,Top=H-109;
+            MenuRound(RecapX,Top,1020,96,20,Gold);
+            MenuRound(RecapX+2,Top+2,1016,92,18,Ink);
+            Txt(Boost?TEXT("Looking for a particular seed?"):TEXT("Put that gold to work!"),RecapX+15,Top+10,790,Gold,1.51f,true);
+            Txt(Boost?TEXT("At rarity level 8, use Seed boost to aim for a specific Mythic seed."):
+                TEXT("Spend gold on Seed rarity for better odds of rolling stronger seeds."),RecapX+15,Top+53,790,Cream,1.23f,true);
+            const bool Hot=Hit(LessonTarget,RecapX+821,Top+17,177,62);
+            LeafKey(3,RecapX+821,Top+17,177,62,Hot);
+            ButtonText(Boost?TEXT("Close"):TEXT("Next"),RecapX+821,Top+32,177,Ink,1.37f,true);
+            return;
         }
         if(ShopLesson && !PC->ReducedMotion)Motion(EFx::Daisy,{X+332,T+108},48,LoopFX);
         if(Show)

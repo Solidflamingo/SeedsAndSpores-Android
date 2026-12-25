@@ -69,8 +69,8 @@
             auto MissingSeed=[&](const FString& Part,float Left,float Top,float SizeFX,bool Muted)
             {
                 const float MarginFX=4.f+2.f*SearchPulse;
-                Art(TEXT("Glint"),Left-16,Top-16,SizeFX+32,SizeFX+32,Mint.CopyWithNewOpacity(.5f+.35f*SearchPulse));
-                GroveTrim(ETrim::Rim,Left-MarginFX,Top-MarginFX,SizeFX+MarginFX*2,SizeFX+MarginFX*2,Mint);
+                Art(TEXT("Glint"),Left-16,Top-16,SizeFX+32,SizeFX+32,PinBlue.CopyWithNewOpacity(.5f+.35f*SearchPulse));
+                GroveTrim(ETrim::Rim,Left-MarginFX,Top-MarginFX,SizeFX+MarginFX*2,SizeFX+MarginFX*2,PinBlue);
                 SeedTile(Part,Left,Top,SizeFX,Muted);
             };
             constexpr float RowH=74,ViewH=370,CardW=613;
@@ -97,7 +97,7 @@
                 const bool Complete=Goal.Missing.IsEmpty();
                 const bool Tracked=Goal.Recipe==PC->TrackedRecipe;
                 const bool Related=!Previewing && Selected && !M->Draft.Contains(Selected) && Goal.Parts.Contains(Selected->GetTowerId());
-                if(Active||Related||Tracked)MenuRound(U,V,CardW,RowH-5,14,Active?Gold:Mint);
+                if(Active||Related||Tracked)MenuRound(U,V,CardW,RowH-5,14,Active?Gold:Tracked?PinBlue:Mint);
                 if(Active||Related||Tracked)MenuRound(U+2,V+2,CardW-4,RowH-9,12,C(TEXT("295042")));
                 else if(Complete)MenuRound(U+2,V+2,CardW-4,RowH-9,12,C(TEXT("1e4837")));
                 else Rect(U+9,V+RowH-4,CardW-18,1,C(TEXT("31604a")));
@@ -122,7 +122,7 @@
                 SeedTile(Goal.Product,ResultX,TileY,D,false,Active);
                 {
                     Txt(M->GetTowerDisplayName(Goal.Product),U+412,V+RowH*.5f-28,190,Cream,1.11f,true);
-                    Txt(Complete?FString(TEXT("Ready")):Tracked?FString::Printf(TEXT("Pinned   %d left"),Goal.Missing.Num()):FString::Printf(TEXT("Need %d more"),Goal.Missing.Num()),U+412,V+RowH*.5f+2,190,Complete||Tracked?Mint:Gold,1.02f,true);
+                    Txt(Complete?FString(TEXT("Ready")):Tracked?FString::Printf(TEXT("Pinned   %d left"),Goal.Missing.Num()):FString::Printf(TEXT("Need %d more"),Goal.Missing.Num()),U+412,V+RowH*.5f+2,190,Complete?Mint:Tracked?PinBlue:Gold,1.02f,true);
                 }
             }
             // Mask only the scrolling column. The preview and Close stay fixed.
@@ -206,7 +206,7 @@
                 Txt(TEXT("Look what we've saved!"),X+18,T+201,400,Mint,1.26f,true);
                 Txt(TEXT("A recipe tells us which seeds"),X+18,T+266,400,Cream,1.18f,true);
                 Txt(TEXT("we can combine into a plant."),X+18,T+298,400,Cream,1.18f,true);
-                Txt(TEXT("See the grey seed with the green ring? That's the one we still need."),X+45,T+483,1032,Cream,1.13f,true);
+                Txt(TEXT("See the grey seed with the blue ring? That's the one we still need."),X+45,T+483,1032,Cream,1.13f,true);
                 Txt(TEXT("Tap Silver Ragwort to see what we can grow!"),X+45,T+517,1032,Gold,1.3f,true);
                 GuideArrow({RowX-7,FirstY+34},{1,0});
             }
@@ -232,7 +232,7 @@
                 {
                     const bool Pin=LessonTarget==187;
                     Txt(Pin?TEXT("We're one seed away!"):TEXT("We've pinned it!"),RowX+6,T+241,CardW-12,Gold,1.42f,true);
-                    Txt(Pin?TEXT("All we need is a Common Edelweiss."):TEXT("Look for the green Pinned label on Edelweiss."),
+                    Txt(Pin?TEXT("All we need is a Common Edelweiss."):TEXT("Look for the blue Pinned label on Edelweiss."),
                         RowX+6,T+288,CardW-12,Cream,1.17f,true);
                     Txt(Pin?TEXT("Tap Pin Recipe so we can spot it later."):TEXT("When it turns up, let's keep it! Tap Close."),
                         RowX+6,T+329,CardW-12,Mint,1.19f,true);

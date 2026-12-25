@@ -16,6 +16,7 @@
 #include "Misc/CommandLine.h"
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "EngineUtils.h"
 #include "Engine/StaticMeshActor.h"
 #include "SeedSporeDefenseController.h"
@@ -1271,6 +1272,17 @@ void ASeedSporeDefenseHUD::DrawHUD()
     const bool DraftSeed=Planting && Selected && M->Draft.Contains(Selected);
     float PlantCardTop=Y-42;
     FBox2D LessonPortrait(ForceInit),LessonStats(ForceInit);
+    // The growth card, its lesson focus and its touch targets use the same local coordinates.
+    struct FCardPart {float X,Y,W,H; const TCHAR* Title; const TCHAR* Tip;};
+    static constexpr FCardPart CardParts[]={
+        {0,0,440,149,TEXT("Every seed and plant has a Growth Card"),TEXT("Tap any seed or plant at any time to see its stats.")},
+        {12,63,145,44,TEXT("Damage per hit"),TEXT("Bluebell deals 7 to 8 damage per hit before armour.")},
+        {158,63,165,44,TEXT("Attack speed"),TEXT("At 1.25 shots per second, Bluebell fires 5 times in 4 seconds.")},
+        {325,63,103,44,TEXT("Range"),TEXT("Bluebell can hit ground and flying bugs inside its circle.")},
+        {308,29,125,33,TEXT("Bloom is a damage type"),TEXT("Bloom hits Royal armour harder. Tap Bloom to compare types.")},
+        {44,110,352,29,TEXT("Bluebell slows bugs by 20%"),TEXT("Slower bugs stay in range longer, giving your plants more shots.")},
+        {308,5,120,23,TEXT("Defeat bugs to level up"),TEXT("Each bug Bluebell defeats earns it 1 XP. Every 10 XP adds 10% damage.")}};
+    static_assert(UE_ARRAY_COUNT(CardParts)==ASeedSporeDefenseController::StatPages);
     const int LessonTarget=M->bSchool && !GuideOpen?PC->NextLesson(M).Key:0;
     const bool CoachChoice=TipVisible && !M->WaitingForGarden && M->Draft.Num()==5;
     const bool CoachDecision=CoachChoice && DraftSeed && PC->TouchDetails.Get()==Selected;
@@ -1378,6 +1390,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     struct FSeedGoal { FString Product; TArray<FString> Missing, Parts; int32 Recipe; int32 CostScore=0; };
     TArray<FSeedGoal> Goals;
     bool StarterRecipes=false;
+    const auto PinBlue=C(TEXT("50caff")),RecipeGreen=C(TEXT("83f9a1")),OneShotPurple=C(TEXT("cc7cff"));
     TMap<FString,FString> Finishers;
     TArray<FString> Wanted;
     FString GoalProduct;

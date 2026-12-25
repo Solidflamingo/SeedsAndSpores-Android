@@ -300,7 +300,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         AnimateScene(DeltaSeconds);
         return;
     }
-    if(Mode->bSchool && Mode->GetCurrentWave()==5 && !Mode->IsGameOver() && (Mode->InBuildPhase() || Mode->ExhibitionWave))
+    if(Mode->bSchool && SchoolRecapDone && Mode->GetCurrentWave()==5 && !Mode->IsGameOver() && (Mode->InBuildPhase() || Mode->ExhibitionWave))
     {
         FinaleTime=FMath::Max(0.f,FinaleTime)+FMath::Min(DeltaSeconds,.075f);
         if(FinaleTime>=1.f)FrameExhibition(Mode,KeeperPawn,FinaleTime-1.f,false);
@@ -317,19 +317,20 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         }
         else SchoolCardAge=ReducedMotion?1.f:FMath::Min(1.f,SchoolCardAge+DeltaSeconds/.90f);
     }
-    // The first fight teaches camera control independently of the scripted camera.
-    if(Mode->bSchool && Mode->GetCurrentWave()==1 && !Mode->InBuildPhase() &&
-       Mode->IntroLeft<=0 && !Mode->IsGameOver() && !GetWorld()->IsPaused())
+    // Only ManualCameraMoved can start the fade. Resume an unfinished hint
+    // in the next fight if the last bug dies while the player is reading it.
+    if(Mode->bSchool && Mode->GetCurrentWave()>=1 && !Mode->InBuildPhase() &&
+       Mode->IntroLeft<=0 && !Mode->IsGameOver() && !GetWorld()->IsPaused() &&
+       CameraHintFade<CameraHintSeconds && !Mode->ExhibitionWave)
     {
         CameraHintAge=FMath::Max(0.f,CameraHintAge)+DeltaSeconds;
-        if(CameraHintFade>=0.f)CameraHintFade+=DeltaSeconds;
-        else if(CameraHintAge>=1.f)CameraHintFade=0.f;
+        if(CameraHintFade>=0.f)CameraHintFade=FMath::Min(CameraHintSeconds,CameraHintFade+DeltaSeconds);
     }
     if(CameraHintAge>=0.f && Mode->InBuildPhase())
     {
         // The player explored during combat. Resume following the next planting lesson
         // so a target cannot be left behind the Shop button or outside the viewport.
-        CameraHintAge=CameraHintFade=-1.f;
+        CameraHintAge=-1.f;
         LessonManual=false;
     }
     if(FocusTime>=0 || ReturnTime>=0)UpdateSeedCamera(KeeperPawn,DeltaSeconds);

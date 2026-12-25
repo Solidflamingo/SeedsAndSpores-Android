@@ -1,7 +1,7 @@
 // Derive the active instruction from real completed actions. No timers advance a lesson.
 namespace GroveLesson
 {
-    enum { Tile=2700, Hedge, Finish=2703, Explain, Stats, Recenter, Odds, Route, MoveTip, StatBack=2730, StatFirst };
+    enum { Tile=2700, Hedge, Finish=2703, Explain, Stats, Recenter, Odds, Route, MoveTip, ShopRecap=2714, StatBack=2730, StatFirst };
     constexpr int Slots[]={3,1,4,0,0};
     FVector Site(const ASeedSporeDefenseGameMode* Game,int Round,int Index)
     {
@@ -27,12 +27,17 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     if(Round==5 && Game->ExhibitionWave)return {Finish,TEXT(""),TEXT("")};
     if(!Game->InBuildPhase())
     {
-        if(Round==1 && !SchoolSpeed && Game->IntroLeft<=0 && Game->GetActiveCreepCount()>0 &&
-            CameraHintFade>=4.f)
+        if(Round>=1 && !SchoolSpeed && Game->IntroLeft<=0 && Game->GetActiveCreepCount()>0 &&
+            CameraHintFade>=CameraHintSeconds)
             return {60,TEXT("Want to speed things up?"),TEXT("Tap Speed to switch between 1x, 2x, 4x and 8x.")};
         return {0,TEXT(""),TEXT("")};
     }
     if(Fusing())return {0,TEXT(""),TEXT("")};
+    if(Round==5 && !SchoolRecapDone)
+    {
+        if(!ShopOpen)return {75,TEXT("Five waves down!"),TEXT("Tap Shop to see what you can do with all that gold.")};
+        return {SchoolBoostSeen?76:int(ShopRecap),TEXT(""),TEXT("")};
+    }
     if(Round>=5)return {Finish,TEXT("You did it, Gardener!"),TEXT("Ready for your own maze? Try Single Player!")};
     if(!SawCavern)return {2720,TEXT("Who's peeking out of the cave?"),TEXT("Tap the bug to meet our first visitors. Easy means they're weak.")};
     if(Round==1 && !SchoolShop)
@@ -76,7 +81,7 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
                 TEXT("See how the arrows go around your hedges?\nThe longer the path, the more shots Bluebell gets!"),
                 TEXT("There's our gap below the hut! Watch the bugs squeeze through."),
                 TEXT("Look! The bugs have to pass our plants twice now."),
-                TEXT("Moths fly right over our hedges. Good thing we can hit flying bugs!"),
+                TEXT("Every fourth wave brings flying bugs! They fly over your maze.\nWatch the blue arrows. They follow the cobblestone paths."),
                 TEXT("See that zigzag? You've built a maze that gives our plants more shots!")};
             return {Route,Round==3?TEXT("Follow the blue arrows!"):TEXT("Follow the white arrows"),Watch[Round]};
         }
@@ -108,18 +113,19 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     if(SchoolPick!=Round || SelectedWorldTower!=Game->Draft[Slot])
     {
         if(Round==3)return {10+Slot,TEXT("We found our pinned seed!"),
-            TEXT("Tap Edelweiss on the right. See the green Pinned label?")};
+            TEXT("The blue glow marks a seed we pinned. Tap Edelweiss!")};
         if(Round==0)return {10+Slot,TEXT("Meet Bluebell!"),TEXT("Tap the blue seed on the right.")};
-        if(Round==2)return {10+Slot,TEXT("Lucky!"),TEXT("Tap the glowing Oak seed on the right!")};
+        if(Round==2)return {10+Slot,TEXT("A one-shot recipe!"),TEXT("Purple borders mean you rolled a whole recipe. Tap Oak!")};
         if(Round==4)return {10+Slot,TEXT("Two Poppies!"),TEXT("Tap the glowing Poppy. Can you spot its twin?")};
         return {10+Slot,TEXT("Let's try Sunflower!"),TEXT("Tap Sunflower on the right. It can hit two bugs at once!")};
     }
     if(SchoolExplained!=Round)
     {
+        if(Round==4)return {Explain,TEXT("Matching seeds grow stronger!"),TEXT("Use the same seed at the same rarity in one roll.")};
         if(Round==2)return {Explain,TEXT("Nice roll!"),TEXT("Sometimes all the seeds you need can turn up together.")};
     }
     if(Round==2)return {9,TEXT("Let's grow Snap Pea!"),TEXT("Tap Special Combine. Watch those little peas pop!")};
-    if(Round==4)return {7,TEXT("Ready for a stronger Poppy?"),TEXT("Tap Combine to grow one stronger Uncommon Poppy!")};
+    if(Round==4)return {7,TEXT("Ready for a stronger Poppy?"),TEXT("Tap Combine. Your two Common Poppies make one Uncommon Poppy!")};
     if(Round==3)return {6,TEXT("Let's keep this one!"),TEXT("Tap Keep to save Edelweiss for Silver Ragwort.")};
     return {6,Round?TEXT("Keep Sunflower"):TEXT("This one's a keeper!"),Round?TEXT("Tap Keep. This Sunflower goes with the Bluebell we saved!"):TEXT("Tap Keep. The other four seeds will grow into hedges.")};
 }
@@ -131,7 +137,7 @@ bool ASeedSporeDefenseController::HandleLesson(ASeedSporeDefenseGameMode* Game,i
     if(PendingRecipe!=INDEX_NONE)return Key!=184 && Key!=185;
     if(Key==Recenter){LessonManual=false;CancelCameraEase();return true;}
     if(Fusing())return true;
-    if(Key==60){SchoolSpeed=true;return false;}
+    if(Key==60){if(CameraHintFade>=CameraHintSeconds)SchoolSpeed=true;return false;}
     if(Key==36 || Key==2720)return false;
     const auto Step=NextLesson(Game);
     if(Step.Key==Stats)
@@ -156,6 +162,12 @@ bool ASeedSporeDefenseController::HandleLesson(ASeedSporeDefenseGameMode* Game,i
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Tap"));
         return true;
     }
+    if(Key==ShopRecap){SchoolBoostSeen=true;return true;}
+    if(Key==76 && Game->GetCurrentWave()==5 && ShopOpen)
+    {
+        SchoolRecapDone=true;
+        return false;
+    }
     if(Key==Odds){SchoolOddsSeen=true;return true;}
     if(Key==Route){SchoolRouteSeen=Game->GetCurrentWave();LessonManual=false;return true;}
     if(Key==64 && InventoryOpen)SchoolGarden=true;
@@ -163,6 +175,7 @@ bool ASeedSporeDefenseController::HandleLesson(ASeedSporeDefenseGameMode* Game,i
     if(Key==31)SchoolGuide=true;
     if(Key==Explain)
     {
+        if(Game->GetCurrentWave()==4)ClosePoppies();
         SchoolExplained=Game->GetCurrentWave();
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Tap"));
         return true;
@@ -197,6 +210,7 @@ bool ASeedSporeDefenseController::HandleLesson(ASeedSporeDefenseGameMode* Game,i
 }
 
 #include "SeedSporeFusion.inl"
+#include "SeedSporePoppyPreview.inl"
 
 // The camera and the on-screen bug share one distance along the actual path.
 double ASeedSporeDefenseController::RouteCursor() const
@@ -212,6 +226,11 @@ void ASeedSporeDefenseController::FrameLesson(ASeedSporeDefenseGameMode* Game,AS
     if(!Game->InBuildPhase())return;
     const int Row=FMath::Clamp(Game->GetCurrentWave(),0,4);
     const int Step=NextLesson(Game).Key;
+    if(Row==4 && Step==GroveLesson::Explain)
+    {
+        ShowPoppies(Game,Camera,Dt);
+        return;
+    }
     const bool ShowingRoute=Step==GroveLesson::Route;
     if(ShowingRoute)
     {

@@ -17,6 +17,10 @@
 
             const bool Chosen=Plant && Plant==Selected;
             const bool Needed=Plant && PC->TrackedRecipe>=0 && Wanted.Contains(Plant->GetTowerId());
+            const bool OneShot=Plant && LuckySeeds.Contains(Plant);
+            const FString* Finish=Needed && Wanted.Num()==1?&GoalProduct:Plant?Finishers.Find(Plant->GetTowerId()):nullptr;
+            const bool Signal=OneShot || Needed || Finish;
+            const auto MatchColor=OneShot?OneShotPurple:Needed?PinBlue:Finish?RecipeGreen:Gold;
             const bool Down=Hit(Plant?10+I:-1,X-(Chosen?218:145),Top+I*Step,Chosen?277:204,Step);
             const float Pulse=Fresh && !PC->ReducedMotion?FMath::Sin(FMath::Clamp(Age/.45f,0.f,1.f)*PI):0.f;
             const bool Invite=Plant && (LessonTarget==10+I || (!M->bSchool && Chosen && LuckySeeds.Contains(Plant) && Now-LuckyAt<2.5f));
@@ -42,7 +46,7 @@
                 const float TileD=Step-7+Pulse*2+(Chosen?9:0)+TutorialLift+BeatFX*(Chosen?8:13);
                 if(Invite)
                 {
-                    const auto InviteTint=LuckySeeds.Contains(Plant)?Violet:Gold;
+                    const auto InviteTint=MatchColor;
                     Art(TEXT("Glint"),CX-D*1.23f,CY-D*1.23f,D*2.46f,D*2.46f,InviteTint.CopyWithNewOpacity(.45f+.54f*BeatFX));
                     GroveTrim(ETrim::Rim,CX-TileD*.5f-10,CY-TileD*.5f-11,TileD+20,TileD+20,Gold.CopyWithNewOpacity(.55f+.44f*BeatFX));
                 }
@@ -51,35 +55,35 @@
                     SafeOrigin+FVector2D(CX+TileD*.5f,TileTop+TileD)*S);
                 if(Chosen)
                 {
-                    const auto Selection=LuckySeeds.Contains(Plant)?Violet:Gold;
+                    const auto Selection=MatchColor;
                     GroveTrim(ETrim::Rim,CX-TileD*.5f-7,TileTop-7,TileD+14,TileD+14,Selection.CopyWithNewOpacity(DrawPulse));
                     const float Mark=CX+TileD*.5f+25;
                     GroveTrim(ETrim::Tick,Mark-26,CY-26,52,52);
                     Line({Mark-9,CY},{Mark-2,CY+7},Ink,4);
                     Line({Mark-2,CY+7},{Mark+10,CY-7},Ink,4);
                 }
-                if(LuckySeeds.Contains(Plant))
+                if(Signal)
                 {
-                    Art(TEXT("Glint"),CX-D,CY-D,D*2,D*2,Violet.CopyWithNewOpacity(DrawPulse));
-                    GroveTrim(ETrim::Rim,CX-TileD*.5f-6,TileTop-6,TileD+12,TileD+12,Violet);
-                }
-                else if(Finishers.Contains(Plant->GetTowerId()))
-                {
-                    const float GlowFX=PC->ReducedMotion?1.f:.8f+.2f*FMath::Sin(Now*5);
-                    Art(TEXT("Glint"),CX-D,CY-D,D*2,D*2,Mint.CopyWithNewOpacity(GlowFX));
-                    GroveTrim(ETrim::Rim,CX-TileD*.5f-6,TileTop-6,TileD+12,TileD+12,Mint.CopyWithNewOpacity(GlowFX));
-                    GroundArc(Plant->GetActorLocation(),73,Mint.CopyWithNewOpacity(GlowFX),3);
+                    // One outer pulse keeps the inner rarity colour readable.
+                    const float Beat=PC->ReducedMotion?.65f:.5f+.5f*FMath::Sin(Now*5.1f);
+                    const float Blur=D*(.89f+.27f*Beat);
+                    Art(TEXT("Glint"),CX-Blur,CY-Blur,2*Blur,2*Blur,MatchColor.CopyWithNewOpacity(.53f+.45f*Beat));
+                    const float Spread=5+Beat*5;
+                    GroveTrim(ETrim::Rim,CX-TileD*.5f-Spread,TileTop-Spread,TileD+2*Spread,TileD+2*Spread,
+                        MatchColor.CopyWithNewOpacity(.50f+.36f*Beat));
+                    GroveTrim(ETrim::Rim,CX-TileD*.5f-4,TileTop-4,TileD+8,TileD+8,MatchColor);
+                    if(Finish || OneShot)GroundArc(Plant->GetActorLocation(),SeedSporeBoard::Cell*(.44+.026*Beat),MatchColor,3.f+Beat,true);
                 }
                 const float TagY=CY-16,TagX=CX-TileD*.5f-44;
                 GroveTrim(ETrim::Label,TagX-56,TagY-2,123,36,Hue);
                 Txt(SeedSporeGrades::Labels[RankIndex],TagX-47,TagY+4,90,Ink,1.04f,true);
                 SeedTile(Plant->GetTowerId(),CX-TileD*.5f,TileTop,TileD,false,Chosen||Down,true);
-                if(Needed && !LuckySeeds.Contains(Plant))
+                if(Signal)
                 {
-                    MenuRound(TagX-46,TagY+27,92,23,10,Mint);
-                    Txt(TEXT("Pinned"),TagX-45,TagY+28,90,Ink,.94f,true);
+                    MenuRound(TagX-48,TagY+27,96,22,10,MatchColor);
+                    Txt(OneShot?TEXT("One-shot"):Needed?TEXT("Pinned"):TEXT("Last seed"),TagX-46,TagY+28,92,Ink,.93f,true);
                 }
-                if(LuckySeeds.Contains(Plant))
+                if(OneShot)
                 {
                     const float Bloom=24+3*DrawPulse;
                     MenuRound(CX+D*.22f,CY-D*.54f,Bloom,Bloom,Bloom*.5f,C(TEXT("682396")));
@@ -87,25 +91,25 @@
                 }
                 else if(Ready.Contains(Plant)) Motion(EFx::Daisy,{CX+D*.38f,CY-D*.35f},33,LoopFX);
 
-                const FString* Finish=Needed && Wanted.Num()==1?&GoalProduct:Finishers.Find(Plant->GetTowerId());
-                if(Finish)
+                if(Finish && !OneShot)
                 {
                     // Anchor the reward to its seed so it follows the selection.
                     const float Beat=PC->ReducedMotion?0.f:.5f+.5f*FMath::Sin(Now*5);
                     const float BX=CX+TileD*.39f,BY=CY+TileD*.28f;
                     const float Radius=18+Beat*2;
-                    MenuRound(BX-Radius-3,BY-Radius-3,2*Radius+6,2*Radius+6,Radius+3,Mint);
+                    MenuRound(BX-Radius-3,BY-Radius-3,2*Radius+6,2*Radius+6,Radius+3,MatchColor);
                     MenuRound(BX-Radius,BY-Radius,2*Radius,2*Radius,Radius,Ink);
                     Portrait(*Finish,BX-Radius,BY-Radius,Radius*2);
                     Spark({BX-14,BY-13},6+4*Beat,Gold);
-                    if(Chosen && !PC->InventoryOpen && !GuideOpen && !M->QuickGuide && !M->bSchool)
+                    if((Chosen || (Fresh && !DraftSeed)) && !PC->InventoryOpen && !PC->ShopOpen && !GuideOpen && !M->QuickGuide && !M->bSchool)
                     {
                         const float U=TagX-304,V=CY-29;
-                        Line({U+242,CY},{TagX-46,CY},Mint,3);
-                        MenuRound(U,V,244,58,15,Mint);
+                        Line({U+242,CY},{TagX-46,CY},MatchColor,3);
+                        MenuRound(U-2,V-2,246,62,17,MatchColor);
+                        MenuRound(U,V,244,58,15,MatchColor);
                         MenuRound(U+2,V+2,240,54,13,Ink);
                         Portrait(*Finish,U+6,V+5,48);
-                        Txt(TEXT("Keep to unlock"),U+60,V+6,174,Mint,.91f);
+                        Txt(TEXT("Keep to unlock"),U+60,V+6,174,MatchColor,.91f);
                         Txt(M->GetTowerDisplayName(*Finish),U+60,V+28,174,Gold,1.03f);
                     }
                 }
@@ -119,14 +123,14 @@
                         if(Finish && RankIndex<3 && LuckySeeds.IsEmpty())Audio->GardenSound(TEXT("Ready"));
                     }
                 }
-                if(Needed && !Finish && (Fresh||Chosen) && !M->QuickGuide && !M->bSchool)
+                if(Needed && !Finish && !OneShot && (Fresh||Chosen) && !M->QuickGuide && !M->bSchool)
                 {
                     const float U=TagX-274;
                     MenuRound(U,CY-26,223,52,14,Ink);
                     Portrait(GoalProduct,U+3,CY-25,50);
-                    Txt(M->GetTowerDisplayName(GoalProduct),U+55,CY-11,159,Mint,1.02f);
+                    Txt(M->GetTowerDisplayName(GoalProduct),U+55,CY-11,159,PinBlue,1.02f);
                 }
-                else if(!Finish && Fresh && !Selected && !PC->InventoryOpen && !M->bSchool)
+                else if(!Finish && !OneShot && Fresh && !Selected && !PC->InventoryOpen && !M->bSchool)
                 {
                     const float L=CX-D*.5f-303;
                     Frame(L,CY-22,207,44,Ink,Hue);

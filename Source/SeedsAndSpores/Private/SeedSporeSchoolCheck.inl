@@ -60,10 +60,13 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             if(Action!=0 || PC->CameraHintFade>=0)UE_LOG(LogTemp,Error,TEXT("Camera hint skipped or overlapping"));
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide/CameraHint.png")),true,false);
         }
-        if(!Dragged && PC->CameraHintAge>.85f && !FParse::Param(FCommandLine::Get(),TEXT("SkipHintDrag")))
+        if(Action==60 && PC->CameraHintFade<PC->CameraHintSeconds)
+            UE_LOG(LogTemp,Error,TEXT("Speed appeared before the camera hint faded"));
+        if(!Dragged && PC->CameraHintAge>2.15f && !FParse::Param(FCommandLine::Get(),TEXT("SkipHintDrag")))
         {
             Dragged=true;
-            const FVector A(Canvas->SizeX*.85,Canvas->SizeY*.50,0);
+            if(PC->CameraHintFade>=0.f)UE_LOG(LogTemp,Error,TEXT("Camera hint timed out without a gesture"));
+            const FVector A(Canvas->SizeX*.68,Canvas->SizeY*.51,0);
             PC->TouchStartAt(ETouchIndex::Touch1,A);
             PC->TouchEndAt(ETouchIndex::Touch1,A);
             if(PC->CameraHintFade>=0.f)UE_LOG(LogTemp,Error,TEXT("Tap dismissed camera hint"));
@@ -109,7 +112,21 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
         PC->ClickCommand(2706,{});
         Last=Time;
     }
-    const bool Watching=(Action==2703 && !M->IsGameOver() && PC->FinaleTime<10.15f) ||
+    const bool PoppyDemo=Action==2704 && M->GetCurrentWave()==4;
+    if(PoppyDemo)
+    {
+        static int Shot=0;
+        const float Times[]={.51f,1.55f,2.61f};
+        if(Shot<UE_ARRAY_COUNT(Times) && PC->PoppyAge>=Times[Shot])
+        {
+            const auto File=FString::Printf(TEXT("FourPoppies%d.png"),Shot++);
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/File),true,false);
+        }
+        FString PreviewPair;
+        if(PC->PoppyAge>.2f && (!PC->PoppyView || M->Draft.Num()!=5 || !M->CanMerge(PC->GetSelectedWorldTower(),2,PreviewPair)))
+            UE_LOG(LogTemp,Error,TEXT("Poppy example did not preserve the original pair"));
+    }
+    const bool Watching=(PoppyDemo && PC->PoppyAge<3.36f) || (Action==2703 && !M->IsGameOver() && PC->FinaleTime<10.15f) ||
         (Intro && Action==96 && PC->TourTime<3.5f);
     if(!Watching && Action && Time-Last>(TitlePage?2.6:Intro?.49:Action==2708?2.74:Action==96?1.85:.42))
     {
@@ -206,7 +223,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                 ++Steps;Last=Time;
                 if(Action==2703)
                 {
-                    if(!PC->SchoolOddsSeen || PC->SchoolRouteSeen!=4 || !PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || M->GetQualityLevel()!=1 || M->GetCurrentWave()!=5 || M->IsGameOver() || M->ExhibitionWave!=39 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
+                    if(!PC->SchoolRecapDone || !PC->SchoolBoostSeen || PC->PoppyView || !PC->SchoolOddsSeen || PC->SchoolRouteSeen!=4 || !PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || M->GetQualityLevel()!=1 || M->GetCurrentWave()!=5 || M->IsGameOver() || M->ExhibitionWave!=39 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
                     FPlatformMisc::RequestExit(false);
                 }
                 else if(PC->bTouchMode)
