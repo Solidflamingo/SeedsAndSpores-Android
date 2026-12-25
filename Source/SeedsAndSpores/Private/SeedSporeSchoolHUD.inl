@@ -115,9 +115,9 @@ if(M->bSchool && !GuideOpen)
             if(Advanced)
             {
                 if(PC->LessonView)DrawTexture(PC->LessonView.Get(),(CX-375)*S,(T+116)*S,750*S,225*S,0,0,1,1,FLinearColor::White,BLEND_Opaque);
-                const bool Merged=PC->LessonFrame>=2.36f;
+                const bool Merged=PC->LessonFrame>=2.46f;
                 Txt(Merged?TEXT("Lion's Mane"):TEXT("Fire Coral    +    Violet Webcap"),CX-370,T+353,740,SporeTint,1.37f,true);
-                if(!PC->ReducedMotion && PC->LessonAge<3.f)return;
+                if(!PC->ReducedMotion && PC->LessonAge<3.4f)return;
             }
             else
             {
@@ -263,12 +263,12 @@ if(M->bSchool && !GuideOpen)
         Nav(Id,L+BW-125,Page==PC->StatPages-1?TEXT("Close"):TEXT("Next"));
         return;
     }
-    if(Id==2709)
+    if(Id==2709 || Id==2717 || Id==2718)
     {
         const float Span=FMath::Min(788.f,W-44);
         const auto At=Aim.bIsValid?(Aim.GetCenter()-SafeOrigin)/S:FVector2D(W*.5,H-60);
         const float L=FMath::Clamp(float(At.X)-Span*.5f,20.f,W-Span-20.f);
-        const float Top=At.Y-(Aim.bIsValid?Aim.GetSize().Y/(2*S):44)-200;
+        const float Top=Id!=2709?74.f:At.Y-(Aim.bIsValid?Aim.GetSize().Y/(2*S):44)-200;
         if(Aim.bIsValid)GuideArrow({At.X,Top+188},{0,1});
         MenuRound(L,Top,Span,102,16,Gold);
         MenuRound(L+2,Top+2,Span-4,98,14,Ink);
@@ -334,7 +334,7 @@ if(M->bSchool && !GuideOpen)
             // Let the actual seed pulse. Leave the rest of the roll visible for comparison.
             GuideArrow({Center.X-Half.X-110,Center.Y},{1,0});
         }
-        else if((RecipeStep && (Id==9 || Id==6)) || (RoundFX==4 && Id==7))
+        else if(Id==17 || (RecipeStep && (Id==9 || Id==6)) || (RoundFX==4 && Id==7))
             GuideArrow({Center.X,Center.Y-Half.Y-10},{0,1});
         else if(OnMap || Id==2720)
         {
@@ -363,7 +363,7 @@ if(M->bSchool && !GuideOpen)
     }
     const bool Low=Id==64 || Id==75 || Id==96 || Id==61 || Id==1 || Id==6 || Id==7 || Id==9;
     const float BannerW=FMath::Min(Id==60?425.f:Id==96?485.f:Id==7?518.f:650.f,W-350);
-    const bool RecipeAction=Id==7 || Id==9 || (Id==6 && M->GetCurrentWave()==3);
+    const bool RecipeAction=Id==17 || Id==7 || Id==9 || (Id==6 && M->GetCurrentWave()==3);
     const float L=Id==60?W-BannerW-24:Low && !RecipeAction?FMath::Clamp(float(Anchor.X)-BannerW*.5f,20.f,W-BannerW-20.f):(W-BannerW)*.5f;
     const bool FirstRoll=Id==1 && M->GetCurrentWave()==0;
     const float Extra=FirstRoll?32.f:0.f;

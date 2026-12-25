@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.12.18
+
+Android version code 50
+
+* Single Player now starts directly in the grove, even on your first game. Choose Tutorial in the main menu whenever you want the guided six-wave run.
+* The opening flows from the menu into a fully zoomed-out view of the map. Protect Your Grove appears in the center before the camera moves toward the gardener. The starting view leaves more room around the first hut and cavern.
+* In tutorial wave four, Silver Ragwort stays selected after you combine it. Tap Upgrade to compare the damage, then spend 25 gold to grow Frosted Silver Ragwort before the flying wave.
+* Wave six explains why spores work inside a maze. Bugs walk right over them. Move Fire Coral into the path and follow the arrows across its tile.
+* Seed, plant and spore combinations play 15% faster. The watering sequence for plant upgrades keeps its original pace.
+* Watch branching mould spread, tiny fruiting bodies rise and mist billow as the keeper taps seeds into the soil. The keeper steps aside so you can see the new spore grow.
+* Advanced spores now send a glowing pulse along a living bridge. The receiving spore blooms in place, both in play and in the tutorial demonstration.
+* Removed the separate Finish Wave button and its route checks. Use Speed to cycle through 1x, 2x, 4x and 8x. The Field Guide reflects the change.
+
 ## 1.12.17
 
 Android version code 49

@@ -33,6 +33,13 @@
             const bool Air=Weapon.Targets.Contains(TEXT("air")),Ground=Weapon.Targets.Contains(TEXT("ground"));
             const FString Target=!Weapon.Enabled?TEXT("Passive"):Air==Ground?TEXT("Attacks ground + air"):Air?TEXT("Attacks air"):TEXT("Attacks ground");
             const auto Lines=EffectLines(Describe(Product,Weapon,PreviewStats),46);
+            const bool SilverLesson=M->bSchool && PC->UpgradeSource==TEXT("h01A");
+            if(SilverLesson)
+            {
+                const auto Current=Selected->CombatStats();
+                const FString OldHit=Amount(Current.Low)+TEXT("-")+Amount(Current.High);
+                Txt(TEXT("Damage per hit rises from ")+OldHit+TEXT(" to ")+Amount(PreviewStats.High),X+198,T+88,386,Mint,1.11f,true);
+            }
             Txt(Target,X+199,T+126,Weapon.Enabled?284:383,Sky,1.23f,true);
             if(Weapon.Enabled)AttackBadge(Weapon.Type,X+487,T+124,90);
             StatsLine(X+198,T+171,386,PreviewStats,Weapon.Range);
@@ -58,6 +65,7 @@
                 const bool Bright=I?Enough:Hot;
                 LeafKey(Bright?3:I?7:6,U,T+Height-81,278,62,Hot);
                 const FString Label=I?(Enough?FString::Printf(TEXT("Confirm  %dg"),Cost):FString::Printf(TEXT("Needs %dg"),Cost)):FString(TEXT("Cancel"));
+                if(SilverLesson && I && Enough)GuideArrow({U+290,T+Height-50},{-1,0});
                 ButtonText(Label,U+12,T+Height-63,254,Bright?Ink:Cream,1.42f,true);
             }
             return;

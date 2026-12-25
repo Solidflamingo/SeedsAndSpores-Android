@@ -30,21 +30,29 @@ void ASeedSporeDefenseController::ShowSpores(ASeedSporeDefenseGameMode* Game,ASe
     LessonAge+=FMath::Min(.1f,Dt);
     if(LessonModels.Num()!=3 || LessonFrame>4.75f || (LessonFrame>=0 && LessonAge-LessonFrame<.032f))return;
     const double T=ReducedMotion?5.:LessonAge;
-    const double Gather=FMath::SmoothStep(1.6,2.51,T);
-    const double Grow=FMath::SmoothStep(2.36,2.9,T);
-    const double Bloom=Grow*(1.+.19*sin(PI*FMath::SmoothStep(2.78,3.28,T)));
+    // Hold the receiving cap in place. The donor feeds it along the same
+    // mycelial bridge as a garden combine, then the camera follows the bloom.
+    const double Gather=FMath::SmoothStep(.91,1.65,T);
+    const double Receive=FMath::SmoothStep(2.04,2.46,T);
+    const double Grow=FMath::SmoothStep(2.46,3.02,T);
+    const double Bloom=Grow*(1.+.16*sin(PI*FMath::SmoothStep(2.91,3.37,T)));
+    const FVector A=Site-FVector(1.28*U,0,0), B=Site+FVector(1.28*U,0,0);
     for(int J=0;J<3;++J)
     {
         auto* Mesh=LessonModels[J].Get();
         const auto Bounds=Mesh->GetStaticMesh()->GetBoundingBox();
-        const double Scale=U*(J==2?Bloom*1.16:1.-Gather)/FMath::Max3(1.,Bounds.GetSize().X,Bounds.GetSize().Y);
+        const double Scale=U*(J==2?Bloom*1.16:1.-(J?Receive:Gather))/FMath::Max3(1.,Bounds.GetSize().X,Bounds.GetSize().Y);
         Mesh->SetVisibility(Scale>.0001);
-        const auto At=Site+FVector(J==2?0.:(J?1.:-1.)*1.32*(1.-Gather),0,.035)*U;
+        const auto At=(J?B:A)+FVector(0,0,.035*U);
         Mesh->SetWorldTransform(FTransform(FRotator(0,90,0),At-FVector(0,0,Bounds.Min.Z*Scale),FVector(Scale)));
     }
     SeedFusion::FParticles FX;
-    FX.Thread(Site+FVector(-1.32,0,.26)*U,Site+FVector(1.32,0,.26)*U,(T-.64)/1.74);
-    FX.Spores(Site+FVector(0,0,.08*U),T-2.27,1.12);
+    const FVector Floor(0,0,.055*U),Cap(0,0,.25*U);
+    FX.Thread(A+Cap,B+Cap,(T-.64)/1.74);
+    FX.Colony(A+Floor,T-.38,.89);
+    FX.Colony(B+Floor,T-.73,.84);
+    FX.Colony(B+Floor,T-2.12,1.18);
+    FX.Spores(B+Cap,T-2.73,.95);
     FX.Render(FusionMeshes);
     if(!ReducedMotion)
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
@@ -52,7 +60,9 @@ void ASeedSporeDefenseController::ShowSpores(ASeedSporeDefenseGameMode* Game,ASe
             if(LessonFrame<.64 && T>=.64)Audio->GardenSound(TEXT("CapThread"));
             if(LessonFrame<2.36 && T>=2.36)Audio->GardenSound(TEXT("CapMane"));
         }
-    LessonCamera->OrthoWidth=U*(5.4-.67*Grow);
+    const double Zoom=FMath::SmoothStep(1.72,2.97,T);
+    LessonCamera->OrthoWidth=U*(5.4-.67*Zoom);
+    LessonCamera->SetWorldLocation(FMath::Lerp(Site,B,Zoom)+FVector(0,0,.3*U)-LessonCamera->GetForwardVector()*10000.);
     LessonCamera->CaptureScene();
     LessonFrame=T;
 }

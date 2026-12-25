@@ -36,10 +36,7 @@ public:
     double HutYaw(int Index) const;
     double VisualStepAlpha() const { return FMath::Clamp(CombatRemainder*60.,0.,1.); }
     int32 CombatSpeed=1;
-    bool CanFinishEarly=false, FastFinish=false;
-    double CheckFinishAt=0.;
-    bool PastDefences() const;
-    int32 PlaySpeed() const { return FastFinish?8:CombatSpeed; }
+    int32 PlaySpeed() const { return CombatSpeed; }
     void CycleSpeed() { if((!bIntermission || Coach==ECoach::Speed) && !bGameOver) CombatSpeed=CombatSpeed>=8?1:CombatSpeed*2; }
     FBox GardenBounds=FBox(ForceInit);
     FBox SceneryBounds=FBox(ForceInit);

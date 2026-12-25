@@ -1050,12 +1050,6 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if(!Rules)return;
     using Step=ASeedSporeDefenseGameMode::ECoach;
-    if(Key==2721)
-    {
-        if(Rules->FastFinish)Rules->FastFinish=false;
-        else if(Rules->CanFinishEarly && Rules->PastDefences())Rules->FastFinish=true;
-        return;
-    }
     auto& Lesson=Rules->Coach;
     if(Key==176 && Lesson==Step::Farewell){Rules->FinishCoach();return;}
     if(Key==171 && Lesson==Step::PickPlant)
@@ -1254,7 +1248,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     if(Key>0 && Key!=60) SelectedEnemy.Reset();
     if(Key==63){ bRelocating=!bRelocating; bTargeting=SwapOpen=bBuilding=bRemove=false; FeedbackUntil=0;return; }
     if(Key!=60 && Key>0) bRelocating=false;
-    if(Key==60){Rules->FastFinish=false;Rules->CycleSpeed();return;}
+    if(Key==60){Rules->CycleSpeed();return;}
     if(Key==61)
     {
         if(bTouchMode && SelectedRock.IsValid()) OrderRock(SelectedRock->GetActorLocation());

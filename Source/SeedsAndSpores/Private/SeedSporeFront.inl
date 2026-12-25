@@ -24,17 +24,12 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         Front=EFront::Playing;
         Audio->SetMenuMusic(false);
         UGameplayStatics::SetGamePaused(this,false);
-        bool FinishedGuide=false;
-        GConfig->GetBool(TEXT("Garden"),TEXT("QuickGuideComplete"),FinishedGuide,GGameUserSettingsIni);
-        #if WITH_EDITOR
-        if(FParse::Param(FCommandLine::Get(),TEXT("GardenMenuCheck"))) FinishedGuide=false;
-#endif
         Rules->QuickGuide=false;
         Rules->ViewedTips=0;
         PlantPromptAt=FPlatformTime::Seconds();
-        if((Rules->bSchool || !FinishedGuide) && Rules->FullGrove() && Rules->GetActiveRoute().Num()>=2)
+        if(Rules->bSchool && Rules->FullGrove() && Rules->GetActiveRoute().Num()>=2)
         {
-            TourPage=Rules->bSchool?int(WelcomeTour):int(PlantTour); TourTime=0;
+            TourPage=WelcomeTour; TourTime=0;
             bContact[0]=bContact[1]=bSteer=bGesture=false;
             DisableInput(this);
         }

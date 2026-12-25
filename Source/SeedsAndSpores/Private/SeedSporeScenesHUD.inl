@@ -12,10 +12,11 @@
     };
     if(Cut==EStage::Arrival)
     {
+        // The film-to-map dissolve is handled by StartMenu. Retry starts in darkness.
         Curtain(1-FMath::SmoothStep(0.f,.36f,ElapsedScene));
-        const float Reveal=FMath::SmoothStep(.28f,.78f,ElapsedScene);
-        Headline(TEXT("Protect your Grove"),H*.76f,2.43f+.29f*Reveal,Gold,Reveal*(1-FMath::SmoothStep(1.64f,2.62f,ElapsedScene)));
-        if(ElapsedScene<2.46f)return;
+        const float Reveal=FMath::SmoothStep(.82f,1.10f,ElapsedScene);
+        Headline(TEXT("Protect your Grove"),H*.5f-27.f,2.72f,Gold,Reveal*(1-FMath::SmoothStep(1.66f,1.98f,ElapsedScene)));
+        if(ElapsedScene<3.66f)return;
     }
     if(Cut==EStage::Retry || Cut==EStage::Defeat)
     {
@@ -63,5 +64,5 @@
         Action(20,L+495,299,TEXT("Play again"));
         return;
     }
-    const float GardenAlpha=Cut==EStage::Arrival?FMath::SmoothStep(2.46f,3.12f,ElapsedScene):1.f;
+    const float GardenAlpha=Cut==EStage::Arrival?FMath::SmoothStep(3.66f,4.25f,ElapsedScene):1.f;
     TGuardValue<float> ShowGarden(Canvas->Canvas->AlphaModulate,Canvas->Canvas->AlphaModulate*GardenAlpha);

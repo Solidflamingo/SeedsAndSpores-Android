@@ -39,15 +39,19 @@ void ASeedSporeDefenseController::AnimateScene(float Dt)
         const FVector Dir=(Route[2]-Route[1]).GetSafeNormal2D();
         FVector Door=Game->HutCenter(1)+.52*Unit*Dir;
         Door.Z=KeeperStart.Z;
-        const float Pan=ReducedMotion?1.f:Ease(.36f,2.35f);
-        Frame(FMath::Lerp(Door,SceneFrom,Pan),FMath::Lerp(Unit*7.1,double(SceneWidth),Pan));
-        const float Walk=Ease(.08f,1.98f);
-        const float Jump=ReducedMotion?0.f:FMath::Sin(PI*Ease(.27f,.96f))+.62f*FMath::Sin(PI*Ease(1.05f,1.62f));
+        const FVector Wide=Game->HutCenter(1)+FVector(9.,6.,0.)*Unit;
+        const double MaxWidth=SeedSporeBoard::MaxViewWidth;
+        const double PlayWidth=FMath::Min(MaxWidth,FMath::Max(17.5*Unit,SceneWidth*1.58));
+        const FVector Focus=FMath::Lerp(KeeperStart,Game->HutCenter(1),.38);
+        const float Pan=ReducedMotion?(T>=1.96f?1.f:0.f):Ease(1.92f,3.84f);
+        Frame(FMath::Lerp(Wide,Focus,Pan),FMath::Lerp(MaxWidth,PlayWidth,Pan));
+        const float Walk=Ease(2.36f,3.94f);
+        const float Jump=ReducedMotion?0.f:FMath::Sin(PI*Ease(2.43f,3.07f))+.62f*FMath::Sin(PI*Ease(3.12f,3.76f));
         const FVector Beyond=Door+Dir*Unit*1.16;
-        const FVector Pos=FMath::Lerp(FMath::Lerp(Door,Beyond, Ease(.08f,.85f)),KeeperStart,Ease(.8f,1.98f));
-        Cam->ScoopSeed(Pos,FMath::Sin(T*16)*(1-Ease(1.62f,2.f)),.48f*Jump,0,.24f*Jump,
+        const FVector Pos=FMath::Lerp(FMath::Lerp(Door,Beyond, Ease(2.36f,3.04f)),KeeperStart,Ease(2.98f,3.94f));
+        Cam->ScoopSeed(Pos,FMath::Sin(T*16)*Ease(2.36f,2.55f)*(1-Ease(3.76f,3.96f)),.48f*Jump,0,.24f*Jump,
             FMath::Lerp(float(Dir.Rotation().Yaw),68.f,Walk),Jump);
-        if(T>=3.12f)
+        if(T>=4.25f)
         {
             Scene=EScene::None;
             PlantPromptAt=FPlatformTime::Seconds();

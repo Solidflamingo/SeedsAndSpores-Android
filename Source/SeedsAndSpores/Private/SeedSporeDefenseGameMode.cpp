@@ -1905,7 +1905,6 @@ void ASeedSporeDefenseGameMode::ResetRun()
 void ASeedSporeDefenseGameMode::PrepareRound()
 {
     CombatRemainder=0;
-    CanFinishEarly=FastFinish=false;CheckFinishAt=0.;
     bIntermission = true;
     if(Coach==ECoach::AwaitClear)Coach=ECoach::Speed;
     bTestWave = false;
@@ -2261,26 +2260,6 @@ void ASeedSporeDefenseGameMode::RattleHut(int32 Checkpoint)
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("HutRattle"));
 }
 
-bool ASeedSporeDefenseGameMode::PastDefences() const
-{
-    if(bSchool || bTestWave || bGameOver || !LastBugSpawned() || ActiveCreeps<=0)return false;
-    TArray<ASeedSporeCreep*,TInlineAllocator<32>> Survivors;
-    for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It)
-    {
-        if(!It->IsAlive())continue;
-        if(It->Poisoned() || It->FlameLeft>0.f)return false;
-        Survivors.Add(*It);
-    }
-    if(Survivors.Num()!=ActiveCreeps)return false;
-    for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
-    {
-        if(!It->Pending.IsEmpty())return false;
-        for(const auto* Bug:Survivors)
-            if(It->CanReachRemainingRoute(*Bug))return false;
-    }
-    return true;
-}
-
 void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
@@ -2446,12 +2425,6 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
     }
     constexpr double Step=1./60.;
     // This changes only the number of normal simulation steps, never the outcome.
-    if(!bSchool && LastBugSpawned() && GetWorld()->GetTimeSeconds()>=CheckFinishAt)
-    {
-        CheckFinishAt=GetWorld()->GetTimeSeconds()+.3;
-        CanFinishEarly=PastDefences();
-        if(!CanFinishEarly)FastFinish=false;
-    }
     CombatRemainder+=DeltaSeconds*PlaySpeed();
     // No player input between catch-up steps. Reuse this frame's plant snapshot at all speeds.
     TArray<ASeedSporeTower*,TInlineAllocator<64>> Plants;
@@ -2487,8 +2460,6 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
     }
     if(bIntermission || bGameOver)
     {
-        CanFinishEarly=FastFinish=false;
-        CheckFinishAt=0.;
         CombatRemainder=0.;
     }
     if(bGameOver) CombatSpeed=1;

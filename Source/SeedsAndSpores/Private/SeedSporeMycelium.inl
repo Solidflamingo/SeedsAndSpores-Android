@@ -14,12 +14,16 @@ if(FusionNetwork)
           FMath::Lerp(FMath::Lerp(double(FromWidth),Wide,Out),EndWidth,In));
     if(Before<.54 && Time>=.54)Sound(TEXT("CapThread"));
     const double Link=(Time-.55)/2.05;
-    FX.Thread(A+FVector(0,0,.23*Unit),Landing,Link);
-    FX.Spores(A,Time-.59,.92);
-    FX.Spores(Landing,Time-1.62,1.18);
-    const double Pull=FMath::SmoothStep(1.59,2.43,Time);
-    FusionSeeds[1]->PresentSeed(Delta*Pull+FVector(0,0,.33*Unit*sin(PI*Pull)),1.-.999*Pull,255*Pull);
-    Result->PresentSeed({},1.-.999*In,-130*In);
+    const FVector Floor(0,0,.055*Unit), Cap(0,0,.26*Unit);
+    FX.Thread(A+Cap,B+Cap,Link);
+    FX.Colony(A+Floor,Time-.31,1.);
+    FX.Colony(B+Floor,Time-.62,.95);
+    FX.Colony(B+Floor,Time-2.53,1.62);
+    FX.Spores(A+Cap,Time-.81,.83);
+    const double Pull=FMath::SmoothStep(.81,1.65,Time);
+    FusionSeeds[1]->PresentSeed(-Cap*Pull,1.-.999*Pull,84*Pull);
+    const double Receive=FMath::SmoothStep(2.08,2.65,Time);
+    Result->PresentSeed(-Cap*Receive,1.-.999*Receive,-60*Receive);
     if(Time<2.85){FX.Render(FusionMeshes);return;}
 }
 else
@@ -45,8 +49,10 @@ else
         }
         if(Before<J*BeatTime+.81 && Age>=.81)Sound(TEXT("CapTamp"));
         Part->PresentSeed(FVector(0,0,-.44*Unit*Sink),1.-.999*Sink,15*Hit);
-        FX.Puff(Site,Age-.8,.62);
-        FX.Spores(Site,Age-.82,.73);
+        const bool LastCap=J==Count-1;
+        FX.Puff(Site,Age-.8,.39);
+        FX.Colony(Site+FVector(0,0,.055*Unit),Age-(LastCap?.96:.8),LastCap?1.16:.86);
+        FX.Spores(Site,Age-.84,.62);
     }
     if(Time<Count*BeatTime){FX.Render(FusionMeshes);return;}
 }

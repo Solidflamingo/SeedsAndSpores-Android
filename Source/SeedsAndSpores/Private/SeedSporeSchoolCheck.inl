@@ -24,6 +24,16 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Shot),true,false);
         }
     }
+    if(PC->FusionSpore && PC->Fusing() && PC->RevealTime>=0)
+    {
+        static int GrowthShot=0;
+        const float Times[]={.06f,.38f,.83f,1.24f};
+        if(GrowthShot<UE_ARRAY_COUNT(Times) && PC->RevealTime>=Times[GrowthShot])
+        {
+            const auto File=FString::Printf(TEXT("Colony%d.png"),GrowthShot++);
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/File),true,false);
+        }
+    }
     if(PC->FusionSpore && PC->Fusing() && PC->RevealTime<0 && PC->FusionTime>.81f && PC->FusionTime<1.1f)
         FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide/Tamp.png")),true,false);
     if(PC->FusionSeeds.Num()==3 && PC->FusionTime>1.02f && PC->FusionTime<1.19f)
@@ -51,7 +61,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             }
     }
     const int Action=TitlePage?3017:PC->Front!=Page::Playing?0:Intro?97+PC->TourPage:
-        GuideOpen?31:PC->PendingRecipe!=INDEX_NONE?184:PC->NextLesson(M).Key;
+        GuideOpen?31:(PC->PendingRecipe!=INDEX_NONE || !PC->PendingUpgrade.IsEmpty())?184:PC->NextLesson(M).Key;
     static bool TestedPan=false,GoldShot=false;
     static bool SawHint=false,Dragged=false;
     if(M->bSchool && PC->bTouchMode && M->GetCurrentWave()==1 && !M->InBuildPhase())
@@ -204,6 +214,21 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             else
             {
                 UE_LOG(LogTemp,Display,TEXT("School step %d action %d wave %d lives %d kept %s"),Steps,Action,M->GetCurrentWave(),M->GetLives(),M->CoachPlant.IsValid()?*M->CoachPlant->GetTowerId():TEXT("none"));
+                static int SilverGold=-1;
+                if(!Intro && Action==17)
+                {
+                    SilverGold=M->GetGold();
+                    if(!M->CoachPlant.IsValid() || PC->SelectedWorldTower!=M->CoachPlant ||
+                       M->CoachPlant->GetTowerId()!=TEXT("h01A") || SilverGold<M->GetUpgradeCost(TEXT("h01A"),TEXT("h02O")))
+                        UE_LOG(LogTemp,Error,TEXT("Silver Ragwort was not selected and ready to upgrade"));
+                }
+                if(!Intro && Action==2717)
+                {
+                    UE_LOG(LogTemp,Display,TEXT("Silver upgrade gold %d -> %d"),SilverGold,M->GetGold());
+                    if(SilverGold-M->GetGold()!=M->GetUpgradeCost(TEXT("h01A"),TEXT("h02O")) ||
+                       !M->CoachPlant.IsValid() || M->CoachPlant->GetTowerId()!=TEXT("h02O"))
+                        UE_LOG(LogTemp,Error,TEXT("Silver upgrade did not complete at the advertised price"));
+                }
                 if(!Intro && Action==2700 && !PC->bRelocating && M->GetRollsLeft()<5 && FVector::Dist2D(PC->PlantStand,Gardener->GetActorLocation())>10)
                     UE_LOG(LogTemp,Error,TEXT("School keeper stepped out early"));
                 if(Action==96 && !Intro)
@@ -240,7 +265,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                     UE_LOG(LogTemp,Display,TEXT("School tile corners %d"),Checks);
                     if(Misses || Checks<4)UE_LOG(LogTemp,Error,TEXT("School missed corners %d"),Misses);
                     if(M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School lost lives before wave %d"),N+1);
-                    static const TCHAR* const Expected[]={TEXT("h001"),TEXT("e000"),TEXT("h03X"),TEXT("h01A"),TEXT("h00C"),TEXT("n000")};
+                    static const TCHAR* const Expected[]={TEXT("h001"),TEXT("e000"),TEXT("h03X"),TEXT("h02O"),TEXT("h00C"),TEXT("n000")};
                     if(N>5 || !M->CoachPlant.IsValid() || M->CoachPlant->GetTowerId()!=Expected[N])
                         UE_LOG(LogTemp,Error,TEXT("School unexpected plant on wave %d"),N+1);
                     if(N==5 && (!PC->SchoolMovedSpore || !M->CoachPlant.IsValid() ||
@@ -265,7 +290,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                 ++Steps;Last=Time;
                 if(Action==2703)
                 {
-                    if(PC->SchoolSporePage!=2 || PC->LessonBug || PC->LessonTrap || !PC->SchoolRecapDone || !PC->SchoolBoostSeen || PC->LessonView || !PC->SchoolOddsSeen || PC->SchoolRouteSeen!=5 || !PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || M->GetQualityLevel()!=1 || M->GetCurrentWave()!=6 || M->IsGameOver() || M->ExhibitionWave!=39 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
+                    if(!PC->SchoolSporeRuleSeen || !PC->SchoolUpgradeSeen || PC->SchoolSporePage!=2 || PC->LessonBug || PC->LessonTrap || !PC->SchoolRecapDone || !PC->SchoolBoostSeen || PC->LessonView || !PC->SchoolOddsSeen || PC->SchoolRouteSeen!=5 || !PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || M->GetQualityLevel()!=1 || M->GetCurrentWave()!=6 || M->IsGameOver() || M->ExhibitionWave!=39 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
                     FPlatformMisc::RequestExit(false);
                 }
                 else if(PC->bTouchMode)

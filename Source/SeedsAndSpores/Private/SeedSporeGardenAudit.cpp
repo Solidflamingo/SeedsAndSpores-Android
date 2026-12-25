@@ -414,18 +414,6 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     InitializeTowerFromRecord(Model,TEXT("h002"));
     Check(Model->PoisonRate==2 && Model->SlowSeconds==3 && Model->MaxTargets==1,TEXT("Chipped poison"));
     auto* Probe=GetWorld()->SpawnActor<ASeedSporeCreep>(Site,FRotator::ZeroRotator);
-    {
-        const FVector North=FVector(0,1,0)*Model->Range*SeedSporeBoard::ModelScale*2.;
-        const FVector East=FVector(North.Y,0,0);
-        const FVector Here=Model->GetActorLocation();
-        Probe->SetActorLocation(Here+East);
-        Probe->Route={Here,Here+East+North,Here-East+North,Here-East};
-        Check(!Model->CanReachRemainingRoute(*Probe),TEXT("Outside all remaining attack segments"));
-        Probe->Route.Add(Here+East);
-        Check(Model->CanReachRemainingRoute(*Probe),TEXT("A later crossing still gives the plant a shot"));
-        Probe->SetActorLocation(Site);
-        Probe->Route.Reset();
-    }
     Probe->Health=100;
     Probe->ApplyPoison(Model,Model->PoisonRate,Model->SlowSeconds,false);
     Probe->ApplyPoison(Model,Model->PoisonRate,Model->SlowSeconds,false);
@@ -690,7 +678,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     CycleSpeed();CycleSpeed();
     Check(CombatSpeed==4,TEXT("Fast forward"));
     CycleSpeed();
-    Check(PlaySpeed()==8 && !FastFinish,TEXT("Manual 8x during combat"));
+    Check(PlaySpeed()==8,TEXT("Manual 8x during combat"));
     CycleSpeed();
     Check(PlaySpeed()==1,TEXT("8x returns to normal speed"));
     CycleSpeed();CycleSpeed();
@@ -698,7 +686,6 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     Check(ActiveCreeps==0 && FMath::IsNearlyEqual(IntroLeft,.125f),TEXT("Intro ignores combat speed"));
     Tick(.25f);
     Check(ActiveCreeps>0,TEXT("Accelerated wave"));
-    Check(!PastDefences(),TEXT("Cannot fast finish with spawns remaining"));
     CreepsToSpawn=0;
     for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It)
     {
@@ -706,17 +693,13 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         It->Route={ActiveRoute.Last()-FVector(90.,0.,0.),ActiveRoute.Last()};
         It->NextWaypoint=1;
         It->SetActorLocation(It->Route[0]);
-        It->VenomLeft=1.f;
-        Check(!PastDefences(),TEXT("Poison can still save the grove"));
-        It->VenomLeft=0.f;
     }
-    Check(PastDefences(),TEXT("Finish available after the last attack"));
-    FastFinish=true;
-    Check(PlaySpeed()==8 && CombatSpeed==4,TEXT("8x preserves chosen speed"));
+    CycleSpeed();
+    Check(PlaySpeed()==8,TEXT("8x selected during wave"));
     const int BeforeLeak=Lives;
     Tick(.25f);
-    Check(Lives==BeforeLeak-1 && InBuildPhase() && !FastFinish,TEXT("8x counts the leak and ends with the wave"));
-    Check(CombatSpeed==4,TEXT("Speed persists between waves"));
+    Check(Lives==BeforeLeak-1 && InBuildPhase(),TEXT("8x counts the leak and completes the wave"));
+    Check(CombatSpeed==8,TEXT("Speed persists between waves"));
     ResetRun();
     Check(CombatSpeed==1,TEXT("Normal speed reset"));
     // A seed moved from open ground into a crowded bed keeps its rarity silhouette.

@@ -159,7 +159,7 @@ private:
     static constexpr float CameraHintSeconds=4.f;
     int32 SchoolStatPage=0, PreviewedRound=-1;
     float SchoolCardAge=0.f, SchoolRangeMix=0.f, RouteAge=0.f;
-    bool SchoolClosing=false, SchoolCardDone=false, SchoolMoveSeen=false;
+    bool SchoolClosing=false, SchoolCardDone=false, SchoolMoveSeen=false, SchoolUpgradeSeen=false, SchoolSporeRuleSeen=false;
     double RouteCursor() const;
     bool SawCavern=false, InviteTutorial=false, InviteRecorded=false;
     bool SchoolOddsSeen=false;

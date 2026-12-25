@@ -1072,8 +1072,6 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(!Planting && !M->IsGameOver())
     {
         Button(60,FString::Printf(TEXT("Speed  %dx"),M->PlaySpeed()),W-388,19,103,M->PlaySpeed()>1);
-        if(M->CanFinishEarly && M->CombatSpeed<8)
-            Button(2721,M->FastFinish?TEXT("Cancel 8x"):TEXT("Finish wave  8x"),W-557,19,157,true);
         if(M->IsTestWave())
         {
             Art(TEXT("Toast"),WaveX,65,193,35);

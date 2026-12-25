@@ -2,7 +2,7 @@
     TabletFilm=Mobile && BackdropY>0 && double(BackdropX)/BackdropY<1.9;
     // The fullscreen film completely covers the arena. Warm the scene back up under the fade.
     const bool HideArena=TabletFilm && !PC->FromRun && PC->Front!=EPage::Playing &&
-        (PC->Front!=EPage::Entering || FPlatformTime::Seconds()-PC->MenuChanged<4.96);
+        (PC->Front!=EPage::Entering || FPlatformTime::Seconds()-PC->MenuChanged<4.12);
     if(HideArena!=HidMenuWorld)
     {
         UGameplayStatics::SetEnableWorldRendering(this,!HideArena);
@@ -37,8 +37,9 @@
         auto DrawLanding=[&](){
             const float Fade=FMath::SmoothStep(0.f,.82f,TimeIn);
             if(MenuFrame)DrawTexture(MenuFrame,Left+(FullW-CoverW)*.5f,Up+(FullH-CoverH)*.5f,CoverW,CoverH,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(Fade),BLEND_Translucent);
-            Rect(-150,-150,W+300,H+300,Ink.CopyWithNewOpacity(FMath::SmoothStep(4.66f,5.48f,TimeIn)));
-            if(TimeIn>=5.48f)PC->ClickCommand(3020,{});
+            if(M->bSchool)
+                Rect(-150,-150,W+300,H+300,Ink.CopyWithNewOpacity(FMath::SmoothStep(4.66f,5.48f,TimeIn)));
+            if(TimeIn>=(M->bSchool?5.48f:4.66f))PC->ClickCommand(3020,{});
         };
         if(Entering && TimeIn>=.82f)
         {
@@ -315,13 +316,33 @@
 #endif
         if(Entering){DrawLanding();return;}
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("1.12.17"),W-92,H-42,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.12.18"),W-92,H-42,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Age<.78f)
             Rect(-120,-120,W+240,H+240,FLinearColor::Black.CopyWithNewOpacity(1-FMath::SmoothStep(0.f,.78f,Age)));
         return;
     }
 #if WITH_EDITOR
-    if(PC->TourTime<0 && FParse::Param(FCommandLine::Get(),TEXT("GardenMenuCheck")))
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenMenuCheck")))
+    {
+        if(M->bSchool || PC->TourTime>=0 || M->QuickGuide)
+        {
+            UE_LOG(LogTemp,Error,TEXT("Single Player entered tutorial"));
+            FPlatformMisc::RequestExit(false);
+        }
+        if(PC->Scene==ASeedSporeDefenseController::EScene::Arrival)
+        {
+            static int Sample=0;
+            const float Times[]={.42f,1.37f,2.87f,3.99f};
+            if(Sample<UE_ARRAY_COUNT(Times) && PC->SceneAge>=Times[Sample])
+            {
+                if(Sample==1 && Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1)
+                    UE_LOG(LogTemp,Error,TEXT("Arrival title was not at maximum zoom out"));
+                const auto Shot=FString::Printf(TEXT("Entry%d.png"),Sample++);
+                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Shot),true,false);
+            }
+        }
+    }
+    if(PC->Scene==ASeedSporeDefenseController::EScene::None && PC->TourTime<0 && FParse::Param(FCommandLine::Get(),TEXT("GardenMenuCheck")))
     {
         const double Elapsed=FPlatformTime::Seconds()-PC->PlantPromptAt;
         static bool CapturedPlant=false;
@@ -344,4 +365,17 @@
         }
     }
 #endif
+    // Keep playing the final frames over the live wide shot. Only the film fades.
+    if(TriedMenu && !M->bSchool && PC->Scene==ASeedSporeDefenseController::EScene::Arrival && PC->SceneAge<.82f)
+    {
+        const float Age=PC->SceneAge;
+        StreamMenu(960+(PC->ReducedMotion?261:FMath::Min(329,int32((4.66f+Age)*60))));
+        if(MenuFrame)
+        {
+            const float Width=FMath::Max(ShadeWidth*S+4,(ShadeHeight*S+4)*16/9.f), Height=Width*9/16.f;
+            DrawTexture(MenuFrame,-SafeOrigin.X+(ShadeWidth*S-Width)*.5f,-SafeOrigin.Y+(ShadeHeight*S-Height)*.5f,
+                Width,Height,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(1.f-FMath::SmoothStep(0.f,.82f,Age)),BLEND_Translucent);
+            return;
+        }
+    }
     if(TriedMenu){PendingFilm=TFuture<TArray64<uint8>>();MenuFile.Reset();MenuClip=INDEX_NONE;MenuBytes.Empty();FrameOffsets.Empty();MenuFrame=nullptr;Wordmark=nullptr;BeforeLanding=nullptr;LastFrame=INDEX_NONE;TriedMenu=false;}

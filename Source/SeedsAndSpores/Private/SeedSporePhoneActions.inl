@@ -110,7 +110,9 @@
                 DimBoard();
                 LiftControl(X+Width*.5f,T+Height*.5f,.06f);
             }
-            LeafKey(A.Id==9?5:A.Id==1?2:6,X,T,Width,Height,Hot);
+            const bool CoachUpgrade=A.Id==17 && LessonTarget==17;
+            if(CoachUpgrade)LiftControl(X+Width*.5f,T+Height*.5f,.055f);
+            LeafKey(A.Id==9?5:A.Id==1 || CoachUpgrade?2:6,X,T,Width,Height,Hot);
             const float D=Big?49:FMath::Min(38.f,Width-8);
             if(A.Id==63)
             {
@@ -129,6 +131,7 @@
                 else Art(A.Picture,X+(Width-D)*.5f,T+8,D,D);
                 ButtonText(A.Name,X+11,T+D+11,Width-22,Big?Gold:Cream,Big?1.52f:1.13f,true);
             }
+            if(CoachUpgrade)Canvas->Canvas->PopTransform();
             X+=Width+10*Factor;
         }
     }

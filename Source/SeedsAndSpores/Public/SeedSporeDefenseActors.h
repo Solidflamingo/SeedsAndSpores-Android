@@ -141,7 +141,6 @@ public:
     const FString& GetScientificName() const { return BotanicalScientificName; }
     bool FocusEnemy(ASeedSporeCreep* Enemy);
     ASeedSporeCreep* FocusedEnemy() const {return FocusTarget.Get();}
-    bool CanReachRemainingRoute(const ASeedSporeCreep& Bug) const;
     float GetRange() const { return Range; }
     float GetBeamTime() const { return BeamTime; }
     const FVector& GetLastImpact() const { return LastImpact; }

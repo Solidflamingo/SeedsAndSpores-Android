@@ -1,7 +1,7 @@
 // Derive the active instruction from real completed actions. No timers advance a lesson.
 namespace GroveLesson
 {
-    enum { Tile=2700, Hedge, Finish=2703, Explain, Stats, Recenter, Odds, Route, MoveTip, ShopRecap=2714, SporeBuild, SporePath, StatBack=2730, StatFirst };
+    enum { Tile=2700, Hedge, Finish=2703, Explain, Stats, Recenter, Odds, Route, MoveTip, ShopRecap=2714, SporeBuild, SporePath, UpgradeTip, SporeRule, StatBack=2730, StatFirst };
     constexpr int Slots[]={3,1,4,0,0,0};
     FVector Site(const ASeedSporeDefenseGameMode* Game,int Round,int Index)
     {
@@ -65,9 +65,10 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
             if(ReturnTime>=0)return {0,TEXT(""),TEXT("")};
             if(!SchoolMovedSpore)
             {
+                if(!SchoolSporeRuleSeen)return {SporeRule,TEXT("Spores don't block bugs!"),TEXT("Bugs walk straight over them. A spore can hit them as they pass.")};
                 if(bRelocating)return {Tile,TEXT("Tap here to move Fire Coral"),TEXT(""),
                     SeedSporeBoard::Snap(Game->GetActiveRoute()[1]+FVector(2,1,0)*SeedSporeBoard::Cell)};
-                return {63,TEXT("Bugs can walk right over spores!"),TEXT("Tap Move. For 15 gold we can put Fire Coral right in their path.")};
+                return {63,TEXT("Let's put Fire Coral inside our maze!"),TEXT("Tap Move to put it on the path where bugs walk.")};
             }
         }
         else if(!Game->GetRollsLeft() && !SchoolSporePage)
@@ -90,10 +91,18 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
             if(!SchoolCardDone)return {Stats,TEXT(""),TEXT("")};
             if(!SchoolMoveSeen)return {MoveTip,TEXT("Want a better spot?"),TEXT("You can move a plant for 15 gold. Let's leave Bluebell here for now.")};
         }
-        if(Round==3 && Game->CoachPlant.IsValid() && !Game->CoachPlant->IsHybrid())
+        if(Round==3 && Game->CoachPlant.IsValid() && Game->CoachPlant->GetTowerId()==TEXT("h000"))
         {
             if(SchoolExplained!=Round)return {Explain,TEXT("You found the last seed!"),TEXT("Edelweiss, Bluebell and Sunflower make Silver Ragwort!")};
             return {9,TEXT("Let's grow Silver Ragwort!"),TEXT("Tap Combine, then Confirm. Watch all three seeds come together!")};
+        }
+        if(Round==3 && Game->CoachPlant.IsValid() && !SchoolUpgradeSeen)
+        {
+            if(ReturnTime>=0.f)return {0,TEXT(""),TEXT("")};
+            if(Game->CoachPlant->GetTowerId()==TEXT("h01A"))
+                return {17,TEXT("Some plants can be upgraded!"),TEXT("Tap Upgrade beside Silver Ragwort's card to see how it gets stronger.")};
+            if(Game->CoachPlant->GetTowerId()==TEXT("h02O"))
+                return {UpgradeTip,TEXT("You grew Frosted Silver Ragwort!"),TEXT("It hits much harder now. Just in time for the flying bugs!")};
         }
         if(SchoolRouteSeen!=Round)
         {
@@ -103,12 +112,12 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
                 TEXT("Look! The bugs have to pass our plants twice now."),
                 TEXT("Every fourth wave brings flying bugs! They fly over your maze.\nWatch the blue arrows. They follow the cobblestone paths."),
                 TEXT("See that zigzag? You've built a maze that gives our plants more shots!"),
-                TEXT("The arrows go straight over Fire Coral. Watch it hit bugs as they pass!")};
+                TEXT("See the arrows cross Fire Coral? Bugs keep walking while it hits them!")};
             return {Route,Round==3?TEXT("Follow the blue arrows!"):TEXT("Follow the white arrows"),Watch[Round]};
         }
         static const TCHAR* const Ready[]={TEXT("Ready for your first wave?"),TEXT("Nice work on the maze!"),
             TEXT("Let's see Snap Pea in action!"),TEXT("Here come the moths!"),TEXT("Let's try our zigzag!"),TEXT("Let's see Fire Coral in action!")};
-        return {96,Ready[Round],Round==3?TEXT("Tap Start Wave and watch Silver Ragwort take aim."):
+        return {96,Ready[Round],Round==3?TEXT("Tap Start Wave and watch Frosted Silver Ragwort take aim!"):
             TEXT("Tap Start Wave and watch which way the bugs go.")};
     }
     if(Game->GetRollsLeft()>0)
@@ -158,7 +167,7 @@ bool ASeedSporeDefenseController::HandleLesson(ASeedSporeDefenseGameMode* Game,i
 {
     using namespace GroveLesson;
     if(auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());Panel && Panel->GuideOpen)return false;
-    if(PendingRecipe!=INDEX_NONE)return Key!=184 && Key!=185;
+    if(PendingRecipe!=INDEX_NONE || !PendingUpgrade.IsEmpty())return Key!=184 && Key!=185;
     if(Key==Recenter){LessonManual=false;CancelCameraEase();return true;}
     if(Fusing())return true;
     if(Key==60){if(CameraHintFade>=CameraHintSeconds)SchoolSpeed=true;return false;}
@@ -187,10 +196,15 @@ bool ASeedSporeDefenseController::HandleLesson(ASeedSporeDefenseGameMode* Game,i
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Tap"));
         return true;
     }
-    if(Key==MoveTip)
+    if(Key==MoveTip || Key==UpgradeTip || Key==SporeRule)
     {
-        SchoolMoveSeen=true;
-        SelectedWorldTower.Reset();TouchDetails.Reset();
+        if(Key==SporeRule)SchoolSporeRuleSeen=true;
+        else
+        {
+            if(Key==MoveTip)SchoolMoveSeen=true;
+            else SchoolUpgradeSeen=true;
+            SelectedWorldTower.Reset();TouchDetails.Reset();
+        }
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Tap"));
         return true;
     }
@@ -341,6 +355,11 @@ void ASeedSporeDefenseController::FrameLesson(ASeedSporeDefenseGameMode* Game,AS
         Width=float(Unit*(Step==7?10.25:13.5));
         Goal=(Game->Draft[0]->GetActorLocation()+Game->Draft[2]->GetActorLocation())*.5;
         Goal.Y-=.043*Width;
+    }
+    if(Row==3 && (Step==17 || Step==GroveLesson::UpgradeTip) && Game->CoachPlant.IsValid())
+    {
+        Width=float(Unit*12.);
+        Goal=Game->CoachPlant->GetActorLocation()-FVector(0,.045*Width,0);
     }
     if(Row==5 && !Overview)
     {
