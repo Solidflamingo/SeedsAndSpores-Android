@@ -285,6 +285,20 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         AnimateScene(DeltaSeconds);
         return;
     }
+    // The first fight teaches camera control independently of the scripted camera.
+    if(Mode->bSchool && Mode->GetCurrentWave()==1 && !Mode->InBuildPhase() &&
+       Mode->IntroLeft<=0 && !Mode->IsGameOver() && !GetWorld()->IsPaused())
+    {
+        CameraHintAge=FMath::Max(0.f,CameraHintAge)+DeltaSeconds;
+        if(CameraHintFade>=0.f)CameraHintFade+=DeltaSeconds;
+    }
+    if(CameraHintAge>=0.f && Mode->InBuildPhase())
+    {
+        // The player explored during combat. Resume following the next planting lesson
+        // so a target cannot be left behind the Shop button or outside the viewport.
+        CameraHintAge=CameraHintFade=-1.f;
+        LessonManual=false;
+    }
     if(FocusTime>=0 || ReturnTime>=0)UpdateSeedCamera(KeeperPawn,DeltaSeconds);
     else if(Mode->bSchool)FrameLesson(Mode,KeeperPawn,DeltaSeconds);
     if (!Mode->InBuildPhase()){Orders.Reset();bBuilding=false;MineOpen=false;SwapOpen=false;}
@@ -415,8 +429,9 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
         if(!InventoryOpen && !ShopOpen && (!Panel || !Panel->GuideOpen) && !Pan.IsNearlyZero())
         {
             CancelCameraEase();
-            if(Mode->bSchool)LessonManual=true;
+            const FVector Prior=KeeperPawn->GetFocus();
             KeeperPawn->PanCamera(Pan,DeltaSeconds);
+            if(Mode->bSchool && !Prior.Equals(KeeperPawn->GetFocus()))ManualCameraMoved();
         }
         if(!Mode->IsGameOver())KeeperPawn->MoveKeeper(DeltaSeconds);
         const float Jolt=ReducedMotion?1.f:FMath::Clamp(float(FPlatformTime::Seconds()-LeakAt)/.17f,0.f,1.f);
@@ -512,14 +527,21 @@ void ASeedSporeDefenseController::CenterOnKeeper()
         Keeper->LookAtPoint(Keeper->GetActorLocation());
 }
 
+void ASeedSporeDefenseController::ManualCameraMoved()
+{
+    LessonManual=true;
+    if(CameraHintAge>=0.f && CameraHintFade<0.f)CameraHintFade=0.f;
+}
+
 void ASeedSporeDefenseController::ZoomIn()
 {
     if(InventoryOpen){RecipeOffset=FMath::Clamp(RecipeOffset-75.f,0.f,RecipeLimit);return;}
     if (auto* KeeperPawn = Cast<ASeedSporeDefensePawn>(GetPawn()))
     {
         CancelCameraEase();
-        LessonManual=true;
+        const float Before=KeeperPawn->GetViewWidth();
         KeeperPawn->Zoom(0.8f);
+        if(Before!=KeeperPawn->GetViewWidth())ManualCameraMoved();
     }
 }
 
@@ -529,8 +551,9 @@ void ASeedSporeDefenseController::ZoomOut()
     if (auto* KeeperPawn = Cast<ASeedSporeDefensePawn>(GetPawn()))
     {
         CancelCameraEase();
-        LessonManual=true;
+        const float Before=KeeperPawn->GetViewWidth();
         KeeperPawn->Zoom(1.25f);
+        if(Before!=KeeperPawn->GetViewWidth())ManualCameraMoved();
     }
 }
 
@@ -1600,7 +1623,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             FusionSeeds.Add(Plant);FusionTime=5;RevealTime=.68f;
             ReturnWidth=Cam->GetViewWidth();
         }
-        else if(RevealTime>1.07f)
+        else if(RevealTime>1.56f)
         {
             auto* Plant=FusionSeeds[0].Get();
             for(int I=SeedFusion::MainFX;I<SeedFusion::NumParts;++I)
@@ -1609,7 +1632,6 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             const FString File=FString::Printf(TEXT("Reveal_%s.png"),*Plant->GetTowerId());
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/File),true,false);
             ++CaptureStage;
-            RevealTime=1.12f;
             CaptureTime=-.55f;
             Plant->SetLifeSpan(1.04f);
         }

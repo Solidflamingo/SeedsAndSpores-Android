@@ -14,7 +14,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
     const bool TitlePage=PC->Front==Page::Title;
     // Default to the speed the player gets from tapping Speed once.
     if(!Intro && M->bSchool && PC->Front==Page::Playing && !M->InBuildPhase() && PC->SchoolSpeed && FParse::Param(FCommandLine::Get(),TEXT("SchoolFastCheck")))M->CombatSpeed=4;
-    if(!Intro && M->bSchool && PC->LessonBloom() && PC->RevealTime>.95f && PC->RevealTime<1.45f)
+    if(!Intro && M->bSchool && PC->LessonBloom() && PC->RevealTime>1.52f && PC->RevealTime<1.84f)
     {
         static int SeenWave=-1;
         if(SeenWave!=M->GetCurrentWave())
@@ -51,6 +51,39 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
     const int Action=TitlePage?3017:PC->Front!=Page::Playing?0:Intro?97+PC->TourPage:
         GuideOpen?31:PC->PendingRecipe!=INDEX_NONE?184:PC->NextLesson(M).Key;
     static bool TestedPan=false,GoldShot=false;
+    static bool SawHint=false,Dragged=false;
+    if(M->bSchool && PC->bTouchMode && M->GetCurrentWave()==1 && !M->InBuildPhase())
+    {
+        if(!SawHint && PC->CameraHintAge>.52f)
+        {
+            SawHint=true;
+            if(Action!=0 || PC->CameraHintFade>=0)UE_LOG(LogTemp,Error,TEXT("Camera hint skipped or overlapping"));
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide/CameraHint.png")),true,false);
+        }
+        if(!Dragged && PC->CameraHintAge>.85f && !FParse::Param(FCommandLine::Get(),TEXT("SkipHintDrag")))
+        {
+            Dragged=true;
+            const FVector A(Canvas->SizeX*.85,Canvas->SizeY*.50,0);
+            PC->TouchStartAt(ETouchIndex::Touch1,A);
+            PC->TouchEndAt(ETouchIndex::Touch1,A);
+            if(PC->CameraHintFade>=0.f)UE_LOG(LogTemp,Error,TEXT("Tap dismissed camera hint"));
+            PC->TouchStartAt(ETouchIndex::Touch1,A);
+            if(FParse::Param(FCommandLine::Get(),TEXT("HintPinch")))
+            {
+                PC->TouchStartAt(ETouchIndex::Touch2,A-FVector(200,0,0));
+                PC->TouchEndAt(ETouchIndex::Touch2,A-FVector(240,0,0));
+                PC->TouchEndAt(ETouchIndex::Touch1,A);
+            }
+            else PC->TouchEndAt(ETouchIndex::Touch1,A+FVector(42,0,0));
+            if(PC->CameraHintFade<0.f){UE_LOG(LogTemp,Error,TEXT("Gesture did not dismiss camera hint"));}
+            else UE_LOG(LogTemp,Display,TEXT("Camera hint dismissed by gesture"));
+            for(int Expected:{2,4,8,1})
+            {
+                M->CycleSpeed();
+                if(M->PlaySpeed()!=Expected)UE_LOG(LogTemp,Error,TEXT("Unexpected speed, wanted %d"),Expected);
+            }
+        }
+    }
     if(!GoldShot && !PC->GoldFloats.IsEmpty() && Time-PC->GoldFloats[0].At>.16)
     {
         GoldShot=true;
@@ -102,6 +135,9 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             if(LastShot!=Steps)
             {
                 LastShot=Steps;
+                if(M->GetCurrentWave()==3 && M->WaveReady &&
+                    (Action==2702 || (Action==2704 && (!M->CoachPlant.IsValid() || PC->SelectedWorldTower!=M->CoachPlant))))
+                    UE_LOG(LogTemp,Error,TEXT("The pinned seed should stay selected after Keep"));
                 const FString Shot=FString::Printf(TEXT("%s%d.png"),FParse::Param(FCommandLine::Get(),TEXT("PhoneLesson"))?TEXT("Phone"):TEXT("School"),Steps);
                 FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Shot),true,false);
                 Last=Time-(TitlePage?2.5:Intro?.39:Action==2708?2.64:Action==96?1.75:.32);

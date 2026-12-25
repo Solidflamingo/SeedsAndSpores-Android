@@ -1,6 +1,8 @@
 // One pair of reusable BotanicalFX batches per reveal. No gameplay projectiles.
 constexpr double Rate=1.20*1.15;
-constexpr double FlourishStart=.74, FlourishSpan=.50*Rate;
+// Start after the crown has cleared the bed. One real second at normal frame rates.
+constexpr double FlourishStart=.90, FlourishSpan=1.0*Rate;
+constexpr double SecondVolley=.34;
 enum class EShow
 {
     Peas, Silver, Lily, Vine, Spider, Bats, Bloodroot, Hellebore, Lotus, Passion, Hydrangea, Cereus, Cannon,
@@ -66,14 +68,23 @@ static void Perform(FParticles& FX,const FShow& Show,const ASeedSporeTower& Plan
         // Mouths in Tools/kitchen_cast.py. Each face gets a quick double shot.
         for(int J=-1;J<=1;++J)for(int K=0;K<2;++K)
         {
-            const double U=(T-.25*K-.04*abs(J))/.71;
+            const double U=(T-SecondVolley*K-.035*abs(J))/.625;
             if(U<=0. || U>=1.)continue;
             const FVector Lip=Plant.CrownPoint(FVector(39,34*J,65-J*15+J*J*9));
-            const double Spread=-J*(.83-.22*K)+.12*(2*K-1);
-            const FVector Fly(Spread*U,.18+.22*U,U*(2.15-.75*U));
-            const double Size=FMath::SmoothStep(0.,.09,U)*(1.-FMath::SmoothStep(.65,1.,U));
-            FX.Add(MainFX,Lip+Cell*Fly,.39*Size,FRotator(0,90,0));
-            FX.Add(AccentFX,Lip+Cell*(Fly-FVector(Spread*.09,0,.13)),.19*Size);
+            // Fan out beyond the pod. Clear the leaves early and hang at the apex.
+            const double Spread=-J*(1.25-.34*K)+.12*(2*K-1);
+            auto Arc=[&](double V)
+            {
+                return Lip+Cell*FVector(Spread*V,.08-.19*V,
+                    V*((K?3.76:3.40)-2.02*V));
+            };
+            const double Size=FMath::SmoothStep(0.,.10,U)*(1.-FMath::SmoothStep(.75,1.,U));
+            FX.Add(MainFX,Arc(U),.53*Size,FRotator(0,90,0));
+            for(int Trail=1;Trail<=3;++Trail)
+            {
+                const double V=U-.047*Trail;
+                if(V>0.)FX.Add(AccentFX,Arc(V),(.38-.082*Trail)*Size);
+            }
         }
         break;
     case EShow::Silver: // A pinwheel of serrated fronds spins off the rosette.

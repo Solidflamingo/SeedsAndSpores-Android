@@ -203,11 +203,11 @@
             }
             else if(Practice)
             {
-                Txt(TEXT("These are the seeds you kept."),X+18,T+201,400,Mint,1.26f,true);
-                Txt(TEXT("A recipe shows which seeds"),X+18,T+266,400,Cream,1.18f,true);
-                Txt(TEXT("grow into a new plant."),X+18,T+298,400,Cream,1.18f,true);
-                Txt(TEXT("The grey seed is missing. Look for the green ring."),X+45,T+483,1032,Cream,1.13f,true);
-                Txt(TEXT("Tap Silver Ragwort to see the plant."),X+45,T+517,1032,Gold,1.3f,true);
+                Txt(TEXT("Look what we've saved!"),X+18,T+201,400,Mint,1.26f,true);
+                Txt(TEXT("A recipe tells us which seeds"),X+18,T+266,400,Cream,1.18f,true);
+                Txt(TEXT("we can combine into a plant."),X+18,T+298,400,Cream,1.18f,true);
+                Txt(TEXT("See the grey seed with the green ring? That's the one we still need."),X+45,T+483,1032,Cream,1.13f,true);
+                Txt(TEXT("Tap Silver Ragwort to see what we can grow!"),X+45,T+517,1032,Gold,1.3f,true);
                 GuideArrow({RowX-7,FirstY+34},{1,0});
             }
             else if(M->WaitingForGarden && !PC->GardenInspect)
@@ -231,10 +231,10 @@
                 if(Previewing)
                 {
                     const bool Pin=LessonTarget==187;
-                    Txt(Pin?TEXT("Pin Silver Ragwort"):TEXT("Recipe pinned"),RowX+6,T+241,CardW-12,Gold,1.42f,true);
-                    Txt(Pin?TEXT("You already have two of the three seeds."):TEXT("When you plant a Common Edelweiss,"),
+                    Txt(Pin?TEXT("We're one seed away!"):TEXT("We've pinned it!"),RowX+6,T+241,CardW-12,Gold,1.42f,true);
+                    Txt(Pin?TEXT("All we need is a Common Edelweiss."):TEXT("Look for the green Pinned label on Edelweiss."),
                         RowX+6,T+288,CardW-12,Cream,1.17f,true);
-                    Txt(Pin?TEXT("Tap Pin Recipe above."):TEXT("a green Pinned label will mark it. Keep that seed!"),
+                    Txt(Pin?TEXT("Tap Pin Recipe so we can spot it later."):TEXT("When it turns up, let's keep it! Tap Close."),
                         RowX+6,T+329,CardW-12,Mint,1.19f,true);
                     GuideArrow({X+(Pin?734:946),T+41},{1,0});
                 }

@@ -41,17 +41,17 @@
             {
                 Txt(TEXT("1 animal = 1 life"),LessonLeft+18,T+352,334,Cream,1.34f,true);
                 Txt(TEXT("10 gold per life"),LessonLeft+18,T+401,334,Gold,1.24f,true);
-                Txt(TEXT("Protect the animals"),Right,T+134,534,Gold,1.68f,true);
-                Txt(TEXT("Each bug that reaches the grove costs lives."),Right,T+211,534,Cream,1.18f,true);
-                Txt(TEXT("Lose them all and the game ends."),Right,T+254,534,Cream,1.18f,true);
-                Txt(TEXT("Buy a life here to bring one animal back."),Right,T+311,534,Mint,1.22f,true);
+                Txt(TEXT("We can bring animals back!"),Right,T+134,534,Gold,1.68f,true);
+                Txt(TEXT("When bugs reach our grove, we lose lives."),Right,T+211,534,Cream,1.18f,true);
+                Txt(TEXT("If we run out of lives, the game ends."),Right,T+254,534,Cream,1.18f,true);
+                Txt(TEXT("Spend 10 gold here to bring one animal back."),Right,T+311,534,Mint,1.22f,true);
                 KeyButton(76,X+816,T+397,171,TEXT("Close"),true);
                 GuideArrow({X+804,T+420},{1,0});
             }
             else
             {
-                Txt(Bought?TEXT("Better odds!"):TEXT("Grow stronger seeds"),Right,T+122,534,Gold,1.7f,true);
-                Txt(Bought?TEXT("Your chance of planting an Uncommon seed"):TEXT("Upgrade to find stronger seeds when you plant."),
+                Txt(Bought?TEXT("Nice! Our odds went up!"):TEXT("Want stronger seeds?"),Right,T+122,534,Gold,1.7f,true);
+                Txt(Bought?TEXT("Here's our new chance of planting an Uncommon seed."):TEXT("An upgrade gives us a better chance with each seed."),
                     Right,T+190,534,Cream,1.17f,true);
                 Txt(TEXT("Uncommon"),Right,T+248,534,SeedTints[1],1.37f,true);
                 Txt(FString::Printf(TEXT("%d%%"),Prev),Right+78,T+297,135,Dim,1.94f,true);
@@ -67,7 +67,7 @@
                 }
                 else
                 {
-                    Txt(TEXT("Tap Upgrade to spend your gold."),Right,T+389,534,Mint,1.31f,true);
+                    Txt(TEXT("Tap Upgrade to try it!"),Right,T+389,534,Mint,1.31f,true);
                     Point(LessonLeft+32,T+362,265,2,FString::Printf(TEXT("Upgrade   %dg"),M->GetQualityUpgradeCost()));
                 }
             }

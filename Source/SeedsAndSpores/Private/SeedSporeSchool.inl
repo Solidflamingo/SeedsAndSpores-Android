@@ -23,73 +23,80 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
 {
     using namespace GroveLesson;
     const int Round=Game->GetCurrentWave();
-    if(Game->IsGameOver())return {Finish,TEXT("Try another maze"),TEXT("Choose Tutorial in the main menu to try again.")};
+    if(Game->IsGameOver())return {Finish,TEXT("Let's give it another go!"),TEXT("Tap Tutorial in the main menu to try a fresh maze.")};
     if(!Game->InBuildPhase())
     {
-        if(Round==1 && !SchoolSpeed && Game->IntroLeft<=0 && Game->GetActiveCreepCount()>0)
-            return {60,TEXT("Want faster waves?"),TEXT("Tap Speed to go faster. Tap again to cycle back to normal.")};
+        if(Round==1 && !SchoolSpeed && Game->IntroLeft<=0 && Game->GetActiveCreepCount()>0 &&
+            (CameraHintFade>=.52f || (CameraHintFade<0.f && CameraHintAge>=5.f)))
+            return {60,TEXT("Want to speed things up?"),TEXT("Tap Speed to switch between 1x, 2x, 4x and 8x.")};
         return {0,TEXT(""),TEXT("")};
     }
     if(Fusing())return {0,TEXT(""),TEXT("")};
-    if(Round>=5)return {Finish,TEXT("You defended the grove!"),TEXT("Try Single Player with fresh seeds. The Field guide is there if you need it.")};
-    if(!SawCavern)return {2720,TEXT("Which bugs are coming?"),TEXT("Tap the bug at the cave. Easy means the bugs are weak.")};
+    if(Round>=5)return {Finish,TEXT("You did it, Gardener!"),TEXT("Ready for your own maze? Try Single Player!")};
+    if(!SawCavern)return {2720,TEXT("Who's peeking out of the cave?"),TEXT("Tap the bug to meet our first visitors. Easy means they're weak.")};
     if(Round==1 && !SchoolShop)
     {
         if(!ShopOpen && (Game->GetQualityLevel()>0 || Game->GetGold()>=Game->GetQualityUpgradeCost()))
-            return {75,TEXT("Defeating bugs earns gold!"),TEXT("Tap Shop for stronger seeds and new plant combinations.")};
+            return {75,TEXT("Great job! We earned some gold."),TEXT("Each bug you beat gives you gold. Tap Shop to spend some!")};
         if(ShopOpen)return {!Game->GetQualityLevel()?2:SchoolOddsSeen?76:int(Odds),TEXT(""),TEXT("")};
     }
     if(Round==1 && Game->WaveReady && !SchoolGarden)
     {
-        if(!InventoryOpen)return {64,TEXT("Find a plant you can grow"),TEXT("Tap Garden to see what your two saved seeds can make.")};
+        if(!InventoryOpen)return {64,TEXT("Our seeds go together!"),TEXT("Tap Garden to see what Bluebell and Sunflower can grow into.")};
         return {GoalPage!=80?80:TrackedRecipe<0?187:64,TEXT(""),TEXT("")};
     }
     if(Round==2 && Game->WaveReady && !SchoolGuide)
-        return {31,TEXT("Need a reminder?"),TEXT("Open the Field guide for maze examples and plant recipes.")};
-    if(RockOrder.IsValid())return {0,TEXT("Clearing the hedge"),TEXT("We can plant on this square again.")};
+        return {31,TEXT("Want a few more tricks?"),TEXT("Tap Field Guide for maze ideas and recipes whenever you need help.")};
+    if(RockOrder.IsValid())return {0,TEXT("Out it comes!"),TEXT("Now we can plant here again.")};
     if(Round==3 && Game->GetRollsLeft()==5)
     {
         const auto Tip=Site(Game,0,4);
         for(const auto& R:Game->Rocks)if(R.IsValid() && FVector::Dist2D(R->GetActorLocation(),Tip)<20)
         {
-            if(SelectedRock==R)return {61,TEXT("Remove this hedge"),TEXT("Tap Remove to free this square for planting.")};
-            return {Hedge,TEXT("Make room for a seed"),TEXT("Tap the lit hedge beside Bluebell."),Tip};
+            if(SelectedRock==R)return {61,TEXT("That's the one!"),TEXT("Tap Remove so we can plant here again.")};
+            return {Hedge,TEXT("Let's make a little room."),TEXT("Tap the glowing hedge next to Bluebell."),Tip};
         }
     }
     if(Game->WaveReady)
     {
-        if((Round==0 || Round==3) && SchoolInspect!=Round && Game->CoachPlant.IsValid())
-            return {Inspect,Round==0?TEXT("Tap your new seed"):TEXT("Tap your kept seed"),
-                Round==0?TEXT("Tap Bluebell. This is the seed you kept."):TEXT("Tap Edelweiss. It can now join two seeds you kept earlier."),Game->CoachPlant->GetActorLocation()};
+        if(Round==0 && SchoolInspect!=Round && Game->CoachPlant.IsValid())
+            return {Inspect,TEXT("Meet your Bluebell!"),TEXT("Tap it on the grass to see what it can do."),Game->CoachPlant->GetActorLocation()};
         if(Round==0 && SchoolExplained==0)
-            return {Stats,TEXT("Tap your seed card"),TEXT("Damage is how hard it hits. Range is how far it shoots.")};
+            return {Stats,TEXT("Here's how to read this card."),TEXT("Damage is how hard Bluebell hits. Range is how far it shoots.")};
         if(Round==3 && Game->CoachPlant.IsValid() && !Game->CoachPlant->IsHybrid())
         {
-            if(SchoolExplained!=Round)return {Explain,TEXT("You found the last seed!"),TEXT("Your saved seeds can now grow into Silver Ragwort!")};
-            return {9,TEXT("Let's grow Silver Ragwort!"),TEXT("Tap Combine, then Confirm to bring your three seeds together.")};
+            if(SchoolExplained!=Round)return {Explain,TEXT("You found the last seed!"),TEXT("Edelweiss, Bluebell and Sunflower make Silver Ragwort!")};
+            return {9,TEXT("Let's grow Silver Ragwort!"),TEXT("Tap Combine, then Confirm. Watch all three seeds come together!")};
         }
         if(SchoolRouteSeen!=Round)
         {
             static const TCHAR* const Watch[]={
-                TEXT("Your plants and hedges change the bugs' path.\nMake it longer to give your plants more time to attack!"),
-                TEXT("See the gap below the hut? Bugs squeeze through it."),
-                TEXT("Bugs double back between your plants. More time to shoot!"),
-                TEXT("Moths fly straight over hedges. Plants that hit air can stop them."),
-                TEXT("Right, left, then right again. The longer they stay, the more shots you get.")};
-            return {Route,Round==3?TEXT("Blue arrows show the flight path"):TEXT("Follow the white arrows"),Watch[Round]};
+                TEXT("See how the arrows go around your hedges?\nThe longer the path, the more shots Bluebell gets!"),
+                TEXT("There's our gap below the hut! Watch the bugs squeeze through."),
+                TEXT("Look! The bugs have to pass our plants twice now."),
+                TEXT("Moths fly right over our hedges. Good thing we can hit flying bugs!"),
+                TEXT("See that zigzag? You've built a maze that gives our plants more shots!")};
+            return {Route,Round==3?TEXT("Follow the blue arrows!"):TEXT("Follow the white arrows"),Watch[Round]};
         }
-        return {96,Round==4?TEXT("Start the last wave"):TEXT("Tap Start wave"),
-            Round==3?TEXT("Watch your plants shoot the flying moths."):TEXT("Watch the bugs follow the arrows.")};
+        static const TCHAR* const Ready[]={TEXT("Ready for your first wave?"),TEXT("Nice work on the maze!"),
+            TEXT("Let's see Snap Pea in action!"),TEXT("Here come the moths!"),TEXT("One last wave. You've got this!")};
+        return {96,Ready[Round],Round==3?TEXT("Tap Start Wave and watch Silver Ragwort take aim."):
+            TEXT("Tap Start Wave and watch which way the bugs go.")};
     }
     if(Game->GetRollsLeft()>0)
     {
         static const TCHAR* const Tips[]={
-            TEXT("Every round starts with a roll. You plant 5 seeds, one at a time."),
-            TEXT("Leave a gap for bugs. Watch the arrows move as you plant."),
-            TEXT("Close the shortcut on the right to send bugs back past your seeds."),
-            TEXT("Plant on the square you just cleared."),
-            TEXT("Leave the next gap on the other side to make a zigzag.")};
-        if(!bBuilding)return {1,FString::Printf(TEXT("Wave %d of 5    Tap Plant"),Round+1),Tips[Round]};
+            TEXT("Tap Plant. Each round, we plant 5 seeds. That's one roll."),
+            TEXT("Tap Plant and watch the arrows find a way through the gap."),
+            TEXT("Tap Plant. We'll send the bugs past our plants twice."),
+            TEXT("Tap Plant. We'll start on the square you just cleared."),
+            TEXT("Tap Plant. Let's leave a gap on the other side to make a zigzag.")};
+        if(!bBuilding)
+        {
+            static const TCHAR* const Starts[]={TEXT("Let's plant our first seeds!"),TEXT("Let's grow our maze!"),
+                TEXT("Let's block that shortcut!"),TEXT("We've got room to plant!"),TEXT("One last roll!")};
+            return {1,Starts[Round],Tips[Round]};
+        }
         if(!Orders.IsEmpty())return {0,TEXT(""),TEXT("")};
         const int Index=5-Game->GetRollsLeft();
         return {Tile,FString::Printf(TEXT("Tap the gold square    %d of 5"),Index+1),TEXT(""),Site(Game,Round,Index)};
@@ -97,18 +104,26 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     const int Slot=Slots[Round];
     if(!Game->Draft.IsValidIndex(Slot) || !Game->Draft[Slot].IsValid())return {0,TEXT(""),TEXT("")};
     if(SchoolPick!=Round || SelectedWorldTower!=Game->Draft[Slot])
-        return {10+Slot,TEXT("Choose ")+Game->Draft[Slot]->GetBotanicalDisplayName(),
-            Round==3?TEXT("Tap the seed marked Pinned. It completes Silver Ragwort."):TEXT("Tap this picture to see how the seed fights.")};
+    {
+        if(Round==3)return {10+Slot,TEXT("We found our pinned seed!"),
+            TEXT("Tap Edelweiss on the right. See the green Pinned label?")};
+        static const TCHAR* const PickTips[]={
+            TEXT("Tap Bluebell on the right to see how it slows bugs."),
+            TEXT("Tap Sunflower on the right. It can hit two bugs at once!"),
+            TEXT("Tap Watermoss on the right. We've got a surprise!"),
+            TEXT(""),TEXT("Tap the Poppy on the right. Can you spot its twin?")};
+        return {10+Slot,TEXT("Let's try ")+Game->Draft[Slot]->GetBotanicalDisplayName(),PickTips[Round]};
+    }
     if(SchoolExplained!=Round)
     {
-        if(Round==0)return {Explain,TEXT("Only one seed stays"),TEXT("Keep Bluebell to shoot at bugs. The other 4 become hedges.")};
-        if(Round==2)return {Explain,TEXT("A whole recipe in one roll!"),TEXT("Sometimes all 3 seeds you need turn up in the same roll.")};
-        if(Round==4)return {Explain,TEXT("Two matching seeds"),TEXT("Two Common Poppies make one stronger Uncommon Poppy.")};
+        if(Round==0)return {Explain,TEXT("Which seed should we keep?"),TEXT("Let's keep Bluebell. The other four will grow into hedges.")};
+        if(Round==2)return {Explain,TEXT("We got a whole recipe in one roll!"),TEXT("Sometimes all three seeds we need turn up together.")};
+        if(Round==4)return {Explain,TEXT("We got two Poppies!"),TEXT("Let's combine these two Common seeds into one stronger Uncommon Poppy.")};
     }
-    if(Round==2)return {9,TEXT("Grow Snap Pea in one go!"),TEXT("Tap Special combine to join three seeds into Snap Pea!")};
-    if(Round==4)return {7,TEXT("Tap Combine 2 Poppies"),TEXT("One stronger Poppy will grow on this square.")};
-    if(Round==3)return {6,TEXT("Keep Edelweiss"),TEXT("Tap Keep to save the last seed for our recipe.")};
-    return {6,Round?TEXT("Keep Sunflower"):TEXT("Keep Bluebell"),Round?TEXT("Keep Sunflower. Even a Common seed can finish a recipe."):TEXT("Tap Keep. Bluebell will shoot when bugs come close.")};
+    if(Round==2)return {9,TEXT("Let's grow Snap Pea!"),TEXT("Tap Special Combine. Watch those little peas pop!")};
+    if(Round==4)return {7,TEXT("Ready for a stronger Poppy?"),TEXT("Tap Combine 2 Poppies. The new one will grow right here.")};
+    if(Round==3)return {6,TEXT("Let's keep this one!"),TEXT("Tap Keep to save Edelweiss for Silver Ragwort.")};
+    return {6,Round?TEXT("Keep Sunflower"):TEXT("Keep Bluebell"),Round?TEXT("Tap Keep. This Sunflower goes with the Bluebell we saved!"):TEXT("Tap Keep. Bluebell will shoot when bugs get close.")};
 }
 
 bool ASeedSporeDefenseController::HandleLesson(ASeedSporeDefenseGameMode* Game,int32 Key)

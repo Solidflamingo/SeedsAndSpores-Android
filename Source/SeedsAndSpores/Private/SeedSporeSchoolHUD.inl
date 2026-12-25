@@ -9,7 +9,48 @@ if(M->bSchool && !GuideOpen)
         return Entry.Value!=2720 && Entry.Value!=3000 && Entry.Value!=60 && Entry.Value!=36;
     });
     Buttons.Insert(TPair<FBox2D,int32>(FBox2D(FVector2D(-1,-1),FVector2D(BackdropX+1,BackdropY+1)),-1),0);
-    if(!Id && Stage.Title.IsEmpty())return;
+    if(!Id && Stage.Title.IsEmpty())
+    {
+        if(M->GetCurrentWave()==1 && !M->InBuildPhase() && PC->CameraHintAge>=0.f && PC->CameraHintFade<.36f)
+        {
+            // No button or modal here. The player can start a drag directly over the hint.
+            const float Age=PC->CameraHintAge;
+            const float Fade=FMath::SmoothStep(0.f,.22f,Age-FMath::Max(PC->CameraHintFade,0.f))*
+                (1.f-FMath::SmoothStep(0.f,.36f,PC->CameraHintFade));
+            const float X=W-254.f,Y=H*.53f-80.f;
+            const float Pulse=PC->ReducedMotion?.8f:.5f+.5f*FMath::Sin(Age*5.f);
+            const float Drift=PC->ReducedMotion?0.f:19.f*FMath::Sin(Age*3.4f);
+            const float CX=X+116.f,CY=Y+28.f;
+            MenuRound(X,Y,232,160,26,Ink.CopyWithNewOpacity(.89f*Fade));
+            if(PC->bTouchMode)
+            {
+                static const FString Hand=TEXT("PanHand");
+                if(!Icons.Contains(Hand))
+                {
+                    TArray<uint8> Bytes;
+                    FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Data/Type/PanHand.png")));
+                    Icons.Add(Hand,FImageUtils::ImportBufferAsTexture2D(Bytes));
+                }
+                const float R=13+9*Pulse;
+                MenuRound(CX+Drift-R,CY-R,2*R,2*R,R,Gold.CopyWithNewOpacity(Fade*(.23f+.32f*Pulse)));
+                if(auto* Cursor=Icons[Hand].Get())
+                    DrawTexture(Cursor,(CX+Drift-27)*S,(CY-10)*S,64*S,64*S,0,0,1,1,
+                        FLinearColor::White.CopyWithNewOpacity(Fade*(.76f+.24f*Pulse)),BLEND_Translucent);
+            }
+            else Txt(TEXT("WASD"),X+12,Y+29,208,Gold.CopyWithNewOpacity(Fade),1.54f,true);
+            for(int Side:{-1,1})
+            {
+                const float Tip=CX+Side*(80+4*Pulse),Mid=CY+16;
+                const auto Tint=Gold.CopyWithNewOpacity(Fade*(.64f+.36f*Pulse));
+                Line({CX+Side*52,Mid},{Tip,Mid},Tint,4);
+                for(int K:{-1,1})Line({Tip-Side*10,Mid+K*10},{Tip,Mid},Tint,4);
+            }
+            Txt(PC->bTouchMode?TEXT("Drag to pan"):TEXT("Move the camera"),X+10,Y+86,212,Gold.CopyWithNewOpacity(Fade),1.43f,true);
+            Txt(PC->bTouchMode?TEXT("Pinch to zoom in or out"):TEXT("Scroll to zoom in or out"),
+                X+10,Y+121,212,Cream.CopyWithNewOpacity(Fade),1.12f,true);
+        }
+        return;
+    }
     if(Id==2708)
     {
         // Walk a sample bug along the same route the wave will use, at uniform world speed.
@@ -73,7 +114,7 @@ if(M->bSchool && !GuideOpen)
         MenuRound(CX-408,T+3,816,378,21,Ink);
         Txt(Stage.Title,CX-390,T+17,780,Gold,1.84f,true);
         Txt(Stage.Tip,CX-388,T+(Row==2?56:68),776,Cream,1.31f,true);
-        if(Row==2)Txt(TEXT("Combine them right away to grow a special plant!"),CX-388,T+87,776,Mint,1.26f,true);
+        if(Row==2)Txt(TEXT("We can combine them right away to grow Snap Pea!"),CX-388,T+87,776,Mint,1.26f,true);
         if(Keep)
         {
             for(int I=0;I<5;++I)
@@ -140,7 +181,7 @@ if(M->bSchool && !GuideOpen)
             {
                 const float Alpha=FadeUp*(1.f-FMath::SmoothStep(1.18f,1.54f,float(Age)));
                 Txt(Stage.Title,CX-470,CY-48,940,Gold.CopyWithNewOpacity(Alpha),2.75f,true);
-                Txt(TEXT("See what your garden could become."),CX-440,CY+24,880,Cream.CopyWithNewOpacity(Alpha),1.58f,true);
+                Txt(TEXT("You did it, Gardener! Want a peek at a bigger maze?"),CX-440,CY+24,880,Cream.CopyWithNewOpacity(Alpha),1.58f,true);
                 return;
             }
             if(MenuFrame && MenuClip==2 && LastFrame>=1290)
@@ -161,8 +202,8 @@ if(M->bSchool && !GuideOpen)
                 DrawTexture(MenuFrame,(CX-FW*.5f)*S,Top*S,FW*S,FH*S,0,0,1,1,FLinearColor::White.CopyWithNewOpacity(Fade),BLEND_Translucent);
                 const float Caption=Top+FH;
                 const float Span=2*FMath::Min(CX-262.f,W-CX-262.f);
-                Txt(TEXT("There are endless combinations of mazes and plants."),CX-Span*.5f,Caption+12,Span,Gold,2.05f,true);
-                Txt(TEXT("Experiment and have fun!"),CX-Span*.5f,Caption+62,Span,Cream,1.72f,true);
+                Txt(TEXT("Just imagine all the mazes and plants you can try!"),CX-Span*.5f,Caption+12,Span,Gold,2.05f,true);
+                Txt(TEXT("Have fun out there, Gardener!"),CX-Span*.5f,Caption+62,Span,Cream,1.72f,true);
                 const float KeyY=FMath::Min(H-78,Caption+21);
                 const bool Over=Hit(Id,W-244,KeyY,222,66);
                 LeafKey(3,W-244,KeyY,222,66,Over);
@@ -291,7 +332,7 @@ if(M->bSchool && !GuideOpen)
     MenuRound(L+2,T+2,BannerW-4,98+Extra,15,Ink);
     Txt(Stage.Title,L+14,T+10,BannerW-28,Gold,1.62f,true);
     Txt(Stage.Tip,L+14,T+56,BannerW-28,Cream,1.2f,true);
-    if(FirstRoll)Txt(TEXT("Upgrade rarity in the Shop for a better chance at stronger seeds."),L+14,T+89,BannerW-28,Mint,1.16f,true);
-    if(Id==2705)Txt(TEXT("Each kill earns 1 XP. Move a plant for 15 gold."),L+14,T+89,BannerW-28,Mint,1.16f,true);
+    if(FirstRoll)Txt(TEXT("Later, we'll visit the Shop for a better chance at stronger seeds."),L+14,T+89,BannerW-28,Mint,1.16f,true);
+    if(Id==2705)Txt(TEXT("Bluebell earns 1 XP per bug it beats. You can move it for 15 gold."),L+14,T+89,BannerW-28,Mint,1.16f,true);
     return;
 }

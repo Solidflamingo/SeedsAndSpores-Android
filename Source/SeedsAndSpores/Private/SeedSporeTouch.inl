@@ -228,7 +228,8 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
     const bool SiteTap=Guided && TouchCommand>=2700 && TouchCommand<=2702;
     if(TouchCommand>0 && !SiteTap && !(Guided && bContact[1]))return;
     CancelCameraEase();
-    if(Guided)LessonManual=true;
+    const float OldWidth=Keeper->GetViewWidth();
+    const FVector OldFocus=Keeper->GetFocus();
     const FVector2D Other=Fingers[1-I];
     if(bContact[1])
     {
@@ -238,6 +239,8 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
     FVector Start,End;
     if(ScreenGround(Previous,Start) && ScreenGround(Next,End))
         Keeper->LookAtPoint(Keeper->GetFocus()+(Start-End)*(bContact[1]?.5:1.));
+    if(Guided && (OldWidth!=Keeper->GetViewWidth() || !OldFocus.Equals(Keeper->GetFocus())))
+        ManualCameraMoved();
 }
 
 void ASeedSporeDefenseController::TouchEndAt(ETouchIndex::Type Finger,FVector Position)

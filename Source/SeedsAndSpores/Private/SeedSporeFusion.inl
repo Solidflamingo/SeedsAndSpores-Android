@@ -221,8 +221,9 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     };
     if(!Result || Game->IsGameOver()){Finish(false);return;}
     SeedFusion::FParticles FX;
-    // One timeline drives the keeper, camera, sound cues, merge and name reveal.
-    const float Step=FMath::Min(.08f,Dt)*SeedFusion::Rate;
+    // Accelerate the scoops and merge. Give special recipes a full second to perform after impact.
+    const bool SignatureReveal=FusionRecipe!=INDEX_NONE && RevealTime>=0.f;
+    const float Step=FMath::Min(.08f,Dt)*SeedFusion::Rate*(SignatureReveal?1.:1.25);
     const double Before=FusionTime;
     FusionTime+=Step;
     const double Time=FusionTime;
@@ -392,7 +393,11 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     if(Age<.28)
         Cam->ScoopSeed(Feet,0,0,0,0,-11,0,1.-FMath::SmoothStep(0.,.28,Age));
     else
-        Walk(Feet,KeeperHome,(Age-.28)/1.10,0,0,0);
+    {
+        // Stay out of the new plant's silhouette during the signature move.
+        const FVector Exit=FusionRecipe==INDEX_NONE?KeeperHome:Feet-FVector(2.9*Unit,0,0);
+        Walk(Feet,Exit,(Age-.28)/1.10,0,0,0);
+    }
     const double Rise=FMath::SmoothStep(.19,.73,Age);
     const double Bounce=FMath::SmoothStep(.51,.78,Age)*(1.-FMath::SmoothStep(.78,1.18,Age));
     const double Height=Result->CrownHeight();
@@ -400,7 +405,7 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     // the roots before settling back to the mesh's natural offset.
     const FVector Buried=Landing-Result->StemBase()-FVector(0,0,.16*Unit);
     const double TShow=(Age-SeedFusion::FlourishStart)/SeedFusion::FlourishSpan;
-    const auto* Show=FusionRecipe!=INDEX_NONE && TShow>0. && TShow<1. ? SeedFusion::Signature(Result->GetTowerId()) : nullptr;
+    const auto* Show=FusionRecipe!=INDEX_NONE && TShow>=0. && TShow<1. ? SeedFusion::Signature(Result->GetTowerId()) : nullptr;
     double Recoil=0.,Turn=0.;
     if(Show)
     {
@@ -409,12 +414,20 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         {
             const bool Peas=Show->Kind==Kind::Peas;
             for(int I=0;I<(Peas?2:3);++I)
-                Recoil+=sin(PI*FMath::Clamp((TShow-I*(Peas?.25:.18))/.22,0.,1.));
+            {
+                const double Delay=I*(Peas?SeedFusion::SecondVolley:.18);
+                const double Shot=TShow-Delay;
+                Recoil+=sin(PI*FMath::Clamp(Shot/.23,0.,1.));
+                const double Cue=SeedFusion::FlourishStart+(Delay+.08)*SeedFusion::FlourishSpan;
+                if(Peas && Age<Cue && RevealTime>=Cue)
+                    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
+                        Audio->BotanicalSound(TEXT("Pearl"),RewardSite,false,I?1.22f:1.f,false,TEXT("h03X"));
+            }
         }
         else Turn=(Show->Kind==Kind::Silver?32.:10.)*sin(PI*TShow)*sin(2*PI*TShow);
     }
     Result->PresentSeed(Buried*(1.-Rise)+FVector(0,0,.116*Unit*Bounce),
-        .001+.999*Rise+.115*Bounce-.046*Recoil,(-1.+Rise)*36.+Bounce*5.+Turn,-8.*Bounce+6.*Recoil);
+        .001+.999*Rise+.115*Bounce-.086*Recoil,(-1.+Rise)*36.+Bounce*5.+Turn,-8.*Bounce+10.*Recoil);
     if(Show)SeedFusion::Perform(FX,*Show,*Result,TShow);
     FX.Grow(Landing,Age+.25);
     FX.Puff(Landing,Age,Ancient?1.54:Bud?.92:1.26);

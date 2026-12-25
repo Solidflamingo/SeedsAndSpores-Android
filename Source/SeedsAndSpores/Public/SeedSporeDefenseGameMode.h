@@ -40,7 +40,7 @@ public:
     double CheckFinishAt=0.;
     bool PastDefences() const;
     int32 PlaySpeed() const { return FastFinish?8:CombatSpeed; }
-    void CycleSpeed() { if((!bIntermission || Coach==ECoach::Speed) && !bGameOver) CombatSpeed=CombatSpeed==4?1:CombatSpeed*2; }
+    void CycleSpeed() { if((!bIntermission || Coach==ECoach::Speed) && !bGameOver) CombatSpeed=CombatSpeed>=8?1:CombatSpeed*2; }
     FBox GardenBounds=FBox(ForceInit);
     FBox SceneryBounds=FBox(ForceInit);
     int AnimalCount=-1;

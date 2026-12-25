@@ -134,6 +134,8 @@ private:
     int32 SchoolPick=-1, SchoolInspect=-1, SchoolExplained=-1;
     bool SawCavern=false, InviteTutorial=false, InviteRecorded=false;
     bool SchoolOddsSeen=false;
+    float CameraHintAge=-1.f, CameraHintFade=-1.f;
+    void ManualCameraMoved();
     int SchoolRouteSeen=-1;
     bool SchoolGarden=false, SchoolShop=false, SchoolGuide=false, SchoolSpeed=false;
     struct FLesson

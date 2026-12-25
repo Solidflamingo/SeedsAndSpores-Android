@@ -617,14 +617,14 @@ void ASeedSporeDefenseHUD::DrawHUD()
         MenuRound(L,V,1170,151,28,Gold);
         MenuRound(L+3,V+3,1164,145,25,Ink);
         Art((Welcome || MazeFX)?TEXT("Sprig"):TreeFX?TEXT("Heart"):TEXT("Bug"),L+32,V+38,74,74);
-        static const TCHAR* const Titles[]={TEXT("Each round starts with a roll of 5 seeds"),TEXT("The other 4 seeds become hedges"),
-            TEXT("Leave a gap for the bugs"),TEXT("Now you have a maze!")};
-        static const TCHAR* const Copy[]={TEXT("Plant all 5. Choose one to keep. It fires at bugs automatically."),
-            TEXT("A hedge blocks the path. Ground bugs walk around it."),
-            TEXT("Leave the next gap on the opposite side so bugs zigzag."),
-            TEXT("Longer paths give seeds more time to shoot. Flying bugs fly over hedges.")};
+        static const TCHAR* const Titles[]={TEXT("Let's plant our first 5 seeds!"),TEXT("See those 4 hedges?"),
+            TEXT("Let's leave a gap here"),TEXT("Look at that! We made a maze!")};
+        static const TCHAR* const Copy[]={TEXT("That's one roll. Each round, pick one seed to keep. It shoots on its own!"),
+            TEXT("The seeds we didn't keep grew into hedges. Ground bugs go around them."),
+            TEXT("Now leave a gap on the other side. Watch the bugs zigzag!"),
+            TEXT("Our seeds get more time to shoot. Watch out for bugs that fly over hedges!")};
         Txt(Welcome?TEXT("Welcome to Seeds and Spores TD!"):MazeFX?Titles[Layout]:TreeFX?TEXT("Each animal is one life"):TEXT("Protect your Animal Grove"),L+114,V+(MazeFX?10:19),832,Gold,2.05f,true);
-        Txt(Welcome?TEXT("Plant seeds and combine them into powerful plants to protect your grove."):MazeFX?Copy[Layout]:TreeFX?TEXT("Bugs in the grove cost lives. Lose all 25 and the game ends."):TEXT("Bugs pass through six huts. Stop them before they reach the grove."),L+114,V+(MazeFX?61:86),832,Cream,1.52f,true);
+        Txt(Welcome?TEXT("Let's grow seeds and combine them into powerful plants to protect our grove!"):MazeFX?Copy[Layout]:TreeFX?TEXT("We lose lives when bugs get in. If we run out, the game ends."):TEXT("See the bugs going through the huts? Let's stop them before they reach our grove."),L+114,V+(MazeFX?61:86),832,Cream,1.52f,true);
         const float BX=L+966,BY=V+33;
         Hit(-1,0,0,W,H);
         if(MazeFX)for(int J=0;J<4;++J)
@@ -1283,7 +1283,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(!Planting && !M->IsGameOver())
     {
         Button(60,FString::Printf(TEXT("Speed  %dx"),M->PlaySpeed()),W-388,19,103,M->PlaySpeed()>1);
-        if(M->CanFinishEarly)
+        if(M->CanFinishEarly && M->CombatSpeed<8)
             Button(2721,M->FastFinish?TEXT("Cancel 8x"):TEXT("Finish wave  8x"),W-557,19,157,true);
         if(M->IsTestWave())
         {
@@ -1669,7 +1669,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 Hint=TEXT("3 match. A pair grows ")+M->GetTowerDisplayName(Next)+TEXT(". Four raise two grades.");
         }
     }
-    if(CommandAt(Mouse)==60) Hint=TEXT("Cycle combat speed     1x     2x     4x");
+    if(CommandAt(Mouse)==60) Hint=TEXT("Cycle combat speed     1x     2x     4x     8x");
     if(PC->SwapOpen) Hint=TEXT("Choose a kept plant or hedge within 1500 range.");
     if(CommandAt(Mouse)==2 && M->GetReferenceData())
     {

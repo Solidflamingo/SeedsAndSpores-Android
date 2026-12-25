@@ -2422,7 +2422,7 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
 
     // No damage or leaks behind a close-up. Resume on the first frame of the pullback.
     if(Viewer && Viewer->Fusing())return;
-    // Keep the title readable even at 4x combat speed. Pausing stops this clock.
+    // Keep the title readable even at 8x combat speed. Pausing stops this clock.
     if(IntroLeft>0)
     {
         const float Used=FMath::Min(IntroLeft,DeltaSeconds);
@@ -2439,7 +2439,7 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
         if(!CanFinishEarly)FastFinish=false;
     }
     CombatRemainder+=DeltaSeconds*PlaySpeed();
-    // No player input between catch-up steps. Reuse this frame's plant snapshot at 2x and 4x.
+    // No player input between catch-up steps. Reuse this frame's plant snapshot at all speeds.
     TArray<ASeedSporeTower*,TInlineAllocator<64>> Plants;
     TArray<ASeedSporeTower*,TInlineAllocator<16>> Sources;
     bool PlantsReady=false;

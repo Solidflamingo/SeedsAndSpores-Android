@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.12.12
+
+Android version code 44
+
+* The five-wave tutorial now talks you through planting, building a maze, shopping and combining seeds in friendlier language.
+* The Silver Ragwort lesson points to the pinned Edelweiss and then Keep. The last-seed reveal opens immediately without another tap on the plant.
+* A moving hand shows how to drag and pinch during the first fight. The hint fades when you pan or zoom, and the camera returns to the next planting lesson after the wave.
+* Cycle through 1x, 2x, 4x and 8x combat speeds. The Field Guide includes the new speed.
+* Seed scoops and merging play 25% faster. Special plants get a full second for their signature animation.
+* Snap Pea now fires two volleys from all three faces with larger peas, visible trails, recoil and sound cues. The keeper steps aside so you can see the reveal.
+
 ## 1.12.11
 
 Android version code 43

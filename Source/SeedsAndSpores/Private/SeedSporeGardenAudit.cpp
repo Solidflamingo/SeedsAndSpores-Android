@@ -780,6 +780,11 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     Check(MovePlant(Focal,SiteA+FVector(SeedSporeBoard::Cell,0,0),Problem,true) && Gold==Funds-30,TEXT("Move spore in combat"));
     CycleSpeed();CycleSpeed();
     Check(CombatSpeed==4,TEXT("Fast forward"));
+    CycleSpeed();
+    Check(PlaySpeed()==8 && !FastFinish,TEXT("Manual 8x during combat"));
+    CycleSpeed();
+    Check(PlaySpeed()==1,TEXT("8x returns to normal speed"));
+    CycleSpeed();CycleSpeed();
     Tick(IntroSeconds-.125f);
     Check(ActiveCreeps==0 && FMath::IsNearlyEqual(IntroLeft,.125f),TEXT("Intro ignores combat speed"));
     Tick(.25f);

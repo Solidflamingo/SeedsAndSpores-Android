@@ -113,12 +113,12 @@
             Txt(TEXT("They walk around hedges."),RX+231,T+258,391,Mint,1.14f,true);
             Art(TEXT("Sprig"),RX+19,T+341,48,48);
             Txt(FString::Printf(TEXT("Each bug has %d health."),FMath::RoundToInt(Bug.Health)),RX+87,T+330,530,Gold,1.32f);
-            Txt(TEXT("Your seeds shoot it. At zero health, it stops."),RX+87,T+366,530,Cream,1.14f);
+            Txt(TEXT("Our seeds shoot until the bug runs out of health."),RX+87,T+366,530,Cream,1.14f);
             Art(TEXT("Heart"),RX+19,T+423,48,48);
             Txt(TEXT("Protect the Animal Grove"),RX+87,T+414,530,Gold,1.32f);
             Txt(FString::Printf(TEXT("Each bug that gets through costs you %d %s."),Bug.LeakPoints,
                 Bug.LeakPoints==1?TEXT("life"):TEXT("lives")),RX+87,T+450,530,Cream,1.14f);
-            Txt(TEXT("Tap Close to plant your first seed."),RX+10,T+508,617,Mint,1.28f,true);
+            Txt(TEXT("Ready? Tap Close and let's plant!"),RX+10,T+508,617,Mint,1.28f,true);
             return;
         }
         MenuRound(RX,T+85,637,230,20,Ink);
