@@ -1462,6 +1462,7 @@ bool ASeedSporeDefenseGameMode::InitializeTowerFromRecord(ASeedSporeTower* Tower
     const TCHAR* Bed=Tower->BurnPerSecond>0 || Tower->Splash>0?TEXT("BedClay"):
         Tower->SlowFactor<1.f?TEXT("BedLily"):TEXT("BedRoot");
     static const TCHAR* const SeedBeds[]={TEXT("BedSoil"),TEXT("BedSoil1"),TEXT("BedSoil2"),TEXT("BedSoil3"),TEXT("BedSoil4"),TEXT("BedSoil5")};
+    if(Tower->bLessonPreview){SeatSpore(Tower);return true;}
     RefreshShadows=true;
     SeatSpore(Tower);
     SetSoilPlot(Tower,Tower->IsSpore()?nullptr:Tower->IsHybrid()?Bed:SeedBeds[FMath::Clamp(Tower->GrowthTier(),0,5)]);
@@ -2226,6 +2227,7 @@ void ASeedSporeDefenseGameMode::FinishWaveIfReady()
         {
             PendingTest=TestIndex;
             WaveReady=bIntermission=true;
+            if(auto* PC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))PC->FramePlanting();
             LastActionMessage.Reset();
             return;
         }
@@ -2242,6 +2244,7 @@ void ASeedSporeDefenseGameMode::FinishWaveIfReady()
         return;
     }
     PrepareRound();
+    if(auto* PC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))PC->FramePlanting();
 }
 
 void ASeedSporeDefenseGameMode::RattleHut(int32 Checkpoint)
@@ -2495,6 +2498,15 @@ void ASeedSporeDefenseGameMode::AdvanceWave(float DeltaSeconds)
     SpawnTimer -= DeltaSeconds;
     if(ExhibitionWave)
     {
+        if(ExhibitionWave==1)
+        {
+            if(SpawnTimer<=0.f && ActiveCreeps<9)
+            {
+                AddExhibitionBug(ExhibitionChecks[0]-1);
+                SpawnTimer=1.18f;
+            }
+            return;
+        }
         // Maintain a small stream through the active turns without restarting the camera.
         if(SpawnTimer<=0.f && ActiveCreeps<38)
         {

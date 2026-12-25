@@ -139,6 +139,36 @@ void ASeedSporeDefenseController::FrameWaveStart()
     else ReturnTime=0.f;
 }
 
+// One interruptible move per planting turn or accepted order. Never pin the
+// player's view to the gardener while they look around for their next tile.
+void ASeedSporeDefenseController::FramePlanting(const FVector* Plot)
+{
+    auto* Cam=Cast<ASeedSporeDefensePawn>(GetPawn());
+    auto* Game=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+    if(!Cam || !Game || Game->bSchool || Game->IsGameOver() || Fusing() || bGesture || TourTime>=0)return;
+    CancelCameraEase();
+    int W=0,H=0;
+    GetViewportSize(W,H);
+    const double Unit=SeedSporeBoard::Cell;
+    const float BuildWidth=Unit*FMath::Clamp(7.1*W/FMath::Max(H,1),14.6,17.0);
+    CameraFrom=Cam->GetFocus();
+    FromWidth=Cam->GetViewWidth();
+    // A placement preserves a player's closer inspection zoom.
+    ReturnWidth=Plot?FMath::Min(FromWidth,BuildWidth):BuildWidth;
+    CameraTo=Plot?*Plot:Cam->GetActorLocation();
+    CameraTo.Z=CameraFrom.Z;
+    CameraTo.Y-=.042*ReturnWidth+(Plot?.16:.48)*Unit;
+    if(ReducedMotion)
+    {
+        Cam->Zoom(ReturnWidth/FromWidth);
+        Cam->LookAtPoint(CameraTo);
+        return;
+    }
+    if(Plot)
+        PlotDuration=FMath::Clamp(.25f+.05f*float(FVector::Dist2D(CameraTo,CameraFrom)/Unit),.29f,.72f);
+    ReturnTime=0.f;
+}
+
 void ASeedSporeDefenseController::FocusSeed()
 {
     auto* Cam=Cast<ASeedSporeDefensePawn>(GetPawn());
@@ -160,11 +190,11 @@ void ASeedSporeDefenseController::UpdateSeedCamera(ASeedSporeDefensePawn* Cam,fl
     const bool Back=ReturnTime>=0;
     float& Clock=Back?ReturnTime:FocusTime;
     Clock+=Dt;
-    const float Duration=Back?1.28f:.43f;
+    const float Duration=Back?(PlotDuration>0.f?PlotDuration:1.28f):.43f;
     const float T=FMath::SmoothStep(0.f,Duration,Clock);
     if(Back || FromWidth!=ReturnWidth)Cam->Zoom(FMath::Lerp(FromWidth,ReturnWidth,T)/Cam->GetViewWidth());
     Cam->LookAtPoint(FMath::Lerp(CameraFrom,CameraTo,double(T)));
-    if(Clock>=Duration)Clock=-1.f;
+    if(Clock>=Duration){Clock=-1.f;PlotDuration=0.f;}
 }
 
 float ASeedSporeDefenseController::RevealRate() const

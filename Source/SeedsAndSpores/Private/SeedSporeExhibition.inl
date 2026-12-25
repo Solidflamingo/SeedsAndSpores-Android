@@ -152,9 +152,34 @@ void ASeedSporeDefenseGameMode::StartExhibition(bool Welcome)
     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->SetBossMusic(true);
 }
 
+// Retain the five real placements from the first-roll lesson. Only the spawner
+// changes. Exhibition damage, leaks and rewards never reach the guided run.
+void ASeedSporeDefenseGameMode::DemonstrateDefence()
+{
+    if(!bSchool || !InBuildPhase() || !WaveReady || !DataSubsystem.IsValid())return;
+    const auto* Row=DataSubsystem->GetWaveRecord(0);
+    if(!Row)return;
+    const int Hut=Ground.IndexOfByPredicate([&](const FVector& P){
+        return SeedSporeBoard::Snap(P)==SeedSporeBoard::Snap(ActiveRoute[1]);
+    });
+    if(Hut<1)return;
+    ExhibitionWave=1;
+    CurrentUnitData=Row->GetObjectField(TEXT("standard"));
+    ExhibitionChecks.Reset();
+    ExhibitionChecks.Add(Hut);
+    ActiveCreeps=0;
+    CombatRemainder=0;
+    CombatSpeed=2;
+    SpawnTimer=.9f;
+    bIntermission=false;
+    WaveReady=false;
+    AddExhibitionBug(Hut+1);
+    AddExhibitionBug(Hut-1);
+}
+
 void ASeedSporeDefenseGameMode::LeaveWelcome()
 {
-    if(!ExhibitionWave)return;
+    if(!bSchool)return;
     ExhibitionWave=0;
     ExhibitionChecks.Reset();
     ResetRun();

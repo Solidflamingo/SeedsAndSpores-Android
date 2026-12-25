@@ -112,30 +112,74 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
         PC->ClickCommand(2706,{});
         Last=Time;
     }
+    const bool SporeDemo=Action==2715 || Action==2716;
+    if(SporeDemo)
+    {
+        if(Time-Last>8. && !PC->LessonTrap)
+        {
+            UE_LOG(LogTemp,Error,TEXT("Missing Fire Coral trap"));
+            FPlatformMisc::RequestExit(false);
+        }
+        static int GoldBefore=-1, Shot=0;
+        static double DamageBefore=0.;
+        if(GoldBefore<0){GoldBefore=M->GetGold();DamageBefore=M->RunDamage;}
+        if(PC->LessonAge>.35f && (!PC->LessonView || !IsValid(PC->LessonTrap) || M->GetActiveCreepCount() ||
+            M->GetGold()!=GoldBefore || M->RunDamage!=DamageBefore || M->GetLives()!=25 || !M->WaveReady ||
+            !M->CoachPlant.IsValid() || M->CoachPlant->GetTowerId()!=TEXT("h03X")))
+            UE_LOG(LogTemp,Error,TEXT("Spore example altered the guided game"));
+        const float Moments[]={.68f,1.72f,3.74f,1.1f,2.25f,3.65f};
+        if(Shot<UE_ARRAY_COUNT(Moments) && Action==(Shot<3?2715:2716) && PC->LessonAge>=Moments[Shot])
+        {
+            const bool Phone=FParse::Param(FCommandLine::Get(),TEXT("PhoneLesson"));
+            const auto File=FString::Printf(TEXT("%sTrap%d.png"),Phone?TEXT("Phone"):TEXT("Tablet"),Shot++);
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/File),true,false);
+        }
+        if(Action==2716 && PC->LessonAge>4.1f && PC->LessonHit<0)
+            UE_LOG(LogTemp,Error,TEXT("Fire Coral did not hit the passing bug"));
+    }
     const bool PoppyDemo=Action==2704 && M->GetCurrentWave()==4;
     if(PoppyDemo)
     {
         static int Shot=0;
         const float Times[]={.51f,1.55f,2.61f};
-        if(Shot<UE_ARRAY_COUNT(Times) && PC->PoppyAge>=Times[Shot])
+        if(Shot<UE_ARRAY_COUNT(Times) && PC->LessonAge>=Times[Shot])
         {
             const auto File=FString::Printf(TEXT("FourPoppies%d.png"),Shot++);
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/File),true,false);
         }
         FString PreviewPair;
-        if(PC->PoppyAge>.2f && (!PC->PoppyView || M->Draft.Num()!=5 || !M->CanMerge(PC->GetSelectedWorldTower(),2,PreviewPair)))
+        if(PC->LessonAge>.2f && (!PC->LessonView || M->Draft.Num()!=5 || !M->CanMerge(PC->GetSelectedWorldTower(),2,PreviewPair)))
             UE_LOG(LogTemp,Error,TEXT("Poppy example did not preserve the original pair"));
     }
-    const bool Watching=(PoppyDemo && PC->PoppyAge<3.36f) || (Action==2703 && !M->IsGameOver() && PC->FinaleTime<10.15f) ||
-        (Intro && Action==96 && PC->TourTime<3.5f);
+    if(Intro && PC->TourPage<0)
+    {
+        const bool Phone=FParse::Param(FCommandLine::Get(),TEXT("PhoneLesson"));
+        static int Shot=0;
+        const int Pages[]={-3,-2,-2,-2,-1,-1};
+        const float Moments[]={.8f,1.2f,3.3f,5.2f,1.7f,4.7f};
+        if(Shot<UE_ARRAY_COUNT(Pages) && PC->TourPage==Pages[Shot] && PC->TourTime>=Moments[Shot])
+        {
+            const auto File=FString::Printf(TEXT("%sRoll%d.png"),Phone?TEXT("Phone"):TEXT("Tablet"),Shot++);
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/File),true,false);
+        }
+    }
+    const bool Watching=(SporeDemo && PC->LessonAge<4.23f) || (PoppyDemo && PC->LessonAge<3.36f) || (Action==2703 && !M->IsGameOver() && PC->FinaleTime<10.15f) ||
+        (Intro && (PC->TourFade>=0.f || (Action==94 && PC->TourTime<3.5f) ||
+        (Action==95 && PC->TourTime<7.2f) || (Action==96 && PC->TourTime<8.0f)));
     if(!Watching && Action && Time-Last>(TitlePage?2.6:Intro?.49:Action==2708?2.74:Action==96?1.85:.42))
     {
         const auto* Match=Buttons.FindByPredicate([&](const auto& B){return B.Value==Action && CommandAt(B.Key.GetCenter())==Action && (Action!=31 || B.Key.GetSize().X<700);});
         if(Match && CommandAt(Match->Key.GetCenter())==Action)
         {
             const auto P=Match->Key.GetCenter();
-            if(Intro && Action==96 && (M->ExhibitionWave!=37 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f))
+            if(Intro && Action==94 && (M->ExhibitionWave!=37 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f))
                 UE_LOG(LogTemp,Error,TEXT("Welcome live battle missing"));
+            if(Intro && (Action==95 || Action==96) &&
+                (M->Rocks.Num()!=4 || M->GetRollsLeft()!=0 || !M->CoachPlant.IsValid() || M->CoachPlant->GetTowerId()!=TEXT("h001") ||
+                (Action==96 && (M->ExhibitionWave!=1 || M->GetActiveCreepCount()<1))))
+                UE_LOG(LogTemp,Error,TEXT("First roll demonstration missing at %d"),Action);
+            if(Intro && Action==96 && M->CoachPlant.IsValid() && M->CoachPlant->GetKills()<1)
+                UE_LOG(LogTemp,Error,TEXT("Bluebell did not defeat any bugs in the defence lesson"));
             if(PC->InventoryOpen && PC->bTouchMode && (Action==187 || Action==64) && LastShot!=Steps)
             {
                 // Tap the missing ingredient in the footer before pinning and before closing.
@@ -223,12 +267,12 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                 ++Steps;Last=Time;
                 if(Action==2703)
                 {
-                    if(!PC->SchoolRecapDone || !PC->SchoolBoostSeen || PC->PoppyView || !PC->SchoolOddsSeen || PC->SchoolRouteSeen!=4 || !PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || M->GetQualityLevel()!=1 || M->GetCurrentWave()!=5 || M->IsGameOver() || M->ExhibitionWave!=39 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
+                    if(PC->SchoolSporePage!=2 || PC->LessonBug || PC->LessonTrap || !PC->SchoolRecapDone || !PC->SchoolBoostSeen || PC->LessonView || !PC->SchoolOddsSeen || PC->SchoolRouteSeen!=4 || !PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || M->GetQualityLevel()!=1 || M->GetCurrentWave()!=5 || M->IsGameOver() || M->ExhibitionWave!=39 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
                     FPlatformMisc::RequestExit(false);
                 }
                 else if(PC->bTouchMode)
                 {
-                    const bool Swipe=Action==98 && Swipes<5;
+                    const bool Swipe=Action==98 && Swipes<3;
                     const FVector A=Swipe?FVector(720,400,0):FVector(P,0);
                     PC->TouchStartAt(ETouchIndex::Touch1,A);
                     PC->TouchEndAt(ETouchIndex::Touch1,Swipe?A+FVector(Swipes++==1?410:-410,0,0):A);

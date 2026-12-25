@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.12.16
+
+Android version code 48
+
+* The tutorial opens with a slow pan across a live garden. Watch the keeper plant five seeds, keep Bluebell and turn the other four into hedges. Then see Bluebell attack as ground bugs follow the longer route.
+* After growing Snap Pea in wave three, watch two seeds from one roll become Fire Coral. A live bug crosses the spore and takes damage. White arrows show where to place short-range spores.
+* A picture recipe shows how Fire Coral and Violet Webcap grow into Lion's Mane. The tutorial opens the Field Guide on Fire Coral so you can find the ingredients again.
+* The new examples leave your garden, gold, lives and score untouched.
+* In regular games the camera eases back to the keeper after each wave and follows each planting spot. Pan or zoom to take control.
+* Full recipes found in a single roll now use the word Special throughout the game.
+
 ## 1.12.15
 
 Android version code 47

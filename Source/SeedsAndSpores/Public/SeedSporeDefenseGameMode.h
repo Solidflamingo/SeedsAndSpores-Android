@@ -113,6 +113,7 @@ public:
     // The bookends use normal combat on a temporary board, outside the five lessons.
     int32 ExhibitionWave=0;
     void StartExhibition(bool Welcome);
+    void DemonstrateDefence();
     void LeaveWelcome();
     bool QuickGuide=false, WaitingForGarden=false;
     uint8 ViewedTips=0;
@@ -212,6 +213,7 @@ private:
     void AddExhibitionBug(int32 Waypoint);
     int32 ExhibitionCursor=0;
     TArray<int32> ExhibitionChecks;
+    friend class ASeedSporeDefenseController;
     bool InitializeTowerFromRecord(ASeedSporeTower* Tower, const FString& TowerId);
     bool RollTowerId(FString& OutTowerId, bool& bBonusHit, int32 ForcedRoll = 0, int32 PromotionRoll = 799);
     void SelectRoute(int32 PlayerNumber);

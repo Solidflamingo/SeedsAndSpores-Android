@@ -99,6 +99,66 @@ if(M->bSchool && !GuideOpen)
         ButtonText(TEXT("Next"),X+Width-174,T+33,143,Ink,1.34f,true);
         return;
     }
+    if(Id==2715 || Id==2716)
+    {
+        Buttons.Reset();Hit(-1,-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight);
+        DimBoard();
+        auto SporeCard=[&]()
+        {
+            const bool Walk=Id==2716;
+            const float Size=Walk?480.f:534.f;
+            const float CX=W*.5f,T=(H-Size)*.5f;
+            MenuRound(CX-405,T,810,Size,20,Gold);
+            MenuRound(CX-402,T+3,804,Size-6,17,Ink);
+            Txt(Stage.Title,CX-380,T+15,760,Gold,1.68f,true);
+            Txt(Stage.Tip,CX-380,T+56,760,Cream,1.25f,true);
+            const float ClipWidth=Walk?750.f:660.f;
+            if(PC->LessonView)
+                DrawTexture(PC->LessonView.Get(),(CX-ClipWidth*.5f)*S,(T+(Walk?96:86))*S,ClipWidth*S,ClipWidth*.3f*S,0,0,1,1,FLinearColor::White,BLEND_Opaque);
+            if(Walk)
+            {
+                for(int Tile:{-2,-1,1,2})
+                {
+                    if(IsValid(PC->LessonBug) && FMath::Abs(PC->LessonBugX-Tile)<.55f)continue;
+                    PathArrow({CX+Tile*750.f/5.2f,T+239.f},{1,0},FLinearColor::White,1.82f);
+                }
+                if(IsValid(PC->LessonBug) && FMath::Abs(PC->LessonBugX)<2.25f)
+                {
+                    const float X=CX+PC->LessonBugX*750.f/5.2f;
+                    const float HP=PC->LessonBug->GetHealthFraction();
+                    const float Flash=PC->LessonHit<0.f?0.f:FMath::Clamp(1.f-(PC->LessonAge-PC->LessonHit)*2.f,0.f,1.f);
+                    MenuRound(X-44,T+147,88,15,6,Ink);
+                    Rect(X-40,T+151,80,7,FLinearColor(.39f,.07f,.025f));
+                    Rect(X-40,T+151,80*HP,7,Flash>.3f?Gold:Mint);
+                }
+                Txt(TEXT("Put Fire Coral on the bugs' path so it hits them as they pass."),CX-380,T+336,760,Mint,1.22f,true);
+                Txt(TEXT("Follow the white arrows to find a good spot."),CX-380,T+368,760,Cream,1.17f,true);
+            }
+            else
+            {
+                Txt(PC->LessonFormula,CX-380,T+292,760,Gold,1.16f,true);
+                Rect(CX-330,T+326,660,1,Brass);
+                Txt(TEXT("Combine certain spores in your garden to grow even stronger ones!"),CX-380,T+336,760,Mint,1.14f,true);
+                static const TCHAR* const Caps[]={TEXT("n000"),TEXT("n002"),TEXT("n003")};
+                for(int I=0;I<3;++I)
+                {
+                    const float X=CX+(I-1)*202;
+                    Portrait(Caps[I],X-33,T+363,66);
+                    FString Name=M->GetTowerDisplayName(Caps[I]);
+                    Name.RemoveFromEnd(TEXT(" Spore"));
+                    Txt(Name,X-95,T+429,190,I==2?Gold:Cream,1.12f,true);
+                }
+                Txt(TEXT("+"),CX-126,T+373,50,Gold,1.75f,true);
+                GuideArrow({CX+136,T+397},{1,0});
+            }
+            const float NextY=T+Size-73;
+            const bool Hot=Hit(Id,CX-110,NextY,220,58);
+            LeafKey(3,CX-110,NextY,220,58,Hot);
+            ButtonText(TEXT("Next"),CX-110,NextY+14,220,Ink,1.47f,true);
+        };
+        SporeCard();
+        return;
+    }
     if(Id==2704)
     {
         Buttons.Reset();Hit(-1,-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight);
@@ -111,8 +171,8 @@ if(M->bSchool && !GuideOpen)
             MenuRound(CX-402,T+3,804,480,19,Ink);
             Txt(Stage.Title,CX-380,T+15,760,Gold,1.75f,true);
             Txt(Stage.Tip,CX-380,T+56,760,Cream,1.27f,true);
-            if(PC->PoppyView)
-                DrawTexture(PC->PoppyView.Get(),(CX-375)*S,(T+99)*S,750*S,225*S,0,0,1,1,FLinearColor::White,BLEND_Opaque);
+            if(PC->LessonView)
+                DrawTexture(PC->LessonView.Get(),(CX-375)*S,(T+99)*S,750*S,225*S,0,0,1,1,FLinearColor::White,BLEND_Opaque);
             Txt(TEXT("2 matching seeds"),CX-365,T+340,350,Cream,1.22f,true);
             Txt(TEXT("1 tier higher"),CX-365,T+371,350,Mint,1.29f,true);
             Txt(TEXT("4 matching seeds"),CX+15,T+340,350,Cream,1.22f,true);

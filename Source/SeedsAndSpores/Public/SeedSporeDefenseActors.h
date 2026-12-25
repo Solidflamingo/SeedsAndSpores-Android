@@ -60,6 +60,8 @@ protected:
     virtual void Tick(float DeltaSeconds) override;
 
 private:
+    friend class ASeedSporeDefenseController;
+    bool bLessonPreview=false;
     void Die(bool bLeaked);
 
     UPROPERTY(VisibleAnywhere)
@@ -261,6 +263,8 @@ private:
     FVector TransplantFrom=FVector::ZeroVector;
     double TransplantAt=-10;
     bool LandingDue=false;
+    friend class ASeedSporeDefenseController;
+    bool bLessonPreview=false;
     bool InSeedFlight=false;
     float BloomTime=0;
     float BeamTime = 0.f;

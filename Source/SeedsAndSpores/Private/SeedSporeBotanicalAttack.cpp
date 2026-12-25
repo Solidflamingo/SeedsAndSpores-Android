@@ -223,7 +223,7 @@ void ASeedSporeTower::AnimateBotanicalAttack(float Delta)
     if(AttackAge>=Lifetime || !AttackMesh || !FragmentMesh)return;
     AttackAge+=Delta;
     const auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
-    if(Mode && !Mode->InAnimationView(GetActorLocation()) && !Mode->InAnimationView(LastImpact)
+    if(!bLessonPreview && Mode && !Mode->InAnimationView(GetActorLocation()) && !Mode->InAnimationView(LastImpact)
         && !Volley.ContainsByPredicate([Mode](const FPetalShot& S){return Mode->InAnimationView(S.Contact);}))
     {
         for(auto& Shot:Volley)Shot.Age+=Delta;

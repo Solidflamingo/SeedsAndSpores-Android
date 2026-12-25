@@ -244,7 +244,7 @@ void ASeedSporeCreep::Tick(float DeltaSeconds)
         PestTime+=DeltaSeconds*SpeedFactor*(Mode?FMath::Sqrt(float(Mode->CombatSpeed)):1.f);
         // Interpolate the body only. Damage, pathfinding and targeting use the fixed step.
         PoseOffset=GetActorTransform().InverseTransformVector(VisualShift);
-        if(!Inside && (!Mode || Mode->InAnimationView(DisplayPoint())))PosePest();
+        if(!Inside && (bLessonPreview || !Mode || Mode->InAnimationView(DisplayPoint())))PosePest();
         if(PestTime>=NextChirp)
         {
             NextChirp=PestTime+4.5f;
@@ -411,7 +411,7 @@ void ASeedSporeCreep::ReceiveHit(float Damage,ASeedSporeTower* Source)
 
     const float Applied=FMath::Min(Damage,Health);
     if(Source) Source->DamageDealt+=Applied;
-    if(auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();Mode && !Mode->ExhibitionWave) {Mode->RoundDamage+=Applied;Mode->RunDamage+=Applied;}
+    if(auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();Mode && !bLessonPreview && !Mode->ExhibitionWave) {Mode->RoundDamage+=Applied;Mode->RunDamage+=Applied;}
     Health -= Damage;
     if (Health <= 0.0f)
     {
@@ -437,6 +437,7 @@ void ASeedSporeCreep::Die(bool bLeaked)
     }
 
     bAlive = false;
+    if(bLessonPreview){SetActorHiddenInGame(true);return;}
     if(!bLeaked && FlameLeft>0 && FlameOwner.IsValid())
     {
         auto* Caster=FlameOwner.Get();
@@ -887,7 +888,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
         MeshComponent->SetRelativeScale3D(RestScale*FMath::Max(.04f,Grow-Recoil*.42f));
     }
     auto* Mode = GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
-    if (!Mode || Mode->IsGameOver() || Mode->InBuildPhase() || !Mode->GetActiveCreepCount())
+    if (!Mode || Mode->IsGameOver() || (!bLessonPreview && (Mode->InBuildPhase() || !Mode->GetActiveCreepCount())))
     {
         return;
     }

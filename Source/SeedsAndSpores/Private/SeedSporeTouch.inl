@@ -118,6 +118,7 @@ void ASeedSporeDefenseController::OrderRock(FVector Site)
 
 void ASeedSporeDefenseController::ResetPlan()
 {
+    if(PlotDuration>0.f && Orders.Num())CancelCameraEase();
     if(bTouchMode && (Orders.Num() || RockOrder.IsValid()))
     {
         if(auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn())) Keeper->StopPlanting();
@@ -162,6 +163,7 @@ void ASeedSporeDefenseController::MarkSite(FVector Site)
     if(Best==TNumericLimits<double>::Max()) PlantStand=Bounds.GetClosestPointTo(Site);
     PlantStand=PlantStand.GetClampedToMaxSize2D(SeedSporeBoard::PlayRadius);
     Orders.Add(Site);
+    FramePlanting(&Site);
     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Tap"));
 }
 
@@ -200,7 +202,7 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
     const FVector2D Previous=Fingers[I];
     const FVector2D Next(Position);
     Fingers[I]=Next;
-    if((TourTime>=0 && TourPage>=0) || Fusing() || (Scene!=EScene::None && Scene!=EScene::Inspect))return;
+    if(TourTime>=0 || Fusing() || (Scene!=EScene::None && Scene!=EScene::Inspect))return;
     if (!bContact[0] || Previous==Next) return;
     auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());
     const auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());
@@ -226,7 +228,8 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
     const auto* Game=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     if(Game && Game->ExhibitionWave)
     {
-        // Drag to explore the battle without changing its wide framing.
+        if(TourTime>=0)return;
+        // Drag to explore the finale without changing its wide framing.
         FVector From,To;
         if(!bContact[1] && TouchCommand<=0 && ScreenGround(Previous,From) && ScreenGround(Next,To))
         {

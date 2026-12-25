@@ -20,6 +20,7 @@ public:
     struct FGoldFloat { FVector Position; double At; int32 Gold; };
     TArray<FGoldFloat, TInlineAllocator<24>> GoldFloats;
     void FrameWaveStart();
+    void FramePlanting(const FVector* Plot=nullptr);
     void OnBugPop(FVector P, int32 Gold)
     {
         if(Gold>0)
@@ -109,7 +110,13 @@ private:
     bool TakePhoto(class ASeedSporeDefenseGameMode* Game,const FString& Slot);
     bool FromRun=false, ReducedMotion=false, ShowPathArrows=true;
     int32 MultiChoice=0;
+    enum : int32 { WelcomeTour=-3, PlantTour=-2, DefenceTour=-1 };
     int32 TourPage=0, MazeSlide=0;
+    float TourFade=-1.f;
+    FVector TourKeeper=FVector::ZeroVector;
+    bool TourDug=false;
+    void FrameFirstRoll(ASeedSporeDefenseGameMode* Mode,ASeedSporeDefensePawn* Keeper,float Dt);
+    void AdvanceIntro();
     float TourWidth=2020.f;
     bool LessonManual=false;
     void FocusSeed();
@@ -118,7 +125,8 @@ private:
     float FocusTime=-1.f, ReturnTime=-1.f;
     FVector CameraFrom=FVector::ZeroVector, CameraTo=FVector::ZeroVector;
     float FromWidth=0.f, ReturnWidth=0.f;
-    void CancelCameraEase(){FocusTime=ReturnTime=-1.f;}
+    float PlotDuration=0.f;
+    void CancelCameraEase(){FocusTime=ReturnTime=-1.f;PlotDuration=0.f;}
     bool BeginFusion(class ASeedSporeDefenseGameMode* Game,int Count,int Upgrade=INDEX_NONE);
     void PlayFusion(class ASeedSporeDefenseGameMode* Game,ASeedSporeDefensePawn* Camera,float Dt);
     TArray<TWeakObjectPtr<ASeedSporeTower>> FusionSeeds;
@@ -138,12 +146,19 @@ private:
     bool LessonBloom() const {return Fusing() && RevealTime>=0.f;}
     int32 SchoolPick=-1, SchoolExplained=-1;
     bool SchoolBoostSeen=false,SchoolRecapDone=false;
-    UPROPERTY(Transient) TObjectPtr<class UTextureRenderTarget2D> PoppyView;
-    UPROPERTY(Transient) TObjectPtr<class USceneCaptureComponent2D> PoppyCamera;
-    UPROPERTY(Transient) TArray<TObjectPtr<class UStaticMeshComponent>> PoppyModels;
-    float PoppyAge=0.f,PoppyFrame=-1.f;
+    UPROPERTY(Transient) TObjectPtr<class UTextureRenderTarget2D> LessonView;
+    UPROPERTY(Transient) TObjectPtr<class USceneCaptureComponent2D> LessonCamera;
+    UPROPERTY(Transient) TArray<TObjectPtr<class UStaticMeshComponent>> LessonModels;
+    float LessonAge=0.f,LessonFrame=-1.f;
     void ShowPoppies(class ASeedSporeDefenseGameMode* Game,ASeedSporeDefensePawn* Camera,float Dt);
-    void ClosePoppies();
+    void OpenLessonPreview(ASeedSporeDefensePawn* Camera,const FVector& Site);
+    void ShowSpores(class ASeedSporeDefenseGameMode* Game,ASeedSporeDefensePawn* Camera,float Dt);
+    void CloseLessonPreview();
+    int SchoolSporePage=0;
+    FString LessonFormula;
+    UPROPERTY(Transient) TObjectPtr<class ASeedSporeTower> LessonTrap;
+    UPROPERTY(Transient) TObjectPtr<class ASeedSporeCreep> LessonBug;
+    float LessonHit=-1.f, LessonBugX=0.f;
     static constexpr int32 StatPages=7;
     static constexpr float CameraHintSeconds=4.f;
     int32 SchoolStatPage=0, PreviewedRound=-1;

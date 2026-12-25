@@ -205,6 +205,8 @@ void ASeedSporeDefenseController::PaceAndroid()
 }
 #endif
 
+#include "SeedSporeFirstRoll.inl"
+
 void ASeedSporeDefenseController::FrameExhibition(ASeedSporeDefenseGameMode* Mode,ASeedSporeDefensePawn* Camera,float Time,bool Welcome)
 {
     if(!Mode->ExhibitionWave)
@@ -214,9 +216,9 @@ void ASeedSporeDefenseController::FrameExhibition(ASeedSporeDefenseGameMode* Mod
     }
     if(Camera->GetViewWidth()!=SeedSporeBoard::MaxViewWidth)
         Camera->Zoom(SeedSporeBoard::MaxViewWidth/Camera->GetViewWidth());
-    if(WatchingManually)return;
+    if(WatchingManually && !Welcome)return;
     const double T=ReducedMotion?0.:Time*.29;
-    const FVector Centre=Welcome?FVector(8.8+3.4*sin(T),6.4+1.1*sin(T*.74),0):
+    const FVector Centre=Welcome?FVector(8.8+7.6*sin(T),6.4+3.6*sin(T*1.35),0):
         FVector(4.5+2.5*sin(T),6.2+1.45*sin(T*.82),0);
     Camera->LookAtPoint(Mode->GetActiveRoute()[1]+Centre*SeedSporeBoard::Cell);
 }
@@ -245,9 +247,14 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
     if(TourTime>=0)
     {
         const auto& Route=Mode->GetActiveRoute();
+        if(TourFade>=0.f)
+        {
+            TourFade+=FMath::Min(DeltaSeconds,.075f);
+            if(TourFade>=.32f)AdvanceIntro();
+        }
         if(TourTime==0)
         {
-            if(TourPage==(Mode->bSchool?-1:0)){TourReturn=KeeperPawn->GetFocus();TourWidth=KeeperPawn->GetViewWidth();}
+            if(TourPage==(Mode->bSchool?int(WelcomeTour):0)){TourReturn=KeeperPawn->GetFocus();TourWidth=KeeperPawn->GetViewWidth();}
             int32 ViewX=0,ViewY=0;
             GetViewportSize(ViewX,ViewY);
             const float Width=TourPage<0?SeedSporeBoard::MaxViewWidth:TourPage==2?float(SeedSporeBoard::Cell*FMath::Max(14.,12.4*ViewX/FMath::Max(1,ViewY))):
@@ -255,11 +262,11 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
             KeeperPawn->Zoom(Width/KeeperPawn->GetViewWidth());
         }
         TourTime+=FMath::Min(DeltaSeconds,.075f);
-        // Hold the entrance behind the maze example, then cut to the grove.
-        if(TourPage<0)
+        if(TourPage==WelcomeTour)
         {
             FrameExhibition(Mode,KeeperPawn,TourTime,true);
         }
+        else if(TourPage<0)FrameFirstRoll(Mode,KeeperPawn,DeltaSeconds);
         else if(TourPage<=1)
             KeeperPawn->LookAtPoint((Route[0]+Route[1])*.5);
         else if(TourPage==2)
@@ -423,6 +430,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
                 }
                 PlantTime=0;
                 Orders.RemoveAt(0);
+                if(!Orders.IsEmpty())FramePlanting(&Orders[0]);
                 if(!Mode->GetRollsLeft())
                 {
                     CancelOrders();
@@ -991,17 +999,17 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     {
         if(TourPage==1 && ((Key>=2710 && Key<=2713) || (Key==98 && MazeSlide<3)))
         {
-            MazeSlide=Key==98?MazeSlide+1:Key-2710;
+            const auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+            MazeSlide=FMath::Max(Rules && Rules->bSchool?2:0,Key==98?MazeSlide+1:Key-2710);
             TourTime=0;
             if(auto* Sound=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Sound->GardenSound(TEXT("Tap"));
             return;
         }
         if(TourPage<3 && Key==97+TourPage)
         {
-            if(TourPage<0)
-                if(auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())Rules->LeaveWelcome();
-            ++TourPage;
-            TourTime=0;
+            if(TourFade>=0.f || (TourPage==PlantTour && TourTime<6.55f) || (TourPage==DefenceTour && TourTime<3.5f))return;
+            if(!ReducedMotion && TourPage<0)TourFade=0.f;
+            else AdvanceIntro();
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Tap"));
         }
         return;
@@ -1423,6 +1431,7 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
         if(Orders.Num()<Mode->GetRollsLeft() && Mode->CanPlaceTower(FString(),Site,PreviewProblem))
         {
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Tap"));
+            if(Orders.IsEmpty())FramePlanting(&Site);
             Orders.AddUnique(Site);
             TapAt=GetWorld()->GetTimeSeconds();TapWorld=Site;
         }
@@ -1507,6 +1516,66 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
     CaptureTime+=DeltaSeconds;
 #if WITH_EDITOR
 #include "SeedSporeSanctuaryPreview.inl"
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenPlantCameraCheck")))
+    {
+        auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+        static int Phase=0;
+        static double Since=0;
+        const double U=SeedSporeBoard::Cell;
+        const auto Site=GroveLesson::Site(M,1,2);
+        if(CaptureTime>85 || M->IsGameOver())
+        {
+            UE_LOG(LogTemp,Error,TEXT("Plant camera check stopped at %d"),Phase);
+            FPlatformMisc::RequestExit(false);
+        }
+        else if(!Phase && CaptureTime>.8)
+        {
+            M->QuickGuide=false;
+            for(int I=0;I<5;++I)M->TryPlaceTower({},GroveLesson::Site(M,0,I));
+            if(M->Draft.Num()!=5){UE_LOG(LogTemp,Error,TEXT("No test roll"));FPlatformMisc::RequestExit(false);return;}
+            M->Keep(M->Draft[3].Get());
+            M->BeginDefense();
+            M->CombatSpeed=8;
+            Phase=1;
+        }
+        else if(Phase==1 && !M->InBuildPhase() && CaptureTime>2.7)
+        {
+            Cam->LookAtPoint(Cam->GetActorLocation()+FVector(6,3,0)*U);
+            Phase=2;
+        }
+        else if(Phase==2 && M->InBuildPhase() && ReturnTime<0)
+        {
+            const double Width=Cam->GetViewWidth()/U;
+            if(Width<14.5 || Width>17.1 || FVector::Dist2D(Cam->GetFocus()+FVector(0,.042*Cam->GetViewWidth()+.48*U,0),Cam->GetActorLocation())>10)
+                UE_LOG(LogTemp,Error,TEXT("Wave end missed gardener, width %.2f"),Width);
+            UE_LOG(LogTemp,Display,TEXT("Wave-end planting width %.2f tiles"),Width);
+            bBuilding=true;
+            MarkSite(Site);
+            Phase=3;
+        }
+        else if(Phase==3 && Orders.IsEmpty() && ReturnTime<0)
+        {
+            if(M->GetRollsLeft()!=4 || FVector::Dist2D(Cam->GetFocus()+FVector(0,.042*Cam->GetViewWidth()+.16*U,0),Site)>10)
+                UE_LOG(LogTemp,Error,TEXT("Camera missed first planting"));
+            MarkSite(GroveLesson::Site(M,1,0));
+            Since=CaptureTime;
+            Phase=4;
+        }
+        else if(Phase==4 && CaptureTime-Since>.10)
+        {
+            ZoomIn();
+            Since=CaptureTime;
+            Phase=5;
+        }
+        else if(Phase==5 && Orders.IsEmpty() && CaptureTime-Since>1.)
+        {
+            if(M->GetRollsLeft()!=3 || ReturnTime>=0 || FVector::Dist2D(Cam->GetFocus(),GroveLesson::Site(M,1,0))<U)
+                UE_LOG(LogTemp,Error,TEXT("Manual zoom did not interrupt follow"));
+            UE_LOG(LogTemp,Display,TEXT("Verified normal planting camera and manual override"));
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
 #endif
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenPan")))
     {

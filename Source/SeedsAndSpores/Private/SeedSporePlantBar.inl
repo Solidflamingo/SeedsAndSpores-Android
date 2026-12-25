@@ -81,7 +81,7 @@
                 if(Signal)
                 {
                     MenuRound(TagX-48,TagY+27,96,22,10,MatchColor);
-                    Txt(OneShot?TEXT("One-shot"):Needed?TEXT("Pinned"):TEXT("Last seed"),TagX-46,TagY+28,92,Ink,.93f,true);
+                    Txt(OneShot?TEXT("Special"):Needed?TEXT("Pinned"):TEXT("Last seed"),TagX-46,TagY+28,92,Ink,.93f,true);
                 }
                 if(OneShot)
                 {

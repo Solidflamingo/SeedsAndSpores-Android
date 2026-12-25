@@ -1,15 +1,40 @@
+// Reuse the same capture and effect pool for both live recipe lessons.
+void ASeedSporeDefenseController::OpenLessonPreview(ASeedSporeDefensePawn* Camera,const FVector& Site)
+{
+    const double U=SeedSporeBoard::Cell;
+    PrepareFusionMeshes(Camera);
+    for(auto& Batch:FusionMeshes)Batch->SetVisibleInSceneCaptureOnly(true);
+    LessonView=NewObject<UTextureRenderTarget2D>(this);
+    LessonView->InitCustomFormat(800,240,PF_B8G8R8A8,false);
+    LessonView->TargetGamma=1.f;
+    LessonView->UpdateResourceImmediate(true);
+    LessonCamera=NewObject<USceneCaptureComponent2D>(Camera);
+    LessonCamera->bCaptureEveryFrame=false;
+    LessonCamera->bCaptureOnMovement=false;
+    LessonCamera->TextureTarget=LessonView;
+    LessonCamera->CaptureSource=SCS_FinalColorLDR;
+    LessonCamera->ProjectionType=ECameraProjectionMode::Orthographic;
+    if(auto* Lens=Camera->FindComponentByClass<UCameraComponent>())
+    {
+        LessonCamera->PostProcessSettings=Lens->PostProcessSettings;
+        LessonCamera->PostProcessBlendWeight=1.f;
+    }
+    const FRotator Angle(-SeedSporeBoard::CameraDownAngle,-90,0);
+    LessonCamera->SetWorldLocationAndRotation(Site+FVector(0,0,.3*U)-Angle.Vector()*10000.,Angle);
+    LessonCamera->RegisterComponent();
+}
+
 // A short live demonstration on a clear patch beside the guided maze.
 // The preview never spawns a tower or edits the player's roll.
 void ASeedSporeDefenseController::ShowPoppies(ASeedSporeDefenseGameMode* Game,ASeedSporeDefensePawn* Camera,float Dt)
 {
     const double U=SeedSporeBoard::Cell;
     const FVector Site=SeedSporeBoard::Snap(Game->GetActiveRoute()[1]+FVector(7,4,0)*U);
-    if(!PoppyCamera)
+    if(!LessonCamera)
     {
         FString Result;
         if(!Game->GetReferenceData()->TryResolveEqualMerge(TEXT("h005"),4,Result))return;
-        PrepareFusionMeshes(Camera);
-        for(auto& Batch:FusionMeshes)Batch->SetVisibleInSceneCaptureOnly(true);
+        OpenLessonPreview(Camera,Site);
         for(int I=0;I<5;++I)
         {
             const FString Id=I==4?Result:TEXT("h005");
@@ -25,31 +50,13 @@ void ASeedSporeDefenseController::ShowPoppies(ASeedSporeDefenseGameMode* Game,AS
                 Mesh->SetCastShadow(false);
                 Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/Art/Gameplay/")+Asset)));
                 Mesh->RegisterComponent();
-                PoppyModels.Add(Mesh);
+                LessonModels.Add(Mesh);
             }
         }
-        PoppyView=NewObject<UTextureRenderTarget2D>(this);
-        PoppyView->InitCustomFormat(800,240,PF_B8G8R8A8,false);
-        PoppyView->TargetGamma=1.f;
-        PoppyView->UpdateResourceImmediate(true);
-        PoppyCamera=NewObject<USceneCaptureComponent2D>(Camera);
-        PoppyCamera->bCaptureEveryFrame=false;
-        PoppyCamera->bCaptureOnMovement=false;
-        PoppyCamera->TextureTarget=PoppyView;
-        PoppyCamera->CaptureSource=SCS_FinalColorLDR;
-        PoppyCamera->ProjectionType=ECameraProjectionMode::Orthographic;
-        if(auto* Lens=Camera->FindComponentByClass<UCameraComponent>())
-        {
-            PoppyCamera->PostProcessSettings=Lens->PostProcessSettings;
-            PoppyCamera->PostProcessBlendWeight=1.f;
-        }
-        const FRotator Angle(-SeedSporeBoard::CameraDownAngle,-90,0);
-        PoppyCamera->SetWorldLocationAndRotation(Site+FVector(0,0,.3*U)-Angle.Vector()*10000.,Angle);
-        PoppyCamera->RegisterComponent();
     }
-    PoppyAge+=FMath::Min(.1f,Dt);
-    if(PoppyFrame>=3.8f || (PoppyFrame>=0 && PoppyAge-PoppyFrame<.032f))return;
-    const double Time=ReducedMotion?4.:PoppyAge;
+    LessonAge+=FMath::Min(.1f,Dt);
+    if(LessonFrame>=3.8f || (LessonFrame>=0 && LessonAge-LessonFrame<.032f))return;
+    const double Time=ReducedMotion?4.:LessonAge;
     const double Grow=FMath::SmoothStep(0.,.38,Time-1.98);
     for(int I=0;I<5;++I)
     {
@@ -57,8 +64,8 @@ void ASeedSporeDefenseController::ShowPoppies(ASeedSporeDefenseGameMode* Game,AS
         const double Pull=FMath::SmoothStep(0.,.87,Time-.96-I*.06);
         const double X=Reward?0.:(I-1.5)*1.17;
         const double Lift=Reward?0.:sin(PI*Pull);
-        auto* Bed=PoppyModels[2*I].Get();
-        auto* Bud=PoppyModels[2*I+1].Get();
+        auto* Bed=LessonModels[2*I].Get();
+        auto* Bud=LessonModels[2*I+1].Get();
         const double Size=Reward?Grow*(1.+.17*sin(PI*Grow)):1.-FMath::SmoothStep(.78,1.,Pull);
         Bed->SetVisibility(Reward?Grow>0:Pull<.65);
         Bed->SetWorldLocationAndRotation(Site+FVector(X,0,0)*U,FRotator(0,90,0));
@@ -75,29 +82,34 @@ void ASeedSporeDefenseController::ShowPoppies(ASeedSporeDefenseGameMode* Game,AS
         FX.Render(FusionMeshes);
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
         {
-            if(PoppyFrame<1.f && Time>=1.)Audio->GardenSound(TEXT("SeedRecall"));
-            if(PoppyFrame<2.f && Time>=2.)Audio->GardenSound(TEXT("CrownBurst"));
+            if(LessonFrame<1.f && Time>=1.)Audio->GardenSound(TEXT("SeedRecall"));
+            if(LessonFrame<2.f && Time>=2.)Audio->GardenSound(TEXT("CrownBurst"));
         }
     }
-    PoppyFrame=Time;
+    LessonFrame=Time;
     // Leave headroom for the Rare flower and its bounce above the bed.
-    PoppyCamera->OrthoWidth=U*(5.55-.20*Grow);
-    PoppyCamera->SetWorldLocation(Site+FVector(0,0,(.30+.17*Grow)*U)-PoppyCamera->GetForwardVector()*10000.);
-    PoppyCamera->CaptureScene();
+    LessonCamera->OrthoWidth=U*(5.55-.20*Grow);
+    LessonCamera->SetWorldLocation(Site+FVector(0,0,(.30+.17*Grow)*U)-LessonCamera->GetForwardVector()*10000.);
+    LessonCamera->CaptureScene();
 }
 
-void ASeedSporeDefenseController::ClosePoppies()
+void ASeedSporeDefenseController::CloseLessonPreview()
 {
-    if(PoppyCamera)PoppyCamera->DestroyComponent();
-    PoppyCamera=nullptr;
-    PoppyView=nullptr;
-    for(auto& Mesh:PoppyModels)Mesh->DestroyComponent();
-    PoppyModels.Reset();
+    if(IsValid(LessonTrap))LessonTrap->Destroy();
+    if(IsValid(LessonBug))LessonBug->Destroy();
+    LessonTrap=nullptr;
+    LessonBug=nullptr;
+    LessonHit=-1.f;
+    if(LessonCamera)LessonCamera->DestroyComponent();
+    LessonCamera=nullptr;
+    LessonView=nullptr;
+    for(auto& Mesh:LessonModels)Mesh->DestroyComponent();
+    LessonModels.Reset();
     for(auto& Batch:FusionMeshes)
     {
         Batch->SetVisibility(false);
         Batch->SetVisibleInSceneCaptureOnly(false);
     }
-    PoppyAge=0.f;
-    PoppyFrame=-1.f;
+    LessonAge=0.f;
+    LessonFrame=-1.f;
 }
