@@ -119,7 +119,9 @@
             }
             const bool CoachUpgrade=A.Id==17 && LessonTarget==17;
             if(CoachUpgrade)LiftControl(X+Width*.5f,T+Height*.5f,.055f);
-            LeafKey(A.Id==9?5:A.Id==1 || A.Id==63 || CoachUpgrade?2:6,X,T,Width,Height,Hot);
+            if(A.Id==17)
+                LeafKey(3,X,T,Width,Height,Hot,1.f,FLinearColor(1.f,.81f,.48f));
+            else LeafKey(A.Id==9?5:A.Id==1 || A.Id==63?2:6,X,T,Width,Height,Hot);
             const float D=Big?49:FMath::Min(38.f,Width-8);
             if(A.Id==63)
             {
@@ -136,7 +138,7 @@
             {
                 if(A.Id==9 || A.Id==17) Portrait(A.Picture,X+(Width-D)*.5f,T+8,D);
                 else Art(A.Picture,X+(Width-D)*.5f,T+8,D,D);
-                ButtonText(A.Name,X+11,T+D+11,Width-22,Big?Gold:Cream,Big?1.52f:1.13f,true);
+                ButtonText(A.Name,X+11,T+D+11,Width-22,A.Id==17?Ink:Big?Gold:Cream,Big?1.52f:1.13f,true);
             }
             if(CoachUpgrade)Canvas->Canvas->PopTransform();
             X+=Width+10*Factor;
@@ -168,7 +170,7 @@
             const bool Held=PC->bContact[0] && !PC->bGesture && PC->TouchCommand==A.Id;
             const float Spring=A.Id==PC->FlashCommand?FMath::Clamp(float((PC->FlashUntil-FPlatformTime::Seconds())/.19),0.f,1.f):0.f;
             const float T=BaseT+(Held?3.f:-3.f*FMath::Sin(PI*Spring));
-            LeafKey(Shop?1:Merge?5:Keep||A.Id==1?2:0,X,T,Width,Height,Down);
+            LeafKey(A.Id==17?5:Shop?1:Merge?5:Keep||A.Id==1?2:0,X,T,Width,Height,Down);
             if(Rows==2)
             {
                 ButtonText(A.Name,X+6,T+17,Width-12,Cream,1.12f,true);

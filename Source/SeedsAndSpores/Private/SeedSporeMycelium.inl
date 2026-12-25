@@ -51,6 +51,7 @@ else
             Frame(FMath::Lerp(Prior,Site-FVector(0,.45*Unit,0),Pan),
                 FMath::Lerp(J?EndWidth:double(FromWidth),EndWidth,Pan)+Unit*sin(PI*Pan));
         }
+        if(Before<J*BeatTime+.45 && Age>=.45)CallSeed(Part,true);
         if(Before<J*BeatTime+.64 && Age>=.64)Sound(TEXT("SpadeWhip"));
         if(Before<J*BeatTime+.83 && Age>=.83)Sound(TEXT("SpadeSlam"));
         Part->PresentSeed(FVector(0,0,-.44*Unit*Sink),1.-.999*Sink,15*Hit);

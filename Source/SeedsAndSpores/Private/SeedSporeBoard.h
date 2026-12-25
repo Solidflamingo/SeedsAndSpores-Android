@@ -39,7 +39,7 @@ namespace SeedSporeBoard
     constexpr double SoilTop = Cell*7.8/128.;
     constexpr double CameraDownAngle = 42.;
     constexpr double TowerWidth = 115.0 * ModelScale;
-    constexpr float PestScale=1.30f * 1.20f * float(ModelScale);
+    constexpr float PestScale=1.30f * 1.20f * 1.12f * float(ModelScale);
     constexpr double CreepWidth = 100.8*PestScale;
     constexpr double BuilderWidth = 285.6 * KeeperScale;
     constexpr double PreviewWidth = 109.2 * FootprintGrowth;

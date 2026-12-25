@@ -1066,9 +1066,47 @@ void ASeedSporeDefenseHUD::DrawHUD()
     Rect(StockX+HalfBank-.5f,25,1,23,Brass);
     if(!M->IsGameOver() && !M->ExhibitionWave && !M->bSchool)
     {
-        Art(TEXT("Toast"),WaveX,65,215,35);
-        Txt(TEXT("Total damage"),WaveX+13,73,103,Dim,.95f);
-        Txt(FText::AsNumber(FMath::RoundToInt64(M->RunDamage)).ToString(),WaveX+113,71,90,Gold,1.07f,true);
+        // Group rapid hits in real time so 8x combat still reads as one reward at a time.
+        const int64 Total=FMath::RoundToInt64(M->RunDamage);
+        if(Total<DamageReadout || Total==0)
+        {
+            DamageBurst=DamageBucket=0;
+            DamageBatchAt=DamagePulseAt=-1.;
+        }
+        if(Total>DamageReadout)
+        {
+            if(!DamageBucket)DamageBatchAt=MotionClock;
+            DamageBucket+=Total-DamageReadout;
+        }
+        DamageReadout=Total;
+        if(DamageBucket && MotionClock-DamageBatchAt>.085 && MotionClock-DamagePulseAt>.29)
+        {
+            DamageBurst=DamageBucket;
+            DamageBucket=0;
+            DamagePulseAt=MotionClock;
+        }
+        const float Age=float(MotionClock-DamagePulseAt);
+        const float Heat=FMath::Clamp((FMath::LogX(10.f,float(DamageBurst+1))-1.f)/3.f,0.f,1.f);
+        const float Rank=FMath::Clamp((FMath::LogX(10.f,float(Total+1))-3.f)/4.f,0.f,1.f);
+        const float Flash=FMath::Square(1.f-FMath::Clamp(Age/.33f,0.f,1.f));
+        const float Kick=PC->UsesReducedMotion()?0.f:Flash*(.65f+2.2f*Heat+1.7f*Rank);
+        const float L=WaveX+Kick*FMath::Sin(89.f*Age), V=65.f+Kick*.68f*FMath::Cos(71.f*Age);
+        const auto Amber=C(TEXT("ffb334")),Sun=C(TEXT("ffe48d"));
+        if(Flash>.01f)MenuRound(L-2,V-2,268,43,19,Amber.CopyWithNewOpacity(Flash*(.2f+.3f*Heat)));
+        GroveTrim(ETrim::Bank,L,V,264,39,FLinearColor(1.f+.6f*Flash,1.f+.24f*Flash,1.f,1.f));
+        Txt(TEXT("Total damage"),L+11,V+9,110,Gold,1.05f,true);
+        Rect(L+125,V+10,1,19,Brass);
+        Txt(FText::AsNumber(Total).ToString(),L+131,V+7,120,FMath::Lerp(Sun,Cream,Flash),1.32f+.12f*Rank+.06f*Kick,true);
+        if(DamageBurst && Age<.54f)
+        {
+            const float Fade=1.f-FMath::SmoothStep(.19f,.54f,Age);
+            const float Lift=PC->UsesReducedMotion()?0.f:12.f*FMath::SmoothStep(0.f,.54f,Age);
+            const float Size=1.28f+.19f*Heat+.13f*Rank;
+            const auto Gain=TEXT("+")+FText::AsNumber(DamageBurst).ToString();
+            const float Span=FMath::Clamp(17.f+Gain.Len()*12.f,52.f,130.f);
+            MenuRound(L+267,V+6-Lift,Span,30,14,Ink.CopyWithNewOpacity(.85f*Fade));
+            Txt(Gain,L+267,V+21-9*Size-Lift,Span,FMath::Lerp(Sun,Amber,Heat).CopyWithNewOpacity(Fade),Size,true);
+        }
     }
     if(!Planting && !M->IsGameOver())
     {
@@ -1269,7 +1307,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             {
                 for(int I=0;I<PC->MaxPins;++I)
                 {
-                    const float DotX=BX+GardenWidth*.5f+(I-1.5f)*16.f;
+                    const float DotX=BX+GardenWidth*.5f+(I-(PC->MaxPins-1)*.5f)*16.f;
                     const float DotY=BY+GardenHeight-13.f;
                     MenuRound(DotX-5,DotY-5,10,10,5,Ink);
                     MenuRound(DotX-4,DotY-4,8,8,4,I<PC->PinnedRecipes.Num()?PinBlue:FLinearColor::White);
@@ -1579,6 +1617,41 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Txt(Hint,W*.5f+65-Span*.5f+8,Y-83,Span-16,Cream,1,true);
     }
     const float Welcome=float(FPlatformTime::Seconds()-PC->PlantPromptAt);
+    // Put the flowering strands in the side gutters, outside every hit target.
+    auto ResultPanel=[&](float X,float Top,float Width,float Height,bool Upgrade)
+    {
+        static const FString VineKey=TEXT("Briar");
+        if(!Icons.Contains(VineKey))
+        {
+            TArray<uint8> Png;
+            if(FFileHelper::LoadFileToArray(Png,*(FPaths::ProjectContentDir()/TEXT("Data/Type/Briar.png"))))
+                Icons.Add(VineKey,FImageUtils::ImportBufferAsTexture2D(Png));
+        }
+        const float Wave=PC->UsesReducedMotion()?0.f:FMath::Sin(MotionClock*1.63);
+        const float Margin=SafeOrigin.X/S;
+        const float Span=FMath::Min(ShadeHeight*.309f,X+Margin-14);
+        if(auto* Texture=Icons.FindRef(VineKey).Get();Texture && Span>24)
+            for(int Side=0;Side<2;++Side)
+            {
+                const float Drift=Wave*(Side?-1.f:1.f);
+                const float Edge=Side?ShadeWidth-Span+.075f*Span:-.075f*Span;
+                DrawTexture(Texture,(Edge-Margin+5*Drift)*S,-SafeOrigin.Y+(-.06f*ShadeHeight+7*Drift)*S,
+                    Span*S,ShadeHeight*1.12f*S,Side?1.f:0.f,0,Side?-1.f:1.f,1,FLinearColor::White,BLEND_Translucent);
+            }
+        const auto Accent=Upgrade?C(TEXT("ffd068")):C(TEXT("cb9cff"));
+        MenuRound(X-4,Top-4,Width+8,Height+8,20,Accent.CopyWithNewOpacity(.17f+.045f*Wave));
+        Panel(X,Top,Width,Height,false);
+        Rect(X+38,Top+81,Width-76,1,Accent.CopyWithNewOpacity(.29f));
+    };
+    auto BloomPortrait=[&](const FString& Id,float L,float Top,float D,bool Upgrade)
+    {
+        const float Sway=PC->UsesReducedMotion()?0.f:FMath::Sin(MotionClock*2.08);
+        const auto Tint=Upgrade?C(TEXT("ffd068")):C(TEXT("d3acff"));
+        MenuRound(L-3,Top-3,D+6,D+6,D*.5f+3,Tint.CopyWithNewOpacity(.28f+.08f*Sway));
+        GroveTrim(ETrim::Inset,L,Top,D,D);
+        Portrait(Id,L+8,Top+4+3*Sway,D-16);
+        GroveTrim(ETrim::Wreath,L,Top+3,D,D);
+    };
 #include "SeedSporeUpgradePreview.inl"
     if(PC->PendingRecipe!=INDEX_NONE)
     {
@@ -1593,28 +1666,31 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Hit(-1,0,0,W,H);
             Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,Ink.CopyWithNewOpacity(.8f));
             const float X=W*.5f-275,T=H*.5f-218;
-            Panel(X,T,550,436,false);
-            Txt(TEXT("Combine into"),X+22,T+17,506,Mint,1.18f,true);
+            ResultPanel(X,T,550,436,false);
+            ButtonText(TEXT("Combine"),X+22,T+17,506,C(TEXT("e0bcff")),1.22f,true);
             Txt(M->GetTowerDisplayName(Product),X+20,T+46,510,Gold,1.85f,true);
-            Portrait(Product,X+199,T+88,152);
+            BloomPortrait(Product,X+204,T+91,142,false);
             ASeedSporeDefenseGameMode::FWeapon ResultWeapon{};
             ASeedSporeTower::FStats ResultStats{};
             M->ReadWeapon(Product,ResultWeapon);
             if(ResultWeapon.Enabled)AttackBadge(ResultWeapon.Type,X+372,T+151,94);
-            Txt(Describe(Product,ResultWeapon,ResultStats),X+22,T+242,506,Cream,1.27f,true);
+            const auto Traits=EffectLines(Describe(Product,ResultWeapon,ResultStats),44);
+            const float LineH=FMath::Min(23.f,60.f/FMath::Max(1,Traits.Num()));
+            for(int I=0;I<Traits.Num();++I)
+                Txt(Traits[I],X+22,T+262+(I-.5f*Traits.Num())*LineH,506,Cream,LineH*.051f,true);
             for(int I=0;I<Used.Num();++I)
             {
                 const float U=X+275-Used.Num()*74*.5f+I*74;
-                SeedTile(Used[I]->GetTowerId(),U+9,T+283,55);
-                if(I)Txt(TEXT("+"),U-10,T+297,20,Gold,1.18f,true);
+                SeedTile(Used[I]->GetTowerId(),U+9,T+293,52);
+                if(I)Txt(TEXT("+"),U-10,T+307,20,Gold,1.18f,true);
             }
             for(int I=0;I<2;++I)
             {
                 const float U=X+35+I*248;
                 const bool Hot=Hit(I?184:185,U,T+353,232,64);
-                LeafKey(I?3:0,U,T+353,232,64,Hot);
+                LeafKey(I?5:0,U,T+353,232,64,Hot);
                 if(M->bSchool && I)GuideArrow({U+244,T+385},{-1,0});
-                ButtonText(I?TEXT("Confirm"):TEXT("Cancel"),U+12,T+371,208,I?Ink:Cream,1.48f,true);
+                ButtonText(I?TEXT("Confirm"):TEXT("Cancel"),U+12,T+371,208,I?Gold:Cream,1.48f,true);
             }
             return;
         }

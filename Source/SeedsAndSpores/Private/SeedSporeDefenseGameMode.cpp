@@ -406,15 +406,28 @@ void ASeedSporeDefenseGameMode::DressLane()
     };
     auto A=SceneryBounds.Min,B=SceneryBounds.Max;
     A.Z=B.Z=SeedSporeBoard::SoilZ;
-    FVector C(A.X,B.Y,A.Z),D(B.X,A.Y,A.Z);
+    const FVector C(A.X,B.Y,A.Z),D(B.X,A.Y,A.Z);
+    // Keep the decorative beds tied to their original bounds. Only the inner
+    // faces move to the first playable cell, with the west gate left open.
+    FVector NW=A,SE=B;
     if(Full)
     {
-        const FVector Gap(A.X,ActiveRoute[0].Y,A.Z);
-        Wall(A,Gap-FVector(0,Unit*1.50,0));
-        Wall(Gap+FVector(0,Unit*1.50,0),C);
+        constexpr double Face=65.*SeedSporeBoard::ModelScale;
+        if(A.X==GardenBounds.Min.X) NW.X=(Grid(GardenBounds.Min).X+.5)*Unit-Face;
+        // The southern parapet is in front of the board. Put its projected
+        // leaf line at the last playable row so the canopy cannot hide a tile.
+        const double Rise=169.*SeedSporeBoard::ModelScale/FMath::Tan(FMath::DegreesToRadians(SeedSporeBoard::CameraDownAngle));
+        if(B.Y==GardenBounds.Max.Y) SE.Y=(Grid(GardenBounds.Max).Y-.5)*Unit+Face+Rise;
     }
-    else Wall(A,C);
-    Wall(A,D);Wall(B,C);Wall(B,D);
+    const FVector SW(NW.X,SE.Y,A.Z);
+    if(Full)
+    {
+        const FVector Gap(NW.X,ActiveRoute[0].Y,A.Z);
+        Wall(NW,Gap-FVector(0,Unit*1.50,0));
+        Wall(Gap+FVector(0,Unit*1.50,0),SW);
+    }
+    else Wall(NW,SW);
+    Wall(NW,D);Wall(SE,SW);Wall(SE,D);
     // Use a separate stream so adding small props does not change the rest of the grove.
     FRandomStream Orchard(3071+ActiveRoutePlayer);
     auto Detail=[&](int Type,FVector At,double Scale,double Yaw)
@@ -443,7 +456,7 @@ void ASeedSporeDefenseGameMode::DressLane()
         for(int I=0;I<45;++I)
         {
             const auto Base=Start+Along*Random.FRand();
-            auto Tree=Base+Outward*Random.FRandRange(208,550);
+            auto Tree=Base+Outward*(Random.FRandRange(208,550)+(Full && Edge==2?Unit*1.22:0.));
             if(!InClearing(Tree,2.18))Scenery[Random.RandRange(7,10)]->AddInstance(FTransform(FRotator(0,Random.FRandRange(0,360),0),Tree,FVector(Random.FRandRange(.7,1.33)*SeedSporeBoard::ModelScale)),true);
             const auto Flowers=Base-Outward*Random.FRandRange(38,110);
             if(!InClearing(Flowers,1.43))Scenery[Random.RandRange(11,14)]->AddInstance(FTransform(FRotator(0,Random.FRandRange(0,360),0),Flowers,FVector(Random.FRandRange(.72,1.35)*SeedSporeBoard::ModelScale)),true);

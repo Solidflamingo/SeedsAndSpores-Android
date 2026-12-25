@@ -825,7 +825,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             Check(Enemy->GetArmor()==Defense && Enemy->GetArmorType()==Kind,TEXT("Armor ")+Id);
             const float SheetHP=float((*Unit)->GetNumberField(TEXT("base_hp"))+
                 (*Unit)->GetNumberField(TEXT("flat_hp_abilities_sum")));
-            const float ExpectedHP=Id.Equals(TEXT("h01R"),ESearchCase::CaseSensitive)?3360.f:Id.Equals(TEXT("h01C"),ESearchCase::CaseSensitive)?SheetHP*.8f:SheetHP;
+            const float ExpectedHP=Id.Equals(TEXT("h01J"),ESearchCase::CaseSensitive)?SheetHP*.88f:Id.Equals(TEXT("h01R"),ESearchCase::CaseSensitive)?3360.f:Id.Equals(TEXT("h01C"),ESearchCase::CaseSensitive)?SheetHP*.8f:SheetHP;
             if(Id.Equals(TEXT("h01C"),ESearchCase::CaseSensitive))
                 Check(Enemy->GetGoldReward()==5,TEXT("Brood Queen pays five gold"));
             Check(Enemy->GetCurrentHealth()==ExpectedHP,TEXT("Regular health ")+Id);

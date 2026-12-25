@@ -19,6 +19,7 @@ for(int J=1;J<Count;++J)
     const double Flight=Now-KickAt;
     const double Hit=Flight-Air;
     const bool Final=J==Count-1;
+    if(Before<Start+KickAt-.19 && Flight>=-.19)CallSeed(Donor,true);
     if(Before<Start+KickAt && Flight>=0.)Sound(TEXT("BootThock"));
     if(Before<Start+KickAt+Air && Hit>=0.)Sound(Final && (Royal || Count==4)?TEXT("CrownGoal"):TEXT("PollenPoof"));
     if(Hit>=0.)Donor->PresentSeed({},.0001f,0);

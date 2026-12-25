@@ -1,7 +1,6 @@
     using EPage=ASeedSporeDefenseController::EFront;
-    TabletFilm=Mobile && BackdropY>0 && double(BackdropX)/BackdropY<1.9;
     // The fullscreen film completely covers the arena. Warm the scene back up under the fade.
-    const bool HideArena=TabletFilm && !PC->FromRun && PC->Front!=EPage::Playing &&
+    const bool HideArena=!PC->FromRun && PC->Front!=EPage::Playing &&
         (PC->Front!=EPage::Entering || FPlatformTime::Seconds()-PC->MenuChanged<.85);
     if(HideArena!=HidMenuWorld)
     {
@@ -45,7 +44,7 @@
         Hit(-1,-100,-100,W+200,H+200);
         if(!PC->FromRun)
         {
-            StreamMenu(PC->ReducedMotion?0:int32(FMath::Fmod(Clock-PC->MenuEpoch,12.)*60.));
+            StreamMenu(PC->ReducedMotion?0:int32((Clock-PC->MenuEpoch)*60.));
             auto* Backdrop=MenuFrame.Get();
             Rect(-150,-150,W+300,H+300,Ink);
             const float GardenFade=FMath::SmoothStep(0.f,1.42f,TrackAge);
@@ -290,7 +289,7 @@
         }
 #endif
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("1.12.22"),W-92,H-42,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.12.23"),W-92,H-42,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Entering)
         {
             Hit(-1,-150,-150,W+300,H+300);
@@ -347,4 +346,4 @@
         }
     }
 #endif
-    if(TriedMenu){PendingFilm=TFuture<TArray64<uint8>>();MenuFile.Reset();MenuClip=INDEX_NONE;MenuBytes.Empty();FrameOffsets.Empty();MenuFrame=nullptr;Wordmark=nullptr;LastFrame=INDEX_NONE;TriedMenu=false;}
+    if(TriedMenu){FilmQueue.Reset();MenuFile.Reset();MenuClip=INDEX_NONE;MenuBytes.Empty();FrameOffsets.Empty();MenuFrame=nullptr;Wordmark=nullptr;LastFrame=INDEX_NONE;TriedMenu=false;}

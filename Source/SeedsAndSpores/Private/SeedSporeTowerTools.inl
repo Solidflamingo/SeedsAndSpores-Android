@@ -61,7 +61,7 @@
                 const float X=At.X+(I%Cols)*(WW+7),T=At.Y+(I/Cols)*(HH+7);
                 const bool Down=Hit(A.Id,X,T,WW,HH);
                 const bool Upgrade=A.Id==17;
-                Frame(X,T,WW,HH,Down?C(TEXT("896338")):Cancel?C(TEXT("713c38")):Upgrade?C(TEXT("265b42")):C(TEXT("123639")),Upgrade?Gold:Brass);
+                Frame(X,T,WW,HH,Down?C(TEXT("896338")):Cancel?C(TEXT("713c38")):Upgrade?C(TEXT("78421e")):C(TEXT("123639")),Upgrade?Gold:Brass);
                 if(!Cancel) Art(A.Picture,X+WW*.5f-14,T+6,28,28);
                 Txt(A.Name,X+6,T+(Cancel?16:39),WW-12,Upgrade?Gold:Cream,1.08f,true);
             }

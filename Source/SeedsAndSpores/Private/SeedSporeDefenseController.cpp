@@ -676,10 +676,23 @@ void ASeedSporeDefenseController::SetupInputComponent()
     InputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &ASeedSporeDefenseController::StartNextWave);
 }
 
+bool ASeedSporeDefenseController::CallSeed(ASeedSporeTower* Plant,bool Merge)
+{
+    auto* Game=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+    if(!Plant || !Game || !Game->GetReferenceData())return false;
+    const auto* Row=Game->GetReferenceData()->FindTowerRecord(Plant->GetTowerId());
+    FString Family,Grade;
+    if(!Row || !Row->TryGetStringField(TEXT("family"),Family) || Family.IsEmpty())return false;
+    Row->TryGetStringField(TEXT("grade"),Grade);
+    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
+        Audio->SeedChirp(Family,SeedSporeGrades::Keys.IndexOfByKey(Grade),Merge);
+    return true;
+}
+
 void ASeedSporeDefenseController::SelectTowerSlot(int32 Slot)
 {
     if(auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())
-        if(Mode->Draft.IsValidIndex(Slot)) {ViewedRecipe=INDEX_NONE;SelectedEnemy.Reset();SelectedRock.Reset();bRelocating=bTargeting=false;SelectedWorldTower=Mode->Draft[Slot]; FocusSeed(); UpgradeBranch=0; MineOpen=false; SwapOpen=false;}
+        if(Mode->Draft.IsValidIndex(Slot)) {ViewedRecipe=INDEX_NONE;SelectedEnemy.Reset();SelectedRock.Reset();bRelocating=bTargeting=false;SelectedWorldTower=Mode->Draft[Slot]; CallSeed(SelectedWorldTower.Get()); FocusSeed(); UpgradeBranch=0; MineOpen=false; SwapOpen=false;}
 }
 
 void ASeedSporeDefenseController::SelectFirstTowerSlot()
@@ -885,7 +898,9 @@ void ASeedSporeDefenseController::StartNextWave()
             if(Front==EFront::Playing && !InventoryOpen && !ShopOpen && !GetWorld()->IsPaused())GameMode->BeginDefense();
             return;
         }
-        GameMode->Keep(SelectedWorldTower.Get());
+        auto* Kept=SelectedWorldTower.Get();
+        GameMode->Keep(Kept);
+        if(GameMode->WaveReady)CallSeed(Kept);
     }
 }
 
@@ -1039,11 +1054,11 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         return;
     }
     if(Key==5||Key==4) {MineOpen=false;SwapOpen=false;}
-    if(Key>0 && Key!=96)
+    if(Key>0 && Key!=96 && (Key<10 || Key>14))
     {
         const bool Journal=Key==64 || Key==31 || Key==36 || Key==39 || Key==58 || Key==65 || Key==66 || Key==75 || Key==76;
         const bool Preview=(InventoryOpen && Key>=80 && Key<=95 && GoalPage!=Key) || Key==17 || (Key>=2100 && Key<2110);
-        const bool Inspect=(Key>=10 && Key<=14) || Key==72 || (InventoryOpen && Key>=200 && Key<1000);
+        const bool Inspect=Key==72 || (InventoryOpen && Key>=200 && Key<1000);
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
             Audio->GardenSound(Journal?TEXT("LeafJournal"):Preview?TEXT("RecipeBud"):Inspect?TEXT("Choose"):Key==9 && SelectedWorldTower.IsValid() && ViewedRecipe!=INDEX_NONE?TEXT("Ready"):TEXT("Tap"));
     }
@@ -1409,7 +1424,8 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
         {
             bBuilding=false;SelectedEnemy.Reset();
             UpgradeBranch=0;ViewedRecipe=INDEX_NONE;RecipePage=0;
-            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Choose"));
+            if(!CallSeed(SelectedWorldTower.Get()))
+                if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Choose"));
             return;
         }
         if(bTouchMode)
@@ -1435,7 +1451,8 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
     }
     if(SelectedWorldTower.IsValid() || SelectedRock.IsValid())
     {
-        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Choose"));
+        if(!CallSeed(SelectedWorldTower.Get()))
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Choose"));
         return;
     }
     if(bTouchMode) return;

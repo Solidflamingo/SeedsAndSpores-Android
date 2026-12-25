@@ -7,9 +7,9 @@ root=Path(__file__).resolve().parents[1]
 seen=set()
 samples=[]
 for chunk in range(2):
-    with (root/'Content/Data'/f'Orchard{chunk}.frames').open('wb') as stream:
+    with (root/'Saved'/f'Orchard{chunk}.frames').open('wb') as stream:
         for i in range(1+chunk*360,361+chunk*360):
-            path=root.parent/'Previews/Orchard'/f'orchard_{i:04d}.jpg'
+            path=root.parent/'Previews/FirstLight'/f'dawn_{i:04d}.jpg'
             data=path.read_bytes()
             seen.add(hashlib.sha256(data).digest())
             with Image.open(path) as frame:
@@ -19,3 +19,7 @@ for chunk in range(2):
             stream.write(data)
 print('Unique',len(seen),'loop MAD',*[abs(samples[a]-samples[b]).mean() for a,b in [(0,1),(3,0),(2,3)]])
 assert len(seen)==720
+assert abs(samples[3]-samples[0]).mean()<1.6*max(abs(samples[0]-samples[1]).mean(),abs(samples[2]-samples[3]).mean())
+for chunk in range(2):
+    name=f'Orchard{chunk}.frames'
+    (root/'Saved'/name).replace(root/'Content/Data'/name)

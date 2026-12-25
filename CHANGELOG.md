@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.12.23
+
+Android version code 55
+
+* Pin up to three recipes. The three dots on Garden show how many slots are filled.
+* The damage counter flashes gold and groups hits into brief floating totals. Larger hits have more weight. Reduced motion disables the shake.
+* Growth Cards fit beside Shop and Garden, with extra space for plants that have several abilities.
+* A warm amber Upgrade button and flowering vines frame the new upgrade and combination previews.
+* Thornback Queens on wave 14 have 12% less health. The following damage test is unchanged.
+* Enemy models are 12% larger. Targeting markers and projectile contact heights scale with them.
+* Each of the eight seed families has its own selection and combination sounds, with pitch variations by tier.
+* Visit the keeper's potting bench at sunrise. Watermoss takes flight alongside Poppy, Bluebell, Carrot, Snap Pea and the Sun Shrine in a new 60 fps Blender loop.
+* First Light brings strings, woodwinds and hand percussion to the title screen.
+* The menu now decodes frames ahead of playback and suspends the hidden battlefield while the film fills the screen.
+* The west and south fences now meet the planting grid. The cavern stays open and the maze rules are unchanged.
+
 ## 1.12.22
 
 Android version code 54

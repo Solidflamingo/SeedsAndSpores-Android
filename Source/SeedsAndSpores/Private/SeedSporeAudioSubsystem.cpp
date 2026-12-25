@@ -48,6 +48,22 @@ namespace
         {TEXT("SpadeWhip"), TEXT("/Game/Audio/SFX/SpadeWhip.SpadeWhip")},
         {TEXT("MouldRise"), TEXT("/Game/Audio/SFX/MouldRise.MouldRise")},
         {TEXT("SeedSurge"), TEXT("/Game/Audio/SFX/SeedSurge.SeedSurge")},
+        {TEXT("PickAmethyst"), TEXT("/Game/Audio/SFX/PickAmethyst.PickAmethyst")},
+        {TEXT("FuseAmethyst"), TEXT("/Game/Audio/SFX/FuseAmethyst.FuseAmethyst")},
+        {TEXT("PickAquamarine"), TEXT("/Game/Audio/SFX/PickAquamarine.PickAquamarine")},
+        {TEXT("FuseAquamarine"), TEXT("/Game/Audio/SFX/FuseAquamarine.FuseAquamarine")},
+        {TEXT("PickDiamond"), TEXT("/Game/Audio/SFX/PickDiamond.PickDiamond")},
+        {TEXT("FuseDiamond"), TEXT("/Game/Audio/SFX/FuseDiamond.FuseDiamond")},
+        {TEXT("PickEmerald"), TEXT("/Game/Audio/SFX/PickEmerald.PickEmerald")},
+        {TEXT("FuseEmerald"), TEXT("/Game/Audio/SFX/FuseEmerald.FuseEmerald")},
+        {TEXT("PickOpal"), TEXT("/Game/Audio/SFX/PickOpal.PickOpal")},
+        {TEXT("FuseOpal"), TEXT("/Game/Audio/SFX/FuseOpal.FuseOpal")},
+        {TEXT("PickRuby"), TEXT("/Game/Audio/SFX/PickRuby.PickRuby")},
+        {TEXT("FuseRuby"), TEXT("/Game/Audio/SFX/FuseRuby.FuseRuby")},
+        {TEXT("PickSapphire"), TEXT("/Game/Audio/SFX/PickSapphire.PickSapphire")},
+        {TEXT("FuseSapphire"), TEXT("/Game/Audio/SFX/FuseSapphire.FuseSapphire")},
+        {TEXT("PickTopaz"), TEXT("/Game/Audio/SFX/PickTopaz.PickTopaz")},
+        {TEXT("FuseTopaz"), TEXT("/Game/Audio/SFX/FuseTopaz.FuseTopaz")},
         {TEXT("OrchardEnter"), TEXT("/Game/Audio/SFX/OrchardEnter.OrchardEnter")},
         {TEXT("BootThock"), TEXT("/Game/Audio/SFX/BootThock.BootThock")},
         {TEXT("PollenPoof"), TEXT("/Game/Audio/SFX/PollenPoof.PollenPoof")},
@@ -267,7 +283,7 @@ void USeedSporeAudioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 void USeedSporeAudioSubsystem::ApplyLevels()
 {
     if(BossComponent) BossComponent->SetVolumeMultiplier(.83f*MusicLevel/5.f);
-    if(MusicComponent) MusicComponent->SetVolumeMultiplier((TitleMusic?.32f:.83f)*MusicLevel/5.f);
+    if(MusicComponent) MusicComponent->SetVolumeMultiplier((TitleMusic?.47f:.83f)*MusicLevel/5.f);
     if(AmbienceComponent) AmbienceComponent->SetVolumeMultiplier((TitleMusic?.48f:1.52f)*EffectsLevel/5.f);
 }
 
@@ -331,7 +347,7 @@ void USeedSporeAudioSubsystem::SetMenuMusic(bool Title)
     TitleMusic=Title;
     OpeningFilter=false;
     if(MusicComponent) MusicComponent->Stop();
-    auto* Song=LoadObject<USoundWave>(nullptr,Title?TEXT("/Game/Audio/Music/Honeylight.Honeylight"):TEXT("/Game/Audio/Music/BrambleWaltz.BrambleWaltz"));
+    auto* Song=LoadObject<USoundWave>(nullptr,Title?TEXT("/Game/Audio/Music/FirstLight.FirstLight"):TEXT("/Game/Audio/Music/BrambleWaltz.BrambleWaltz"));
     if(Song)
     {
         Song->bLooping=true;
@@ -350,15 +366,15 @@ void USeedSporeAudioSubsystem::BeginTitleTrack()
     if(!MusicComponent)return;
     OpeningFilter=true;
     MusicComponent->SetLowPassFilterEnabled(true);
-    MusicComponent->SetLowPassFilterFrequency(520.f);
-    MusicComponent->FadeIn(4.25f,1.f,0.f,EAudioFaderCurve::SCurve);
+    MusicComponent->SetLowPassFilterFrequency(3600.f);
+    MusicComponent->FadeIn(1.12f,1.f,0.f,EAudioFaderCurve::SCurve);
 }
 
 void USeedSporeAudioSubsystem::UpdateTitleIntro(float Seconds)
 {
     if(!OpeningFilter || !MusicComponent || !TitleMusic)return;
-    const float Open=FMath::SmoothStep(.4f,4.25f,Seconds);
-    MusicComponent->SetLowPassFilterFrequency(520.f*FMath::Pow(20000.f/520.f,Open));
+    const float Open=FMath::SmoothStep(.0f,1.12f,Seconds);
+    MusicComponent->SetLowPassFilterFrequency(3600.f*FMath::Pow(20000.f/3600.f,Open));
     if(Open>=1.f)
     {
         MusicComponent->SetLowPassFilterEnabled(false);
@@ -546,6 +562,21 @@ void USeedSporeAudioSubsystem::PlayCreepLeak(FVector Location)
 {
     if(Sounds.Contains(TEXT("GroveLeave")))GroveCue(TEXT("GroveLeave"),.60f);
     else PlayAtLocation(TEXT("CreepLeak"), Location);
+}
+
+void USeedSporeAudioSubsystem::SeedChirp(const FString& Family,int32 Tier,bool Merge)
+{
+    if(!EffectsLevel || Family.IsEmpty())return;
+    const FName Cue(*(FString(Merge?TEXT("Fuse"):TEXT("Pick"))+Family));
+    const FName Channel=Merge?TEXT("SeedMergeCall"):TEXT("SeedSelectCall");
+    const double Now=FPlatformTime::Seconds();
+    if(Now<NextCue.FindRef(Channel))return;
+    if(auto* Entry=Sounds.Find(Cue))
+    {
+        NextCue.Add(Channel,Now+(Merge?.27:.19));
+        const float Pitch=.98f+.027f*FMath::Clamp(Tier,0,5)+FMath::FRandRange(-.032f,.032f);
+        UGameplayStatics::PlaySound2D(GetWorld(),Entry->Get(),(Merge?.50f:.35f)*EffectsLevel/5.f,Pitch);
+    }
 }
 
 void USeedSporeAudioSubsystem::GardenSound(FName Name)

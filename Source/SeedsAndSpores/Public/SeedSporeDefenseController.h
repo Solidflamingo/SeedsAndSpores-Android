@@ -114,6 +114,7 @@ private:
     float TourWidth=2020.f;
     bool LessonManual=false;
     void FocusSeed();
+    bool CallSeed(ASeedSporeTower* Plant,bool Merge=false);
     void UpdateSeedCamera(ASeedSporeDefensePawn* Camera,float Dt);
     TWeakObjectPtr<ASeedSporeTower> FocusSeedTarget;
     float FocusTime=-1.f, ReturnTime=-1.f;
@@ -273,7 +274,7 @@ private:
     bool GardenInspect=false;
     TArray<TWeakObjectPtr<ASeedSporeTower>> RecipeSites;
     int32 SiteRecipe=INDEX_NONE;
-    static constexpr int MaxPins=4;
+    static constexpr int MaxPins=3;
     TArray<int32> PinnedRecipes, PinsAtOpen;
     int32 PreviewRecipe=INDEX_NONE;
     int32 FirstPin() const {return PinnedRecipes.IsEmpty()?INDEX_NONE:PinnedRecipes[0];}

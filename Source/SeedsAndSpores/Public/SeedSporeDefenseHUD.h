@@ -48,13 +48,19 @@ private:
     UPROPERTY(Transient)
     TArray<TObjectPtr<class UTexture2D>> CornerMasks;
     double TrackAt=0;
+    int64 DamageReadout=0,DamageBucket=0,DamageBurst=0;
+    double DamagePulseAt=-1.,DamageBatchAt=-1.;
     TUniquePtr<FArchive> MenuFile;
     int32 MenuClip=INDEX_NONE, WindowAt=-1;
     TArray<uint8> MenuBytes;
     TArray<int32> FrameOffsets;
-    bool TabletFilm=false, HidMenuWorld=false;
-    TFuture<TArray64<uint8>> PendingFilm;
-    int32 PendingFrame=INDEX_NONE;
+    bool HidMenuWorld=false;
+    struct FMenuDecode
+    {
+        int32 Number;
+        TFuture<TArray64<uint8>> Pixels;
+    };
+    TArray<FMenuDecode> FilmQueue;
     int32 LastFrame=INDEX_NONE;
     bool TriedMenu=false, PlayedBloom=false;
     void StreamMenu(int32 Frame);

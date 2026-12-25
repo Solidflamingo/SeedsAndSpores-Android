@@ -519,6 +519,7 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
             const double StartTime=J*SeedFusion::Beat;
             const double Age=Time-StartTime;
             if(Age<0.)continue;
+            if(Before<StartTime+.41 && Age>=.41)CallSeed(Seed,true);
             if(Before<StartTime+SeedFusion::Bite && Age>=SeedFusion::Bite)Sound(TEXT("SpadeBite"));
             if(Before<StartTime+SeedFusion::Launch && Age>=SeedFusion::Launch)Sound(TEXT("RootVault"));
             const FVector Stem=Seed->StemBase();

@@ -14,8 +14,8 @@
             Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,Ink.CopyWithNewOpacity(.79f));
             const float Height=Choices.Num()>1?496.f:426.f;
             const float X=W*.5f-307,T=(H-Height)*.5f;
-            Panel(X,T,614,Height,false);
-            Txt(TEXT("Upgrade ")+M->GetTowerDisplayName(PC->UpgradeSource),X+22,T+16,570,Mint,1.16f,true);
+            ResultPanel(X,T,614,Height,true);
+            Txt(TEXT("Upgrade ")+M->GetTowerDisplayName(PC->UpgradeSource),X+22,T+15,570,Mint,1.27f,true);
             const FString Name=M->GetTowerDisplayName(Product);
             Font.TypefaceFontName=TEXT("Bree");
             Font.Size=FMath::Max(6.f,Pixel((Mobile?12.65f:11.4f)*S*1.72f));
@@ -24,7 +24,8 @@
             Txt(Name,NameX,T+46,NameWidth,Gold,1.72f,true);
             MenuRound(NameX+NameWidth+10,T+49,92,31,12,C(TEXT("234838")));
             Txt(FString::Printf(TEXT("Level %d"),Selected->PlantLevel()),NameX+NameWidth+12,T+52,88,Mint,1.13f,true);
-            Portrait(Product,X+23,T+88,168);
+            BloomPortrait(Product,X+29,T+96,149,true);
+            MenuRound(X+193,T+163,396,52,11,C(TEXT("0d2627")));
             ASeedSporeTower::FStats PreviewStats{};
             const float Scale=1.f+.1f*(Selected->PlantLevel()-1);
             PreviewStats.Low=Weapon.Enabled?(Weapon.Base+(Weapon.Sides>0?Weapon.Dice:0))*Scale:0;
@@ -45,7 +46,7 @@
             StatsLine(X+198,T+171,386,PreviewStats,Weapon.Range);
             const float Step=FMath::Min(27.f,98.f/FMath::Max(1,Lines.Num()));
             for(int I=0;I<Lines.Num();++I)
-                Txt(Lines[I],X+20,T+295+(I-Lines.Num()*.5f)*Step,574,Cream,Step*.043f,true);
+                Txt(Lines[I],X+20,T+298+(I-Lines.Num()*.5f)*Step,574,Cream,Step*.043f,true);
             if(Choices.Num()>1)
             {
                 const float D=FMath::Min(62.f,550.f/Choices.Num());
@@ -63,7 +64,7 @@
                 const float U=X+24+I*288;
                 const bool Hot=Hit(I?(Enough?184:-1):185,U,T+Height-81,278,62);
                 const bool Bright=I?Enough:Hot;
-                LeafKey(Bright?3:I?7:6,U,T+Height-81,278,62,Hot);
+                LeafKey(Bright?3:I?7:0,U,T+Height-81,278,62,Hot,1.f,I && Enough?FLinearColor(1.f,.81f,.48f):FLinearColor::White);
                 const FString Label=I?(Enough?FString::Printf(TEXT("Confirm  %dg"),Cost):FString::Printf(TEXT("Needs %dg"),Cost)):FString(TEXT("Cancel"));
                 if(SilverLesson && I && Enough)GuideArrow({U+290,T+Height-50},{-1,0});
                 ButtonText(Label,U+12,T+Height-63,254,Bright?Ink:Cream,1.42f,true);

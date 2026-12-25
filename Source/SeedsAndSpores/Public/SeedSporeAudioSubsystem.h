@@ -18,6 +18,7 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Seed and Spore Audio")
     void PlayBuildSeed();
     void GardenSound(FName Name);
+    void SeedChirp(const FString& Family,int32 Tier,bool Merge);
     void BotanicalSound(FName Style, FVector Location, bool Impact, float Pitch, bool Defeat=false, FName Species=NAME_None);
     bool HasSpeciesCall(FName Species) const;
     bool HasBotanicalSounds(FName Style) const;

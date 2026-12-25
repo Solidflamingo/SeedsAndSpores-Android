@@ -4,6 +4,53 @@
         auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());
         int32 W,H;
         GetViewportSize(W,H);
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenCardCheck")))
+        {
+            static const TCHAR* Cases[]={TEXT("h004"),TEXT("h00Y"),TEXT("h00W"),TEXT("h005"),TEXT("h03X"),TEXT("h02O"),TEXT("h04Y"),TEXT("n000"),TEXT("n003"),TEXT("n00E"),TEXT("n005"),TEXT("h02U")};
+            if(CaptureTime<.31f)return;
+            const int Index=CaptureStage/2;
+            if(Index>=int(UE_ARRAY_COUNT(Cases)))
+            {
+                if(CaptureStage==2*UE_ARRAY_COUNT(Cases)){ClickCommand(17,{});CaptureTime=0;++CaptureStage;}
+                else if(!PendingUpgrade.IsEmpty() && CaptureStage==2*UE_ARRAY_COUNT(Cases)+1)Shot(TEXT("CardUpgrade"));
+                else FPlatformMisc::RequestExit(false);
+                return;
+            }
+            const FString Id=Cases[Index];
+            if(CaptureStage%2==0)
+            {
+                if(!Index)M->AwardCombatGold(8000);
+                if(SelectedWorldTower.IsValid())SelectedWorldTower->Destroy();
+                const auto Site=SeedSporeBoard::Snap(Cam->GetFocus());
+                auto* Unit=GetWorld()->SpawnActor<ASeedSporeTower>(Site,FRotator::ZeroRotator);
+                if(!Unit || !M->SetReviewPlant(Unit,Id)){UE_LOG(LogTemp,Error,TEXT("Card setup failed %s"),*Id);FPlatformMisc::RequestExit(false);return;}
+                SelectedWorldTower=Unit;
+                CallSeed(Unit);
+                M->RunDamage+=Index==0?8:Index==1?175:Index==2?12345:2345678;
+                ++CaptureStage;CaptureTime=0;
+            }
+            else Shot(*(TEXT("Card_")+Id));
+            return;
+        }
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenFenceCheck")))
+        {
+            if(CaptureTime<.8f)return;
+            if(CaptureStage==0 || CaptureStage==2)
+            {
+                const double Step=SeedSporeBoard::Cell;
+                FVector At=SeedSporeBoard::Snap(M->GetActiveRoute()[0])+FVector(4,2,0)*Step;
+                if(CaptureStage==2)At=FVector(0,SeedSporeBoard::Snap(M->GardenBounds.Max).Y-2*Step,SeedSporeBoard::SoilZ);
+                Cam->Zoom(16.*Step/Cam->GetViewWidth());
+                Cam->LookAtPoint(At);
+                bBuilding=true;
+                ++CaptureStage;
+                CaptureTime=0;
+            }
+            else if(CaptureStage==1)Shot(TEXT("CavernGrid"));
+            else if(CaptureStage==3)Shot(TEXT("SouthGrid"));
+            else FPlatformMisc::RequestExit(false);
+            return;
+        }
         auto Touch=[&](ETouchIndex::Type Index,ETouchType::Type Kind,FVector P)
         {
             auto* Client=GetWorld()->GetGameViewport();
@@ -35,21 +82,21 @@
                 const auto Pins=PinnedRecipes;
                 PreviewRecipe=999;
                 ClickCommand(187,{});
-                if(Pins.Num()!=4 || Pins!=PinnedRecipes)UE_LOG(LogTemp,Error,TEXT("Pin limit failed"));
+                if(Pins.Num()!=MaxPins || Pins!=PinnedRecipes)UE_LOG(LogTemp,Error,TEXT("Pin limit failed"));
                 ToggleInventory();
                 ToggleInventory();
                 ++CaptureStage;
                 CaptureTime=0;
             }
-            else if(CaptureStage==1)Shot(TEXT("FourRecipes"));
+            else if(CaptureStage==1)Shot(TEXT("ThreeRecipes"));
             else if(CaptureStage==2){ToggleInventory();++CaptureStage;CaptureTime=0;}
-            else if(CaptureStage==3)Shot(TEXT("FourPins"));
+            else if(CaptureStage==3)Shot(TEXT("ThreePins"));
             else
             {
                 ToggleInventory();
                 PreviewRecipe=FirstPin();
                 ClickCommand(187,{});
-                if(PinnedRecipes.Num()!=3 || PinnedRecipes.Contains(PreviewRecipe))UE_LOG(LogTemp,Error,TEXT("Unpin failed"));
+                if(PinnedRecipes.Num()!=MaxPins-1 || PinnedRecipes.Contains(PreviewRecipe))UE_LOG(LogTemp,Error,TEXT("Unpin failed"));
                 FPlatformMisc::RequestExit(false);
             }
             return;

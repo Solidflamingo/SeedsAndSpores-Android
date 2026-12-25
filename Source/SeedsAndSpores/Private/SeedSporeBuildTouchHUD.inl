@@ -56,7 +56,7 @@
                     const uint8 B=Horizontal?CellAt(Col,Row-1):CellAt(Row-1,Col);
                     const bool Visible=(A!=Empty || B!=Empty) && !(A==HedgeCell && B==HedgeCell);
                     if(Visible && !InRun)First=Col;
-                    if(!Visible && InRun)Line(Start+U*First,Start+U*Col,GridColor,1.f);
+                    if(!Visible && InRun)Line(Start+U*First,Start+U*Col,GridColor,FMath::Max(1.f,1.05f/float(S)));
                     InRun=Visible;
                 }
             }
