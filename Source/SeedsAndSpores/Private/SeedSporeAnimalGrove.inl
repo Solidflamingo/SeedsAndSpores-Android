@@ -27,6 +27,7 @@ void ASeedSporeDefenseGameMode::PrepareSanctuary()
         auto* Part=NewObject<UStaticMeshComponent>(this);
         Setup(Part,Model(Name));
         Part->SetWorldLocation(HeartBase+FVector(0,0,1));
+        Part->SetWorldRotation(FRotator(0,90,0));
         Part->SetWorldScale3D(FVector(U/100.));
         if(Woodland.Num()==2)
         {
@@ -130,7 +131,7 @@ void ASeedSporeDefenseGameMode::UpdateSanctuary(const ASeedSporeDefenseControlle
         {
             const double Progress=FMath::SmoothStep(0.,1.85,Age);
             Alpha=FMath::SmoothStep(0.,.66,Age);
-            const FVector Entry=HeartBase+FVector(-4.47,0,.033)*U;
+            const FVector Entry=HeartBase+FVector(0,-4.47,.033)*U;
             Turn=FMath::Lerp((Feet-Entry).Rotation().Yaw-90.,Angle,FMath::SmoothStep(.6,1.,Progress));
             Feet=FMath::Lerp(Entry,Feet,Progress);
             Jog=1.-Progress;
@@ -146,8 +147,8 @@ void ASeedSporeDefenseGameMode::UpdateSanctuary(const ASeedSporeDefenseControlle
         {
             const double Seconds=Viewer->SceneAge;
             const double Run=FMath::SmoothStep(1.25,2.89,Seconds);
-            Feet=HeartBase+U*FVector(.4-6.7*Run,-.75*(1.-Run),.035+(Still?0.:.18*FMath::Abs(sin(Seconds*14))));
-            Turn=90+((Seconds<1.25)?35*sin(Seconds*16):0);
+            Feet=HeartBase+U*FVector(.75*(1.-Run),.4-6.7*Run,.035+(Still?0.:.18*FMath::Abs(sin(Seconds*14))));
+            Turn=180+((Seconds<1.25)?35*sin(Seconds*16):0);
             Alpha=1.-FMath::SmoothStep(.89,1.,Run);
             Roll=0; Jog=1; Size=1.49;
         }

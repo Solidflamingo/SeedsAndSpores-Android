@@ -77,7 +77,6 @@ void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
         }
         if(GuideOpen && !WaveBook && GuideTour>0 && GuideTour<3)
         {
-            if(GuideTour==2)++GuideTour;
             return;
         }
         GuideTour=0;
@@ -118,7 +117,11 @@ void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
     }
     if(Id==196)Section=4;
     if(Section==4)return;
-    if(Id>=52 && Id<58) GradeIndex=Id-52;
+    if(Id>=52 && Id<58)
+    {
+        GradeIndex=Id-52;
+        if(GuideTour==2 && GradeIndex==2)GuideTour=3;
+    }
     if(Id==37 || Id==38)
     {
         int32 Count=FMath::Max(1,(Catalog[Section].Num()+11)/12);
@@ -732,7 +735,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 break;
             }
         }
-        if(Discovered)
+        if(Discovered && !(M->bSchool && M->GetCurrentWave()==5))
         {
             LuckyAt=Now;
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("LuckyBloom"));
@@ -1201,6 +1204,28 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))return;
 #endif
     if((!M->bSchool || (Selected && M->Draft.Contains(Selected))) && M->Coach!=ASeedSporeDefenseGameMode::ECoach::Remove)MarkSelection();
+        auto Word=[&](FString Name,FVector2D Center,float Width,float Alpha,float LetterHeight=0.f)
+        {
+            const bool WaveWord=Name.StartsWith(TEXT("Wave")) || Name.StartsWith(TEXT("Test"));
+            const FString Key=TEXT("Reward_")+Name;
+            if(WaveWord && !Icons.Contains(Key))
+                for(auto It=Icons.CreateIterator();It;++It)
+                    if(It.Key().StartsWith(TEXT("Reward_Wave")) || It.Key().StartsWith(TEXT("Reward_Test")))It.RemoveCurrent();
+            if(!Icons.Contains(Key))
+            {
+                TArray<uint8> Bytes;
+                if(FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Data")/(Name+TEXT(".png")))))
+                    Icons.Add(Key,FImageUtils::ImportBufferAsTexture2D(Bytes));
+            }
+            if(auto* Tex=Icons.FindRef(Key).Get())
+            {
+                if(LetterHeight>0)Width=LetterHeight*Tex->GetSizeX()/Tex->GetSizeY();
+                if(WaveWord)Width=FMath::Min(Width,88.f*Tex->GetSizeX()/Tex->GetSizeY());
+                const float Height=Width*Tex->GetSizeY()/Tex->GetSizeX();
+                DrawTexture(Tex,Pixel((Center.X-Width*.5f)*S),Pixel((Center.Y-Height*.5f)*S),
+                    Pixel(Width*S),Pixel(Height*S),0,0,1,1,FLinearColor::White.CopyWithNewOpacity(Alpha),BLEND_Translucent);
+            }
+        };
     auto DrawFeedback=[&]()
 #include "SeedSporeFeedback.inl"
     ;
@@ -1281,7 +1306,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(M->FullGrove() && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen)
     {
         const auto At=Screen(M->HeartBase+SeedSporeBoard::Cell*FVector(0.,-2.58,.49));
-        const float CX=At.X,CY=FMath::Max(102.f,float(At.Y));
+        // Leave the north gate clear even when the projected tiles are tiny.
+        const float CX=float(At.X)-82.f,CY=FMath::Max(102.f,float(At.Y));
         if(CX>=63 && CX<=W-63 && At.Y<H-28 && Screen(M->HeartBase+SeedSporeBoard::Cell*FVector(0,2.58,0)).Y>100)
         {
             const float U=FMath::Clamp(Now-M->HeartChangedAt,0.f,1.f);
@@ -2295,8 +2321,13 @@ void ASeedSporeDefenseHUD::DrawHUD()
     {
         if(GuideTour>0)
         {
-            Buttons.Reset();
-            Hit(-1,0,0,W,H);
+            // Retain only the actual highlighted control. The portrait shortcuts
+            // share IDs with the six bottom keys, so exclude the right pane.
+            const int Target=GuideTour==1?33:GuideTour==2?54:31;
+            Buttons.RemoveAll([&](const auto& B){
+                return B.Value!=-1 && (B.Value!=Target ||
+                    (Target==54 && B.Key.GetCenter().X>SafeOrigin.X+(GX+640)*S));
+            });
             if(GuideTour==1)
             {
                 Spotlight(GX+251,GY+108,74,24,false,.58f,13.f);
@@ -2304,30 +2335,18 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 Textile(-1,GX+155,GY+238,678,114);
                 Txt(TEXT("How to Play is your refresher"),GX+169,GY+255,650,Gold,1.5f,true);
                 Txt(TEXT("Come back here for help with mazes and recipes. Tap Seeds above."),GX+169,GY+305,650,Cream,1.16f,true);
-                Hit(33,GX+178,GY+86,146,48);
             }
             else
             {
-                const bool LastPage=GuideTour==3;
-                const float V=GY+(LastPage?240:382);
-                Textile(-1,GX+25,V,604,LastPage?149:172);
-                Txt(LastPage?TEXT("Compare rarities"):TEXT("Meet your seeds"),GX+38,V+18,578,Gold,1.43f,true);
-                Txt(LastPage?TEXT("Tap a tier on the right to compare its stats."):TEXT("Each seed has a Growth Card on the right."),GX+38,V+59,578,Cream,1.16f,true);
-                Txt(LastPage?TEXT("Tap Close to get back to our maze."):TEXT("Check its targets, damage, speed and range."),GX+38,V+89,578,Mint,1.14f,true);
-                if(LastPage)
-                {
-                    GuideArrow({GX+963,GY+44},{-1,0});
-                    Hit(31,GX+841,GY+22,118,46);
-                    for(int I=0;I<6;I++)Hit(52+I,GX+656+(I%3)*97,GY+427+(I/3)*65,96,64);
-                }
-                else
-                {
-                    GuideArrow({GX+634,GY+223},{1,0});
-                    const bool Hot=Hit(31,GX+243,V+120,168,45);
-                    LeafKey(3,GX+243,V+120,168,45,Hot);
-                    ButtonText(TEXT("Next"),GX+248,V+129,158,Ink,1.18f,true);
-                    for(int I=0;I<8;I++)Hit(40+I,GX+29+(I%4)*151,GY+141+(I/4)*154,141,145);
-                }
+                const bool Compared=GuideTour==3;
+                const float V=GY+233;
+                if(!Compared)Spotlight(GX+526,GY+480,99,26,false,.42f,14.f);
+                Textile(-1,GX+25,V,604,137);
+                Txt(Compared?TEXT("Now you're looking at Rare seeds!"):TEXT("Compare the same seed at different tiers"),GX+38,V+16,578,Gold,1.36f,true);
+                Txt(Compared?TEXT("Check the damage and range on the right."):TEXT("The buttons below change the whole seed list."),GX+38,V+59,578,Cream,1.15f,true);
+                Txt(Compared?TEXT("Tap Close to return to your garden."):TEXT("Tap Rare below to see how the stats change."),GX+38,V+93,578,Mint,1.15f,true);
+                if(Compared)GuideArrow({GX+963,GY+44},{-1,0});
+                else GuideArrow({GX+526,GY+457},{0,1});
             }
         }
     };

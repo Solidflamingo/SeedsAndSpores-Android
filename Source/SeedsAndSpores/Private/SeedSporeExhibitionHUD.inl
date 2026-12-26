@@ -35,14 +35,15 @@ auto DrawExhibition=[&]()
     Canvas->DrawItem(Gradient);
 #include "SeedSporeFirstRollHUD.inl"
     const float Span=W-316;
-    Txt(Opening?TEXT("Welcome to Seeds and Spores TD!"):TEXT("Look what your garden can become!"),
+    Txt(Opening?TEXT("Welcome to Seeds and Spores TD!"):TEXT("There's so much to learn!"),
         38,Foot+15,Span,Gold,2.05f);
     Txt(Opening?TEXT("Plant seeds and combine them into powerful plants to protect your grove!"):
-        TEXT("There are endless ways to build a maze. Have fun, Gardener!"),38,Foot+66,Span,Cream,1.44f);
+        TEXT("The best way to learn is to play. See you in the garden, and good luck!"),38,Foot+66,Span,Cream,1.44f);
     const float BX=W-246,BY=Foot+23;
-    const bool Over=PC->TourFade<0.f && Hit(Opening?97+PC->TourPage:2703,BX,BY,219,72);
+    const bool Over=PC->TourFade<0.f && PC->MenuReturnFade<0.f && Hit(Opening?97+PC->TourPage:2703,BX,BY,219,72);
     LeafKey(3,BX,BY,219,72,Over);
     ButtonText(Opening?TEXT("Next"):TEXT("Main menu"),BX+5,BY+20,209,Ink,Opening?1.64f:1.35f,true);
+    if(PC->MenuReturnFade>=0.f)Rect(Left,Top,ShadeWidth,ShadeHeight,FLinearColor::Black.CopyWithNewOpacity(FMath::SmoothStep(0.f,.62f,PC->MenuReturnFade)));
     if(PC->TourFade>=0.f)Rect(Left,Top,ShadeWidth,ShadeHeight,Ink.CopyWithNewOpacity(FMath::SmoothStep(0.f,.32f,PC->TourFade)));
 };
 DrawExhibition();

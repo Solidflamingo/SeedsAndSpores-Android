@@ -137,7 +137,12 @@
                 if(CoachPlant || Breathe)Canvas->Canvas->PopTransform();
                 continue;
             }
-            else if(A.Id==9 || A.Id==7 || A.Id==8)
+            else if(A.Id==9)
+            {
+                ButtonText(A.Name,X+9,T+15,Width-18,Cream,1.38f,true);
+                ButtonText(M->GetTowerDisplayName(A.Picture),X+9,T+53,Width-18,Gold,1.19f,true);
+            }
+            else if(A.Id==7 || A.Id==8)
             {
                 ButtonText(A.Name,X+12,T+Height*.5f-16,Width-24,Gold,1.52f,true);
             }
@@ -178,13 +183,18 @@
             const float Spring=A.Id==PC->FlashCommand?FMath::Clamp(float((PC->FlashUntil-FPlatformTime::Seconds())/.19),0.f,1.f):0.f;
             const float T=BaseT+(Held?3.f:-3.f*FMath::Sin(PI*Spring));
             LeafKey(A.Id==17?5:Shop?1:Merge?5:Keep||A.Id==1?2:0,X,T,Width,Height,Down);
+            if(A.Id==9)
+            {
+                ButtonText(A.Name,X+5,T+Height*.13f,Width-10,Cream,Rows==2?.94f:1.18f,true);
+                ButtonText(M->GetTowerDisplayName(A.Picture),X+5,T+Height*.54f,Width-10,Gold,Rows==2?.84f:1.06f,true);
+                continue;
+            }
             if(Rows==2)
             {
                 ButtonText(A.Name,X+6,T+17,Width-12,Cream,1.12f,true);
                 continue;
             }
-            if(A.Id==9) ButtonText(A.Name,X+8,T+28,Width-16,Gold,1.25f,true);
-            else if(Merge && Selected)
+            if(Merge && Selected)
             {
                 FString First,Species;
                 A.Name.Split(TEXT(" "),&First,&Species);

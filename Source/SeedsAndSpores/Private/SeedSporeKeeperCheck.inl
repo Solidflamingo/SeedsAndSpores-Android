@@ -9,7 +9,10 @@
             ++CaptureStage;
             return;
         }
-        if(CaptureStage>16){FPlatformMisc::RequestExit(false);return;}
+        if(CaptureStage==17)
+            Runner->RunTo(Runner->GetActorLocation()+FVector(-1,7,0)*SeedSporeBoard::Cell);
+        if(CaptureStage==36)Runner->StopPlanting();
+        if(CaptureStage>47){FPlatformMisc::RequestExit(false);return;}
         Runner->LookAtPoint(Runner->GetActorLocation());
         FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/FString::Printf(TEXT("Stride%d.png"),CaptureStage++)),true,false);
         return;

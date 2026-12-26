@@ -17,6 +17,7 @@ with (dest.parents[2]/'Source/GrovePests/ClassicPests.csv').open(encoding='utf-8
 for key,title in pests.items():
     labels.append((key,title,'#ffd47b' if key.startswith('Wave') else '#f6ceff'))
 labels.extend([('WaveBugs','Garden Bugs!','#ffd47b'),('TestBug','Damage Test!','#f6ceff')])
+labels.extend([("SporeQuestion","What's this??","#ffcf65"),("SporeDiscovery","We found a spore!!!","#c6ff7c")])
 for name,label,ink in labels:
     font=ImageFont.truetype('C:/Windows/Fonts/COOPBL.TTF',152)
     x,y,r,b=font.getbbox(label)

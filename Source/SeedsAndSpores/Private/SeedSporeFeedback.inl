@@ -36,28 +36,6 @@
             const float Progress=FMath::Clamp(AgeFX/.28f,0.f,1.f);
             return .66f+.34f*FMath::SmoothStep(0.f,.48f,Progress)+.12f*FMath::Sin(PI*Progress);
         };
-        auto Word=[&](FString Name,FVector2D Center,float Width,float Alpha,float LetterHeight=0.f)
-        {
-            const bool WaveWord=Name.StartsWith(TEXT("Wave")) || Name.StartsWith(TEXT("Test"));
-            const FString Key=TEXT("Reward_")+Name;
-            if(WaveWord && !Icons.Contains(Key))
-                for(auto It=Icons.CreateIterator();It;++It)
-                    if(It.Key().StartsWith(TEXT("Reward_Wave")) || It.Key().StartsWith(TEXT("Reward_Test")))It.RemoveCurrent();
-            if(!Icons.Contains(Key))
-            {
-                TArray<uint8> Bytes;
-                if(FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Data")/(Name+TEXT(".png")))))
-                    Icons.Add(Key,FImageUtils::ImportBufferAsTexture2D(Bytes));
-            }
-            if(auto* Tex=Icons.FindRef(Key).Get())
-            {
-                if(LetterHeight>0)Width=LetterHeight*Tex->GetSizeX()/Tex->GetSizeY();
-                if(WaveWord)Width=FMath::Min(Width,88.f*Tex->GetSizeX()/Tex->GetSizeY());
-                const float Height=Width*Tex->GetSizeY()/Tex->GetSizeX();
-                DrawTexture(Tex,Pixel((Center.X-Width*.5f)*S),Pixel((Center.Y-Height*.5f)*S),
-                    Pixel(Width*S),Pixel(Height*S),0,0,1,1,FLinearColor::White.CopyWithNewOpacity(Alpha),BLEND_Translucent);
-            }
-        };
         if(!GuideOpen && !PC->ShopOpen && !PC->InventoryOpen)
         {
             const float LuckAge=Now-LuckyAt;

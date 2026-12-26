@@ -257,6 +257,8 @@ private:
     int32 Tier=0, BloomStage=0;
     float VisualWidth=115, VisualHeight=140;
     FVector RestOffset=FVector::ZeroVector;
+    UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> RingStones;
+    void PoseRingStones(double Time, bool Create);
     uint64 LastSwayFrame=0;
     float SwayRate=1, SwayDegrees=1, Bounce=0;
     FLinearColor Pollen=FLinearColor::White;

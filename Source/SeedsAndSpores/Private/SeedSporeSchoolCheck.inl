@@ -5,7 +5,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
     static double Since=FPlatformTime::Seconds(),Last=Since;
     static int Steps=0,LastShot=-1;
     const double Time=FPlatformTime::Seconds();
-    if(Time-Last>95 || Steps>125 || Time-Since>350)
+    if(Time-Last>95 || Steps>140 || Time-Since>395)
     {
         UE_LOG(LogTemp,Error,TEXT("School stalled: round %d rolls %d key %d reason %s"),M->GetCurrentWave(),M->GetRollsLeft(),PC->NextLesson(M).Key,*PC->SiteError);
         FPlatformMisc::RequestExit(false);
@@ -90,7 +90,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             }
     }
     const int Action=TitlePage?3017:PC->Front!=Page::Playing?0:Intro?97+PC->TourPage:
-        GuideOpen?(GuideTour==1?33:31):(PC->PendingRecipe!=INDEX_NONE || !PC->PendingUpgrade.IsEmpty())?184:PC->NextLesson(M).Key;
+        GuideOpen?(GuideTour==1?33:GuideTour==2?54:31):(PC->PendingRecipe!=INDEX_NONE || !PC->PendingUpgrade.IsEmpty())?184:PC->NextLesson(M).Key;
     static bool TestedPan=false,GoldShot=false;
     static bool SawHint=false,Dragged=false;
     if(M->bSchool && PC->bTouchMode && M->GetCurrentWave()==1 && !M->InBuildPhase())
@@ -201,6 +201,18 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
         UE_LOG(LogTemp,Display,TEXT("Testing lost Silver Ragwort selection"));
         return;
     }
+    static bool ReturningToMenu=false;
+    if(!ReturningToMenu && PC->MenuReturnFade>=.54f)
+    {
+        ReturningToMenu=true;
+        UE_LOG(LogTemp,Display,TEXT("School menu fade reached %.2fs"),PC->MenuReturnFade);
+    }
+    if(ReturningToMenu && TitlePage && PC->MenuReturnFade<0.f)
+    {
+        UE_LOG(LogTemp,Display,TEXT("School completed and returned to the title"));
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
     const bool Watching=(Action==2705 && PC->SchoolStatPage==3 && PC->RangeTime<2.35f) || (SporeDemo && PC->LessonAge<4.23f) || (PoppyDemo && PC->LessonAge<3.36f) || (Action==2703 && !M->IsGameOver() && PC->FinaleTime<10.15f) ||
         (Intro && (PC->TourFade>=0.f || (Action==94 && PC->TourTime<3.5f) ||
         (Action==95 && PC->TourTime<7.2f) || (Action==96 && PC->TourTime<8.0f) || (Action==97 && PC->TourTime<7.f) || (Action==98 && PC->TourTime<6.f) || (Action==99 && PC->TourTime<5.f)));
@@ -268,14 +280,14 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                        !M->CoachPlant.IsValid() || M->CoachPlant->GetTowerId()!=TEXT("h02O"))
                         UE_LOG(LogTemp,Error,TEXT("Silver upgrade did not complete at the advertised price"));
                 }
-                if(!Intro && Action==2700 && !PC->bRelocating && M->GetRollsLeft()<5 && FVector::Dist2D(PC->PlantStand,Gardener->GetActorLocation())>10)
+                if(!Intro && Action==2700 && !PC->bRelocating && M->GetRollsLeft()<5 && !(M->GetCurrentWave()==5 && M->GetRollsLeft()==4) && FVector::Dist2D(PC->PlantStand,Gardener->GetActorLocation())>10)
                     UE_LOG(LogTemp,Error,TEXT("School keeper stepped out early"));
                 if(Action==96 && !Intro)
                 {
                     FString Tiles;
                     for(const auto& Point:M->Ground)
                     {
-                        const FVector Cell=(Point-M->GetActiveRoute()[1])/SeedSporeBoard::Cell;
+                        const FVector Cell=(Point-M->SidewinderCrossing())/SeedSporeBoard::Cell;
                         if(Cell.Y>8.)break;
                         Tiles+=FString::Printf(TEXT(" (%d,%d)"),FMath::RoundToInt(Cell.X),FMath::RoundToInt(Cell.Y));
                     }
@@ -310,17 +322,23 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                     if(N==5 && (!PC->SchoolMovedSpore || !M->CoachPlant.IsValid() ||
                         !M->Ground.ContainsByPredicate([&](const FVector& Q){return FVector::Dist2D(Q,M->CoachPlant->GetActorLocation())<10.;})))
                         UE_LOG(LogTemp,Error,TEXT("Fire Coral not on the live route"));
+                    if(N!=3)
+                    {
+                        int Passes=0;
+                        for(const auto& Pnt:M->Ground)
+                            if(FVector::Dist2D(Pnt,M->SidewinderCrossing())<10)++Passes;
+                        if(N>0 && Passes!=2)UE_LOG(LogTemp,Error,TEXT("School crossing visits %d wave %d"),Passes,N+1);
+                    }
                     if(N==2 || N==4)
                     {
-                        // Both ground waves must double back under hut one. The last
-                        // wave must also turn right again below the second corridor.
-                        const FIntPoint Turns[]={{2,0},{2,3},{-1,3},{-1,5},{0,5},{0,6}};
-                        const int RequiredTurns=N==2?4:6;
+                        // One guided turn through each gap and two visits to the crossing.
+                        const FIntPoint Turns[]={{1,-1},{0,0},{-1,1},{1,3},{-1,5}};
+                        const int RequiredTurns=N==2?2:5;
                         int Turn=0;
                         for(const auto& Waypoint:M->Ground)
                         {
                             if(FVector::Dist2D(Waypoint,M->GetActiveRoute()[2])<10)break;
-                            const auto At=M->GetActiveRoute()[1]+FVector(Turns[Turn].X,Turns[Turn].Y,0)*SeedSporeBoard::Cell;
+                            const auto At=M->SidewinderCrossing()+FVector(Turns[Turn].X,Turns[Turn].Y,0)*SeedSporeBoard::Cell;
                             if(FVector::Dist2D(Waypoint,At)<10 && ++Turn==RequiredTurns)break;
                         }
                         if(Turn!=RequiredTurns)UE_LOG(LogTemp,Error,TEXT("School missed maze turn %d"),Turn);
@@ -329,10 +347,9 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                 ++Steps;Last=Time;
                 if(Action==2703)
                 {
-                    if(PC->RingPage!=4 || PC->BoostStep!=2 || !PC->SchoolSporeRuleSeen || !PC->SchoolUpgradeSeen || PC->SchoolSporePage!=2 || PC->LessonBug || PC->LessonTrap || !PC->SchoolRecapDone || !PC->SchoolBoostSeen || PC->LessonView || !PC->SchoolOddsSeen || PC->SchoolRouteSeen!=5 || !PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || !PC->PinLessonDone || !PC->FeeLessonDone || M->GetQualityLevel()!=2 || M->GetCurrentWave()!=6 || M->IsGameOver() || M->ExhibitionWave!=39 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
-                    FPlatformMisc::RequestExit(false);
+                    if(PC->ReturnRouteRound!=5 || PC->RingPage!=6 || !PC->SchoolSporeRuleSeen || !PC->SchoolUpgradeSeen || PC->SchoolSporePage!=2 || PC->LessonBug || PC->LessonTrap || !PC->SchoolRecapDone || PC->LessonView || !PC->SchoolOddsSeen || PC->SchoolRouteSeen!=5 || !PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || !PC->PinLessonDone || !PC->FeeLessonDone || M->GetQualityLevel()!=2 || M->GetCurrentWave()!=6 || M->IsGameOver() || M->ExhibitionWave!=39 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
                 }
-                else if(PC->bTouchMode)
+                if(PC->bTouchMode)
                 {
                     const FVector A(P,0);
                     PC->TouchStartAt(ETouchIndex::Touch1,A);

@@ -292,21 +292,24 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         int NextStop=0;
         for(const auto& Step:Ground)
             if(ActiveRoute.IsValidIndex(NextStop) && SeedSporeBoard::Snap(Step)==SeedSporeBoard::Snap(ActiveRoute[NextStop])) ++NextStop;
-        if(FullGrove() && ActiveRoute.Num()==8)
+        if(FullGrove() && ActiveRoute.Num()==7)
         {
-            const int Steps[]={0,6,17,38,50,62,79,87};
-            Check(Ground.Num()==88,TEXT("Classic covers 87 tile steps"));
+            const int Steps[]={0,19,35,49,59,84,93};
+            Check(Ground.Num()==94,TEXT("Sidewinder covers 93 tile steps"));
+            Check(Ground.IsValidIndex(73) && Ground[25].Equals(SidewinderCrossing(),.01) &&
+                Ground[73].Equals(SidewinderCrossing(),.01) && CanPlaceTower({},Ground[25],Why),
+                TEXT("Both Sidewinder passes share one buildable tile"));
             const auto GridSpan=(GardenBounds.GetSize()-FVector(200.))/SeedSporeBoard::Cell;
             Check(FMath::IsNearlyEqual(GridSpan.X,37.,.01) && FMath::IsNearlyEqual(GridSpan.Y,28.,.01),TEXT("37 by 28 playable grid before blocked corners"));
             for(int X=-2;X<=2;++X)for(int Y=-2;Y<=2;++Y)
                 Check(!CanPlaceTower({},HeartBase+FVector(X,Y,0)*SeedSporeBoard::Cell,Why),TEXT("Protected 5x5 Animal Grove"));
-            Check(Ground.Num()>86 && SeedSporeBoard::Snap(Ground[86]).Equals(HeartBase-FVector(2*SeedSporeBoard::Cell,0,0),.01),TEXT("Middle tile at grove entrance"));
-            Check((ActiveRoute.Last()-ActiveRoute[6]).Equals(FVector(8*SeedSporeBoard::Cell,0,0),.01),TEXT("Straight final approach"));
+            Check(Ground.Num()>92 && SeedSporeBoard::Snap(Ground[92]).Equals(HeartBase-FVector(0,2*SeedSporeBoard::Cell,0),.01),TEXT("Middle tile at grove entrance"));
+            Check((ActiveRoute.Last()-ActiveRoute[5]).Equals(FVector(0,9*SeedSporeBoard::Cell,0),.01),TEXT("Straight final approach"));
             for(int K=1;K<ActiveRoute.Num();++K)
             {
-                Check(Ground.IsValidIndex(Steps[K]) && Ground[Steps[K]].Equals(ActiveRoute[K],.001),TEXT("Classic checkpoint spacing"));
+                Check(Ground.IsValidIndex(Steps[K]) && Ground[Steps[K]].Equals(ActiveRoute[K],.001),TEXT("Sidewinder checkpoint spacing"));
                 if(K==ActiveRoute.Num()-1)continue;
-                static const FIntPoint Sides[]={{-1,1},{1,-1},{-1,-1},{-1,1},{1,1},{1,-1}};
+                static const FIntPoint Sides[]={{-1,1},{-1,-1},{1,-1},{1,1},{-1,1}};
                 const auto Side=Sides[K-1];
                 Check(HutCenter(K).Equals(SeedSporeBoard::Snap(ActiveRoute[K])+FVector(Side.X,Side.Y,0)*(.5*SeedSporeBoard::Cell),.01),TEXT("Court inside turn"));
                 for(int X:{0,Side.X})for(int Y:{0,Side.Y})
@@ -315,9 +318,9 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             Check(!CanPlaceTower({},ActiveRoute[0],Why),TEXT("Protected gate"));
             Check(!CanPlaceTower({},Ground[1],Why),TEXT("Keep the cave exit open between fences"));
             for(int K=2;K<=4;++K)Check(!CanPlaceTower({},Ground[K],Why),TEXT("No planting on the cave approach"));
-            Check(!CanPlaceTower({},Ground[5],Why),TEXT("First hut begins after four open tiles"));
+            Check(CanPlaceTower({},Ground[5],Why),TEXT("Fifth tile is available after the protected approach"));
         }
-        Check(ActiveRoute.Num()==(FullGrove()?8:9) && NextStop==ActiveRoute.Num() && !CanPlaceTower(FString(),ActiveRoute[1],Why),FString::Printf(TEXT("Route %d"),I));
+        Check(ActiveRoute.Num()==(FullGrove()?7:9) && NextStop==ActiveRoute.Num() && !CanPlaceTower(FString(),ActiveRoute[1],Why),FString::Printf(TEXT("Route %d"),I));
     }
     // Compare mesh type, position, orientation and scale before and after a detour.
     auto PavingSnapshot=[this]()

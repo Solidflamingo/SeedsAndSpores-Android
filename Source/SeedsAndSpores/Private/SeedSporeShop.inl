@@ -1,15 +1,13 @@
     if(PC->ShopOpen && !GuideOpen && !M->IsGameOver())
     {
-        const bool Recap=M->bSchool && M->GetCurrentWave()==6;
-        const bool Practice=M->bSchool && !PC->SchoolShop && !Recap;
-        const int Level=Recap?8:M->GetQualityLevel();
-        const bool Boost=Recap?PC->SchoolBoostSeen:Level==8 && PC->BoostPanel;
-        const bool Last=Recap && !PC->SchoolBoostSeen;
-        const float DepthFX=Boost?530:Practice || Recap?403:Level==8?278:332;
+        const bool Practice=M->bSchool && !PC->SchoolShop;
+        const int Level=M->GetQualityLevel();
+        const bool Boost=Level==8 && PC->BoostPanel;
+        const float DepthFX=Boost?530:Practice?403:Level==8?278:332;
         if(Swinging && TapAge<.21f){Hit(-1,0,0,W,H);return;}
         Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,Ink.CopyWithNewOpacity(.78f));
         const float X=W*.5f-520,T=(H-DepthFX)*.5f;
-        Hit(Practice || Recap?-1:76,0,0,W,H);
+        Hit(Practice?-1:76,0,0,W,H);
         Hit(-1,X,T,1040,DepthFX);
         FrameVines(X+52);
         Elm(TEXT("ElmBoard"),X-7,T-6,1054,DepthFX+18);
@@ -21,11 +19,11 @@
         {
             const float Depth=Key==76?46.f:54.f;
             const bool Pressed=Hit(Active?Key:-1,BX,BY,Width,Depth) && Active;
-            LeafKey(Key==76?(Practice || Recap?3:6):Active?Key==2?3:2:7,BX,BY,Width,Depth,Pressed);
-            ButtonText(Name,BX+10,BY+Depth*.5f-10,Width-20,Active?(Key==2 || (Key==76 && (Practice || Recap))?Ink:Cream):Dim,1.1f,true);
+            LeafKey(Key==76?(Practice?3:6):Active?Key==2?3:2:7,BX,BY,Width,Depth,Pressed);
+            ButtonText(Name,BX+10,BY+Depth*.5f-10,Width-20,Active?(Key==2 || (Key==76 && (Practice))?Ink:Cream):Dim,1.1f,true);
         };
         Heading(Boost?FString(TEXT("Seed boost")):FString::Printf(TEXT("Garden Level %d"),Level),X+220,T+42,600,1.56f);
-        if(!Practice && !Recap)KeyButton(76,X+862,T+20,143,TEXT("Close"),true);
+        if(!Practice)KeyButton(76,X+862,T+20,143,TEXT("Close"),true);
         const int A=Practice?0:Level;
         const int B=FMath::Min(8,A+1);
         for(int I=0;I<6;++I)
@@ -52,60 +50,11 @@
                 }
             }
         }
-        if(Recap && Boost)
+        if(Practice)
         {
-            const int Stage=PC->BoostStep;
-            const FString Target=M->ChanceTarget();
-            const double Age=FPlatformTime::Seconds()-PC->BoostDemoAt;
-            const float Pulse=PC->ReducedMotion?0.f:float(sin(Now*6.));
-            MenuRound(X+55,T+212,930,285,21,Ink);
-            if(Stage<2)
-            {
-                Txt(Stage?TEXT("Try a boost before you plant"):TEXT("Which Mythic do you need?"),X+64,T+228,912,Gold,1.48f,true);
-                SeedTile(Target,X+116,T+283,134+Pulse*3);
-                Txt(M->GetTowerDisplayName(Target),X+66,T+436,240,SeedTints[4],1.16f,true);
-                if(!Stage)
-                {
-                    Txt(TEXT("Tap Next to change your target."),X+349,T+299,530,Cream,1.32f,true);
-                    GuideArrow({X+471,T+400},{1,0});
-                    KeyButton(28,X+497,T+373,239,TEXT("Next"),true);
-                }
-                else
-                {
-                    Txt(TEXT("This Mythic gets an extra chance in your next five seeds."),X+317,T+281,634,Cream,1.15f,true);
-                    Txt(TEXT("Practice only. Your gold is safe."),X+314,T+322,634,Mint,1.1f,true);
-                    GuideArrow({X+423,T+409},{1,0});
-                    KeyButton(29,X+445,T+382,396,FString::Printf(TEXT("Boost this round    %dg"),M->ChancePrice()),true);
-                }
-            }
-            else
-            {
-                Txt(TEXT("A lucky example roll"),X+68,T+228,904,Gold,1.41f,true);
-                const FString Samples[]={TEXT("h00A"),TEXT("h00H"),Target,TEXT("h009"),TEXT("h00B")};
-                for(int J=0;J<5;++J)
-                {
-                    const float K=PC->ReducedMotion?1.f:float(FMath::SmoothStep(0.,.25,Age-J*.23));
-                    if(K>.01f)
-                    {
-                        const float D=(J==2?115.f:86.f)*K;
-                        SeedTile(Samples[J],X+236+142*J-D*.5,T+325-D*.5,D);
-                    }
-                }
-                if(Age>1.3)
-                {
-                    Txt(TEXT("One boosted Mythic at most. You might also get none."),X+60,T+389,920,Mint,1.15f,true);
-                    KeyButton(76,X+414,T+435,212,TEXT("Close"),true);
-                }
-            }
-            return;
-        }
-        if(Practice || Last)
-        {
-            Txt(Practice?TEXT("Each new seed now has a 30% chance to be Uncommon!"):
-                TEXT("At maximum level, Upgrade turns into Seed Boost!"),X+25,T+247,990,Gold,1.36f,true);
-            Txt(Practice?TEXT("Uncommon is one tier stronger than Common. Upgrades improve every future roll."):
-                TEXT("Need a specific Mythic for a recipe? Let's see how to improve your chances."),X+30,T+286,980,Cream,1.16f,true);
-            KeyButton(Last?2714:76,X+390,T+328,260,Last?TEXT("Seed Boost"):TEXT("Close"),true);
+            Txt(TEXT("Each new seed now has a 30% chance to be Uncommon!"),X+25,T+247,990,Gold,1.36f,true);
+            Txt(TEXT("Uncommon is one tier stronger than Common. Upgrades improve every future roll."),X+25,T+287,990,Cream,1.18f,true);
+            KeyButton(76,X+390,T+328,260,TEXT("Close"),true);
         }
         else if(!Boost)
         {
@@ -135,7 +84,7 @@
             KeyButton(3,X+557,T+219,407,BL<5?FString::Printf(TEXT("Upgrade boost   %dg"),M->GetExtraChanceUpgradeCost()):TEXT("Maximum boost"),BL<5);
             if(PC->ShopNoteUntil>Now)Txt(PC->ShopNote,X+37,T+297,966,PC->ShopSuccess?Mint:Gold,1.04f,true);
             const bool Used=M->ChanceUsed();
-            const bool Allowed=!Recap && Planting && !M->WaveReady && M->GetRollsLeft()==5 && !Used;
+            const bool Allowed=Planting && !M->WaveReady && M->GetRollsLeft()==5 && !Used;
             MenuRound(X+32,T+337,976,166,19,Ink);
             Txt(TEXT("Choose a seed to boost"),X+48,T+350,462,Gold,1.15f,true);
             KeyButton(27,X+50,T+402,72,TEXT("Prev"),!Used);

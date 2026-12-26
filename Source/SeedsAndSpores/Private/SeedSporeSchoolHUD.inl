@@ -60,10 +60,16 @@ if(M->bSchool && !GuideOpen)
         const double Cursor=PC->RouteCursor();
         double Travel=0.;
         FVector2D Bug(-100,-100);
-        for(int I=1;I<Trail.Num() && Travel<23.;++I)
+        const int Round=M->GetCurrentWave();
+        const bool Split=Round==1 || Round==5;
+        bool Returning=false;
+        TArray<FVector2D,TInlineAllocator<64>> Shown;
+        for(int I=1;I<Trail.Num();++I)
         {
+            if(FVector::Dist2D(Trail[I-1],M->GetActiveRoute()[4])<1.)Returning=true;
             const double Length=FVector::Dist2D(Trail[I],Trail[I-1])/CellSize;
             if(Length<.01)continue;
+            if(Split && Returning!=(PC->ReturnRouteRound==Round)){Travel+=Length;continue;}
             const auto A=Screen(Trail[I-1]),B=Screen(Trail[I]);
             if(Travel<=Cursor && Cursor<Travel+Length)Bug=FMath::Lerp(A,B,(Cursor-Travel)/Length);
             const int N=FMath::Max(1,FMath::RoundToInt(Length));
@@ -72,6 +78,8 @@ if(M->bSchool && !GuideOpen)
                 const double U=(K+.52)/N;
                 const auto Q=FMath::Lerp(A,B,U);
                 if(Q.Y<65 || Q.Y>H-112 || Q.X<14 || Q.X>W-14)continue;
+                if(Shown.ContainsByPredicate([&](const FVector2D& Other){return (Q-Other).SizeSquared()<22.*22.;}))continue;
+                Shown.Add(Q);
                 const double Gap=Travel+Length*U-Cursor;
                 const float Pulse=PC->ReducedMotion?0.f:1.f-FMath::SmoothStep(.15f,1.7f,float(FMath::Abs(Gap-.9)));
                 PathArrow(Q,(B-A).GetSafeNormal(),Air?Sky:FLinearColor::White,1.48f+.73f*Pulse);
@@ -98,13 +106,13 @@ if(M->bSchool && !GuideOpen)
         ButtonText(TEXT("Next"),X+Width-174,T+33,143,Ink,1.34f,true);
         return;
     }
-    if(Id==2715 || Id==2716)
+    if(Id==2715 || Id==2716 || Id==2718)
     {
         Buttons.Reset();Hit(-1,-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight);
         DimBoard();
         auto SporeCard=[&]()
         {
-            const bool Advanced=Id==2716;
+            const bool Advanced=Id!=2715;
             const float Size=Advanced?476.f:390.f;
             const float CX=W*.5f,T=(H-Size)*.5f;
             Textile(-1,CX-405,T,810,Size);
@@ -113,9 +121,17 @@ if(M->bSchool && !GuideOpen)
             if(Advanced)
             {
                 if(PC->LessonView)DrawTexture(PC->LessonView.Get(),(CX-375)*S,(T+116)*S,750*S,225*S,0,0,1,1,FLinearColor::White,BLEND_Opaque);
-                const bool Merged=PC->LessonFrame>=2.46f;
-                Txt(Merged?TEXT("Lion's Mane"):TEXT("Fire Coral    +    Violet Webcap"),CX-370,T+353,740,SporeTint,1.37f,true);
-                if(!PC->ReducedMotion && PC->LessonAge<3.4f)return;
+                if(Id==2718)
+                {
+                    Txt(TEXT("Fire Coral hits the bug as it walks across."),CX-370,T+353,740,SporeTint,1.32f,true);
+                    if(PC->LessonAge<2.2f)return;
+                }
+                else
+                {
+                    const bool Merged=PC->LessonFrame>=2.46f;
+                    Txt(Merged?TEXT("Lion's Mane"):TEXT("Fire Coral    +    Violet Webcap"),CX-370,T+353,740,SporeTint,1.37f,true);
+                    if(!PC->ReducedMotion && PC->LessonAge<3.4f)return;
+                }
             }
             else
             {
@@ -274,10 +290,86 @@ if(M->bSchool && !GuideOpen)
         Nav(Id,L+BW-125,Page==PC->StatPages-1?TEXT("Close"):TEXT("Next"));
         return;
     }
+    if(Id==2714 || Id==2727)
+    {
+        Buttons.Reset();
+        Hit(-1,-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight);
+        DimBoard();
+        const bool Family=Id==2727;
+        const float CX=W*.5f,Size=Family?388.f:250.f,T=(H-Size)*.5f;
+        Textile(-1,CX-486,T,972,Size);
+        Txt(Stage.Title,CX-455,T+19,910,Gold,1.68f,true);
+        Txt(Stage.Tip,CX-455,T+68,910,Cream,1.32f,true);
+        if(Family)
+        {
+            FString FamilyId=TEXT("h001");
+            for(int J=0;J<6;++J)
+            {
+                const float X=CX+(J-2.5f)*151.f,D=50+J*11.f;
+                const auto Tint=SeedTints[J];
+                MenuRound(X-60,T+111,120,120,60,Tint);
+                MenuRound(X-55,T+116,110,110,55,Ink);
+                Portrait(FamilyId,X-D/2,T+171-D/2,D);
+                FCanvasTileItem White(FVector2D::ZeroVector,FVector2D(1,1),FLinearColor::White);
+                for(int I=0;I<=J;++I)
+                {
+                    const FVector2D P(X+14*(I-.5*J),T+246);
+                    const auto A=(P-FVector2D(0,8))*S,B=(P+FVector2D(0,8))*S;
+                    FCanvasTriangleItem L(A,B,(P-FVector2D(5,0))*S,White.Texture);
+                    FCanvasTriangleItem R(B,A,(P+FVector2D(5,0))*S,White.Texture);
+                    L.SetColor(Tint); R.SetColor(Tint*.72f);
+                    Canvas->DrawItem(L);Canvas->DrawItem(R);
+                }
+                ButtonText(SeedSporeGrades::Labels[J],X-72,T+265,144,Tint,1.09f,true);
+                FString Higher;
+                if(J<5 && M->GetReferenceData()->TryResolveEqualMerge(FamilyId,2,Higher))FamilyId=Higher;
+            }
+        }
+        else Txt(TEXT("Check the Field Guide for more details."),CX-455,T+114,910,Mint,1.3f,true);
+        const float Y=T+Size-80;
+        const bool Hot=Hit(Id,CX-108,Y,216,58);
+        LeafKey(3,CX-108,Y,216,58,Hot);
+        ButtonText(TEXT("Close"),CX-108,Y+14,216,Ink,1.44f,true);
+        return;
+    }
+    if(Id==2728)
+    {
+        const float Age=Now-PC->SporeDiscoveryAt;
+        const bool Found=Age>=1.05f;
+        const float Beat=Found?Age-1.05f:Age;
+        const float Pop=PC->ReducedMotion?1.f:.56f+.44f*FMath::SmoothStep(0.f,.14f,Beat)
+            +.12f*FMath::Sin(PI*FMath::Clamp((Beat-.07f)/.28f,0.f,1.f));
+        if(!Found)
+        {
+            Word(TEXT("SporeQuestion"),{W*.5,H*.44},434*Pop,1-FMath::SmoothStep(.84f,1.05f,Age));
+            return;
+        }
+        for(int Slot:{0,4})
+        {
+            if(!M->Draft.IsValidIndex(Slot) || !M->Draft[Slot].IsValid())continue;
+            const FVector Point=M->Draft[Slot]->GetActorLocation();
+            const auto P=Screen(Point);
+            const double Radius=(Screen(Point+FVector(.5*SeedSporeBoard::Cell,0,0))-P).Size();
+            if(!PC->ReducedMotion && Beat<1.067f)Motion(EFx::Luck,P,Radius*4.2f,Beat*.9375f);
+            GuideArrow({P.X-Radius-8,P.Y},{1,0});
+            GuideArrow({W-195,H*.203+Slot*H*.132},{1,0});
+        }
+        Word(TEXT("SporeDiscovery"),{W*.32,H*.43},488*Pop,1.f);
+        if(Beat>.82f)
+        {
+            const float X=W*.32f-92,Y=H*.56f;
+            const bool Hot=Hit(Id,X,Y,185,64);
+            LeafKey(3,X,Y,185,64,Hot);
+            ButtonText(TEXT("Next"),X,Y+16,185,Ink,1.42f,true);
+        }
+        return;
+    }
     if(Id==2726)
     {
         const int Page=PC->RingPage;
-        if(Page==1 && GetWorld()->GetTimeSeconds()-LuckyAt<1.48f)return;
+        // Let the watering finish, the keeper move clear and the roll label fade.
+        if(Page<=1 && Now-PC->SproutAt<1.18)return;
+
         const int Slot=Page==2?4:Page==3?1:0;
         const auto Tint=SeedTints[Page==2?1:Page==3?0:2];
         if(M->Draft.IsValidIndex(Slot) && M->Draft[Slot].IsValid())
@@ -285,9 +377,10 @@ if(M->bSchool && !GuideOpen)
             const FVector Point=M->Draft[Slot]->GetActorLocation();
             const auto Pos=Screen(Point);
             const double Span=(Screen(Point+FVector(.5*SeedSporeBoard::Cell,0,0))-Pos).Size();
+            if(Pos.Y<211+Span || Pos.Y+Span*.8+45>H)return;
             GuideArrow({Pos.X-Span-9,Pos.Y},{1,0});
-            MenuRound(Pos.X-66,Pos.Y+Span*.8+5,132,36,14,Ink);
-            ButtonText(Page==2?TEXT("Uncommon"):Page==3?TEXT("Common"):TEXT("Rare"),Pos.X-62,Pos.Y+Span*.8+12,124,Tint,1.13f,true);
+            MenuRound(Pos.X+Span+14,Pos.Y-18,132,36,14,Ink);
+            ButtonText(Page==2?TEXT("Uncommon"):Page==3?TEXT("Common"):TEXT("Rare"),Pos.X+Span+18,Pos.Y-11,124,Tint,1.13f,true);
         }
         const double IconY=H*.203+Slot*H*.132;
         GuideArrow({W-195,IconY},{1,0});
@@ -305,7 +398,7 @@ if(M->bSchool && !GuideOpen)
         Spotlight(GardenX+101,LifeY-31,106,26,false,.72f,17.f);
         GuideArrow({GardenX+220,LifeY-31},{-1,0});
     }
-    if(Id==2709 || Id==2717 || Id==2718 || Id==2724 || Id==2725)
+    if(Id==2709 || Id==2717 || Id==2724 || Id==2725)
     {
         const float Span=FMath::Min(788.f,W-44);
         const auto At=Aim.bIsValid?(Aim.GetCenter()-SafeOrigin)/S:FVector2D(W*.5,H-60);

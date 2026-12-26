@@ -220,8 +220,8 @@ void ASeedSporeDefenseController::FrameExhibition(ASeedSporeDefenseGameMode* Mod
         Camera->Zoom(SeedSporeBoard::MaxViewWidth/Camera->GetViewWidth());
     if(WatchingManually && !Welcome)return;
     const double T=ReducedMotion?0.:Time*.29;
-    const FVector Centre=Welcome?FVector(8.8+7.6*sin(T),6.4+3.6*sin(T*1.35),0):
-        FVector(4.5+2.5*sin(T),6.2+1.45*sin(T*.82),0);
+    const FVector Centre=Welcome?FVector(-2.+5.*sin(T),6.4+3.6*sin(T*1.35),0):
+        FVector(-1.5+2.5*sin(T),6.2+1.45*sin(T*.82),0);
     Camera->LookAtPoint(Mode->GetActiveRoute()[1]+Centre*SeedSporeBoard::Cell);
 }
 
@@ -308,6 +308,14 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
     if(Scene!=EScene::None && Scene!=EScene::Inspect)
     {
         AnimateScene(DeltaSeconds);
+        return;
+    }
+    if(MenuReturnFade>=0.f)
+    {
+        const float Previous=MenuReturnFade;
+        MenuReturnFade+=FMath::Min(DeltaSeconds,.075f);
+        if(Previous<.68f && MenuReturnFade>=.68f)
+            UGameplayStatics::OpenLevel(this,FName(TEXT("/Game/Maps/SeedSporeArena")));
         return;
     }
     if(Mode->bSchool && SchoolRecapDone && Mode->GetCurrentWave()==6 && !Mode->IsGameOver() && (Mode->InBuildPhase() || Mode->ExhibitionWave))
@@ -408,7 +416,8 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
                 if(Mode->TryPlaceTower(FString(),Site))
                 {
                     {SproutAt=GetWorld()->GetTimeSeconds();SproutSite=Site;}
-                    if(Mode->GetRollsLeft()==0)
+                    const bool FirstRare=Mode->bSchool && Mode->GetCurrentWave()==5 && Mode->GetRollsLeft()==4;
+                    if(Mode->GetRollsLeft()==0 || FirstRare)
                     {
                         const FVector Here=KeeperPawn->GetActorLocation();
                         FVector Best=Here;
@@ -428,6 +437,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
                             const FVector P=Here+FRotator(0,I*18,0).Vector()*(Step*Reach);
                             const auto SiteGrid=SeedSporeBoard::Snap(P)/Step;
                             if(!Bounds.IsInsideXY(P) || Mode->Rim.Contains(FIntPoint(FMath::RoundToInt32(SiteGrid.X),FMath::RoundToInt32(SiteGrid.Y))))continue;
+                            if(FirstRare && (P.X<Site.X+1.4*Step || P.X>Site.X+2.9*Step))continue;
                             const double HatY=P.Y-SeedSporeBoard::BuilderWidth*1.24*Slope;
                             double Clearance=Step;
                             for(const auto& Plant:Nearby)

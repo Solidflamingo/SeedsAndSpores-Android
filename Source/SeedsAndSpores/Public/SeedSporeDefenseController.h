@@ -142,7 +142,8 @@ private:
     FVector FusionOrigin=FVector::ZeroVector;
     bool LessonBloom() const {return Fusing() && RevealTime>=0.f;}
     int32 SchoolPick=-1, SchoolExplained=-1;
-    bool SchoolBoostSeen=false,SchoolRecapDone=false;
+    bool SchoolRecapDone=false;
+    float MenuReturnFade=-1.f;
     UPROPERTY(Transient) TObjectPtr<class UTextureRenderTarget2D> LessonView;
     UPROPERTY(Transient) TObjectPtr<class USceneCaptureComponent2D> LessonCamera;
     UPROPERTY(Transient) TArray<TObjectPtr<class UStaticMeshComponent>> LessonModels;
@@ -168,12 +169,13 @@ private:
     bool SchoolOddsSeen=false;
     float CameraHintAge=-1.f, CameraHintFade=-1.f;
     void ManualCameraMoved();
-    int SchoolRouteSeen=-1;
+    int SchoolRouteSeen=-1, ReturnRouteRound=-1;
     bool PinLessonDone=false, FeeLessonDone=false;
     float RangeTime=0.f;
     FVector RestSite=FVector::ZeroVector;
-    int32 RingPage=0, BoostStep=0;
-    double BoostDemoAt=0.;
+    int32 RingPage=0;
+    double SporeDiscoveryAt=0.;
+    bool DiscoveryHeard=false;
     bool SchoolGarden=false, SchoolShop=false, SchoolGuide=false, SchoolSpeed=false;
     struct FLesson
     {

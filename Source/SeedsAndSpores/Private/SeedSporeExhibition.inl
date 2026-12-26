@@ -1,7 +1,7 @@
 // These are placements only. Pathfinding, targeting, attacks, deaths and sound are live.
 void ASeedSporeDefenseGameMode::PlantExhibition(bool Welcome)
 {
-    const FVector Start=SeedSporeBoard::Snap(ActiveRoute[1]);
+    const FVector Start=SeedSporeBoard::Snap(ActiveRoute[1])-FVector(Welcome?12.:6.,0.,0.)*SeedSporeBoard::Cell;
     // Two mirrored coils share the throat of the central garden. Each bug
     // has to wind into a hut and back through the same battery to leave.
     static const char* const Layout[]={

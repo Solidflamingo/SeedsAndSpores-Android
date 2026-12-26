@@ -262,10 +262,10 @@ void ASeedSporeDefenseGameMode::SelectRoute(int32 PlayerNumber)
         ActiveRoute = *Route;
         if(FullGrove())
         {
-            // Four open tiles between the spawn and the first two-cell-wide hut.
-            // Anchors mark the turning tile. Courtyards extend into the inside of each turn.
+            // Sidewinder. The vertical leg from hut 1 to 2 and the return
+            // from 4 to 5 share a buildable crossing, never a checkpoint.
             static const FIntPoint Court[]={
-                {-16,-7},{-10,-7},{-10,4},{11,4},{11,-8},{-1,-8},{-1,9},{7,9}
+                {-16,-7},{3,-7},{3,9},{-11,9},{-11,-1},{14,-1},{14,8}
             };
             ActiveRoute.SetNum(UE_ARRAY_COUNT(Court));
             for(int I=0;I<UE_ARRAY_COUNT(Court);++I)
@@ -524,8 +524,8 @@ void ASeedSporeDefenseGameMode::DressLane()
     // The shorter finish places the grove inside the arena. Keep the approach open.
     if(Full)
     {
-        // Seven tiles to the west gate, then a final cobble inside the gate.
-        // Only the middle row is passable. Reserve the entire 5x5 animal grove.
+        // Enter the animal grove through its north gate.
+        // Only the centre approach is passable. Reserve the entire 5x5 animal grove.
         for(int Depth=-HeartRadius;Depth<=HeartRadius;++Depth)
             for(int Side=-HeartRadius;Side<=HeartRadius;++Side)
             {
@@ -1623,6 +1623,22 @@ bool ASeedSporeDefenseGameMode::InitializeTowerFromRecord(ASeedSporeTower* Tower
     RefreshShadows=true;
     SeatSpore(Tower);
     SetSoilPlot(Tower,Tower->IsSpore()?nullptr:Tower->IsHybrid()?Bed:SeedBeds[FMath::Clamp(Tower->GrowthTier(),0,5)]);
+    if(Tower->RingStones)Tower->RingStones->ClearInstances();
+    if(!Tower->IsSpore() && !Tower->IsHybrid())
+    {
+        if(!Tower->RingStones)
+        {
+            auto* Stones=NewObject<UInstancedStaticMeshComponent>(Tower);
+            Stones->SetupAttachment(Tower->FindComponentByTag<UStaticMeshComponent>(TEXT("SoilPlot")));
+            Stones->SetCanEverAffectNavigation(false);
+            Stones->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Stones->SetCastShadow(false);
+            Stones->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Garden/SM_RingStone.SM_RingStone")));
+            Stones->RegisterComponent();
+            Tower->RingStones=Stones;
+        }
+        Tower->PoseRingStones(0.,true);
+    }
     return true;
 }
 

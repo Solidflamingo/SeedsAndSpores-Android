@@ -9,17 +9,17 @@ void ASeedSporeDefenseController::FrameFirstRoll(ASeedSporeDefenseGameMode* Mode
     if(TourPage==GroveTour)
     {
         Keeper->Zoom(Unit*FMath::Max(12.,9.95*Aspect)/Keeper->GetViewWidth());
-        Keeper->LookAtPoint(Mode->HeartBase+FVector(-2.,1.24,0)*Unit-FVector(0,.042*Keeper->GetViewWidth(),0));
+        Keeper->LookAtPoint(Mode->HeartBase+FVector(0.,-.4,0)*Unit-FVector(0,.042*Keeper->GetViewWidth(),0));
         return;
     }
     const bool More=TourPage>=SecondRollTour;
-    const auto Hut=SeedSporeBoard::Snap(Mode->GetActiveRoute()[1]);
-    const auto Middle=Hut+(More?FVector(2,7,0):FVector(-1,4,0))*Unit;
+    const auto Crossing=SeedSporeBoard::Snap(Mode->SidewinderCrossing());
+    const auto Middle=Crossing+(More?FVector(2,1,0):FVector(-2,-1,0))*Unit;
     const double Back=(TourPage==DefenceTour || TourPage==MazeTour)?(ReducedMotion?1.:FMath::SmoothStep(.0,1.4,double(TourTime))):0.;
     const double Width=Unit*(More?FMath::Lerp(FMath::Max(11.,6.4*Aspect),FMath::Max(12.,7.85*Aspect),Back):
         FMath::Lerp(FMath::Max(8.6,4.35*Aspect),FMath::Max(11.,7.25*Aspect),Back));
     Keeper->Zoom(Width/Keeper->GetViewWidth());
-    const FVector Focus=More?Hut+FVector(.55,5.7-.83*Back,0)*Unit:Middle+FVector(.30*Back,.31-.55*Back,0)*Unit;
+    const FVector Focus=More?Crossing+FVector(1.-Back,.88-.88*Back,0)*Unit:Middle+FVector(1.4*Back,.31-.55*Back,0)*Unit;
     Keeper->LookAtPoint(Focus-FVector(0,.042*Width,0));
 
     if(TourPage==PlantTour || TourPage==SecondRollTour)

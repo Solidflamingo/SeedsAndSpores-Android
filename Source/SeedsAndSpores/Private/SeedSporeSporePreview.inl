@@ -3,7 +3,9 @@
 void ASeedSporeDefenseController::ShowSpores(ASeedSporeDefenseGameMode* Game,ASeedSporeDefensePawn* Camera,float Dt)
 {
     const double U=SeedSporeBoard::Cell;
-    const FVector Site=SeedSporeBoard::Snap(Game->GetActiveRoute()[1]+FVector(10,5,0)*U);
+    const bool Pass=Game->GetCurrentWave()==5;
+    const FVector Site=Pass?SeedSporeBoard::Snap((Game->GetActiveRoute()[2]+Game->GetActiveRoute()[3])*.5):
+        SeedSporeBoard::Snap(Game->GetActiveRoute()[1]+FVector(10,5,0)*U);
     if(!LessonCamera)
     {
         OpenLessonPreview(Camera,Site);
@@ -25,7 +27,43 @@ void ASeedSporeDefenseController::ShowSpores(ASeedSporeDefenseGameMode* Game,ASe
             Mesh->RegisterComponent();
             LessonModels.Add(Mesh);
             Sample->Destroy();
+            if(Pass)break;
         }
+        if(Pass)
+        {
+            LessonBug=GetWorld()->SpawnActor<ASeedSporeCreep>(Site,FRotator::ZeroRotator);
+            if(LessonBug)
+            {
+                LessonBug->bLessonPreview=true;
+                LessonBug->SetActorTickEnabled(false);
+                LessonBug->SetActorEnableCollision(false);
+                LessonBug->BuildPest(1);
+                for(const auto& Part:LessonBug->PestPieces)
+                {
+                    Part->SetVisibleInSceneCaptureOnly(true);
+                    Part->SetCastShadow(false);
+                }
+            }
+        }
+    }
+    if(Pass)
+    {
+        LessonAge+=Dt;
+        if(!LessonBug || LessonModels.IsEmpty())return;
+        const double Phase=FMath::Fmod(double(LessonAge),3.4);
+        auto* Mesh=LessonModels[0].Get();
+        const auto Bounds=Mesh->GetStaticMesh()->GetBoundingBox();
+        const double Scale=U*1.07/FMath::Max3(1.,Bounds.GetSize().X,Bounds.GetSize().Y);
+        Mesh->SetWorldTransform(FTransform(FRotator(0,90,0),Site+FVector(0,0,U*.035-Bounds.Min.Z*Scale),FVector(Scale)));
+        LessonBug->SetActorLocation(Site+FVector((Phase/3.4-.5)*6.*U,0,U*.09));
+        LessonBug->PestTime=LessonAge*1.45f;
+        LessonBug->PosePest();
+        SeedFusion::FParticles FX;
+        FX.Spores(Site+FVector(0,0,.18*U),Phase-1.42,.88);
+        FX.Render(FusionMeshes);
+        LessonCamera->OrthoWidth=float(5.*U);
+        LessonCamera->CaptureScene();
+        return;
     }
     LessonAge+=FMath::Min(.1f,Dt)*SeedFusion::Playback;
     if(LessonModels.Num()!=3 || LessonFrame>4.75f)return;

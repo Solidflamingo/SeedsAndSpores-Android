@@ -397,6 +397,21 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
         -29+26*Carry-10*Wind+15*Spin+5*Stride,
         FRotator(Blade+43*(1.-Carry)+37*Carry+8*Tip-8*Stride,6*Spin,16*Sweep-15*(1.-Carry)),
         74*FMath::Max(0.f,Lift)+53*Curl+18*Bend,74*FMath::Max(0.f,-Lift)+53*Curl+18*Bend);
+    // Rest with the inside of the free hand facing the thigh. Keep the
+    // carrying hand square to the handle and the thumb above the fingers.
+    if(PourLeft<=0 && Hop<.001 && Dig<=0)
+    {
+        const double Ease=FMath::Clamp(1.-Tip-Sweep-Wind-Curl-Bend,0.,1.);
+        const auto Relax=[&](int Index,FRotator Angle){
+            Limbs[Index]->SetRelativeRotation(FQuat::Slerp(Limbs[Index]->GetRelativeRotation().Quaternion(),Angle.Quaternion(),Ease));
+        };
+        Relax(2,FRotator(-24.+2.*Breath,0,-12));
+        Relax(6,FRotator(-37.,25,10));
+        Relax(8,FRotator(3.,-6,-66));
+        Relax(3,FRotator(-18.+Breath,0,10));
+        Relax(7,FRotator(-24.,-18,-8));
+        Relax(9,FRotator(14.,-4,0));
+    }
     if(WalkBlend>.001f && Hop<.001 && PourLeft<=0)RunPose(Gait,WalkBlend);
     SetActorLocation(Next);
     const bool Can=PourLeft>0 || (Rules && Rules->InBuildPhase() && Dig<=0 &&
@@ -459,12 +474,27 @@ void ASeedSporeDefensePawn::RunPose(double PhaseRadians,double Weight)
         Limbs[J]->SetRelativeLocation(FMath::Lerp(Limbs[J]->GetRelativeLocation(),Pivot,Weight));
         Blend(Limbs[J],(Inv*Forward*FRotator(FMath::RadiansToDegrees(Hip),0,0).Quaternion()).Rotator());
         Blend(Limbs[10+J],FRotator(-FMath::RadiansToDegrees(Knee),0,0));
-        const double Pump=Side*cos(PhaseRadians+.2);
-        Blend(Limbs[2+J],FRotator(-6.+Pump*(J?24.:37.),0,Side*3.));
-        Blend(Limbs[6+J],FRotator(-6.+13.*Pump,0,0));
-        Blend(Limbs[8+J],FRotator(0,0,Side*4.));
+        // Arm opposite the landing leg drives forward. Solve the two segments
+        // against their actual oblique bind vectors, independently of torso lean.
+        const double Swing=Side*cos(PhaseRadians+.54);
+        const double Trail=Side*cos(PhaseRadians+.28);
+        const double Humerus=FMath::DegreesToRadians(-23.+(J?34.:43.)*Swing);
+        const double Radius=FMath::DegreesToRadians(-4.+(J?31.:44.)*Trail);
+        const FVector UpperDir(sin(Humerus),Side*(.14-.055*Swing),-cos(Humerus));
+        const FVector LowerDir(cos(Radius),-Side*(J?.10:.26+.13*Trail),sin(Radius));
+        const FQuat Upper=FQuat::FindBetweenNormals(FVector(7,6*Side,-19).GetSafeNormal(),UpperDir.GetSafeNormal());
+        const FQuat Lower=FQuat::FindBetweenNormals(FVector(19,9*Side,-7).GetSafeNormal(),LowerDir.GetSafeNormal());
+        const FQuat Palm=FRotator(FMath::RadiansToDegrees(Radius)+14.,J?-4.:LowerDir.Y*42.,J?0.:-74.).Quaternion();
+        Blend(Limbs[2+J],(Inv*Forward*Upper).Rotator());
+        Blend(Limbs[6+J],(Upper.Inverse()*Lower).Rotator());
+        Blend(Limbs[8+J],(Lower.Inverse()*Palm).Rotator());
+        if(J)
+        {
+            // The blade trails the palm, with clearance from the forward knee.
+            const auto Spade=FRotator(36.+13.*Trail,-4.,-13.).Quaternion();
+            Blend(Grip,(Palm.Inverse()*Spade).Rotator());
+        }
     }
-    Blend(Grip,FRotator(64.-22.*cos(PhaseRadians+.2),0,-13.));
 }
 
 void ASeedSporeDefensePawn::Articulate(double L,double R,FRotator Tool,double KL,double KR)

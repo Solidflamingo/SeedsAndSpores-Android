@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.4
+
+Android version code 76
+
+- Sidewinder replaces the six-hut road. Ground bugs travel 93 steps on the empty board, crossing the same tile twice on the way through five huts to the grove. The first four tiles outside the cave stay open.
+- Build beside the crossing in the tutorial, leave alternating gaps and move Fire Coral onto the shared path for 15 gold. A live example shows a bug walking over the spore.
+- Try the actual Rare button in the Field Guide. Combine names the resulting plant, including Silver Ragwort.
+- See the keeper step aside for the first Rare, compare six Bluebells and spot rotating diamonds on seed beds. Two marked seeds introduce the first spore.
+- The final tip points to Seed Boost at garden level 8. Main Menu plays a click and fades out of the tutorial.
+- Reworked the keeper's arm swing, elbow bends and wrist poses. Draped cloth now curves over the front edge of the table.
+
 ## 2.0.3
 
 Android version code 75

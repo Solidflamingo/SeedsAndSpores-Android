@@ -2,6 +2,7 @@
 #include "SeedSporeGrades.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
@@ -509,6 +510,20 @@ void ASeedSporeCreep::Die(bool bLeaked)
     SetLifeSpan(FallLength);
 }
 
+void ASeedSporeTower::PoseRingStones(double Time, bool Create)
+{
+    if(!RingStones)return;
+    const int N=FMath::Clamp(GrowthTier()+1,1,6);
+    for(int I=0;I<N;++I)
+    {
+        const double A=(I-(N-1)*.5)*.217;
+        const FTransform Pose(FRotator(0,FMath::RadiansToDegrees(A)+Time*105+I*18,0),
+            FVector(56*cos(A),56*sin(A),17.2),FVector(1.12+.13*sin(Time*4+I)));
+        if(Create)RingStones->AddInstance(Pose);
+        else RingStones->UpdateInstanceTransform(I,Pose,false,I==N-1,true);
+    }
+}
+
 ASeedSporeTower::ASeedSporeTower()
 {
     PrimaryActorTick.bCanEverTick = true;
@@ -892,6 +907,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
         const double Time=GetWorld()->GetTimeSeconds();
         const double Breeze=Time*1.68+GetActorLocation().X*.003+GetActorLocation().Y*.002;
         const double Idle=PC && PC->UsesReducedMotion()?0.:1.;
+        if(Idle && RingStones && RingStones->GetInstanceCount())PoseRingStones(Time,false);
         // Keep the roots planted. Woody canopies turn slowly, long stems bend
         // with a trailing nod, and seed heads occasionally peek over the rim.
         const double Wind=FMath::Sin(Breeze*.66+Pattern*.49);

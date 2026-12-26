@@ -8,3 +8,8 @@ for key in ['DiningPot','DiningTable','DroppedCloth']:
     ob.set_material(0,lib.load_asset(dest+('/M_Wheel' if key!='DroppedCloth' else '/M_PressedFelt')))
     lib.save_loaded_asset(ob,False)
     u.log('Table mesh '+key+' '+str(ob.get_bounding_box()))
+
+stone=asset(base.parent/'Exports'/'Garden'/'SM_RingStone.fbx',True)
+stone.set_material(0,lib.load_asset('/Game/Art/Gameplay/HeartTree/M_GlowAmber'))
+lib.save_loaded_asset(stone,False)
+u.log('Rarity stone '+str(stone.get_bounding_box()))

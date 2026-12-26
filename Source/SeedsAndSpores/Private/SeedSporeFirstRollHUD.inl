@@ -9,7 +9,7 @@ if(Opening && (FirstRoll || FirstDefence || GroveView))
     const int Planted=5-M->GetRollsLeft();
     const bool Chosen=Planted==5 && M->CoachPlant.IsValid();
     const auto Unit=SeedSporeBoard::Cell;
-    const auto Middle=SeedSporeBoard::Snap(M->GetActiveRoute()[1]+(More?FVector(2,7,0):FVector(-1,4,0))*Unit);
+    const auto Middle=SeedSporeBoard::Snap(M->SidewinderCrossing()+(More?FVector(2,1,0):FVector(-2,-1,0))*Unit);
     const double Beat=PC->ReducedMotion?0.:.5+.5*sin(Age*5.);
     if(FirstRoll && !Chosen)
     {
@@ -58,7 +58,7 @@ if(Opening && (FirstRoll || FirstDefence || GroveView))
     const float SinceLoss=GetWorld()->GetTimeSeconds()-M->HeartChangedAt;
     if(GroveView)
     {
-        const auto Heart=Screen(M->HeartBase+FVector(0,-2.58,.49)*Unit);
+        const auto Heart=Screen(M->HeartBase+FVector(-2.8,-2.45,.49)*Unit);
         const float Y=FMath::Max(38.f,float(Heart.Y));
         MenuRound(Heart.X-60,Y-29,120,58,26,Gold);
         MenuRound(Heart.X-58,Y-27,116,54,24,Ink);
@@ -95,7 +95,7 @@ if(Opening && (FirstRoll || FirstDefence || GroveView))
     else if(FirstDefence)
     {
         Lead=TEXT("Your seeds shoot at bugs automatically!");
-        Body=TEXT("Bugs visit each hut on their way to the grove. See how the hedges send them right?");
+        Body=TEXT("Bugs visit five huts. See how the hedges steer them right at the crossing?");
     }
     else if(Chosen)
     {

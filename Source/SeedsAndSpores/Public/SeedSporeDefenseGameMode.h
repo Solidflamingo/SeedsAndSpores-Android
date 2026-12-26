@@ -129,6 +129,10 @@ public:
     void BeginDefense();
     int32 GetRollsLeft() const { return RollsLeft; }
     const TArray<FVector>& GetActiveRoute() const { return ActiveRoute; }
+    FVector SidewinderCrossing() const
+    {
+        return FVector(ActiveRoute[1].X,ActiveRoute[4].Y,ActiveRoute[1].Z);
+    }
     float GetTowerRange(const FString& TowerId) const;
     struct FWeapon
     {

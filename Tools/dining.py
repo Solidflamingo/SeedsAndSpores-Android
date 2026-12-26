@@ -60,24 +60,27 @@ finish('DiningTable')
 for number,(centre,width,colour) in enumerate([(-820,2470,['ba664c','d59467','f1c18b']),(3910,2340,['266961','418679','75af93'])]):
     def point(u,t):
         x=centre+width*(u-.5)
-        distance=max(0,abs(t)-3940)
-        ang=min(pi/2,distance/124)
-        tail=max(0,distance-pi*62)
-        y=min(abs(t),3940)+124*sin(ang)+tail*.075
-        z=top+15-124*(1-cos(ang))-tail
+        # Start the bend beyond the flat top. The old 124 radius arc cut
+        # through the first bevel between its samples on the outer lip.
+        radius=84
+        distance=max(0,abs(t)-3983)
+        ang=min(pi/2,distance/radius)
+        tail=max(0,distance-pi*radius/2)
+        y=min(abs(t),3983)+radius*sin(ang)+tail*.075
+        z=top+19-radius*(1-cos(ang))-tail
         fold=sin(u*38+.52*sin(u*11))*min(tail*.11,31)
         return (x,(1 if t>0 else -1)*(y+fold),z+sin(u*19+t*.005)*2+min(1,tail/450)*45*sin(u*7))
     cols=20 if not number else 12
     ts=list(range(-5325,5326,125))
     for i in range(cols):
         for j,(a,b) in enumerate(zip(ts,ts[1:])):
-            knots=[a]+[v for v in range(a+25,b,25) if 3900<abs(v)<4250]+[b]
+            knots=[a]+[v for v in range(a+5,b,5) if 3960<abs(v)<4170]+[b]
             for lo,hi in zip(knots,knots[1:]):
                 k=len(verts)
                 verts.extend(Vector(point(q/cols,t))*.01 for q,t in [(i,lo),(i+1,lo),(i+1,hi),(i,hi)])
                 face((k,k+1,k+2,k+3),colour[i%2+j%2])
     for u in [0,.03,.97,1]:
-        rope([point(u,t) for t in range(-5325,5326,50)],8,'ffe398')
+        rope([point(u,t) for t in range(-5325,5326,15)],8,'ffe398')
     for side in [-1,1]:
         for j in range(cols*4+1):
             a=Vector(point(j/(cols*4),5325*side))
