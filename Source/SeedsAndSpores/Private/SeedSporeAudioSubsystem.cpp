@@ -582,6 +582,11 @@ void USeedSporeAudioSubsystem::SeedChirp(const FString& Family,int32 Tier,bool M
 
 void USeedSporeAudioSubsystem::GardenSound(FName Name)
 {
+    // Use the dry leaf flutter from the ElevenLabs Silver cast bank.
+    // Play it in menu space, independently of the combat voice budget.
+    if(Name==TEXT("OrchardEnter") && EffectsLevel && GetWorld())
+        if(const auto* Leaves=Sounds.Find(TEXT("SilverCast0")); Leaves && Leaves->Get())
+            UGameplayStatics::PlaySound2D(GetWorld(),Leaves->Get(),.44f*EffectsLevel/5.f,.88f);
     if(Name==TEXT("BlockedPlot"))
     {
         const double At=FPlatformTime::Seconds();

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.14.9
+
+Android version code 68
+
+- Give Classic, History and Back the same gentle movement as the title buttons. Race stays still and disabled. Reduced Motion keeps the menu still.
+- Fade from the first moment of the move into the pot, with a slower and much smaller zoom.
+- Layer a soft leaf flutter over the existing game start sound.
+
 ## 1.14.8
 
 Android version code 67

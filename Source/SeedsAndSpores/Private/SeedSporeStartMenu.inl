@@ -103,15 +103,15 @@
             {
                 const float Ratio=float(Backdrop->GetSizeX())/Backdrop->GetSizeY();
                 const float TimeFX=PC->ReducedMotion?0.f:TrackAge;
-                const float Enter=Entering&&!PC->ReducedMotion?FMath::SmoothStep(0.f,1.6f,TimeIn):0.f;
+                const float Enter=Entering&&!PC->ReducedMotion?FMath::SmoothStep(0.f,1.90f,TimeIn):0.f;
                 const float Drift=PC->ReducedMotion?0.f:.5f+.5f*FMath::Sin(TimeFX*.142f);
                 const float BaseW=FMath::Max(FullW,FullH*Ratio)*(1.036f+.028f*Drift);
                 const float BaseH=BaseW/Ratio;
                 // Pin the camera move to the pot centre across phone and tablet crops.
-                const float CoverW=BaseW*(1.f+Enter*1.55f),CoverH=CoverW/Ratio;
+                const float CoverW=BaseW*(1.f+Enter*.36f),CoverH=CoverW/Ratio;
                 const float X0=Left+(FullW-BaseW)*.695f+FullW*.014f*FMath::Sin(TimeFX*.174f);
                 const float Y0=Up+(FullH-BaseH)*.50f+FullH*.014f*FMath::Sin(TimeFX*.121f);
-                const float U=FMath::Lerp(X0+.6875f*BaseW,Left+.50f*FullW,Enter)-.6875f*CoverW;
+                const float U=FMath::Lerp(X0+.6875f*BaseW,Left+.58f*FullW,Enter)-.6875f*CoverW;
                 const float V=FMath::Lerp(Y0+.497f*BaseH,Up+.50f*FullH,Enter)-.497f*CoverH;
                 const float Day=.5f+.5f*FMath::Cos(TimeFX*.153f);
                 const auto Light=FMath::Lerp(FLinearColor(.74f,.70f,.92f,1),FLinearColor(1.04f,.99f,.92f,1),Day);
@@ -184,9 +184,9 @@
         const float StartY=PC->FromRun?(H-320)*.5f:Top+221;
         const float B=StartY-(Solo?91.f:0.f);
         // Move the complete key as a unit. Leave the touch targets anchored to the layout.
-        auto TitleNudge=[&](int32 Row)->float
+        auto MenuNudge=[&](int32 Row)->float
         {
-            if(!Title || PC->FromRun || PC->ReducedMotion)return 0.f;
+            if((!Title && !Solo) || PC->FromRun || PC->ReducedMotion)return 0.f;
             const float Drift=Age*2.9f-Row*1.37f;
             return FMath::SmoothStep(.8f,1.6f,Age)*
                 (1.85f*FMath::Sin(Drift)+.62f*FMath::Sin(Drift*2.7f));
@@ -219,7 +219,7 @@
             const bool Held=Mobile?(PC->bContact[0] && PC->TouchCommand==Id && !PC->bGesture):Over && PC->IsInputKeyDown(EKeys::LeftMouseButton);
             const float V=T+(Held?4:Over?-2:0)-(Title?6:0);
             const auto Letter=Highlight?C(TEXT("331a09")):Cream;
-            const float KeyLeft=CX+TitleNudge(Row);
+            const float KeyLeft=CX+MenuNudge(Row);
             LeafKey(Highlight?3:0,KeyLeft+Inset,V+(Title?6:0),D-2*Inset,Title?66:78,Over,Arrival);
             MenuRound(KeyLeft+19+Inset,V+15,45,45,22,Tint(Ink.CopyWithNewOpacity(Highlight?.9f:.55f)));
             Art(Pic,KeyLeft+23+Inset,V+19,37,37,Tint(FLinearColor::White));
@@ -244,7 +244,7 @@
             if(PC->InviteTutorial && !Entering && Age>=1.05f)
             {
                 // The invitation shares Tutorial's existing hit area and stays off the film.
-                const float HintX=CX+TitleNudge(1)+D-161,HintY=B+86;
+                const float HintX=CX+MenuNudge(1)+D-161,HintY=B+86;
                 const float Shine=PC->ReducedMotion?1.f:.74f+.26f*FMath::Sin(Age*4);
                 MenuRound(HintX,HintY,112,37,16,Gold.CopyWithNewOpacity(Shine));
                 Txt(TEXT("Start here"),HintX+6,HintY+8,100,Ink,1.05f,true);
@@ -261,7 +261,7 @@
                 const float Alpha=Intro?FMath::SmoothStep(.14f,.46f,Age):MenuOpacity;
                 const float QuitY=B+289;
                 const bool Over=Alpha>.45f && Hit(3015,CX+91,QuitY,215,54);
-                const float QuitLeft=CX+91+TitleNudge(4);
+                const float QuitLeft=CX+91+MenuNudge(4);
                 LeafKey(6,QuitLeft,QuitY,215,54,Over,Alpha);
                 ButtonText(TEXT("Quit"),QuitLeft,QuitY+14,215,Cream.CopyWithNewOpacity(Alpha),1.32f,true);
             }
@@ -278,8 +278,9 @@
             {
                 MenuButton(3018,3,TEXT("History"),TEXT("Book"));
                 const bool Over=Hit(3004,CX+105,B+364,D-210,53);
-                LeafKey(0,CX+105,B+364,D-210,51,Over,MenuOpacity);
-                ButtonText(TEXT("Back"),CX+105,B+378,D-210,Cream.CopyWithNewOpacity(MenuOpacity),1.2f,true);
+                const float BackX=CX+105+MenuNudge(4);
+                LeafKey(0,BackX,B+364,D-210,51,Over,MenuOpacity);
+                ButtonText(TEXT("Back"),BackX,B+378,D-210,Cream.CopyWithNewOpacity(MenuOpacity),1.2f,true);
             }
             break;
         case EPage::History:
@@ -376,12 +377,13 @@
         }
 #endif
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("1.14.8"),W-92,16,74,Cream.CopyWithNewOpacity(MenuOpacity*FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.14.9"),W-92,16,74,Cream.CopyWithNewOpacity(MenuOpacity*FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Entering)
         {
             Hit(-1,-150,-150,W+300,H+300);
+            const float Fade=FMath::Clamp(TimeIn/1.85f,0.f,1.f);
             Rect(-SafeOrigin.X/S-4,-SafeOrigin.Y/S-4,ShadeWidth+8,ShadeHeight+8,
-                 Ink.CopyWithNewOpacity(FMath::SmoothStep(.96f,1.85f,TimeIn)));
+                 Ink.CopyWithNewOpacity(Fade*(1.f+Fade*(1.f-Fade))));
             #if WITH_EDITOR
             if(FParse::Param(FCommandLine::Get(),TEXT("GardenMenuCheck")))
             {
