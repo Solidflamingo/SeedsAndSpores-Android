@@ -197,7 +197,7 @@ if(M->bSchool && !GuideOpen)
                 const bool Result=I==3;
                 const float X=CX+(Result?270.f:-294.f+I*169.f);
                 const float D=Result?116+7*LessonPulse:92;
-                MenuRound(X-D*.5f-3,T+175-D*.5f-3,D+6,D+6,D*.5f+3,Result?Gold:Row==2?Violet:Mint);
+                MenuRound(X-D*.5f-3,T+175-D*.5f-3,D+6,D+6,D*.5f+3,Result?Gold:Row==2?OneShotPurple:Mint);
                 MenuRound(X-D*.5f,T+175-D*.5f,D,D,D*.5f,Ink);
                 // Use the centred seed-picker art. The sprouting mesh portraits include loose soil.
                 const float IconD=D*.91f;

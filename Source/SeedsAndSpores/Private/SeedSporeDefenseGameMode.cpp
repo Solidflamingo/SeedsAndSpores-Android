@@ -355,12 +355,18 @@ void ASeedSporeDefenseGameMode::DressLane()
         if(Tile=='#')Rim.Add(At);
     }
     auto Grid=[](FVector P){return FIntPoint(FMath::RoundToInt(P.X/SeedSporeBoard::Cell),FMath::RoundToInt(P.Y/SeedSporeBoard::Cell));};
+    // The mouth opens into a rounded three-cell apron. Only planting and
+    // relocation are restricted. The intact lane graph still admits bugs here.
+    TSet<FIntPoint> Barren;
     if(Full)
     {
-        // Keep the cave approach walkable, including when dragging a tower.
         const auto Inlet=Grid(ActiveRoute[0]);
-        for(int X=1; X<=4; ++X) NoPlant.Add(Inlet+FIntPoint(X,0));
+        for(int X=1;X<=3;++X)
+            for(int Y=X-4;Y<=4-X;++Y)
+                Barren.Add(Inlet+FIntPoint(X,Y));
+        NoPlant.Append(Barren);
     }
+    auto OnAsh=[&](FVector P){return Full && Barren.Contains(Grid(P));};
     for(int I=0;I<ActiveRoute.Num();++I)
     {
         const auto Anchor=Grid(ActiveRoute[I]);
@@ -459,6 +465,19 @@ void ASeedSporeDefenseGameMode::DressLane()
         Grass->SetCastShadow(false);
         Grass->RegisterComponent();
         LawnGroup=Scenery.Add(Grass);
+        const FVector Cave(Mouth.X*Unit,Mouth.Y*Unit,SeedSporeBoard::SoilZ);
+        for(const TCHAR* Name:{TEXT("BarrenFan"),TEXT("CinderTrail")})
+        {
+            auto* Layer=NewObject<UInstancedStaticMeshComponent>(this);
+            const auto Asset=FString::Printf(TEXT("/Game/Art/Gameplay/Garden/SM_%s.SM_%s"),Name,Name);
+            Layer->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Asset));
+            Layer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Layer->SetCanEverAffectNavigation(false);
+            Layer->SetCastShadow(false);
+            Layer->RegisterComponent();
+            Layer->AddInstance(FTransform(FQuat::Identity,Cave,FVector(SeedSporeBoard::TileScale)),true);
+            Scenery.Add(Layer);
+        }
         for(int Y=Lo.Y;Y<Hi.Y;++Y)
         {
             int X=Lo.X+1;
@@ -491,6 +510,7 @@ void ASeedSporeDefenseGameMode::DressLane()
     FRandomStream Orchard(3071+ActiveRoutePlayer);
     auto Detail=[&](int Type,FVector At,double Scale,double Yaw)
     {
+        if(OnAsh(At))return;
         Scenery[Type]->AddInstance(FTransform(FRotator(0,Yaw,0),At,FVector(Scale*SeedSporeBoard::ModelScale)),true);
     };
 #include "SeedSporeVillage.inl"
@@ -543,7 +563,9 @@ void ASeedSporeDefenseGameMode::DressLane()
         FVector P(Random.FRandRange(A.X,B.X),Random.FRandRange(A.Y,B.Y),A.Z);
         if(RoadTiles.Contains(SeedSporeBoard::Snap(P)) || InClearing(P,1.24)) continue;
         const double Scale=Random.FRandRange(.55,1.4);
-        Scenery[Random.RandRange(4,6)]->AddInstance(FTransform(FRotator(0,Random.FRandRange(0,360),0),P,FVector(Scale*SeedSporeBoard::ModelScale)),true);
+        const int GrassType=Random.RandRange(4,6);
+        const double GrassYaw=Random.FRandRange(0,360);
+        if(!OnAsh(P))Scenery[GrassType]->AddInstance(FTransform(FRotator(0,GrassYaw,0),P,FVector(Scale*SeedSporeBoard::ModelScale)),true);
     }
 
     // Low sweeps of clover break up bare soil without covering a tile or a cobble.
@@ -618,6 +640,7 @@ void ASeedSporeDefenseGameMode::DressLane()
         int Stone=Mason.RandRange(0,UE_ARRAY_COUNT(Paving)-1);
         if(Stone==PrevStone)Stone=(Stone+1)%UE_ARRAY_COUNT(Paving);
         PrevStone=Stone;
+        if(OnAsh(P))continue;
         Scenery[Paving[Stone]]->AddInstance(FTransform(FQuat::Identity,P+FVector(0,0,.014*Unit),FVector(SeedSporeBoard::TileScale)),true);
     }
     // Thread runs along exposed verges only. Keep crossings, doors and the walkable

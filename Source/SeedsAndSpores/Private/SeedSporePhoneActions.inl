@@ -47,8 +47,8 @@
             }
             if(Special)
             {
-                MenuRound(X-7,T-6,Width+14,119,28,(Spore?SporeTint:Violet).CopyWithNewOpacity(.34f*DrawPulse));
-                MenuRound(X-4,T-3,Width+8,113,26,Spore?SporeTint:Violet);
+                MenuRound(X-7,T-6,Width+14,119,28,(Spore?SporeTint:OneShotPurple).CopyWithNewOpacity(.34f*DrawPulse));
+                MenuRound(X-4,T-3,Width+8,113,26,Spore?SporeTint:OneShotPurple);
             }
             LeafKey(Spore?4:Special?5:Keep?3:Merge?4:6,X,T,Width,105,Hot||Held);
             if(Special)

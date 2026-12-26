@@ -1759,6 +1759,20 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
             CaptureStage=5;CaptureTime=0;
         }
         else if(CaptureStage==5)Shot(TEXT("RollPair"));
+        else if(CaptureStage==6)
+        {
+            const TCHAR* Combo[]={TEXT("h008"),TEXT("h03T"),TEXT("h005"),TEXT("h003"),TEXT("h002")};
+            for(int I=0;I<5;++I)M->SetReviewPlant(M->Draft[I].Get(),Combo[I]);
+            ++CaptureStage;CaptureTime=0;
+        }
+        else if(CaptureStage==7 && CaptureTime>2.6f)Shot(TEXT("RollSpecial"));
+        else if(CaptureStage==7)return;
+        else if(CaptureStage==8)
+        {
+            M->Draft.Reset();
+            ++CaptureStage;CaptureTime=0;
+        }
+        else if(CaptureStage==9)Shot(TEXT("RollKept"));
         else FPlatformMisc::RequestExit(false);
         return;
     }

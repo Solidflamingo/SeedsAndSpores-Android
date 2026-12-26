@@ -708,7 +708,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Prev=Next;
         }
     };
-    const auto SporeTint=C(TEXT("b4db53"));
+    const auto SporeTint=C(TEXT("b4db53")),OneShotPurple=C(TEXT("ff65cf"));
     const auto Violet=C(TEXT("bf72ff")),Lavender=C(TEXT("efd6ff"));
     const float DrawPulse=PC->ReducedMotion?1.f:.76f+.24f*FMath::Sin(Now*5);
     if(M->Draft.IsEmpty())
@@ -818,7 +818,11 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 RollMarkers.Add(NewMarker);
             }
             auto* Marker=RollMarkers[UsedMarkers++].Get();
-            if(Marker->GetStaticMesh()!=Asset)Marker->SetStaticMesh(Asset);
+            if(Marker->GetStaticMesh()!=Asset)
+            {
+                Marker->EmptyOverrideMaterials();
+                Marker->SetStaticMesh(Asset);
+            }
         Marker->SetVisibility(true);
         return Marker;
     };
@@ -1653,7 +1657,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     struct FSeedGoal { FString Product; TArray<FString> Missing, Parts; int32 Recipe; int32 CostScore=0; };
     TArray<FSeedGoal> Goals;
     bool StarterRecipes=false;
-    const auto PinBlue=C(TEXT("50caff")),RecipeGreen=C(TEXT("83f9a1")),OneShotPurple=C(TEXT("cc7cff"));
+    const auto PinBlue=C(TEXT("50caff")),RecipeGreen=C(TEXT("83f9a1"));
     TMap<FString,FString> Finishers;
     TMap<FString,FString> Wanted;
     TSet<FString> FinalPins;

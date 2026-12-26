@@ -317,8 +317,17 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             }
             Check(!CanPlaceTower({},ActiveRoute[0],Why),TEXT("Protected gate"));
             Check(!CanPlaceTower({},Ground[1],Why),TEXT("Keep the cave exit open between fences"));
-            for(int K=2;K<=4;++K)Check(!CanPlaceTower({},Ground[K],Why),TEXT("No planting on the cave approach"));
-            Check(CanPlaceTower({},Ground[5],Why),TEXT("Fifth tile is available after the protected approach"));
+            for(int X=1;X<=3;++X)
+                for(int Y=X-4;Y<=4-X;++Y)
+                {
+                    const auto Plot=ActiveRoute[0]+FVector(X,Y,0)*SeedSporeBoard::Cell;
+                    Check(!CanPlaceTower({},Plot,Why),TEXT("Dry cave fan must reject planting"));
+                    const auto CellKey=FIntPoint(FMath::RoundToInt32(Plot.X/SeedSporeBoard::Cell),FMath::RoundToInt32(Plot.Y/SeedSporeBoard::Cell));
+                    Check(NoPlant.Contains(CellKey) && !Rim.Contains(CellKey),TEXT("Dry cave fan must stay walkable"));
+                }
+            Check(CanPlaceTower({},Ground[4],Why),TEXT("Fourth cobble must allow planting"));
+            for(int Side:{-1,1})
+                Check(CanPlaceTower({},ActiveRoute[0]+FVector(3,2*Side,0)*SeedSporeBoard::Cell,Why),TEXT("Open shoulders of the cave fan"));
         }
         Check(ActiveRoute.Num()==(FullGrove()?7:9) && NextStop==ActiveRoute.Num() && !CanPlaceTower(FString(),ActiveRoute[1],Why),FString::Printf(TEXT("Route %d"),I));
     }

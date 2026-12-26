@@ -7,23 +7,41 @@ if(!GuideOpen && !PC->InventoryOpen && !PC->ShopOpen && !M->ExhibitionWave &&
     const double PixelSize=FMath::Clamp(Tile*AxisX.Size()*.29,14.,27.);
     auto ShowCue=[&](ASeedSporeTower* Plant,bool Spore,bool Bloom,bool Pair)
     {
-        if(!Plant || Plant==Selected || Plant->IsHidden())return;
+        if(!Plant || Plant->IsHidden())return;
         const int Count=int(Spore)+int(Bloom)+int(Pair);
         if(!Count)return;
         const auto Base=Plant->GetActorLocation();
         const auto Root=Screen(Base);
         if(Root.X< -50 || Root.X>W+50 || Root.Y<0 || Root.Y>H+240)return;
-        const double Size=PixelSize*(Count>1?.78:1.);
+        // Match the bar even when this seed is selected. Keep the enamel
+        // and diamonds inside a separate, depth-tested outer band.
+        if(!HaloPlane)HaloPlane=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane"));
+        if(!RecipeHalo)RecipeHalo=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Gameplay/Garden/M_RecipeHalo.M_RecipeHalo"));
+        if(HaloPlane && RecipeHalo)
+        {
+            auto* Halo=TakeMarker(HaloPlane.Get());
+            auto* Glow=Cast<UMaterialInstanceDynamic>(Halo->GetMaterial(0));
+            if(!Glow)Glow=Halo->CreateDynamicMaterialInstance(0,RecipeHalo.Get());
+            const double Y=SeedSporeBoard::SoilTop/FMath::Tan(FMath::DegreesToRadians(SeedSporeBoard::CameraDownAngle));
+            const double Diameter=Tile*(.01383+.00019*DrawPulse);
+            Halo->SetWorldTransform(FTransform(FQuat::Identity,Base+FVector(0,Y,Tile*.104),FVector(Diameter,Diameter,1.)));
+            // The highest-priority recipe gets the ring. Keep all matching
+            // symbols above the crown for a seed that can be used twice.
+            const auto Hue=Spore?SporeTint:Bloom?OneShotPurple:Gold;
+            if(Glow)Glow->SetVectorParameterValue(TEXT("CueTint"),Hue*(6800.f+4100.f*DrawPulse));
+        }
+        if(Plant==Selected)return; // The selected seed has its own overhead arrow.
+        const double Size=PixelSize*(Count>1?.87:Bloom?1.22:1.07);
         const double TimeFX=PC->ReducedMotion?0.:double(Now);
         const double Top=Plant->RollLift+Plant->CrownHeight()+Plant->CrownWidth()*.18*AxisY.Size()/AxisZ.Size();
         const double Height=Top+(.52*Size+2.+1.1*sin(TimeFX*3.4))/AxisZ.Size();
         FVector Anchor=Base+FVector(0,0,Height);
         // Stacked tiles can project the cue onto the seed in the row above.
         // Tuck it beside its own crown instead, keeping the pair together.
-        if(M->Draft.Contains(Plant))
         {
             const auto Tip=Screen(Anchor);
-            for(const auto& Other:M->Draft)
+            const auto& Nearby=M->Draft.Contains(Plant)?M->Draft:Ready;
+            for(const auto& Other:Nearby)
             {
                 if(!Other.IsValid() || Other.Get()==Plant)continue;
                 const auto Foot=Screen(Other->GetActorLocation());

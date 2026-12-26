@@ -155,6 +155,11 @@ void ASeedSporeDefenseController::MarkSite(FVector Site)
     if(!Keeper) return;
     const FVector Here=Keeper->GetActorLocation();
     const FBox Bounds=Rules->GardenBounds.ExpandBy(-82);
+    // Leave the next guided leaf clear of the keeper, including the hat
+    // which projects toward the rear of the board.
+    const int Round=Rules->GetCurrentWave(),NextIndex=6-Rules->GetRollsLeft();
+    const bool ShowNext=Rules->bSchool && Round>=0 && Round<6 && NextIndex>0 && NextIndex<5;
+    const FVector NextSite=ShowNext?GroveLesson::Site(Rules,Round,NextIndex):FVector::ZeroVector;
     double Best=TNumericLimits<double>::Max();
     for(int I=0;I<8;++I)
     {
@@ -171,6 +176,8 @@ void ASeedSporeDefenseController::MarkSite(FVector Site)
             const FVector Delta=Candidate-Rules->GetActiveRoute()[Hut];
             if(FMath::Max(FMath::Abs(Delta.X),FMath::Abs(Delta.Y))<1.21*SeedSporeBoard::Cell)Cost+=5000;
         }
+        const FVector Gap=(Candidate-NextSite)/SeedSporeBoard::Cell;
+        if(ShowNext && FMath::Abs(Gap.X)<.95 && Gap.Y>-.73 && Gap.Y<1.55)Cost+=6200;
         if(Cost<Best){PlantStand=Candidate;Best=Cost;}
     }
     if(Best==TNumericLimits<double>::Max()) PlantStand=Bounds.GetClosestPointTo(Site);

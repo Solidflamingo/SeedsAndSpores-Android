@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.5
+
+Android version code 77
+
+* Epic keeps its lavender rarity ring. Special combines have a pulsing pink outer ring, spores have lime and pairs have gold. These match the right-hand seed icons.
+* The first three tiles into Sidewinder fan out into barren soil with broken, blackened cobbles. Bugs can cross the entrance, but planting and moving towers there are blocked.
+* The keeper leaves the next tutorial planting marker clear.
+* Added iPhone and iPad source support and landscape touch checks. This release includes Android and Windows downloads.
+
 ## 2.0.4
 
 Android version code 76

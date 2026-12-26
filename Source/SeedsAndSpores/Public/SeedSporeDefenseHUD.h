@@ -83,5 +83,9 @@ private:
     TArray<TObjectPtr<class UStaticMeshComponent>> RollMarkers;
     UPROPERTY(Transient)
     TArray<TObjectPtr<class UStaticMesh>> MarkerMeshes;
+    UPROPERTY(Transient)
+    TObjectPtr<class UMaterialInterface> RecipeHalo;
+    UPROPERTY(Transient)
+    TObjectPtr<class UStaticMesh> HaloPlane;
     TSet<FString> DrawProducts;
 };
