@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.6
+
+Android version code 78
+
+* The keeper takes longer strides with a forward lean, alternating arm drive and a higher trailing heel. He covers the same distance in the same time.
+* Articulated boots roll from sole to toe. The two coat tails lift independently to reveal the legs.
+* The keeper stows his shovel for free runs. Planting still uses the can, and he turns toward the seed near the end of a kick approach.
+
 ## 2.0.5
 
 Android version code 77

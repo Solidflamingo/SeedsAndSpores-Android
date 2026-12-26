@@ -1,3 +1,31 @@
+    // Record the in-game runner from the side, front and gameplay angle.
+    // Advance locomotion once per rendered sample even on slow capture PCs.
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenStrideStudy")))
+    {
+        auto* Runner=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+        if(CaptureTime<.85f || !Runner->MapCamera.IsValid())return;
+        constexpr int Samples=90;
+        const int View=CaptureStage/Samples;
+        const int Frame=CaptureStage%Samples;
+        if(View==3){FPlatformMisc::RequestExit(false);return;}
+        const double Unit=SeedSporeBoard::Cell;
+        if(!Frame)
+        {
+            // Run toward the key light for the frontal view.
+            Runner->SetActorLocation(FVector((View==1?1.:-9.)*Unit,3*Unit,SeedSporeBoard::SoilZ));
+            Runner->RunTo(FVector((View==1?-10.:2.)*Unit,3*Unit,SeedSporeBoard::SoilZ));
+            for(int Warm=0;Warm<20;++Warm)Runner->MoveKeeper(1.f/60.f);
+        }
+        Runner->MoveKeeper(1.f/60.f);
+        const FRotator ViewAngle=View==0?FRotator(-9,-90,0):View==1?FRotator(-13,9,0):FRotator(-SeedSporeBoard::CameraDownAngle,-90,0);
+        const double Width=SeedSporeBoard::BuilderWidth*(View==2?2.86:2.62);
+        const FVector Aim=Runner->GetActorLocation()+FVector(0,0,.655*SeedSporeBoard::BuilderWidth);
+        Runner->MapCamera->GetCameraComponent()->SetOrthoWidth(Width);
+        Runner->MapCamera->SetActorLocationAndRotation(Aim-ViewAngle.Vector()*(Width*.5/tan(FMath::DegreesToRadians(.5*SeedSporeBoard::GardenFov))),ViewAngle);
+        const auto File=FString::Printf(TEXT("Step%03d.png"),CaptureStage++);
+        FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/StrideStudy")/File),false,false);
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenStrideCheck")))
     {
         auto* Runner=CastChecked<ASeedSporeDefensePawn>(GetPawn());

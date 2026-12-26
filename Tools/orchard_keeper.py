@@ -13,6 +13,10 @@ def piece(c,p,rings,n=12,*args,**kw):
     base_piece(c,p,rings,max(12,round(n*1.5)),*args,**kw)
 
 oldpart=part
+# --stride exports the articulated coat, trousers and boots. Run
+# the earlier shapes to keep palette indices identical to the existing loom.
+import sys
+stride_only='--stride' in sys.argv
 def part(name,pivot):
     if name in ['Coat','Crest','Locks']:
         for v in verts:v.z+=max(0,min(.083,(.79-v.z)*.24))
@@ -20,6 +24,12 @@ def part(name,pivot):
         for v in verts:
             if v.z>.26:v.z+=(v.z-.26)*.38
 
+    if stride_only:
+        if name=='Coat':
+            oldpart('Jacket',pivot)
+        else:
+            verts.clear(); inks.clear(); faces.clear()
+        return
     oldpart(name,pivot)
     obj=bpy.data.objects['SM_Ranger'+name]
     obj.location=Vector(pivot)*.01
@@ -44,9 +54,14 @@ def petal(c,pts):
 # Long working vest flaring into side vents. Dark trousers, cross-body tool harness.
 sculpt(ink,[(29,0,13,21),(39,0,16,25),(52,0,13,18)])
 sculpt(jade,[(40,0,16,23),(53,0,13,18),(68,0,16,24),(79,0,18,30),(84,0,16,32),(90,-2,12,16)],20)
-for k in [-1,1]:
+# Keep colour indices stable when the tails are emitted separately.
+for colour in (fern,gold):
+    if colour not in palette:palette.append(colour)
+def coat_tail(k):
     sweep(fern,[(-3,18*k,57),(-5,22*k,46),(-9,27*k,30),(-20,29*k,16),(-29,32*k,13)],[4,8,9,6,.3],1.8)
     arc(gold,[(7,21*k,48),(4,30*k,30),(-14,32*k,17),(-29,32*k,13)],.94)
+for k in [-1,1]:
+    if not stride_only:coat_tail(k)
     for j in range(3):oval(gold,(15.8+j*.68,7*k,57+5*j),(1.15,1.3,1.25),n=6)
 sculpt(skin,[(68,15,2,3),(78,12,7,14),(86,6,11,23),(91,2,11,16),(95,0,9,10),(108,0,9,9)],20)
 for k in [-1,1]:
@@ -185,12 +200,35 @@ part('Hoe',(26,-47,48))
 rod(ink,(0,0,18),(0,0,43),10,11,16)
 oval(ink,(0,0,20),(10,10,10),n=14)
 part('Thigh',(0,0,39))
-oval(leather,(6,0,8),(18.5,10,8),n=16)
-piece(dark,(6,0,0),[(0,15),(1,18.5),(4,18.5),(5,17)],20,(1,.55,1))
-rod(leather,(0,0,6),(0,0,22),9,10.5,18)
-ring('894329',17,11.6,5);ring(gold,16,11.8,1.4)
-for z in (9,12,15):rod(ochre,(10,-4,z),(10,4,z+1.1),.8)
+def shoe():
+    oval(leather,(6,0,8),(18.5,10,8),n=16)
+    piece(dark,(6,0,0),[(0,15),(1,18.5),(4,18.5),(5,17)],20,(1,.55,1))
+def cuff():
+    rod(leather,(0,0,6),(0,0,22),9,10.5,18)
+    ring('894329',17,11.6,5);ring(gold,16,11.8,1.4)
+def laces():
+    for z in (9,12,15):rod(ochre,(10,-4,z),(10,4,z+1.1),.8)
+shoe();cuff();laces()
 part('Boot',(0,0,20))
+if stride_only:
+    # Reuse the sculpted vest panels and their original palette. Hang
+    # each from the waist so it can clear the recovering heel.
+    for k in (-1,1):
+        coat_tail(k)
+        for v in verts:v.z+=max(0,min(.083,(.79-v.z)*.24))
+        oldpart('TailR' if k<0 else 'TailL',(-4,20*k,59))
+    rod(ink,(0,0,21),(0,0,49),10,11,16)
+    oval(ink,(0,0,23),(10,10,10),n=14)
+    oldpart('Trouser',(0,0,45))
+    # Overlapping rounded welt seals the bend when pushing off the toe.
+    rod(leather,(0,0,6),(0,0,25),9,10.5,18)
+    ring('894329',20,11.6,5);ring(gold,19,11.8,1.4)
+    oval(leather,(0,0,8),(9.2,9.2,7.2),n=18)
+    oldpart('Calf',(0,0,23))
+    shoe();laces()
+    oldpart('Shoe',(0,0,8))
+    print('Stride parts exported')
+    sys.exit(0)
 hatRust=leather;hatCopper=copper;hatUmber=jade;hatLight=cream
 # Sample the same Fabric034 swatch as the panels for the keeper's clothing.
 code=(tools/'keeper_coat.py').read_text()

@@ -55,7 +55,7 @@ for(int J=1;J<Count;++J)
     if(Flight<-Load)
     {
         Cam->ScoopSeed(FMath::Lerp(Previous,Boots,Run),Stride,0,0,0,
-                       Heading+FMath::FindDeltaAngleDegrees(Heading,Yaw)*Run);
+                       Heading+FMath::FindDeltaAngleDegrees(Heading,Yaw)*FMath::SmoothStep(.72,1.,Run));
         Cam->RunPose(Run*FVector::Dist2D(Previous,Boots)*PI/(Cam->RunStep*SeedSporeBoard::BuilderWidth/118.),
                      FMath::SmoothStep(0.,.12,Run)*(1.-FMath::SmoothStep(.8,1.,Run)));
     }

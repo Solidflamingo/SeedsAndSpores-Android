@@ -51,7 +51,7 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
             Shade->SetRelativeScale3D(FVector((I?1.63:1.19)*D*.01,(I?1.18:.81)*D*.01,1));
         }
     }
-    static ConstructorHelpers::FObjectFinder<UStaticMesh> Bud(TEXT("/Game/Art/Gameplay/Trails/SM_RangerCoat.SM_RangerCoat"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Bud(TEXT("/Game/Art/Gameplay/Trails/SM_RangerJacket.SM_RangerJacket"));
     if (Bud.Succeeded())
     {
         Keeper->SetStaticMesh(Bud.Object);
@@ -69,8 +69,8 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
         Piece->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
         Limbs.Add(Piece);
     };
-    Limb(TEXT("BootL"),TEXT("Thigh"),FVector(0,-16,39));
-    Limb(TEXT("BootR"),TEXT("Thigh"),FVector(0,16,39));
+    Limb(TEXT("BootL"),TEXT("Trouser"),FVector(0,-16,45));
+    Limb(TEXT("BootR"),TEXT("Trouser"),FVector(0,16,45));
     Limb(TEXT("Sleeve"),TEXT("Sleeve"),FVector(0,-32,74));
     Limb(TEXT("Spade"),TEXT("Spade"),FVector(0,32,74));
     Limb(TEXT("WardenHead"),TEXT("Face"),FVector(1,0,96));
@@ -85,9 +85,13 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
     Joint(TEXT("Elbow_R"),TEXT("BracerR"),3,{7,6,-19});
     Joint(TEXT("Glove_L"),TEXT("PalmL"),6,{19,-9,-7});
     Joint(TEXT("Glove_R"),TEXT("PalmR"),7,{19,9,-7});
-    Joint(TEXT("Knee_L"),TEXT("Boot"),0,{0,0,-19});
-    Joint(TEXT("Knee_R"),TEXT("Boot"),1,{0,0,-19});
+    Joint(TEXT("Knee_L"),TEXT("Calf"),0,{0,0,-22});
+    Joint(TEXT("Knee_R"),TEXT("Calf"),1,{0,0,-22});
     Joint(TEXT("Eyelids"),TEXT("Lids"),4,FVector::ZeroVector);
+    Joint(TEXT("Ankle_L"),TEXT("Shoe"),10,{0,0,-15});
+    Joint(TEXT("Ankle_R"),TEXT("Shoe"),11,{0,0,-15});
+    Limb(TEXT("Coattail_L"),TEXT("TailL"),FVector(-4,-20,59));
+    Limb(TEXT("Coattail_R"),TEXT("TailR"),FVector(-4,20,59));
     Limbs[12]->SetVisibility(false);
     Grip=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SpadeGrip"));
     Grip->SetupAttachment(Limbs[9]);
@@ -259,6 +263,7 @@ void ASeedSporeDefensePawn::TrimHedge(float Age)
 void ASeedSporeDefensePawn::SetTools(bool Can,bool Shovel,float Tilt)
 {
     for(auto& Jaw:Snips)Jaw->SetVisibility(false);
+    Grip->SetRelativeScale3D(FVector::OneVector);
     Grip->SetVisibility(Shovel);
     WaterCan->SetVisibility(Can);
     Drops->SetVisibility(Can && PourLeft>0);
@@ -367,7 +372,7 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     const float Lean=-10*Pour-9*Run-15*Scoop-7*WalkBlend+1.7f*Breath-16*Bend+6*Tip+7*Wind-4*Sweep;
     // Rotate about his waist in midair, never about his boots or the world origin.
     const FRotator Attitude(Lean+360*FMath::SmoothStep(.035f,.97f,Air),
-        TravelYaw+Look*23+Shift*3+Stride*3-24*Wind+27*Sweep,Stride*1.5+Shift*2+Look*4-Tip*4);
+        TravelYaw+Look*23+Shift*3-24*Wind+27*Sweep,Stride*1.5+Shift*2+Look*4-Tip*4);
     const double Size=Keeper->GetRelativeScale3D().X;
     const FVector Mid(0,0,73);
     const FVector Offset=FVector(0,0,Rise+85*Hop)+(Mid-Attitude.RotateVector(Mid))*Hop;
@@ -380,8 +385,8 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
         const float Foot=Side*Stride*37+38*Flex-47*Bend-(63+Side*17)*Curl+9*Scoop;
         const float Toe=FMath::Sin(FMath::DegreesToRadians(Foot+Lean));
         const float Heel=FMath::Cos(FMath::DegreesToRadians(Foot+Lean));
-        const float Contact=39*(Heel-1)+FMath::Max(-24*Toe,12*Toe);
-        Limbs[I]->SetRelativeLocation(FVector(-6*Bend,16*Side,39-Rise+Run*Bob*3+Contact*(1.-Run)+4*Flex+19*Curl));
+        const float Contact=45*(Heel-1)+FMath::Max(-24*Toe,12*Toe);
+        Limbs[I]->SetRelativeLocation(FVector(-6*Bend,16*Side,45-Rise+Run*Bob*3+Contact*(1.-Run)+4*Flex+19*Curl));
         Limbs[I]->SetRelativeRotation(FRotator(Foot,0,Side*Curl*9));
     }
     Limbs[2]->SetRelativeRotation(FRotator(Stride*40+Look*11+Tip*54+Wind*36-26*Sweep-42*Bend+85*Hop-55*Curl,8*Tip,-9-22*Sweep));
@@ -416,7 +421,11 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     SetActorLocation(Next);
     const bool Can=PourLeft>0 || (Rules && Rules->InBuildPhase() && Dig<=0 &&
         ((PC && PC->IsBuilding()) || (Rules->GetRollsLeft()>0 && Rules->GetRollsLeft()<5)));
-    SetTools(Can,!Can && Hop<=0,Pour);
+    // Stow the spade for an empty-handed sprint. A planting order
+    // still carries the watering can and fusion selects its own tool.
+    const float Stow=FreeRun && !Can?FMath::SmoothStep(0.f,.73f,WalkBlend):0.f;
+    SetTools(Can,!Can && Hop<=0 && Stow<1.f,Pour);
+    if(Stow>0.f && Stow<1.f)Grip->SetRelativeScale3D(FVector(1.f-Stow));
     if(!bWalking && WalkBlend<.01f)FreeRun=false;
 }
 
@@ -432,67 +441,125 @@ void ASeedSporeDefensePawn::Emote(int Mood)
     Limbs[4]->SetStaticMesh(Expressions[Mood]);
 }
 
-// Two-link solve in the sagittal plane. One cycle covers 176 model cm.
-// Contact takes 24% of a cycle. During contact the foot cancels body travel.
+// One step spans half a cycle. Follow the sole through ground contact,
+// toe-off, heel recovery, knee drive and the return to contact.
+namespace
+{
+    struct FBootKey
+    {
+        double Phase, Reach, Height, Pitch;
+        double VX, VZ, VPitch;
+    };
+
+    FVector AnklePath(double T,double Step)
+    {
+        const double Speed=2.*Step;
+        constexpr double Strike=17., Toe=23.5, Sole=8., Roll=.09, Push=.16;
+        const double Back=Strike-Speed*Push;
+        const double Lift=FMath::DegreesToRadians(21.);
+        const double X=Toe*(1.-cos(Lift))+Sole*sin(Lift);
+        const double Z=Toe*sin(Lift)+Sole*cos(Lift);
+        if(T<=Push)
+        {
+            // Freeze the sole during stance, then rotate around the toe.
+            const double R=FMath::Clamp((T-Roll)/(Push-Roll),0.,1.);
+            const double Angle=Lift*R*R;
+            return {Strike-Speed*T+Toe*(1.-cos(Angle))+Sole*sin(Angle),
+                Toe*sin(Angle)+Sole*cos(Angle),-FMath::RadiansToDegrees(Angle)};
+        }
+        // Velocities are in model units per complete gait cycle. Match
+        // both position and velocity across the toe-off and landing seams.
+        const double Rate=2.*Lift/(Push-Roll);
+        const FBootKey Keys[]={
+            {Push,Back+X,Z,-21.,-Speed+Rate*Z,Rate*(Toe-X),-FMath::RadiansToDegrees(Rate)},
+            {.23,-32.5,27.,-55.,-42.,125.,-364.},
+            {.32,-33.,36.,-81.,44.,45.,-177.},
+            {.41,-24.,37.,-85.,116.,-90.,313.},
+            {.51,-10.,25.,-52.,154.,-127.,380.},
+            {.60,5.,17.2,-18.,164.,-14.,195.},
+            {.72,22.,22.,-4.,97.,33.,95.},
+            {.83,26.,23.,3.,12.,-8.,63.},
+            {.92,25.,17.,7.,-45.,-90.,0.},
+            {1.,Strike,Sole,0.,-Speed,0.,0.}
+        };
+        int I=1;
+        while(I+1<int(UE_ARRAY_COUNT(Keys)) && T>Keys[I].Phase)++I;
+        const auto& A=Keys[I-1];
+        const auto& B=Keys[I];
+        const double Dt=B.Phase-A.Phase;
+        return FMath::CubicInterp(FVector(A.Reach,A.Height,A.Pitch),FVector(A.VX,A.VZ,A.VPitch)*Dt,
+            FVector(B.Reach,B.Height,B.Pitch),FVector(B.VX,B.VZ,B.VPitch)*Dt,(T-A.Phase)/Dt);
+    }
+}
+
 void ASeedSporeDefensePawn::RunPose(double PhaseRadians,double Weight)
 {
     const double Cycle=PhaseRadians/(2.*PI);
     const double Phase01=Cycle-FMath::FloorToDouble(Cycle);
-    const double HipHeight=33.-3.5*cos(4.*PI*(Phase01-.12));
-    const double Drive=cos(PhaseRadians-PI*.24);
+    const double Spring=cos(4.*PI*(Phase01-.08));
+    const double HipHeight=39.7-5.1*Spring;
+    const double Drive=cos(PhaseRadians+.9);
     const int Foot=Phase01<.5?0:1;
     const double Now=GetWorld()->GetTimeSeconds();
-    if(Weight>.30 && LastFoot!=Foot && Now-LastFootAt>.108)
+    if(Weight>.3 && LastFoot!=Foot && Now-LastFootAt>.108)
     {
         LastFoot=Foot;
         LastFootAt=Now;
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
             Audio->GardenSound(Foot?TEXT("BootGrass"):TEXT("BootEarth"));
     }
-    auto Blend=[Weight](USceneComponent* Bone,FRotator Target)
+    auto Blend=[Weight](USceneComponent* Bone,const FQuat& Target)
     {
-        Bone->SetRelativeRotation(FQuat::Slerp(Bone->GetRelativeRotation().Quaternion(),Target.Quaternion(),Weight));
+        Bone->SetRelativeRotation(FQuat::Slerp(Bone->GetRelativeRotation().Quaternion(),Target,Weight));
     };
     const double Scale=Keeper->GetRelativeScale3D().X;
-    Keeper->SetRelativeLocation(FMath::Lerp(Keeper->GetRelativeLocation(),FVector(0,0,(HipHeight-39.)*Scale),Weight));
     const double Yaw=Keeper->GetRelativeRotation().Yaw;
-    Blend(Keeper,FRotator(-9,Yaw,1.7*Drive));
-    const auto Inv=Keeper->GetRelativeRotation().Quaternion().Inverse();
-    const auto Forward=FRotator(0,Yaw,0).Quaternion();
+    const FQuat Forward=FRotator(0,Yaw,0).Quaternion();
+    const FQuat Chest=FRotator(-11.5-1.4*Spring,-10.*Drive,3.*sin(PhaseRadians)).Quaternion();
+    // Pivot the lean about the pelvis. Rotating about the soles displaces
+    // the hips and makes the foot slip with every change of heading.
+    const FVector Root=FVector(0,0,HipHeight)-Chest.RotateVector(FVector(0,0,45));
+    Keeper->SetRelativeLocation(FMath::Lerp(Keeper->GetRelativeLocation(),Forward.RotateVector(Root)*Scale,Weight));
+    Blend(Keeper,Forward*Chest);
+    const auto InChest=Chest.Inverse();
+    Blend(Limbs[4],InChest*FRotator(-1.-Spring,-2.*Drive,0.).Quaternion());
+    Blend(Limbs[5],FRotator(-13.-4.*sin(PhaseRadians*2.),12.*cos(PhaseRadians+.36),5.*Drive).Quaternion());
     for(int J=0;J<2;++J)
     {
         const double Side=J?1.:-1.;
         const double Phase=FMath::Fmod(Phase01+.5*J,1.);
-        const double Fly=FMath::Clamp((Phase-.24)/.76,0.,1.);
-        const double Toe=sin(PI*Fly);
-        const double Reach=Phase<.24?RunStep*(.24-2.*Phase):-RunStep*.24+RunStep*.48*FMath::SmoothStep(.07,.9,Fly)-6.*sin(2.*PI*Fly);
-        const double LiftFoot=Toe*Toe*(18.+8.*sin(2.*PI*Fly));
-        const double Drop=FMath::Min(HipHeight-LiftFoot,sqrt(FMath::Max(1.,38.9*38.9-Reach*Reach)));
-        const double Knee=acos(FMath::Clamp((Reach*Reach+Drop*Drop-19.*19.-20.*20.)/760.,-1.,1.));
-        const double Hip=atan2(Reach,Drop)+atan2(20.*sin(Knee),19.+20.*cos(Knee));
-        const auto Pivot=Inv.RotateVector(Forward.RotateVector(FVector(0,Side*13.,39.)));
+        const auto Ankle=AnklePath(Phase,RunStep);
+        const double Drop=HipHeight-Ankle.Y;
+        // Mesh pivots: hip to knee 22 cm, knee to ankle 15, sole 8.
+        constexpr double A=22.,B=15.;
+        const double Knee=acos(FMath::Clamp((Ankle.X*Ankle.X+Drop*Drop-A*A-B*B)/(2.*A*B),-1.,1.));
+        const double Hip=atan2(Ankle.X,Drop)+atan2(B*sin(Knee),A+B*cos(Knee));
+        const FVector Pivot=FVector(0,0,45)+InChest.RotateVector(FVector(0,Side*13.5,0));
         Limbs[J]->SetRelativeLocation(FMath::Lerp(Limbs[J]->GetRelativeLocation(),Pivot,Weight));
-        Blend(Limbs[J],(Inv*Forward*FRotator(FMath::RadiansToDegrees(Hip),0,0).Quaternion()).Rotator());
-        Blend(Limbs[10+J],FRotator(-FMath::RadiansToDegrees(Knee),0,0));
-        // Arm opposite the landing leg drives forward. Solve the two segments
-        // against their actual oblique bind vectors, independently of torso lean.
-        const double Swing=Side*cos(PhaseRadians+.54);
-        const double Trail=Side*cos(PhaseRadians+.28);
-        const double Humerus=FMath::DegreesToRadians(-23.+(J?34.:43.)*Swing);
-        const double Radius=FMath::DegreesToRadians(-4.+(J?31.:44.)*Trail);
-        const FVector UpperDir(sin(Humerus),Side*(.14-.055*Swing),-cos(Humerus));
-        const FVector LowerDir(cos(Radius),-Side*(J?.10:.26+.13*Trail),sin(Radius));
+        Blend(Limbs[J],InChest*FRotator(FMath::RadiansToDegrees(Hip),0,0).Quaternion());
+        Blend(Limbs[10+J],FRotator(-FMath::RadiansToDegrees(Knee),0,0).Quaternion());
+        Blend(Limbs[13+J],FRotator(Ankle.Z-FMath::RadiansToDegrees(Hip-Knee),0,0).Quaternion());
+
+        // The opposite shoulder leads the knee. The elbow swings behind
+        // the ribs and the forearm follows a fraction of a beat later.
+        const double Swing=Side*Drive;
+        Blend(Limbs[15+J],FRotator(-48.-6.*Side*cos(PhaseRadians+.15),Side*5.,0.).Quaternion());
+        const double Trail=Side*cos(PhaseRadians+.66);
+        const bool Carry=J && !FreeRun;
+        const double Arm=FMath::DegreesToRadians(-15.+(Carry?42.:63.)*Swing);
+        const double Forearm=FMath::DegreesToRadians(-15.+(Carry?29.:54.)*Trail);
+        const FVector UpperDir(sin(Arm),Side*(.16-.11*Swing),-cos(Arm));
+        const FVector LowerDir(cos(Forearm),-Side*(Carry?.06:.28+.16*Trail),sin(Forearm));
         const FQuat Upper=FQuat::FindBetweenNormals(FVector(7,6*Side,-19).GetSafeNormal(),UpperDir.GetSafeNormal());
         const FQuat Lower=FQuat::FindBetweenNormals(FVector(19,9*Side,-7).GetSafeNormal(),LowerDir.GetSafeNormal());
-        const FQuat Palm=FRotator(FMath::RadiansToDegrees(Radius)+14.,J?-4.:LowerDir.Y*42.,J?0.:-74.).Quaternion();
-        Blend(Limbs[2+J],(Inv*Forward*Upper).Rotator());
-        Blend(Limbs[6+J],(Upper.Inverse()*Lower).Rotator());
-        Blend(Limbs[8+J],(Lower.Inverse()*Palm).Rotator());
-        if(J)
+        const FQuat Palm=LowerDir.Rotation().Quaternion()*FRotator(6,0,Side*(Carry?12.:78.)).Quaternion();
+        Blend(Limbs[2+J],InChest*Upper);
+        Blend(Limbs[6+J],Upper.Inverse()*Lower);
+        Blend(Limbs[8+J],Lower.Inverse()*Palm);
+        if(Carry)
         {
-            // The blade trails the palm, with clearance from the forward knee.
-            const auto Spade=FRotator(36.+13.*Trail,-4.,-13.).Quaternion();
-            Blend(Grip,(Palm.Inverse()*Spade).Rotator());
+            const FQuat Spade=FRotator(-58.+8.*Trail,-10.,-8.).Quaternion();
+            Blend(Grip,Palm.Inverse()*Spade);
         }
     }
 }
@@ -508,6 +575,10 @@ void ASeedSporeDefensePawn::Articulate(double L,double R,FRotator Tool,double KL
     Grip->SetRelativeRotation(Wrist.Inverse()*FRotator(-R,0,0).Quaternion()*Tool.Quaternion());
     Limbs[10]->SetRelativeRotation(FRotator(-KL,0,0));
     Limbs[11]->SetRelativeRotation(FRotator(-KR,0,0));
+    Limbs[13]->SetRelativeRotation(FQuat::Identity);
+    Limbs[14]->SetRelativeRotation(FQuat::Identity);
+    Limbs[15]->SetRelativeRotation(FQuat::Identity);
+    Limbs[16]->SetRelativeRotation(FQuat::Identity);
     const double EyeTime=FMath::Fmod(double(GetWorld()->GetTimeSeconds()),7.83);
     const double Blink=FMath::Min(FMath::Abs(EyeTime-2.87),FMath::Abs(EyeTime-6.46));
     const double Change=GetWorld()->GetTimeSeconds()-LastEmote;
@@ -545,7 +616,7 @@ void ASeedSporeDefensePawn::ScoopSeed(FVector Feet,float Stride,float Wind,float
     for(int I=0;I<2;++I)
     {
         const float Side=I?1.f:-1.f;
-        Limbs[I]->SetRelativeLocation(FVector(0,16*Side,39+9*FMath::Max(0.f,Stride*Side)));
+        Limbs[I]->SetRelativeLocation(FVector(0,16*Side,45+9*FMath::Max(0.f,Stride*Side)));
         Limbs[I]->SetRelativeRotation(FRotator(35*Stride*Side+17*DigIn-Jump*(44+Side*22),0,0));
     }
     Articulate(-38+24*DigIn+31*Jump+13*Stride,-9+23*Wind+13*DigIn-10*Throw,
@@ -573,7 +644,7 @@ void ASeedSporeDefensePawn::BootSeed(FVector Feet,FVector Target,float Heading,d
     DetailPose(FRotator(-14*Back-6*Follow,17*Back-13*Follow,7*Follow),
         FRotator(-7*Back+12*Follow,17*Back-19*Follow,-11*Follow),FRotator(26*Back-16*Follow,0,14*Follow));
     Articulate(-29+37*Back,-25+26*Follow,FRotator::ZeroRotator,54*Jump,49*Back);
-    const FVector Toe=Limbs[11]->GetComponentTransform().TransformPosition(FVector(18,0,-12));
+    const FVector Toe=Limbs[14]->GetComponentTransform().TransformPosition(FVector(18,0,0));
     const double Lock=FMath::SmoothStep(-.15,0.,Time)*(1.-FMath::SmoothStep(0.,.22,Time));
     Keeper->AddWorldOffset((Target-Toe).GetClampedToMaxSize(.31*SeedSporeBoard::Cell)*Lock);
 }
@@ -654,7 +725,7 @@ void ASeedSporeDefensePawn::Kneel(float Drop,float Bend)
     {
         const double Fold=I?Second:First;
         const double Side=I?1.:-1.;
-        Limbs[I]->SetRelativeLocation(FVector(0,Side*16,39+23*Sink-23*Fold));
+        Limbs[I]->SetRelativeLocation(FVector(0,Side*16,45+23*Sink-29*Fold));
         Limbs[I]->SetRelativeRotation(FRotator(72*Fold,Side*9*Fold,0));
         const double Settle=I?First:Second;
         Limbs[I+2]->SetRelativeRotation(FRotator(5-16*Settle+7*Bow,-Side*22*Settle,Side*(6+9*Settle)));

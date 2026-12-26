@@ -297,7 +297,13 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
     }
 
 #if !UE_BUILD_SHIPPING
-    if (FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")) && !UGameplayStatics::IsGamePaused(this)) CheckGarden(DeltaSeconds);
+    if (FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")) && !UGameplayStatics::IsGamePaused(this))
+    {
+        CheckGarden(DeltaSeconds);
+#if WITH_EDITOR
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenStrideStudy")))return;
+#endif
+    }
 #endif
     if(Fusing())
     {

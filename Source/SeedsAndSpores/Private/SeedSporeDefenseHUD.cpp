@@ -154,7 +154,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             if(RollMarkers[N]->IsVisible())RollMarkers[N]->SetVisibility(false);
     };
 #if WITH_EDITOR
-    if(FParse::Param(FCommandLine::Get(),TEXT("GardenMazePlate")))return;
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenMazePlate")) || FParse::Param(FCommandLine::Get(),TEXT("GardenStrideStudy")))return;
 #endif
     if(GroundRings) GroundRings->Flush();
     auto* M=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
