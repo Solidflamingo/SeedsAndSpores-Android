@@ -9,7 +9,7 @@ Android version code 65
 * A deeper tapered pot with a rolled lip, raised leaf relief, broken clay around the bug entrance and a larger watering can. Loose soil, fallen twigs and wild growth surround a large sunflower at the upper right.
 * A robin occasionally flies along the rim. Reduced Motion keeps it off screen.
 * Raised the cobbles for visibility at full zoom and brought back patches of earth between the grass. The grid, spawn point and maze rules are unchanged.
-* Smaller seed portraits give the bottom choice more room. Speed, Field Guide and Menu have slimmer faces while retaining their tap areas.
+* Rarity names use their ring colours on dark cloth. Smaller seed portraits give the bottom choice more room. Speed, Field Guide and Menu have slimmer faces while retaining their tap areas.
 * The larger Garden upgrade panel shows the new level and compares old and new seed odds. It stays up three seconds longer.
 * Silver trails follow the gardener's shovel during scoops, spore slams and upgrades. Stronger swings get wider trails, glints and a second silver streak at the top tiers. Duplicate seeds still get kicked.
 * Includes the swaying menu leaves, soft window light and active button movement from 1.14.5.
