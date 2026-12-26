@@ -32,7 +32,7 @@ void ASeedSporeDefenseController::FrameFirstRoll(ASeedSporeDefenseGameMode* Mode
         {
             if(Index==0 && !TourDug)Keeper->SetActorLocation(Stand);
             const float PlantAt=1.13f+Index*1.12f;
-            if(TourTime<PlantAt-.9f)Keeper->MoveTo(Stand);
+            if(TourTime<PlantAt-.9f/1.35f)Keeper->MoveTo(Stand);
             else if(!TourDug)
             {
                 Keeper->StopPlanting();

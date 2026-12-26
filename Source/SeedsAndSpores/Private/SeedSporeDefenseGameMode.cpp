@@ -9,6 +9,7 @@
 #include "SeedSporeGrades.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/DirectionalLight.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/World.h"
@@ -145,6 +146,14 @@ void ASeedSporeDefenseGameMode::FitArenaBoard()
     for (TActorIterator<ADirectionalLight> Sun(GetWorld()); Sun; ++Sun)
     {
         Sun->SetActorRotation(FRotator(-53, -39, 0));
+        if(auto* Key=Cast<UDirectionalLightComponent>(Sun->GetLightComponent()))
+        {
+            // The perspective camera dollies back more than 200 tiles at full view.
+            const float Far=SeedSporeBoard::MaxViewWidth*(.5f/FMath::Tan(FMath::DegreesToRadians(.5f*SeedSporeBoard::GardenFov))+.71f);
+            Key->SetDynamicShadowDistanceMovableLight(Far);
+            Key->SetDynamicShadowDistanceStationaryLight(Far);
+            Key->SetShadowDistanceFadeoutFraction(.045f);
+        }
     }
     for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
     {
@@ -161,12 +170,9 @@ void ASeedSporeDefenseGameMode::FitArenaBoard()
         Board->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane")));
         Board->SetMaterial(0,Meadow);
         Board->SetWorldLocationAndRotation(FVector(0,0,SeedSporeBoard::SoilZ),FRotator::ZeroRotator);
-        if(FullGrove())
-        {
-            const auto Mid=GardenBounds.GetCenter();
-            Board->SetWorldLocation(FVector(Mid.X,Mid.Y,SeedSporeBoard::SoilZ));
-            Board->SetWorldScale3D(FVector(44.98,34.98,1.)*(SeedSporeBoard::Cell/100.));
-        }
+        // In Classic the visible surface is built from the fence mask below.
+        Board->SetVisibility(!FullGrove());
+        if(FullGrove())Board->SetCastShadow(false);
         else SeedSporeBoard::Fit(Board, 30000.0*SeedSporeBoard::ModelScale);
         return;
     }
@@ -433,12 +439,33 @@ void ASeedSporeDefenseGameMode::DressLane()
         SE.Y=(Grid(GardenBounds.Max).Y-.38)*Unit;
     }
     const FVector SW(NW.X,SE.Y,A.Z);
+    int32 LawnGroup=INDEX_NONE;
     if(Full)
     {
         const FIntPoint Lo=Grid(GardenBounds.Min),Hi=Grid(GardenBounds.Max),Mouth=Grid(ActiveRoute[0]);
         auto Playable=[&](FIntPoint P){
             return P.X>Lo.X && P.X<=Hi.X && P.Y>=Lo.Y && P.Y<Hi.Y && !Rim.Contains(P);
         };
+        // World-space UVs let strips share the same knitted pattern without seams.
+        auto* Grass=NewObject<UInstancedStaticMeshComponent>(this);
+        Grass->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane")));
+        Grass->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Gameplay/Garden/M_SewnLawn.M_SewnLawn")));
+        Grass->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Grass->SetCastShadow(false);
+        Grass->RegisterComponent();
+        LawnGroup=Scenery.Add(Grass);
+        for(int Y=Lo.Y;Y<Hi.Y;++Y)
+        {
+            int X=Lo.X+1;
+            while(X<=Hi.X)
+            {
+                if(!Playable({X,Y})){++X;continue;}
+                const int First=X;
+                while(X<=Hi.X && Playable({X,Y}))++X;
+                Grass->AddInstance(FTransform(FQuat::Identity,
+                    FVector(.5*(First+X-1)*Unit,Y*Unit,A.Z),FVector((X-First)*Unit/100.,Unit/100.,1)),true);
+            }
+        }
         for(int Y=Lo.Y;Y<Hi.Y;++Y)
         for(int X=Lo.X+1;X<=Hi.X;++X)
         {
@@ -671,7 +698,7 @@ void ASeedSporeDefenseGameMode::DressLane()
         // Keep the enclosure clear of legacy village props and retain the incoming cobbles.
         for(int I=3;I<Scenery.Num();++I)
         {
-            if(I==3 || (I>=40 && I<=44))continue;
+            if(I==3 || (I>=40 && I<=44) || I==LawnGroup)continue;
             auto* Group=Scenery[I].Get();
             TArray<int32> Remove;
             for(int J=Group->GetInstanceCount()-1;J>=0;--J)
@@ -1043,7 +1070,15 @@ void ASeedSporeDefenseGameMode::Keep(ASeedSporeTower* Choice,bool Combined)
             PC->SeedFused=Combined;
         }
     if(!Combined && !Choice->IsHybrid() && !Choice->IsSpore())
+    {
+        const auto* Viewer=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController());
+        if(Viewer && !Viewer->UsesReducedMotion())
+        {
+            Choice->RollCueUntil=-1.f;
+            Choice->KeepAge=0.f;
+        }
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->PlaySeedReward(Choice->GrowthTier(),false);
+    }
     const int FirstNew=HedgeLeaves.Num();
     for(auto Other:Draft) if(Other.IsValid() && Other.Get()!=Choice) MakeRock(Other.Get());
     Draft.Reset();
@@ -1139,10 +1174,9 @@ bool ASeedSporeDefenseGameMode::MatchRecipe(ASeedSporeTower* Plant,int32 Index,T
     if(!Record || !Record->TryGetStringField(TEXT("id"),Output) ||
         !ReadStringArray(*Record,TEXT("required"),Need) ||
         !ReadOptionalStringArray(*Record,TEXT("plus_one_of"),Alt)) return false;
-    // The basic slate trigger checks only the five current rolls and grants
-    // the command to the required seed. Advanced spores use the kept board.
+    // Either ingredient can host a new spore, but both must come from this roll.
     const bool BasicSpore=Record->GetStringField(TEXT("category"))==TEXT("Basic slate");
-    if(BasicSpore && (!bNew || !InBuildPhase() || !Need.Contains(Plant->GetTowerId()))) return false;
+    if(BasicSpore && (!bNew || !InBuildPhase())) return false;
     if(!Need.RemoveSingle(Plant->GetTowerId()))
     {
         if(!Alt.Contains(Plant->GetTowerId())) return false;
@@ -1310,12 +1344,12 @@ bool ASeedSporeDefenseGameMode::MovePlant(ASeedSporeTower* Tower,FVector To,FStr
 void ASeedSporeDefenseGameMode::BuyLife()
 {
     if(bGameOver) return;
-    if(Gold<10 || Lives>=50){LastActionMessage=TEXT("A life costs 10 gold. Maximum 50.");return;}
+    if(Gold<10 || Lives>=50)return;
     Gold-=10;
     ++Lives;
     HeartDelta=1;HeartChangedAt=GetWorld()->GetTimeSeconds();
     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GroveCue(TEXT("GroveReturn"),.78f);
-    LastActionMessage=TEXT("One life restored.");
+    LastActionMessage.Reset();
 }
 
 // Only Mythic seeds can be boosted. Stepping spores are recipe products.
@@ -1815,7 +1849,7 @@ bool ASeedSporeDefenseGameMode::UpgradeGemQuality()
 
     Gold -= Cost;
     ++QualityLevel;
-    LastActionMessage = FString::Printf(TEXT("Garden level %d! Your seed odds improved."), QualityLevel);
+    LastActionMessage.Reset();
     return true;
 }
 

@@ -49,6 +49,8 @@ public:
         SetTools(true,false,Tilt);
     }
     void RunTo(FVector Site);
+    FVector RunMarker=FVector::ZeroVector;
+    double RunMarkerAt=-10.;
     void FacePlant(const FVector& Site);
     void PlantSeed() {Dig=0.4f;}
     void Zoom(float Factor);
@@ -75,6 +77,7 @@ private:
     TObjectPtr<UStaticMeshComponent> WaterCan;
     UPROPERTY()
     TObjectPtr<class UInstancedStaticMeshComponent> Drops;
+    void Articulate(double LeftBend,double RightBend,FRotator Tool,double LeftKnee=0,double RightKnee=0);
     float PourLeft=0;
     FVector WaterSite=FVector::ZeroVector;
     bool FreeRun=false;

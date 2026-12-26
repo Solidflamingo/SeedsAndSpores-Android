@@ -20,7 +20,7 @@ namespace SeedSporeBoard
     {
         return FVector::DistSquared2D(A,B)/(ModelScale*ModelScale);
     }
-    constexpr double KeeperScale = 1.05 * BoardGrowth * 1.25;
+    constexpr double KeeperScale = 1.05 * BoardGrowth * 1.25 * 1.20;
     constexpr double KeeperSpeed = 845.64 * 1.75 * 1.50 * BoardGrowth;
     constexpr double PlayRadius = 10800.0 * ModelScale;
     constexpr double SoilZ = 10.0;

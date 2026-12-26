@@ -651,14 +651,14 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             if(!Partner) continue;
             Draft.Add(Partner);
             for(int K=2;K<5;++K) Draft.Add(Spawn(TEXT("h005"),K));
-            Check(!MatchRecipe(Partner,I,Used,Product),TEXT("Select primary ")+Name);
+            Check(MatchRecipe(Partner,I,Used,Product) && Used.Num()==2 && Used[0]==Partner && Product==Name,TEXT("Partner destination ")+Name);
             for(auto& Option:Alt)
             {
                 InitializeTowerFromRecord(Partner,Option);
                 Check(MatchRecipe(First,I,Used,Product) && Product==Name,TEXT("Current draft alternative ")+Option);
             }
             // Only matching ingredients transfer XP. All other draft tiles become hedges.
-            Check(Combine(First) && First->GetTowerId()==Name && Rocks.Num()==4 && WaveReady && CurrentWaveNumber==0,TEXT("Draft spore ")+Name);
+            Check(Combine(Partner) && Partner->GetTowerId()==Name && Rocks.Num()==4 && WaveReady && CurrentWaveNumber==0,TEXT("Draft spore ")+Name);
             continue;
         }
         Check(First && Combine(First) && First->GetTowerId()==Name && First->GetKills()==Required.Num()*8 && First->PlantLevel()==1+Required.Num()*8/10,TEXT("Combine ")+Name);

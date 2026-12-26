@@ -751,7 +751,7 @@ bool ASeedSporeTower::FocusEnemy(ASeedSporeCreep* Enemy)
 void ASeedSporeTower::PresentSeed(FVector Offset,float Scale,float Twist,float Pitch)
 {
     // Move only the visible crown. Board coordinates, collision and the recipe stay intact.
-    RollLift=0.f;RollCueUntil=-1.f;
+    KeepAge=-1.f;RollLift=0.f;RollCueUntil=-1.f;
     InSeedFlight=Scale>0.f;
     // Fusion drives growth directly, including freshly rolled seeds and the new sprout.
     BloomTime=0.f;
@@ -772,8 +772,25 @@ void ASeedSporeTower::Tick(float DeltaSeconds)
     if(Rules && !Rules->IsGameOver())
         AnimateBotanicalAttack(DeltaSeconds*(Rules->InBuildPhase()?1.f:FMath::Pow(float(Rules->CombatSpeed),.28f)));
     if(Wick || Rime)AnimateElements();
-    if(TransplantAt>=0)
+    if(KeepAge>=0.f && TransplantAt<0)
     {
+        // Acknowledgement is visual only. Never move the tile, base or attack origin.
+        KeepAge+=FMath::Min(DeltaSeconds,.05f);
+        const float T=FMath::Clamp(KeepAge/.32f,0.f,1.f);
+        const float Hop=FMath::Clamp((T-.12f)/.56f,0.f,1.f);
+        const float Air=4.f*Hop*(1.f-Hop);
+        const float Dip=FMath::Sin(PI*FMath::Min(1.f,T/.16f));
+        const float Settle=FMath::Sin(2.f*PI*FMath::Clamp((T-.68f)/.32f,0.f,1.f))*(1.f-T)*3.f;
+        const float Press=.16f*Dip+.13f*Settle-.09f*Air;
+        const float Height=RollLift*(1.f-FMath::SmoothStep(0.f,.15f,T))+SeedSporeBoard::Cell*(.31f+.020f*Tier)*Air;
+        MeshComponent->SetRelativeLocation(RestOffset+FVector(0,0,Height));
+        MeshComponent->SetRelativeScale3D(RestScale*FVector(1+Press*.62f,1+Press*.62f,1-Press));
+        MeshComponent->SetWorldRotation(FRotator(-8*Air,77+17*Air*FMath::Sin(2*PI*Hop),11*Air-7*Settle));
+        if(T>=1.f){KeepAge=-1.f;RollLift=0.f;}
+    }
+    else if(TransplantAt>=0)
+    {
+        if(KeepAge>=0.f){KeepAge=-1.f;RollLift=0.f;MeshComponent->SetRelativeScale3D(RestScale);}
         const float Age=GetWorld()->GetTimeSeconds()-TransplantAt;
         const auto* Local=::Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController());
         const bool Still=Local && Local->UsesReducedMotion();
@@ -868,7 +885,7 @@ void ASeedSporeTower::AdvanceCombat(float DeltaSeconds, TConstArrayView<ASeedSpo
     }
     if(Bounce>0 || BloomTime>0 || BeamTime>0 || Returning)
     {
-        BloomTime=FMath::Max(0.f,BloomTime-DeltaSeconds);
+        BloomTime=FMath::Max(0.f,BloomTime-DeltaSeconds*1.35f);
         const bool Germinating=BloomTime>.43f && Kernel->GetStaticMesh()!=nullptr;
         Kernel->SetVisibility(Germinating);
         MeshComponent->SetVisibility(BloomTime<=.51f);

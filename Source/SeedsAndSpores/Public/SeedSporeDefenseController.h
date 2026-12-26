@@ -135,7 +135,7 @@ private:
     UPROPERTY(Transient)
     TArray<TObjectPtr<class UInstancedStaticMeshComponent>> FusionMeshes;
     void PrepareFusionMeshes(ASeedSporeDefensePawn* KeeperPawn);
-    float FusionTime=0.f,RevealTime=-1.f;
+    float FusionTime=0.f,RevealTime=-1.f,ImpactHold=0.f;
     // RevealTime runs faster for seed pairs. Give both kinds of combine half a real second.
     float RevealRate() const;
     float NameHold() const {return WaterBranch==INDEX_NONE?.5f*RevealRate():0.f;}
@@ -284,7 +284,7 @@ private:
     FBox2D RecipeWindow=FBox2D(ForceInit);
     bool RecipeMouse=false;
     float RecipeOffset=0,RecipeLimit=0,RecipeScale=1,DragOrigin=0;
-    static constexpr float PlantDuration=.9f;
+    static constexpr float PlantDuration=.9f/1.35f;
     TArray<TWeakObjectPtr<ASeedSporeTower>> InventorySlots;
     void ToggleInventory();
     int32 ViewedRecipe=INDEX_NONE;

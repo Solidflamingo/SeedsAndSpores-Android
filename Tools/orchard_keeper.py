@@ -7,6 +7,11 @@ skin='d6895f';lit='eb9d6c'; bronze='ab5341'; wine='592d33';dark='242033'
 jade='164343';fern='247064';saffron='ffbc56';copper='ae481e';ochre='e96f26';leather='532e2a'
 shadow='526079'; ash='a4b4c9'; mist='d7e1ed'; silver='fff5df';ink='272639';teal='00b592'
 parts=[]
+# More radial samples on fabric, hat, fingers and cheeks. Preserve the UV palette.
+base_piece=piece
+def piece(c,p,rings,n=12,*args,**kw):
+    base_piece(c,p,rings,max(12,round(n*1.5)),*args,**kw)
+
 oldpart=part
 def part(name,pivot):
     if name in ['Coat','Crest','Locks']:
@@ -58,21 +63,28 @@ for z in (43,51):
 oval(gold,(18,0,47),(2,6,5),n=8);oval(jade,(19,0,47),(2,4,3),n=8)
 oval('9a4928',(11,20,40),(8,8,10));oval('ce7338',(12,20,44),(9,8.5,5));oval(gold,(20,21,42),(1.7,1.5,1.5))
 for i in range(2):rod(jade,(10,21,46),(8,26+5*i,55-i*3),1.2,2)
+# Cross-body gardener's apron, double top stitching and a brass acorn clasp.
+for k in (-1,1):
+    for j in range(6):
+        z=52+j*3
+        rod(cream,(14.4+.17*(z-52),k*8,z),(14.7+.17*(z-52),k*8,z+1.5),.44,n=7)
+    oval(copper,(7,k*22,51),(3,4,4))
+    oval(gold,(10,k*22,51),(2,2,2))
 part('Coat',(0,0,0))
 # Tapered cheeks, eye socket undercut, chin. Face patches follow actual polygon facets.
 head=[(97,10,6,5),(99,8,10.5,8),(106,4,15.3,15),(112,2,17.5,17.8),(116,1,18,18.5),(120,1,18.8,19),(128,0,18.4,18.7),(136,-2,15,16),(140,-2,10,12)]
-sculpt(lit,head,28)
+sculpt(lit,head,48)
 def front(y,z,dx=0):
     for l,r in zip(head,head[1:]):
         if l[0]<=z<=r[0]:
             t=(z-l[0])/(r[0]-l[0])
             def fx(s):
                 _,x,rx,ry=s
-                a=math.asin(min(1,abs(y)/ry))*28/tau
+                a=math.asin(min(1,abs(y)/ry))*48/tau
                 i=int(a)
-                f=lambda b:sin(b*tau/28)
+                f=lambda b:sin(b*tau/48)
                 h=(abs(y)/ry-f(i))/max(.001,f(i+1)-f(i))
-                return x+rx*((1-h)*cos(i*tau/28)+h*cos((i+1)*tau/28))
+                return x+rx*((1-h)*cos(i*tau/48)+h*cos((i+1)*tau/48))
             return (fx(l)*(1-t)+fx(r)*t+dx,y,z)
     raise RuntimeError(z)
 for k in [-1,1]:
@@ -120,7 +132,16 @@ for j in range(7):
     a=j*tau/7
     oval('ffcd52',(8+3.8*cos(a),-23.6,149+3.8*sin(a)),(2.2,2.1,2.4),n=6)
 oval('8b4020',(8,-25.7,149),(3.1,2.1,3.1),n=8)
+for k in (-1,1):
+    for y,z,r in [(10,111,.37),(12,110.6,.29),(11.5,112,.32),(8.8,110.4,.22)]:
+        oval('a55239',front(k*y,z,.27),(.24,r,r),n=6)
+    # Small hammered hoop.
+    arc(gold,[(4+2.3*cos(a),k*19.4,105+2.8*sin(a)) for a in np.linspace(0,tau,17)],.56)
 part('Face',(1,0,96))
+for k in (-1,1):
+    oval(lit,front(k*8,115,1.32),(1.3,6.5,2.45),(0,0,k*.49),n=16)
+    strand(wine,[front(k*y,z,2.55) for y,z in [(3,114.7),(8,114.1),(13,115.6)]],[.13,.5,.1])
+part('Lids',(1,0,96))
 for i in range(9):
     y=(i-4)*4.65
     f=abs(i-4)
@@ -130,31 +151,46 @@ for i in range(9):
 for k in [-1,1]:
     strand(mist,[(-1,k*17,134),(-8,k*21,117),(-9,k*21,99),(-19,k*32,89),(-33,k*37,73),(-47,k*39,72)],[6,6,6,4.7,3,.18])
 part('Locks',(-13,0,124))
-# Bare arms, short rolled sleeves, stitched gauntlets, garden spade.
-for k in [-1,1]:
-    oval(fern,(0,30*k,79),(12,11,11))
-    rod('fff2c6',(1,31*k,78),(3,34*k,72),11,11.7,12)
-    rod(lit,(3,34*k,73),(8,38*k,55),9.8,6.9,12)
-    oval(lit,(7,36*k,64),(9,8.5,10),n=10)
-    strand(lit,[(6,38*k,56),(11,40*k,55),(22,45*k,55)],[7.1,8.7,5])
-    rod(leather,(13,41*k,55),(23,46*k,55),8.5,6.9,10)
-    rod(gold,(14,41*k,55),(15.4,41.8*k,55),8.6,8.6,10)
-    oval(leather,(25,47*k,54),(8.7,7,7.7))
-    oval('935135',(28,44*k,58),(5.6,3.8,4.3))
+# Joint origins are model centimetres. Axes mirror on import into Unreal.
+for k in (-1,1):
+    oval(fern,(0,31*k,79),(12,11,12),n=16)
+    rod(cream,(0,31*k,79),(3,34*k,72),11,12,18)
+    rod(gold,(2,33*k,75),(2.5,33.5*k,74),11.9,12,16)
+    strand(lit,[(3,34*k,72),(5,36*k,67),(6,37*k,61),(7,38*k,55)],[9.8,9.5,8,6.8],16)
+    oval(lit,(7,38*k,55),(7,7,7),n=12)
     part('Spade' if k<0 else 'Sleeve',(0,32*k,74))
-    if k<0:
-        rod('864426',(28,-50,26),(20,-49,100),3.2)
-        piece('adcacb',(30,-50,0),[(2,2),(18,14),(30,15),(32,5)],10,(1,.24,1),rot=(0,0,.53))
-        rod(gold,(28,-50,30),(27,-50,35),4)
-        rod(leather,(20,-59,100),(20,-39,100),4)
-        rod(saffron,(20,-56,100),(20,-42,100),4.4)
-        part('Hoe',(25,-47,54))
-oval(leather,(6,0,8),(18.5,10,8))
-piece(dark,(6,0,0),[(0,15),(1,18.5),(4,18.5),(5,17)],12,(1,.55,1))
-rod(leather,(0,0,6),(0,0,29),9,10.5)
-rod(ink,(0,0,27),(0,0,43),10,11)
-ring('894329',23,11.6,5);ring(gold,26,11.8,1.4)
-part('Boot',(0,0,39))
+    strand(lit,[(7,38*k,55),(11,40*k,53),(16,42*k,51),(22,45*k,49)],[6.45,8.2,7.2,5.8],16)
+    rod(leather,(13,41*k,52),(23,46*k,48),8,6,16)
+    for x,y,z,r in [(14,41.5,51.6,8.1),(21,45,48.8,6.85)]:
+        rod(gold,(x,y*k,z),(x+1,(y+.5)*k,z-.4),r,r,16)
+    oval(teal,(18,50*k,51),(2,1.5,2.6))
+    part('BracerR' if k<0 else 'BracerL',(7,38*k,55))
+    # Each finger curls over the grip. Separate thumb opposes the knuckles.
+    oval(leather,(22,47*k,50),(6.4,8.1,6.6),n=16)
+    for j in range(4):
+        y=(41.8+j*3.65)*k
+        reach=1. if j<3 else .82
+        strand('82432c',[(23,y,52),(26,y,53),(30,y,51),(31,y,48),(29,y,48-3*reach),(26,y,45)],[2,2.05,2.05,1.95,1.8,1.42],12)
+        oval('b86b3d',(30,y,50),(1.44,1.5,1.7),n=8)
+    strand('9c5335',[(21,41*k,49),(24,39*k,49),(27,40*k,51),(28,43*k,52)],[3.3,3,2.8,2],14)
+    part('PalmR' if k<0 else 'PalmL',(26,47*k,48))
+# The top handle is the origin, shared with the right palm. A curved, fluted scoop.
+rod(leather,(26,-61,48),(26,-33,48),3.3,n=18)
+for y in (-61,-36):rod(gold,(26,y,48),(26,y+3,48),3.65,n=18)
+rod('8b4d28',(26,-47,46),(26,-47,6),2.85,3.6,18)
+rod(gold,(26,-47,11),(26,-47,6),4,4.2,16)
+piece('a6c5c7',(26,-47,-15),[(0,1),(2,5),(6,10),(12,13),(21,13),(24,11),(25,4)],24,(.25,1,1))
+strand('e2f6ea',[(26,-47,-14),(28,-47,-10),(29.4,-47,-1),(29,-47,7)],[.5,1,1.6,1.1])
+part('Hoe',(26,-47,48))
+rod(ink,(0,0,18),(0,0,43),10,11,16)
+oval(ink,(0,0,20),(10,10,10),n=14)
+part('Thigh',(0,0,39))
+oval(leather,(6,0,8),(18.5,10,8),n=16)
+piece(dark,(6,0,0),[(0,15),(1,18.5),(4,18.5),(5,17)],20,(1,.55,1))
+rod(leather,(0,0,6),(0,0,22),9,10.5,18)
+ring('894329',17,11.6,5);ring(gold,16,11.8,1.4)
+for z in (9,12,15):rod(ochre,(10,-4,z),(10,4,z+1.1),.8)
+part('Boot',(0,0,20))
 hatRust=leather;hatCopper=copper;hatUmber=jade;hatLight=cream
 # Sample the same Fabric034 swatch as the panels for the keeper's clothing.
 code=(tools/'keeper_coat.py').read_text()
@@ -174,9 +210,34 @@ t=nodes.new('ShaderNodeTexImage')
 t.image=img
 meshmat.node_tree.links.new(t.outputs[0],shader.inputs['Base Color'])
 for obj in parts:obj.data.materials.append(meshmat)
-boot=parts[-1]
-b=boot.copy();b.location.y=.16
-bpy.context.collection.objects.link(b)
+# Rigid bone weights keep woven seams and tool sockets intact.
+for obj in parts[-2:]:
+    obj.location.y=-.16
+    b=obj.copy();b.location.y=.16
+    bpy.context.collection.objects.link(b); parts.insert(0,b)
+    break
+boot=parts[-1];boot.location.y=-.16
+b=boot.copy();b.location.y=.16;bpy.context.collection.objects.link(b);parts.append(b)
+bpy.ops.object.select_all(action='DESELECT')
+rig=bpy.data.armatures.new('OrchardFK')
+actor=bpy.data.objects.new('OrchardFK',rig);scene.collection.objects.link(actor)
+bpy.context.view_layer.objects.active=actor;actor.select_set(True)
+bpy.ops.object.mode_set(mode='EDIT')
+bones={}
+for m in parts:
+    name=m.name[9:].split('.')[0]
+    if name in ('Boot','Thigh'):name+='R' if m.location.y<0 else 'L'
+    bone=rig.edit_bones.new(name);bone.head=m.location;bone.tail=m.location+Vector((0,0,.1))
+    bones[name]=(bone,m)
+for name,(bone,m) in bones.items():
+    parent={'BracerR':'Spade','BracerL':'Sleeve','PalmR':'BracerR','PalmL':'BracerL','Hoe':'PalmR','Lids':'Face','BootL':'ThighL','BootR':'ThighR'}.get(name,'Coat')
+    if name!='Coat':bone.parent=bones[parent][0]
+bpy.ops.object.mode_set(mode='OBJECT')
+for name,(_,m) in bones.items():
+    world=m.matrix_world.copy();m.parent=actor;m.parent_type='BONE';m.parent_bone=name;m.matrix_world=world
+scene.render.fps=60
+print('KEEPER RIG',list(bones),sum(len(f.vertices)-2 for m in parts for f in m.data.polygons))
+
 # studio
 def aim(o,point):
     o.rotation_euler=(Vector(point)-o.location).to_track_quat('-Z','Y').to_euler()
@@ -206,4 +267,3 @@ scene.view_settings.view_transform='AgX'
 scene.view_settings.look='AgX - Medium High Contrast'
 scene.render.filepath=str(out.parents[1]/'Source/OrchardKeeper.png')
 bpy.ops.wm.save_as_mainfile(filepath=str(out.parents[1]/'Source'/'OrchardKeeper.blend'))
-bpy.ops.render.render(write_still=True)

@@ -256,7 +256,7 @@
                 }
 #endif
             }
-            else if(WaveAge<1.45f && !PC->IsBuilding())
+            else if(WaveAge<1.45f && !M->bSchool && !PC->IsBuilding())
             {
                 const float FadeFX=1-FMath::SmoothStep(.98f,1.45f,WaveAge);
                 const float TopFX=84-(PC->ReducedMotion?0:12*FMath::Square(1-FMath::Clamp(WaveAge*5,0.f,1.f)));

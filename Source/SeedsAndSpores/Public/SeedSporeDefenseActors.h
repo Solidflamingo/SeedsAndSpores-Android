@@ -167,6 +167,7 @@ public:
     FVector StemBase() const {return GetActorTransform().TransformPosition(RestOffset);}
     float RollCueUntil=-1.f;
     float RollLift=0.f;
+    float KeepAge=-1.f;
     void PresentSeed(FVector Offset,float Scale,float Twist,float Pitch=0.f);
     float BloomRemaining() const {return BloomTime;}
     UStaticMeshComponent* GetKernel() const {return Kernel.Get();}

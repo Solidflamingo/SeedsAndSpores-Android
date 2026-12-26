@@ -25,7 +25,7 @@
             LeafKey(Key==76?6:Active?Key==2?3:2:7,BX,BY,Width,Depth,Pressed);
             ButtonText(Name,BX+10,BY+Depth*.5f-10,Width-20,Active?(Key==2?Ink:Cream):Dim,1.1f,true);
         };
-        Heading(Boost?TEXT("Seed boost"):TEXT("Seed odds"),X+220,T+42,600,1.56f);
+        Heading(Boost?FString(TEXT("Seed boost")):FString::Printf(TEXT("Garden Level %d"),Level),X+220,T+42,600,1.56f);
         if(!Practice && !Recap)KeyButton(76,X+862,T+20,143,TEXT("Close"),true);
         const int A=Practice?0:Level;
         const int B=FMath::Min(8,A+1);

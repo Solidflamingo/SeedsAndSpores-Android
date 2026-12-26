@@ -382,7 +382,7 @@ bool ASeedSporeDefenseController::BeginFusion(ASeedSporeDefenseGameMode* Game,in
     RewardSite=Choice->GetActorLocation();
     CancelCameraEase();
     BladeHistory.Reset();
-    FusionTime=0;RevealTime=-1;KeeperHome=Cam->GetActorLocation();
+    FusionTime=0;RevealTime=-1;ImpactHold=0;KeeperHome=Cam->GetActorLocation();
     PrepareFusionMeshes(Cam);
     FusionStrength=BloomStages.FindRef(Product);
     // Grade is the output tier for doubles. Direct recipe stages range from 0 to 4.
@@ -435,13 +435,19 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     const bool Performing=RevealTime<0.f && !Water && !FusionNetwork;
     const float Rate=RevealTime>=0.f || Water?RevealRate():float(SeedFusion::Rate*1.25);
     const int Power=FusionPower;
-    const bool BareKick=Kicking && Power-(Count==4?2:1)<2;
+    const bool BareKick=Kicking && FusionSeeds.IsValidIndex(1) && FusionSeeds[1].IsValid() && FusionSeeds[1]->GrowthTier()<2;
     Cam->SetTools(Water,!Water && !FusionNetwork && !BareKick && !(FusionSpore && RevealTime>=0));
     const bool Royal=Power>=4;
     // A single playback multiplier keeps shovel contacts, audio and the reveal in sync.
-    // The shortest keeper strike is 0.26 s (15-16 frames at 60 Hz).
-    const float Step=Performing?FMath::Min(Dt,1.f/30.f):
-        FMath::Min(.08f,Dt)*Rate*SeedFusion::Playback*(Water?1.f:1.15f);
+    // Use one tempo per action. Hold only the cinematic clock on the impact pose.
+    const float Tempo=Water?1.f:(Kicking && Count==2?1.35f:1.25f);
+    if(ImpactHold>0.f)
+    {
+        ImpactHold=FMath::Max(0.f,ImpactHold-Dt);
+        return;
+    }
+    const float Step=Tempo*(Performing?FMath::Min(Dt,1.f/30.f):
+        FMath::Min(.045f,Dt)*Rate*SeedFusion::Playback*(Water?1.f:1.15f));
     const double Before=FusionTime;
     FusionTime+=Step;
     const double Time=FusionTime;
@@ -461,7 +467,23 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     };
     const FVector Landing=RewardSite+FVector(0,.08,.11)*Unit;
     const FVector Stance(-.76,-.055,0.);
-    const FVector CastStance(-1.98,.42,0.);
+    // Tangible impact beat anchored to the contact point, shared by all recipes.
+    auto ContactBurst=[&](FVector At,double AgeSince,double Strength)
+    {
+        if(AgeSince<0 || AgeSince>.22 || UsesReducedMotion())return;
+        if(AgeSince<Step && Step>0.f)ImpactHold=FMath::Max(ImpactHold,.026f+.003f*Power);
+        const double T=AgeSince/.22;
+        const FVector Centre=At+FVector(0,.18,.37)*Unit;
+        if(T<.43)FX.Add(SeedFusion::KickFlash,Centre,(1.-T)*Strength*1.62,FRotator(0,0,48));
+        for(int I=0;I<8+Power;++I)
+        {
+            const double A=I*2.4;
+            const double R=Strength*(.16+.63*T*(2.-T));
+            FX.Add(SeedFusion::Star,Centre+Unit*FVector(R*cos(A),R*sin(A)*.78,.15*T+.18*sin(A)),
+                Strength*(1.-T)*.48,FRotator(0,I*47,180*T));
+        }
+    };
+    const FVector CastStance(-.87,-.12,0.);
     // Sample the live tool tip. Clip old segments between beats and taper in animation time.
     auto CuttingEdge=[&](double Weight)
     {
@@ -492,6 +514,7 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     };
     auto Walk=[&](FVector A,FVector B,double T,double Wind,double Press,double Toss)
     {
+        T=FMath::Clamp(T,0.,1.);
         const double S=FMath::SmoothStep(0.,1.,T);
         const double Run=FMath::Square(sin(PI*T));
         const float Stride=Run*sin(3*PI*T);
@@ -601,6 +624,7 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
             FVector Pos=Stem+FVector(.39*S*Unit,.04*S*Unit,Lift*(Width/Aspect+Unit)*.76);
             double Size=1.-.12*Anticipation-.28*S;
             double Spin=J%2?-98*S:98*S,Pitch=9*Anticipation-47*S;
+            ContactBurst(Site,Age-SeedFusion::Bite,.69+.08*Power);
             FX.Puff(Stem,Age-.84,.64);
             FX.BreakGround(Site,Age-.84,Royal?.95:.71);
             if(Pull>=1. && Time<RecallAt)
@@ -661,15 +685,20 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         const double Crouch=FMath::SmoothStep(.32,.59,Return)*(1.-FMath::SmoothStep(.59,.74,Return));
         const double Leap=FMath::Clamp((Return-.59)/.85,0.,1.);
         const double Jump=4.*Leap*(1.-Leap)*(Ancient?1.10:Volley?.94:Bud?.63:.81);
-        const double Wind=FMath::SmoothStep(.48,.85,Return)*(1.-FMath::SmoothStep(.99,1.28,Return));
-        const double Slam=FMath::SmoothStep(.99,1.31,Return);
+        const double Load=FMath::SmoothStep(.38,.91,Return);
+        const double Swing=FMath::SmoothStep(1.07,1.44,Return);
+        const double Wind=Load*(1.-Swing*Swing);
+        const double Slam=Swing*Swing;
         const double Yaw=(Ancient || Royal)?360.*FMath::SmoothStep(.59,1.23,Return):Power==3?32.*sin(PI*Leap):0.;
-        const FVector Boots=RewardSite+(FMath::Lerp(Stance,CastStance,Ease)+FVector(.29*Jump,0,0))*Unit;
-        Cam->ScoopSeed(Boots,-sin(PI*Ease)*cos(PI*Ease*3.),0,Crouch,Wind,Yaw-11,Jump,Slam);
+        const FVector Boots=RewardSite+(FMath::Lerp(Stance,CastStance,Ease)+FVector(-.26*Jump,-.08*Jump,0))*Unit;
+        Cam->ScoopSeed(Boots,-sin(PI*Ease)*cos(PI*Ease*3.),.48*Wind,Crouch,Wind,Yaw-11-28*Wind,Jump,Slam);
+        const double Whip=RecallAt+Duration*.82;
+        if(Before<Whip && Time>=Whip)Sound(TEXT("SpadeWhip"));
         CuttingEdge(FMath::SmoothStep(.48,.68,Return)*(1.-FMath::SmoothStep(1.21,1.43,Return)));
         FX.Puff(RewardSite+CastStance*Unit,Return-.59,.43);
         const double CastAt=RecallAt+Duration*.685;
         if(Before<CastAt && Time>=CastAt)Sound(Volley || Power>=3?TEXT("SeedSurge"):TEXT("ShovelCast"));
+        if(Return>=SeedFusion::Descent)Sound(TEXT("SpadeSlam"));
         if(Return<SeedFusion::Descent)
         {
             FX.Grow(Landing,Return-SeedFusion::Descent+.25);
@@ -701,6 +730,7 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     }
     const double Age=RevealTime;
     RevealTime+=Step;
+    ContactBurst(RewardSite,Age,1.+.11*Power);
     if(Water && Age<.24 && RevealTime>=.24)Sound(Royal?TEXT("CrownBreak"):TEXT("BudBreak"));
     if(Water && Age<.66 && RevealTime>=.66)Sound(TEXT("BudSparkle"));
     if(!Water && FusionRecipe==INDEX_NONE && Age<.40 && RevealTime>=.40)
@@ -742,13 +772,19 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
             }
         }
     }
-    else if(Age<.28)
-        Cam->ScoopSeed(Feet,0,0,0,0,-11,0,1.-FMath::SmoothStep(0.,.28,Age));
+    else if(Age<.49)
+    {
+        Cam->SetActorLocation(Feet);
+        Cam->SlamSeed(RewardSite,.83+Age);
+        FX.BreakGround(RewardSite,Age,1.15+.19*Power);
+        FX.Puff(RewardSite,Age,.81+.11*Power);
+        FX.Puff(Feet,Age,.49);
+    }
     else
     {
         // Stay out of the new plant's silhouette during the signature move.
         const FVector Exit=FusionRecipe==INDEX_NONE?KeeperHome:Feet-FVector(2.9*Unit,0,0);
-        Walk(Feet,Exit,(Age-.28)/1.10,0,0,0);
+        Walk(Feet,Exit,(Age-.49)/.95,0,0,0);
     }
     const double Rise=FusionSpore?FMath::SmoothStep(.19,1.06,Age):FMath::SmoothStep(.19,.73,Age);
     const double SettleAt=FusionSpore?Age-.29:Age;
@@ -843,6 +879,6 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     const double Width=FMath::Lerp((FMath::Max(6.4,Aspect*3.64)-.85)*Unit,RevealWidth,Focus);
     const double Rebound=sin(PI*FMath::Clamp((Age-.38)/.5,0.,1.));
     const double Breathing=Water?FMath::Lerp(FMath::Max(6.8,Aspect*(2.6+.7*Height/Unit))*Unit,RevealWidth,Focus):Width;
-    Frame(RewardSite-FVector(Water?.54*Unit*(1.-Focus):0,FMath::Lerp((Water?.65:.45)*Unit,.042*Breathing+.29*Height-.09*Unit,Focus),0),Breathing*(1.+.013*Power*Rebound));
+    Frame(RewardSite-FVector(Water?.54*Unit*(1.-Focus):0,FMath::Lerp((Water?.65:.45)*Unit,.042*Breathing+.29*Height-.09*Unit,Focus),0),Breathing*(1.+.013*Power*Rebound-(UsesReducedMotion()?0.:.054*(1.-FMath::SmoothStep(0.,.24,Age)))));
     if(RevealTime>=2.45f+NameHold())Finish(true);
 }

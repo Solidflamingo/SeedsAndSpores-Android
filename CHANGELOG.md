@@ -1,12 +1,22 @@
 # Changelog
 
-## 1.14.9
+## 1.15.0
 
-Android version code 68
+Android version code 69
 
+- Normal Keep now gives the chosen seed a 0.32-second hop, twist and soft landing with a new pop alongside its existing sound.
+- Enlarge the keeper by 20%. Tap clear ground between waves to run there. Entering Plant mode stops free movement. A leaf, mint ring and tap sound mark the destination.
+- Improve pinned recipe contrast with a dark backing, stronger plus signs, gold arrows, checks for owned ingredients and minus signs for missing ones.
+- Load the Lucky petals earlier and skip unfinished effect textures.
 - Give Classic, History and Back the same gentle movement as the title buttons. Race stays still and disabled. Reduced Motion keeps the menu still.
 - Fade from the first moment of the move into the pot, with a slower and much smaller zoom.
 - Layer a soft leaf flutter over the existing game start sound.
+- Choose any matching seed in a roll to place a Special plant or Spore on its tile. This includes Uncommon Bluebell for Violet Webcap. Basic spores still need ingredients from the same roll.
+- Remove routine action banners, including the 15 gold move message. Invalid placements still show an error. Keep the wave reward banner clear of tutorial prompts.
+- Use Garden Level and the current number as the odds panel heading. Shorten the garden upgrade notice by 1.75 seconds.
+- Rework the keeper's face, clothing, gloves and movement. Anchor the shovel to his grip and speed up his idle flip. Approach tall duplicate seeds from the near side so they obscure less of his swing.
+- Speed up watering, seed emergence and two-seed merges by 35%. Speed up other combinations by 25%. Add water, kick and shovel sounds, contact flashes and short impact pauses.
+- Fit the lawn to the fenced board and extend directional shadows for the zoomed-out view.
 
 ## 1.14.8
 

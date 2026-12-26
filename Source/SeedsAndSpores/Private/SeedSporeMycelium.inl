@@ -16,6 +16,8 @@ if(FusionNetwork)
     const double Link=(Time-.55)/2.05;
     const FVector Floor(0,0,.055*Unit), Cap(0,0,.26*Unit);
     FX.Thread(A+Cap,B+Cap,Link);
+    ContactBurst(B,Time-2.53,1.28);
+    if(Before<2.53 && Time>=2.53)Sound(TEXT("PollenPoof"));
     FX.Colony(A+Floor,Time-.31,1.);
     FX.Colony(B+Floor,Time-.62,.95);
     FX.Colony(B+Floor,Time-2.53,1.62);
@@ -57,6 +59,7 @@ else
         if(Before<J*BeatTime+.83 && Age>=.83)Sound(TEXT("SpadeSlam"));
         Part->PresentSeed(FVector(0,0,-.44*Unit*Sink),1.-.999*Sink,15*Hit);
         const bool LastCap=J==Count-1;
+        ContactBurst(Site,Age-.83,.93);
         FX.BreakGround(Site,Age-.83,LastCap?1.21:1.);
         FX.Puff(Site,Age-.83,.86);
         if(!LastCap)FX.Colony(Site+FVector(0,0,.055*Unit),Age-.96,.86);

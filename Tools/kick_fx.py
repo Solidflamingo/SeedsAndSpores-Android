@@ -18,9 +18,15 @@ for j in range(8):
     oval('fff6cd' if j%3 else 'fffbdf',(19*cos(a),19*sin(a),(-1)**j*5),(r,r,r),n=12)
 oval('fffbdf',(0,0,5),(23,23,21),n=14)
 save('SM_KickCloud')
-for j in range(9):
-    a=tau*j/9
-    r=50 if j%2 else 68
-    rod('ffd632' if j%2 else 'fffbdf',(23*cos(a),23*sin(a),0),(r*cos(a),r*sin(a),0),4,.25,7)
+# A broken crown of curling, foil-edged rays. Front faces read over earth and leaves.
+for j in range(12):
+    a=tau*j/12
+    r=[57,39,51,33][j%4]
+    def pos(radius,b,z):return (radius*cos(a+b),radius*sin(a+b),z)
+    c='ffd632' if j%2 else 'fffbdf'
+    branch(c,[pos(11,0,-3),pos(19,.02,0),pos(28,.07,4),pos(r,.16,10+j%4)],4.8,.1)
+    if j%2==0:
+        rod('fffbdf',pos(19,.18,3),pos(r*.86,.21,8),2.2,.16,9)
+        oval('ffd632',pos(r+5,.17,13),(2.2,2.2,3.2),n=10)
 save('SM_KickFlash')
 assert size==len(palette)

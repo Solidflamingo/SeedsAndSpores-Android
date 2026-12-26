@@ -14,8 +14,16 @@ for(int J=1;J<Count;++J)
     const double Load=Tier<2?.52:Bat?.63:Spin?.79:.94;
     const FVector Site=Donor->GetActorLocation();
     const FVector Aim=(RewardSite-Site).GetSafeNormal2D();
-    const FVector Boots=Site-Unit*(.60*Aim+.13*FVector(-Aim.Y,Aim.X,0));
-    const double Yaw=Aim.Rotation().Yaw;
+    // On tall crowns, approach from the near side so the wind-up stays visible.
+    // The blade still tracks the donor and the flight still follows the chosen tile.
+    FVector StrikeOffset=-.60*Aim-.13*FVector(-Aim.Y,Aim.X,0);
+    if(Tier>=2)
+    {
+        StrikeOffset.X=FMath::Abs(StrikeOffset.X)<.32?(StrikeOffset.X<0?-.42:.42):StrikeOffset.X;
+        StrikeOffset.Y=FMath::Max(StrikeOffset.Y,.36+.105*(Tier-2));
+    }
+    const FVector Boots=Site+Unit*StrikeOffset;
+    const double Yaw=Tier>=2?(-StrikeOffset).Rotation().Yaw:Aim.Rotation().Yaw;
     const double Distance=FVector::Dist2D(Site,RewardSite)/Unit;
     const double KickAt=.79+Load+FMath::Clamp((FVector::Dist2D(Previous,Boots)/Unit-6.)*.034,0.,.68);
     const double Air=.99+FMath::Clamp((Distance-4.)*.05,0.,.70);
@@ -29,6 +37,8 @@ for(int J=1;J<Count;++J)
     if(Meteor && Before<Start+KickAt-.66 && Flight>=-.66)Sound(TEXT("SeedSurge"));
     if(Before<Start+KickAt && Flight>=0.)Sound(Meteor?TEXT("SpadeSlam"):Spin?TEXT("CrownBreak"):Bat?TEXT("SpadeBite"):TEXT("BootThock"));
     if(Before<Start+KickAt+Air && Hit>=0.)Sound(Final && (Royal || Count==4)?TEXT("CrownGoal"):TEXT("PollenPoof"));
+    ContactBurst(Site,Flight,1.+Tier*.12);
+    ContactBurst(RewardSite,Hit,1.14+Tier*.13);
     if(Hit>=0.)Donor->PresentSeed({},.0001f,0);
     if(!Final)FX.ComicBurst(RewardSite,Hit,.85);
     if(Hit>=(Final?0.:.33))
@@ -78,7 +88,7 @@ for(int J=1;J<Count;++J)
             }
         }
     }
-    else Cam->BootSeed(Boots,Site+FVector(0,0,.27*Unit),Yaw,Flight);
+    else Cam->BootSeed(Boots,Site+FVector(0,0,.27*Unit),Yaw,Before<Start+KickAt && Flight>=0.?0.:Flight);
 
     const double T=FMath::Clamp((Flight-.065)/(Air-.065),0.,1.);
     const double Lift=4.*T*(1.-T);
@@ -106,7 +116,7 @@ for(int J=1;J<Count;++J)
                 FX.Add(SeedFusion::KickEyes,At+EyeAxis*(R*1.36+Height*.15),R*1.53*100./(11.*Unit),FRotator(0,0,48));
             }
         }
-        if(Flight<.14)FX.Add(SeedFusion::KickFlash,Site+FVector(0,0,.27*Unit),.8,FRotator(0,0,48));
+
         FX.BreakGround(Site,Flight,.6+.14*Tier);
     }
     if(!Final && Hit>=0.)Result->PresentSeed({},1.-.18*sin(PI*Hit/.33),8.*sin(PI*Hit/.33));

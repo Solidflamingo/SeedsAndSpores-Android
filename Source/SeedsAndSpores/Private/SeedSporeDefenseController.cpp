@@ -1198,8 +1198,13 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
             else return;
             ShopSuccess=Gold>Rules->GetGold();
             if(Key==2 && ShopSuccess)OddsChangedAt=FPlatformTime::Seconds();
-            ShopNote=Rules->GetLastActionMessage();
-            ShopNoteUntil=Key==25?0.:GetWorld()->GetTimeSeconds()+2.4;
+            // Only show a failed boost purchase inline inside its open panel.
+            ShopNoteUntil=0;
+            if(BoostPanel && ShopOpen && !ShopSuccess && (Key==3 || Key==29))
+            {
+                ShopNote=Rules->GetLastActionMessage();
+                ShopNoteUntil=GetWorld()->GetTimeSeconds()+2.4;
+            }
             if(ShopSuccess) if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(Key==2 || Key==3 || Key==29?TEXT("SeedPouch"):TEXT("Purse"));
             return;
         }
@@ -1405,7 +1410,7 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
         if(!Orders.Contains(SeedSporeBoard::Snap(Cursor)) && Mode->MovePlant(SelectedWorldTower.Get(),Cursor,PreviewProblem,true))
         {
             bRelocating=false;
-            Feedback=TEXT("Moved     15 gold spent");
+            FeedbackUntil=0;
         }
         else
         {
@@ -1416,7 +1421,6 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("BlockedPlot"));
             return;
         }
-        FeedbackUntil=GetWorld()->GetTimeSeconds()+1.6;
         return;
     }
     if(bTargeting && SelectedWorldTower.IsValid()) {OrderAttack();return;}
@@ -1475,7 +1479,7 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Choose"));
         return;
     }
-    if(!Mode->InBuildPhase() && Orders.IsEmpty())Keeper->RunTo(Cursor);
+    if(Orders.IsEmpty() && !RockOrder.IsValid())Keeper->RunTo(Cursor);
 }
 
 bool ASeedSporeDefenseController::PickOccupiedTile(FVector Tile)
@@ -1537,6 +1541,7 @@ void ASeedSporeDefenseController::CheckGarden(float DeltaSeconds)
     CaptureTime+=DeltaSeconds;
 #if WITH_EDITOR
 #include "SeedSporeSanctuaryPreview.inl"
+#include "SeedSporeKeeperCheck.inl"
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenNetworkCheck")))
     {
         static int RecipeNo=0;
