@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.1
+
+Android version code 73
+
+- Easy is the default with 15% less enemy HP on regular and endless waves, including flying waves.
+- Medium uses the original 2.0.0 balance. Hard remains locked.
+- Wave details and cave difficulty ratings reflect the selected HP. Armour, speed, rewards and unlimited Boss Tests stay the same.
+
 ## 2.0.0
 
 Android version code 72

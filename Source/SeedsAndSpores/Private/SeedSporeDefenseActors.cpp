@@ -118,7 +118,7 @@ FSeedSporeBugStats::FSeedSporeBugStats(const FJsonObject& UnitData)
 
 }
 
-void ASeedSporeCreep::InitializeCreep(const FJsonObject& UnitData, const TArray<FVector>& InRoute)
+void ASeedSporeCreep::InitializeCreep(const FJsonObject& UnitData, const TArray<FVector>& InRoute, float HealthScale)
 {
     if(auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())AddTickPrerequisiteActor(Rules);
     Route = InRoute;
@@ -165,7 +165,7 @@ void ASeedSporeCreep::InitializeCreep(const FJsonObject& UnitData, const TArray<
         Shade->SetWorldLocation(FVector(Route[0].X,Route[0].Y,SeedSporeBoard::SoilZ+SeedSporeBoard::Cell*.065));
     }
     const FSeedSporeBugStats Stats(UnitData);
-    MaxHealth=Health=Stats.Health;
+    MaxHealth=Health=Stats.Health*HealthScale;
     MoveSpeed=Stats.MoveSpeed;
     Armor=Stats.Armor;
     ArmorType=Stats.ArmorType;

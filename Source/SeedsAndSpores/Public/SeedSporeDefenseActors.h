@@ -26,7 +26,7 @@ class SEEDSANDSPORES_API ASeedSporeCreep : public AActor
 public:
     ASeedSporeCreep();
 
-    void InitializeCreep(const FJsonObject& UnitData, const TArray<FVector>& InRoute);
+    void InitializeCreep(const FJsonObject& UnitData, const TArray<FVector>& InRoute, float HealthScale=1.f);
     void ReceiveHit(float Damage,ASeedSporeTower* Source=nullptr);
     bool Stunned() const {return Slows.Contains(0.f);}
     bool Poisoned() const {return !Poisons.IsEmpty() || VenomLeft>0;}

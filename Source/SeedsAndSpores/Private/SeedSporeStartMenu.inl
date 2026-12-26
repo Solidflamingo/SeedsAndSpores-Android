@@ -198,7 +198,7 @@
             auto Tint=[Arrival](FLinearColor Col){Col.A*=Arrival;return Col;};
             const float T=B+Row*((Title || Solo)?72:91);
             const float Inset=0.f;
-            if(Id==3002 || Id==3006 || Id==3019)
+            if(Id==3002 || Id==3019)
             {
                 // Disabled modes have no hit area, pressed pose or chevron.
                 const float Depth=(Title || Solo)?66.f:78.f;
@@ -351,7 +351,7 @@
                 const int32 Id=Steps[CheckStep];
                 if(Title || PC->Front==EPage::Solo)
                 {
-                    const int Disabled=Title?3002:3006;
+                    const int Disabled=Title?3002:3019;
                     const auto Before=PC->Front;
                     const auto At=CommandAt({(CX+D*.5f)*S,(B+(Title?177.f:221.f))*S});
                     PC->FrontCommand(Disabled);
@@ -385,7 +385,7 @@
         }
 #endif
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("2.0.0"),W-92,16,74,Cream.CopyWithNewOpacity(MenuOpacity*FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("2.0.1"),W-92,16,74,Cream.CopyWithNewOpacity(MenuOpacity*FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Entering)
         {
             Hit(-1,-150,-150,W+300,H+300);

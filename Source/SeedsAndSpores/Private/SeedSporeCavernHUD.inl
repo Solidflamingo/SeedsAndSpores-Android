@@ -17,7 +17,7 @@ if(M->IntroLeft<=0 && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen && !M->I
             M->GetReferenceData()->TryGetDifficultyArmorBonus(M->GetDifficultyName(),M->GetModeName(),WaveNo,Bonus);
             // Compare effective HP and speed against an ordinary wave at this stage.
             static const double Baseline[]={40,150,420,800,1450,2450,4000,6500,10500,16000,30000,50000,75000};
-            const double Pressure=Bug.Health*(1.+.06*FMath::Max(0.,double(Bug.Armor+Bonus)))*
+            const double Pressure=Bug.Health*M->EnemyHealthScale(Test)*(1.+.06*FMath::Max(0.,double(Bug.Armor+Bonus)))*
                 (Bug.MoveSpeed/300.)*(Record->GetBoolField(TEXT("flies"))?1.4:1.)/Baseline[FMath::Clamp((WaveNo-1)/4,0,12)];
             GateTier=Test || Pressure>=2.15?2:Pressure>=.87?1:0;
             static const struct {const TCHAR* Id;int Index;} Portraits[]={

@@ -15,7 +15,7 @@ void ASeedSporeDefenseController::MenuBack()
 
 void ASeedSporeDefenseController::FrontCommand(int32 Key)
 {
-    if(Key==3002 || Key==3006 || Key==3019)return;
+    if(Key==3002 || Key==3019)return;
     auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>();
     if(!Rules || !Audio) return;
@@ -76,13 +76,17 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         UGameplayStatics::OpenLevel(this,FName(TEXT("/Game/Maps/SeedSporeArena")));
         return;
     }
-    else if((Solo && (School||Key==3005)) || (Front==EFront::Pause && (Key==3004||Key==3007)))
+    else if((Solo && (School||Key==3005||Key==3006)) || (Front==EFront::Pause && (Key==3004||Key==3007)))
     {
         if(Solo)
         {
             if(Rules->GetModeName()==TEXT("Race")) Rules->CycleMode();
             Rules->bSchool=School;
-            if(!School)Rules->StartEasyGarden();
+            if(!School)
+            {
+                using Tier=ASeedSporeDefenseGameMode::EGardenTier;
+                Rules->StartGarden(Key==3006?Tier::Medium:Tier::Easy);
+            }
             CenterLane();
             ResetPins();
             Front=EFront::Entering;

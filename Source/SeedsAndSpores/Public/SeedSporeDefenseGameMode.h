@@ -182,7 +182,24 @@ public:
     int32 GetCurrentRecipeIndex() const { return CurrentRecipeIndex; }
     int32 GetFinalWave() const { return bCombinedGarden?FMath::Max(50,CurrentWaveNumber+8):FinalWave; }
     int32 WaveTemplate(int32 N) const { return bCombinedGarden && N>50 ? 43+(N-51)%8 : N; }
-    void StartEasyGarden(){bCombinedGarden=true;DifficultyName=TEXT("Easy");FinalWave=50;}
+    // The original Easy armour table is the playtest baseline at every HP setting.
+    enum class EGardenTier : uint8 { Easy, Medium };
+    void StartGarden(EGardenTier Tier=EGardenTier::Easy)
+    {
+        bCombinedGarden=true;
+        GardenTier=Tier;
+        DifficultyName=TEXT("Easy");
+        FinalWave=50;
+    }
+    FString GardenDifficultyLabel() const
+    {
+        if(!bCombinedGarden)return DifficultyName;
+        return GardenTier==EGardenTier::Medium?TEXT("Medium"):TEXT("Easy");
+    }
+    float EnemyHealthScale(bool Test) const
+    {
+        return bCombinedGarden && !Test && GardenTier==EGardenTier::Easy?.85f:1.f;
+    }
     bool AcceptsTest(const FString& Schedule) const { return Schedule==ModeName || (bCombinedGarden && Schedule==TEXT("Race")); }
     USeedSporeDataSubsystem* GetReferenceData() const { return DataSubsystem.Get(); }
     int32 GetQualityUpgradeCost() const;
@@ -255,6 +272,7 @@ private:
     int32 Gold = 0;
     int32 GoldEarnedTotal = 0;
     bool bCombinedGarden=false;
+    EGardenTier GardenTier=EGardenTier::Easy;
     int32 FinalWave = 0;
     int32 QualityLevel = 0;
     int32 ExtraChanceLevel = 0;

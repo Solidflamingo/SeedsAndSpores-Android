@@ -70,7 +70,7 @@
         Panel(L,T,1120,566);
         const bool LessonBook=M->bSchool && FromCavern && M->GetCurrentWave()==0;
         Heading(LessonBook?TEXT("Meet the bugs"):TEXT("Waves"),L+20,T+39,LessonBook?419:202);
-        if(!LessonBook)Txt(FromCavern?FString(TEXT("At the cavern")):M->GetDifficultyName(),L+230,T+29,196,Mint,1.07f,true);
+        if(!LessonBook)Txt(FromCavern?FString(TEXT("At the cavern")):M->GardenDifficultyLabel(),L+230,T+29,196,Mint,1.07f,true);
         auto Nav=[&](int Key,float X,float V,const FString& Label){
             bool Hot=Hit(Key,L+X,T+V,139,Key==31?46:54);
             LeafKey(Key<0?7:3,L+X,T+V,139,Key==31?46:54,Hot);
@@ -137,7 +137,7 @@
             Txt(Label,RX+258,V,113,Dim,1.06f);
             Txt(Value,RX+372,V-1,248,Tint,1.16f,true);
         };
-        Stat(0,TEXT("HP"),R.Test?FString(TEXT("Unlimited")):FText::AsNumber(FMath::RoundToInt(Bug.Health)).ToString(),Cream);
+        Stat(0,TEXT("HP"),R.Test?FString(TEXT("Unlimited")):FText::AsNumber(FMath::RoundToInt(Bug.Health*M->EnemyHealthScale(R.Test))).ToString(),Cream);
         Stat(1,TEXT("Armour"),FString::Printf(TEXT("%g   %s"),Bug.Armor+Bonus,*Kind),Gold);
         Stat(2,TEXT("Speed"),FString::FromInt(FMath::RoundToInt(Bug.MoveSpeed)),Cream);
         Stat(3,TEXT("Enemies"),FString::Printf(TEXT("%d   %s"),R.Count,R.Unit->GetBoolField(TEXT("flies"))?TEXT("Flying"):TEXT("Ground")),Sky);

@@ -926,7 +926,23 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         Check(CurrentWaveNumber==I+1 && CreepsToSpawn==int32(Row->GetNumberField(TEXT("per_active_lane"))) &&
             FMath::IsNearlyEqual(SpawnInterval,float(Row->GetNumberField(TEXT("spawn_wait_seconds")))),FString::Printf(TEXT("Wave %d"),I+1));
     }
-    ModeName=TEXT("Classic");StartEasyGarden();ResetRun();
+    ModeName=TEXT("Classic");
+    for(int I=0;I<Data->GetWaveCount();++I)
+    {
+        const auto Unit=Data->GetWaveRecord(I)->GetObjectField(TEXT("standard"));
+        const FSeedSporeBugStats RawStats(*Unit);
+        StartGarden(EGardenTier::Medium);
+        const float Damage=CalculateTowerDamage(100.f,TEXT("normal"),RawStats.ArmorType,RawStats.Armor);
+        Check(EnemyHealthScale(false)==1.f && EnemyHealthScale(true)==1.f,TEXT("Medium baseline"));
+        StartGarden();
+        auto* ProbeBug=GetWorld()->SpawnActor<ASeedSporeCreep>(Site,FRotator::ZeroRotator);
+        ProbeBug->InitializeCreep(*Unit,Ground,EnemyHealthScale(false));
+        Check(ProbeBug->GetCurrentHealth()==RawStats.Health*.85f && ProbeBug->GetHealthFraction()==1.f &&
+              ProbeBug->GetArmor()==RawStats.Armor && EnemyHealthScale(true)==1.f &&
+              Damage==CalculateTowerDamage(100.f,TEXT("normal"),RawStats.ArmorType,RawStats.Armor),TEXT("Easy HP and unchanged armour"));
+        ProbeBug->Destroy();
+    }
+    StartGarden();ResetRun();
     int TestCount=0;
     for(int N=1;N<=59 && !bGameOver;++N)
     {

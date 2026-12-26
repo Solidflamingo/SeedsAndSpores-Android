@@ -2337,7 +2337,7 @@ void ASeedSporeDefenseGameMode::SpawnWaveCreep()
 
     bool bAir=false;
     CurrentUnitData->TryGetBoolField(TEXT("flies"),bAir);
-    Creep->InitializeCreep(*CurrentUnitData,bAir || Ground.IsEmpty()?ActiveRoute:Ground);
+    Creep->InitializeCreep(*CurrentUnitData,bAir || Ground.IsEmpty()?ActiveRoute:Ground,EnemyHealthScale(bTestWave));
     Creep->bDamageTarget=bTestWave;
     if(bTestWave)
     {
