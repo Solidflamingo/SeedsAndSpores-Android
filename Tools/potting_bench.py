@@ -7,9 +7,20 @@ out.mkdir(exist_ok=True)
 def face(indices,color):
     if color not in palette:palette.append(color)
     faces.append(indices);inks.append(palette.index(color))
-def corner(d,r,z,x=0,y=0):
-    a,b=2213+d,1713+d
-    return [(x+sx*(a-r)+r*cos(k*pi/2+i*pi/24),y+sy*(b-r)+r*sin(k*pi/2+i*pi/24),z) for k,(sx,sy) in enumerate([(1,1),(-1,1),(-1,-1),(1,-1)]) for i in range(13)]
+# Four broad arcs give the playing rectangle room inside a thrown clay bowl.
+def rim(d,z):
+    path=[]
+    for j in range(224):
+        theta=j*tau/224
+        u,v=cos(theta),sin(theta)
+        r=(abs(u)**3.76+abs(v)**3.76)**(-1/3.76)
+        x=(2610+d)*u*r
+        y=(2140+d)*v*r
+        # The west lip is actually chipped through. Profile breaks line up across the rings.
+        slot=abs(y-700-37*sin(d*.033))
+        cut=(1-min(1,slot/274))**.61 if x<0 and z>=0 else 0
+        path.append((x,y,z+2.6*sin(13*theta)+1.6*cos(21*theta)-cut*(z+43)))
+    return path
 def strip(a,b,c):
     off=len(verts)
     verts.extend(Vector(v)*.01 for v in a+b)
@@ -31,43 +42,58 @@ def tuck(path,step,r,col):
             rod(col,p-step*.29*v,p+step*.29*v,r,n=5)
             nextp+=step
         nextp-=l
-# Annular bench outside the soil. Rounded lip with honey piping and hand-sewn edging.
-profile=[(-2,32,1.5),(30,56,3),(78,88,3),(134,151,4),(154,165,5),(165,177,24),(172,182,94),(182,194,119),(204,216,130),(240,252,133),(250,262,132),(283,295,127),(298,310,116),(305,317,101),(305,317,77),(298,310,69),(285,297,63),(280,292,47),(278,290,30),(272,284,12),(278,290,10),(301,313,9),(355,367,7),(418,430,6),(450,462,5),(514,526,4),(690,702,3),(8400,777,2)]
-cols='483124 674331 593427 432821 512a1e 87402c b85236 e06e43 eb8052 f8b255 e67748 dc6036 be472d a63a28 8c3225 f5a748 a33b25 943827 6a3022 412126 372027 533031 694035 754532 805137 88583e 895940'.split()
+# The soil meets an inward bevel. The rolled lip overhangs a tapered body
+# with a separate low saucer. Bench sits well below the play surface.
+profile=[(-650,-10),(-490,-8),(-335,-6),(-200,-4),(-120,-3),(-56,11),(-22,18),(0,39),(6,104),(18,132),(45,153),(87,162),(126,161),(162,151),(180,126),(183,91),(178,36),(163,16),(138,7),(125,-5),(108,-101),(100,-123),(94,-138),(78,-221),(23,-378),(-21,-473),(-54,-512),(-90,-523),(12,-529),(108,-511),(167,-436),(187,-414),(213,-412),(239,-432),(241,-457),(206,-553),(169,-584),(126,-603),(152,-613),(280,-614),(395,-615),(600,-616),(14800,-616)]
+cols='4c3020 533626 60412b 5d3b29 503125 39221e 49231e 81402d b65333 ce6742 e28250 eb8857 ed8350 db633e c85334 b34a2e 963522 753121 78301f ad472b c15b37 d97348 c85c39 b95233 a6492e 8b3926 58271c 3d2018 623127 984429 c05c37 dc774b f2925a d9673e b34529 9d3c26 74311f 351c17 452922 59322a 6e4130 82543e'.split()
 assert len(cols)==len(profile)-1
-for a,b,c in zip(profile,profile[1:],cols):strip(corner(*a),corner(*b),c)
-for d,z in [(211,131),(276,129)]:
-    p=corner(d,d+12,z)
-    tuck(p+[p[0]],42,3.8,'ffe4a0')
+for a,b,c in zip(profile,profile[1:],cols):strip(rim(*a),rim(*b),c)
+# Two broken runs of pale embroidery on the rim, a hand-finished edge.
+for d,z in [(58,156),(138,158)]:
+    p=rim(d,z)
+    for i in range(len(p)):
+        a,b=p[i-1],p[i]
+        if a[0]<0 and abs(a[1]-700)<365:continue
+        tuck([a,b],36,3.2,'ffdda1')
+# Clay fragments, split, bare soil and shrivelled runners around the breach.
+# A recessed fissure with uneven clay edges, tapering beneath the burrow.
+split=[(-2260,714,6,1),(-2312,731,8,18),(-2376,689,10,25),(-2438,715,10,12),
+       (-2459,671,10,16),(-2530,691,10,24),(-2564,670,14,14),(-2618,705,22,23),
+       (-2653,691,19,16),(-2690,733,24,19),(-2736,716,18,8),(-2761,728,9,1)]
+for row in (split,[(-2448,696,11,9),(-2449,744,10,10),(-2498,811,16,6),(-2492,863,13,1)],
+            [(-2381,694,8,11),(-2369,648,10,14),(-2328,584,10,3),(-2338,552,9,1)]):
+    start=len(verts)
+    for i,(x,y,z,w) in enumerate(row):
+        p=row[max(0,i-1)];q=row[min(i+1,len(row)-1)]
+        side=Vector((p[1]-q[1],q[0]-p[0],0)).normalized()
+        for t,h in [(-1,0),(-.74,7),(-.49,2),(.39,3),(.8,10),(1,1)]:
+            verts.append((Vector((x,y,z+h))+t*w*side)*.01)
+        if i:
+            k=start+(i-1)*6
+            for l,hue in enumerate(['773921','a85e30','2c1a18','56291b','a4522a']):
+                t=k+l
+                face((t,t+6,t+7,t+1),hue)
+for j in range(26):
+    x,y=random.uniform(-2510,-2233),700+random.choice([-1,1])*random.uniform(58,327)
+    radius=random.uniform(12,35)
+    oval(random.choice(['753423','351f1b','9e462b','482a21','bc613b']),(x,y,16),(radius,radius*.61,radius*.72),(0,.4,j*1.21),5,.17)
+for j in range(8):
+    x,y=random.uniform(-2490,-2275),700+(-1)**j*random.uniform(145,455)
+    rope([(x,y,14),(x+19,y,72),(x+41,y+16,105),(x+64,y-5,86)],4,'916033')
+    oval('ae773d',(x+63,y,79),(26,9,6),(0,.85,j),6)
 # Raised leaf embroidery with paired button flowers.
 def daisy(x,y,z,r,c):
     for j in range(6):
         a=tau*j/6
         oval(c,(x+r*.59*cos(a),y+r*.59*sin(a),z),(r*.53,r*.27,r*.15),(0,0,a),6)
     oval('ffb431',(x,y,z+r*.12),(r*.38,r*.38,r*.22),n=9)
-for side in [-1,1]:
-    for flip in [0,1]:
-        for q in range(-3+flip,4-flip):
-            x,y=(side*2457,q*620+80) if flip else (q*615,side*1957)
-            daisy(x,y,136,34,'fff4cc')
-            for sign in [-1,1]:
-                for j in range(2):
-                    a=sign*(.35 if j else -.35)+pi/2*flip
-                    t=sign*(60+41*j)
-                    oval(['89a543','49825b'][j],(x+t*(1-flip),y+t*flip,135),(30,12,6),(0,0,a),7)
-    arc=[(side*(2485+275*sin(pi*i/24)),319*cos(pi*i/24),77+29*sin(pi*i/24)) for i in range(25)]
-    rope(arc,47,'9d422f')
-    rope([(x,y,z+32) for x,y,z in arc],22,'d96c43')
-    tuck([(x,y,z+52) for x,y,z in arc],48,6,cream)
-    for x,y,z in (arc[0],arc[-1]):oval('f7b45d',(x,y,131),(44,49,16))
-# Slats and knots in the large wooden worktop.
-for y in range(-6900,6901,286):
-    a=0 if abs(y)>2240 else 2730
+# Worktop grain is at saucer height, extending well past the pan limits.
+for y in range(-11100,11101,312):
+    rod('603a2a',(-12600,y,-614),(12600,y,-614),6,6,5)
+    rod('aa7547',(-12600,y+8,-614),(12600,y+8,-614),3,3,5)
     for sign in [-1,1]:
-        rod('623e32',(sign*a,y,4),(sign*7320,y,4),6,6,5)
-        rod('ae734c',(sign*a,y+10,4),(sign*7320,y+10,4),3,3,5)
-        x=random.uniform(a+200,5600)*sign
-        for j,c in enumerate(['774935','976041','603b30']):ellipse(x,y+170,6+2*j,147-49*j,34-11*j,c,10)
+        x=random.uniform(500,7600)*sign
+        for j,c in enumerate(['774935','976041','603b30']):ellipse(x,y+170,-612+2*j,147-49*j,34-11*j,c,10)
 save('SM_Planter')
 # One tool per instance. Soft contact shade and bright sewn accents.
 ellipse(0,5,5,575,126,'57322a')
@@ -125,13 +151,79 @@ for k,c in enumerate(['ff9b44','de5064','8597d9']):
         oval('593129',(x+2,y-2,12),(15,25,11),n=7)
         oval('cc8747',(x,y,20),(12,21,10),n=7)
     save('SM_Sachet'+str(k))
+def felt_leaf(shade,point,size,rotation):
+    oval(shade,point,size,rotation,8)
+    mat=Euler(rotation).to_matrix()
+    def st(u,v):
+        return Vector(point)+mat@Vector((size[0]*u,size[1]*v,size[2]*math.sqrt(1-u*u-v*v)))
+    # Small paired stitches up the leaf spine, with a raised contrasting folded edge.
+    for a in [-.54,-.18,.18,.54]:
+        rod('e7db8a',st(a-.12,-.07),st(a+.12,.07),1.74,n=5)
+    for a in [-.48,0,.48]:
+        rod('a7c95f',st(a-.17,.67),st(a+.17,.67),1.3,n=5)
 for j in range(2):
     for i in range(13):
         a=i*2.4
         r=51*math.sqrt(i/12)
-        oval(['315f49','558f60','87af54','b7d471'][3-i//4],(r*cos(a),r*sin(a),51-r*.62),(43,19,15),(0,-.97+.061*i,a),8)
+        felt_leaf(['315f49','558f60','87af54','b7d471'][3-i//4],(r*cos(a),r*sin(a),51-r*.62),(43,19,15),(0,-.97+.061*i,a))
     if j:daisy(0,0,83,38,'ff8398')
     save('SM_Echeveria'+str(j))
+# Fiddleheads and miniature wildflowers among the succulent cuttings.
+for k in range(2):
+    for j in range(5):
+        a=j*2.4
+        x,y=28*cos(a),28*sin(a)
+        felt_leaf(['517d38','6d9941','538550'][j%3],(x,y,18),(37,16,12),(0,-.46,a))
+    for j in range(3):
+        a=j*2.4
+        x,y,z=25*cos(a),25*sin(a),58+24*j
+        rod('59733c',(x*.5,y*.5,7),(x,y,z),4,n=7)
+        if k:daisy(x,y,z,18 if j==0 else 25,'fff2a1' if j!=1 else 'fe865b')
+        else:
+            rope([(x+17*cos(t*.41),y,z+17*sin(t*.41)) for t in range(14)],5,'a2c64d')
+            for m in range(4):
+                oval('93bc4b',(x+(-1)**m*12,y,z-18-m*8),(17,7,5),(0,(-1)**m*-.52,0),6)
+    save('SM_Sprig'+str(k))
+# Low-relief planting token. The vine sits on the soil and the leaves can pulse independently.
+for i in range(36):
+    a,b=tau*i/36,tau*(i+1)/36
+    def knot(t):return (44*cos(t),44*sin(t),4+1.3*sin(3*t))
+    rod('396129',knot(a),knot(b),3.9,n=7)
+    rod('ffe782',Vector(knot(a))+Vector((0,0,3)),Vector(knot(b))+Vector((0,0,3)),1.6,n=6)
+    if i%4==0:oval('b7eb50',knot(a),(8,4,2.4),(0,0,a+1.05),6)
+save('SM_PlantVine')
+for sign in [-1,1]:
+    # Pointed leaves with folded faces and a bright raised midrib.
+    a=Vector((0,-15,7)); b=Vector((sign*(24 if sign==1 else 26),27 if sign==1 else 12,24 if sign==1 else 18))
+    perp=Vector((b.y-a.y,a.x-b.x,0)).normalized()
+    off=len(verts)
+    for i in range(11):
+        t=i/10; r=.25+14*sin(t*pi)**.87
+        pt=a.lerp(b,t)+Vector((0,0,4*sin(t*pi)))
+        for j in (-1,0,1):verts.append((pt+perp*(j*r)+Vector((0,0,(1-abs(j))*r*.35)))*.01)
+        if i:
+            n=off+i*3
+            for j in [0,1]:face((n-2+j,n+j+1,n+j,n-3+j),['8fdf19','e8ff57'][j])
+    rope([a,a.lerp(b,.5)+Vector((0,0,10)),b],1.6,'fff4ab')
+rod('bae337',(0,-32,6),a,3,n=7)
+save('SM_PlantBud')
+# Bank only on non-walkable plots. A low, interlocking moss and loam edge.
+piece('503729',(0,0,1),[(0,52),(7,55),(13,43)],9,rough=.08)
+for j in range(8):
+    a=j*2.4
+    r=32+9*sin(7*a)
+    oval(['506b34','688241','7c9143','455f36'][j%4],(r*cos(a),r*sin(a),11),(23,19,10),(0,-.17,a),6,.12)
+save('SM_MossBed')
+# A thin hand-bound soil seam. At most 0.12 tiles high, clear of the playable side.
+rod('593422',(-400,0,1),(400,0,1),13,n=9)
+for j in range(40):
+    x=-390+20*j
+    rod('d59b5d',(x-6,-4,13.1),(x+6,4,13.1),1.6,n=5)
+for j in [2,6,7,14,20,31,35]:
+    x=-390+20*j
+    for k in [-1,1]:
+        oval(['748733','94af50'][j%2],(x+6*k,k,14),(10,5,2),(.22,.13*k,.75*k),6)
+save('SM_BedSeam')
 assert len(palette)<256
 im=bpy.data.images.new('T_Wheel',256,256,alpha=False,float_buffer=True)
 pix=[]

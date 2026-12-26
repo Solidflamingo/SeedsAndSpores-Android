@@ -27,27 +27,31 @@
         {
             const float U=X+160+I*141;
             const auto Hue=SeedTints[I];
-            Txt(SeedSporeGrades::Labels[I],U,T+95,141,Hue,1.18f,true);
+            ButtonText(SeedSporeGrades::Labels[I],U,T+95,141,Hue,1.07f,true);
             for(int J=A;J<=B;++J)
             {
                 const float V=T+132+(J-A)*57;
                 const int N=M->GradePercent(J,I);
                 MenuRound(U+5,V,131,48,12,Hue.CopyWithNewOpacity(J==Level?.22f:.075f));
-                Txt(SeedPercent(J,I),U+6,V+10,129,N?Hue:Dim,1.39f,true);
-                if(I==0)Txt(FString::Printf(TEXT("Garden %d"),J),X+21,V+12,137,J==Level?Gold:Cream,1.1f,true);
+                ButtonText(SeedPercent(J,I),U+6,V+10,129,N?Hue:Dim,1.39f,true);
+                if(I==0)
+                {
+                    ButtonText(J==Level?TEXT("Now"):J<Level?TEXT("Before"):TEXT("Next"),X+21,V+6,137,J==Level?Gold:Cream,.95f,true);
+                    Txt(FString::Printf(TEXT("Level %d"),J),X+21,V+25,137,J==Level?Gold:Dim,.87f,true);
+                }
             }
         }
         if(Practice || Recap)
         {
             Txt(Practice?(First?TEXT("Your chances of rolling rarer seeds just went up!"):TEXT("You can also bring an animal back.")):
                 Last?TEXT("Every garden upgrade improves your rolls."):TEXT("Looking for a particular Mythic seed?"),X+25,T+252,990,Gold,1.36f,true);
-            Txt(Practice?(First?TEXT("Compare the two rows. Each number is the chance of finding that rarity when you plant."):TEXT("Tap Buy Life above Upgrade Garden to spend 10 gold and restore one life.")):
-                Last?TEXT("Spend the gold you earn from bugs on Upgrade Garden. The top row always shows your current odds."):TEXT("At Garden 8, tap Seed Boost before planting to choose a Mythic and boost its odds for one round."),X+30,T+290,980,Cream,1.18f,true);
+            Txt(Practice?(First?TEXT("Compare Before and Now. Each percentage is your chance to plant a seed of that rarity."):TEXT("Tap Buy Life to bring an animal back for 10 gold.")):
+                Last?TEXT("Open Garden anytime to see your current seed odds at the bottom."):TEXT("At level 8, tap Seed Boost before planting to choose a Mythic and boost its odds for one round."),X+30,T+290,980,Cream,1.18f,true);
             KeyButton(First?2707:Last?2714:76,X+420,T+327,200,First || Last?TEXT("Next"):TEXT("Close"),true);
         }
         else if(!Boost)
             Txt(Level==8?(!M->ChanceArmed().IsEmpty()?TEXT("Boost active. These odds apply until your bonus seed appears or this round ends."):TEXT("Maximum garden level. Use Seed Boost before planting to target a Mythic.")):
-                TEXT("The top row shows your odds for each seed. Upgrade Garden to reach the next row."),X+36,T+262-(Level==8?56:0),968,Cream,1.18f,true);
+                TEXT("Tap Upgrade on the board to improve your odds of rolling rarer seeds."),X+36,T+262-(Level==8?56:0),968,Cream,1.18f,true);
         else
         {
         const int BL=M->GetExtraChanceLevel();

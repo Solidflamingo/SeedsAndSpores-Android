@@ -45,7 +45,8 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
     if (Bud.Succeeded())
     {
         Keeper->SetStaticMesh(Bud.Object);
-        SeedSporeBoard::Fit(Keeper, SeedSporeBoard::BuilderWidth);
+        // Size by the shoulder rig, independent of the length of the trailing scarf.
+        Keeper->SetRelativeScale3D(FVector(SeedSporeBoard::BuilderWidth/118.));
     }
 
     auto Limb=[this](const TCHAR* Name,const TCHAR* Model,FVector Pivot)
@@ -73,7 +74,8 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
     CameraComponent->SetupAttachment(SceneRoot);
     const FRotator View(-SeedSporeBoard::CameraDownAngle, -90.0, 0.0);
     CameraComponent->SetRelativeLocationAndRotation(-View.Vector() * 10000.0, View);
-    CameraComponent->SetProjectionMode(ECameraProjectionMode::Orthographic);
+    CameraComponent->SetProjectionMode(ECameraProjectionMode::Perspective);
+    CameraComponent->SetFieldOfView(SeedSporeBoard::GardenFov);
     CameraComponent->SetOrthoWidth(2020.0f);
     CameraComponent->SetAbsolute(true,true,false);
     CameraComponent->bConstrainAspectRatio = false;
@@ -98,7 +100,8 @@ void ASeedSporeDefensePawn::UseMapCamera(APlayerController* PC)
     if(!MapCamera.IsValid()) MapCamera=GetWorld()->SpawnActor<ACameraActor>();
     if(!MapCamera.IsValid()) return;
     auto* Lens=MapCamera->GetCameraComponent();
-    Lens->SetProjectionMode(ECameraProjectionMode::Orthographic);
+    Lens->SetProjectionMode(ECameraProjectionMode::Perspective);
+    Lens->SetFieldOfView(SeedSporeBoard::GardenFov);
     Lens->bConstrainAspectRatio=false;
     Lens->PostProcessSettings=CameraComponent->PostProcessSettings;
     Lens->PostProcessBlendWeight=1;
@@ -274,7 +277,10 @@ void ASeedSporeDefensePawn::LookAtPoint(FVector P)
     if(auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())
         Focus=(Mode->SceneryBounds.IsValid?Mode->SceneryBounds:Mode->GardenBounds).GetClosestPointTo(Focus);
     Focus.Z=SeedSporeBoard::SoilZ;
-    CameraComponent->SetWorldLocation(Focus+ShakeOffset+FVector(0,GetViewWidth()*.042,0)-CameraComponent->GetForwardVector()*10000);
+    // Width still measures the span at the focus plane. Dolly to zoom without changing the lens.
+    const double Distance=.5*GetViewWidth()/FMath::Tan(FMath::DegreesToRadians(.5*SeedSporeBoard::GardenFov));
+    const double Lift=FMath::Lerp(.042,.097,FMath::SmoothStep(32.,69.,GetViewWidth()/SeedSporeBoard::Cell));
+    CameraComponent->SetWorldLocation(Focus+ShakeOffset+FVector(0,GetViewWidth()*Lift,0)-CameraComponent->GetForwardVector()*Distance);
     if(MapCamera.IsValid())
     {
         MapCamera->SetActorLocationAndRotation(CameraComponent->GetComponentLocation(),CameraComponent->GetComponentRotation());

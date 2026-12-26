@@ -1,9 +1,10 @@
+    constexpr float PlantWidth=244.f*.92f, PlantHeight=106.f*.92f;
     if(PC->bRelocating && !GuideOpen && Selected)
     {
-        const float CancelX=W-239,CancelY=Y+5;
-        const bool Pressed=Hit(63,CancelX,CancelY,217,98);
-        LeafKey(3,CancelX,CancelY,217,98,Pressed,1.f,FLinearColor(.63f,.073f,.18f));
-        ButtonText(TEXT("Cancel"),CancelX+10,CancelY+31,197,Cream,1.62f,true);
+        const float CancelX=W-22-PlantWidth,CancelY=GardenY+GardenHeight-PlantHeight;
+        const bool Pressed=Hit(63,CancelX,CancelY,PlantWidth,PlantHeight);
+        LeafKey(8,CancelX,CancelY,PlantWidth,PlantHeight,Pressed);
+        ButtonText(TEXT("Cancel"),CancelX+12,CancelY+PlantHeight*.5f-16,PlantWidth-24,Cream,1.78f,true);
     }
     else if(DraftSeed && !M->GetRollsLeft() && !PhoneActions.IsEmpty() && !GuideOpen)
     {
@@ -97,7 +98,6 @@
         PhoneActions.StableSort([&](const FPhoneAction& A,const FPhoneAction& B){return Priority(A.Id)<Priority(B.Id);});
         auto Span=[](int Id){return Id==9 || Id==1?217.f:Id==17?164.f:128.f;};
         // Plant has its own fixed touch target even when inspecting a draft seed.
-        constexpr float PlantWidth=244.f;
         const float PlantX=W-22-PlantWidth;
         const bool HasPlant=PhoneActions.ContainsByPredicate([](const FPhoneAction& A){return A.Id==1;});
         float Total=0;
@@ -108,7 +108,7 @@
         for(auto& A:PhoneActions)
         {
             const bool Big=A.Id==1 || A.Id==9;
-            const float Width=A.Id==1?PlantWidth:Span(A.Id)*Factor,Height=A.Id==1?106:Big?98:83;
+            const float Width=A.Id==1?PlantWidth:Span(A.Id)*Factor,Height=A.Id==1?PlantHeight:Big?98:83;
             const float T=GardenY+GardenHeight-Height;
             if(A.Id==1)X=PlantX;
             const bool Breathe=A.Id==1 && !CoachPlant && !PC->IsBuilding() && !PC->ReducedMotion;
@@ -121,7 +121,8 @@
             }
             const bool CoachUpgrade=A.Id==17 && LessonTarget==17;
             if(CoachUpgrade)LiftControl(X+Width*.5f,T+Height*.5f,.055f);
-            if(A.Id==17)
+            if(A.Name==TEXT("Cancel"))LeafKey(8,X,T,Width,Height,Hot);
+            else if(A.Id==17)
                 LeafKey(3,X,T,Width,Height,Hot,1.f,FLinearColor(1.f,.81f,.48f));
             else if(A.Id==1)LeafKey(2,X,T,Width,Height,Hot,1.f,FLinearColor(1.62f,1.58f,.94f));
             else LeafKey(A.Id==9?5:A.Id==63?2:6,X,T,Width,Height,Hot);
@@ -133,7 +134,7 @@
             }
             else if(A.Id==1)
             {
-                ButtonText(A.Name,X+12,T+Height*.5f-18,Width-24,Gold,1.94f,true);
+                ButtonText(A.Name,X+12,T+Height*.5f-16,Width-24,Gold,1.78f,true);
                 if(CoachPlant || Breathe)Canvas->Canvas->PopTransform();
                 continue;
             }

@@ -11,10 +11,7 @@
         const bool Over=Hit(96,LaunchX,LaunchY-4,LaunchWidth,LaunchHeight+8);
         if(!PC->ReducedMotion)LiftControl(LaunchX+LaunchWidth*.5f,LaunchY+LaunchHeight*.5f,LessonTarget==96?.071f:.032f);
         const float Shine=PC->ReducedMotion?.6f:.5f+.5f*FMath::Sin(Now*4);
-        if(LessonTarget==96)
-            MenuRound(LaunchX-13,LaunchY-13,LaunchWidth+26,LaunchHeight+26,30,Gold.CopyWithNewOpacity(.09f+.18f*Shine));
-        MenuRound(LaunchX-7,LaunchY-7,LaunchWidth+14,LaunchHeight+14,26,Gold.CopyWithNewOpacity(.18f+.4f*Shine));
-        LeafKey(3,LaunchX,LaunchY,LaunchWidth,LaunchHeight,Over);
+        LeafKey(3,LaunchX,LaunchY,LaunchWidth,LaunchHeight,Over,1.f,FLinearColor(1.f+.12f*Shine,1.f+.09f*Shine,1.f));
         Motion(EFx::Leaves,{LaunchX+LaunchWidth-9,LaunchY+5},45,LoopFX);
         Art(TEXT("Arrow"),LaunchX+17,LaunchY+36,34,34,Ink);
         ButtonText(M->PendingTest!=INDEX_NONE?TEXT("Start test"):TEXT("Start wave"),LaunchX+53,LaunchY+38,172,Ink,1.65f,true);
@@ -55,7 +52,7 @@
                     }
             }
             Textile(-1,X,TopFX,SpanFX,108);
-            const FString TitleFX=VisitShop?FString(TEXT("Upgrade Garden")):FinalTip?TEXT("Open Garden"):InspectTip?(Mobile?TEXT("Tap a seed on the right"):TEXT("Click a seed on the right")):
+            const FString TitleFX=VisitShop?FString(TEXT("Upgrade")):FinalTip?TEXT("Open Garden"):InspectTip?(Mobile?TEXT("Tap a seed on the right"):TEXT("Click a seed on the right")):
                 Decide?TEXT("Keep or combine?"):FString::Printf(TEXT("Plant five seeds     %d of 5"),M->Draft.Num());
             const float InsetFX=PlantTip?232:15;
             if(PlantTip)

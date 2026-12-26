@@ -91,8 +91,8 @@
         }
         else if(M->bSchool)
         {
-            Txt(TEXT("A wave is a group of bugs."),L+30,T+444,399,Gold,1.32f,true);
-            Txt(TEXT("Tap a row to see what is coming."),L+30,T+487,399,Cream,1.15f,true);
+            Txt(TEXT("A wave is a group of bugs."),L+30,T+490,399,Gold,1.21f,true);
+            Txt(TEXT("Tap a row to see what is coming."),L+30,T+519,399,Cream,1.06f,true);
         }
         const auto& R=Rows[WaveSelection];
         const FSeedSporeBugStats Bug(*R.Unit);

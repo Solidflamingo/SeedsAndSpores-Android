@@ -173,6 +173,8 @@ for j in range(6):
         z=155+65*math.sin(j*.94)+random.uniform(-18,28)-abs(k)*46
         piece(random.choice(rock),(x,y,0),[(-24,135),(z*.54,114),(z,83)],9,rough=.19)
         piece(random.choice(['546636','49673e','70853d']),(x,y,z),[(-28,78),(-10,94),(15,78),(30,41)],9,rough=.18)
+# Skip the old orchard ridge. Retain its palette and random sequence for the arch.
+verts.clear(); faces.clear(); inks.clear()
 F=Vector((.74,-.673,0));U=Vector((.673,.74,0))
 def cave(x,y,z):return Vector((-85,46,0))+x*U+F*(y-1.02*z)+Vector((0,0,z))
 # Nested ovals on a tilted plane, deliberately open to the game camera.
@@ -226,7 +228,7 @@ for i,point in enumerate(verts):
     v=Vector(point)
     if v.x<-1.1:
         v.z*=max(.32,1+(v.x+1.1)*.145)
-        v.x=-1.1-.69*(1-math.exp((v.x+1.1)*.76))
+        v.x=-1.1-2.7*(1-math.exp((v.x+1.1)*.55))
     verts[i]=v
 finish('BugCavern',0,-10)
 exec((tools/'burrow_loam.py').read_text())

@@ -44,6 +44,10 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<class UTexture2D> MenuFrame;
     UPROPERTY(Transient)
+    TObjectPtr<class UStaticMesh> SowVine;
+    UPROPERTY(Transient)
+    TObjectPtr<class UStaticMesh> SowBud;
+    UPROPERTY(Transient)
     TObjectPtr<class UTexture2D> Wordmark;
     UPROPERTY(Transient)
     TArray<TObjectPtr<class UTexture2D>> CornerMasks;

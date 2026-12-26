@@ -98,9 +98,16 @@
             {
                 const float Ratio=float(Backdrop->GetSizeX())/Backdrop->GetSizeY();
                 const float TimeFX=PC->ReducedMotion?0.f:TrackAge;
-                const float CoverW=FMath::Max(FullW,FullH*Ratio)*1.033f,CoverH=CoverW/Ratio;
-                const float U=Left+(FullW-CoverW)*.74f+FullW*.007f*FMath::Sin(TimeFX*.204f);
-                const float V=Up+(FullH-CoverH)*.53f+FullH*.009f*FMath::Sin(TimeFX*.141f);
+                const float Enter=Entering&&!PC->ReducedMotion?FMath::SmoothStep(0.f,1.96f,TimeIn):0.f;
+                const float Drift=PC->ReducedMotion?0.f:.5f+.5f*FMath::Sin(TimeFX*.142f);
+                const float BaseW=FMath::Max(FullW,FullH*Ratio)*(1.036f+.028f*Drift);
+                const float BaseH=BaseW/Ratio;
+                // Pin the camera move to the carrot doorway across phone and tablet crops.
+                const float CoverW=BaseW*(1.f+Enter*.79f),CoverH=CoverW/Ratio;
+                const float X0=Left+(FullW-BaseW)*.695f+FullW*.014f*FMath::Sin(TimeFX*.174f);
+                const float Y0=Up+(FullH-BaseH)*.50f+FullH*.014f*FMath::Sin(TimeFX*.121f);
+                const float U=FMath::Lerp(X0+.735f*BaseW,Left+.50f*FullW,Enter)-.735f*CoverW;
+                const float V=FMath::Lerp(Y0+.431f*BaseH,Up+.50f*FullH,Enter)-.431f*CoverH;
                 const float Day=.5f+.5f*FMath::Cos(TimeFX*.153f);
                 const auto Light=FMath::Lerp(FLinearColor(.74f,.70f,.92f,1),FLinearColor(1.04f,.99f,.92f,1),Day);
                 DrawTexture(Backdrop,U,V,CoverW,CoverH,0,0,1,1,Light.CopyWithNewOpacity(GardenFade),BLEND_Translucent);
@@ -333,17 +340,25 @@
                 NextCheck=Clock+.42;
                 ++CheckStep;
             }
-            if(Age>15) FPlatformMisc::RequestExit(false);
+            if(Age>22) FPlatformMisc::RequestExit(false);
         }
 #endif
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("1.14.2"),W-92,16,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.14.3"),W-92,16,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Entering)
         {
             Hit(-1,-150,-150,W+300,H+300);
             Rect(-SafeOrigin.X/S-4,-SafeOrigin.Y/S-4,ShadeWidth+8,ShadeHeight+8,
-                 Ink.CopyWithNewOpacity(FMath::SmoothStep(.02f,1.36f,TimeIn)));
-            if(TimeIn>=1.40f)PC->ClickCommand(3020,{});
+                 Ink.CopyWithNewOpacity(FMath::SmoothStep(.38f,1.85f,TimeIn)));
+            #if WITH_EDITOR
+            if(FParse::Param(FCommandLine::Get(),TEXT("GardenMenuCheck")))
+            {
+                static int ShotIndex=0;
+                if(ShotIndex<3 && TimeIn>.31+.49*ShotIndex)
+                    FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/FString::Printf(TEXT("EnterPot%d.png"),ShotIndex++)),true,false);
+            }
+#endif
+            if(TimeIn>=1.90f)PC->ClickCommand(3020,{});
             return;
         }
         return;
@@ -386,7 +401,7 @@
             {
                 const FVector Center=M->GardenBounds.GetCenter();
                 const FVector Angles[]={{0,0,0},{-21,-12,0},{21,-16,0},{21,16,0},{-21,16,0},{0,-16,0}};
-                Gardener->Zoom(float(SeedSporeBoard::Cell*(View?18.:58.)/Gardener->GetViewWidth()));
+                Gardener->Zoom(float(SeedSporeBoard::Cell*(View?18.:78.)/Gardener->GetViewWidth()));
                 Gardener->LookAtPoint(Center+Angles[View]*SeedSporeBoard::Cell);
                 if(Elapsed>2.7+1.*View)
                 {

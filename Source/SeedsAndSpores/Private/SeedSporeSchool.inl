@@ -37,7 +37,8 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     if(Round==6 && !SchoolRecapDone)
     {
         if(SchoolSporePage==1)return {SporePath,TEXT("Some spores grow even stronger together!"),TEXT("Combine Fire Coral and Violet Webcap from your garden to grow Lion's Mane.")};
-        if(!ShopOpen)return {75,TEXT("Six waves down!"),TEXT("Tap your Garden level at the top to see your seed odds.")};
+        if(!ShopOpen && !InventoryOpen)return {64,TEXT("Six waves down!"),TEXT("Open Garden for one last look at your seed odds.")};
+        if(InventoryOpen)return {75,TEXT(""),TEXT("")};
         return {SchoolBoostSeen?76:int(ShopRecap),TEXT(""),TEXT("")};
     }
     if(Round>=6)return {Finish,TEXT("You did it, Gardener!"),TEXT("Ready for your own maze? Try Single Player!")};
@@ -45,9 +46,10 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     if(Round==1 && !SchoolShop)
     {
         if(!Game->GetQualityLevel() && Game->GetGold()>=Game->GetQualityUpgradeCost())
-            return {2,TEXT("You earned gold by beating bugs!"),TEXT("Tap Upgrade Garden to spend 20 gold for better seeds.")};
-        if(!ShopOpen && Game->GetQualityLevel())
-            return {75,TEXT("Your garden grew!"),TEXT("Tap the percentages at the top to see what changed.")};
+            return {2,TEXT("You earned gold by beating bugs!"),TEXT("Tap Upgrade to spend 20 gold on better seed odds.")};
+        if(!ShopOpen && !InventoryOpen && Game->GetQualityLevel())
+            return {64,TEXT("Your garden grew!"),TEXT("Tap Garden. Your new seed odds are at the bottom.")};
+        if(InventoryOpen)return {75,TEXT(""),TEXT("")};
         if(ShopOpen)return {SchoolOddsSeen?76:int(Odds),TEXT(""),TEXT("")};
     }
     if(Round==1 && Game->WaveReady && !SchoolGarden)

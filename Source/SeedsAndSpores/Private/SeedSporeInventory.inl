@@ -4,7 +4,8 @@
         if(PC->InventoryOpen)
         {
             if(M->WaitingForGarden) M->ViewedTips|=8;
-            const bool Practice=M->bSchool && !PC->SchoolGarden;
+            const bool OddsLesson=M->bSchool && LessonTarget==75;
+            const bool Practice=M->bSchool && !PC->SchoolGarden && !OddsLesson;
             auto& Stock=PC->InventorySlots;
             Stock.Reset();
             PC->RecipeSites.Reset();PC->SiteRecipe=INDEX_NONE;
@@ -169,55 +170,64 @@
                 const auto& Goal=Goals[PC->GoalPage-80];
 
                 if(!Practice)GardenButton(PC->GoalPage,X+281,T+18,132,TEXT("Back"));
-                Art(TEXT("Glint"),X+66,T+101,306,269,Mint.CopyWithNewOpacity(.3f));
-                Portrait(Goal.Product,X+88,T+93,262);
-                Txt(M->GetTowerDisplayName(Goal.Product),X+27,T+374,386,Gold,1.52f,true);
-                Txt(Goal.Missing.IsEmpty()?TEXT("Ingredients ready"):TEXT("Seeds to look for"),X+43,T+(Goal.Missing.IsEmpty()?480:495),259,Gold,1.2f);
-                if(Goal.Missing.IsEmpty())
+                const bool Complete=Goal.Missing.IsEmpty();
+                const float Size=Complete?196:262, CX=X+219;
+                Art(TEXT("Glint"),CX-Size*.56f,T+94,Size*1.12f,Size,Mint.CopyWithNewOpacity(.3f));
+                Portrait(Goal.Product,CX-Size*.5f,T+93,Size);
+                Txt(M->GetTowerDisplayName(Goal.Product),X+27,T+(Complete?295:374),386,Gold,1.52f,true);
+                // Site choices stay with the finished plant. Odds remain visible in the footer.
+                if(Complete)
                 {
                     PC->SiteRecipe=Goal.Recipe;
-                    Txt(TEXT("Find on map"),X+50,T+514,264,Cream,.96f);
+                    Txt(TEXT("Tap a seed to choose where to combine."),X+32,T+334,376,Cream,1.01f,true);
                     TArray<FString> Remaining=Goal.Parts;
+                    const float SiteSpacing=FMath::Min(85.f,386.f/FMath::Max(1,Remaining.Num()));
                     for(const auto& Weak:Stock)
                     {
                         auto* Plant=Weak.Get();
                         if(!Plant || !Remaining.RemoveSingle(Plant->GetTowerId()))continue;
                         const int Site=PC->RecipeSites.Add(Plant);
-                        const float L=X+323+Site*89;
-                        const bool Down=Hit(2200+Site,L-8,T+471,86,79);
-                        SeedTile(Plant->GetTowerId(),L,T+477,65,false,Down);
+                        const float L=CX+(Site-Goal.Parts.Num()*.5f)*SiteSpacing;
+                        const bool Down=Hit(2200+Site,L,T+368,SiteSpacing,79);
+                        const float Dia=FMath::Min(65.f,SiteSpacing-6.f);
+                        SeedTile(Plant->GetTowerId(),L+(SiteSpacing-Dia)*.5f,T+374,Dia,false,Down);
                     }
-                    Txt(TEXT("Select a seed to choose the combine site."),X+698,T+495,386,Mint,1.03f,true);
-                }
-                for(int J=0;J<Goal.Missing.Num();++J)
-                {
-                    const float Span=FMath::Min(224.f,806.f/Goal.Missing.Num());
-                    const float L=X+285+J*Span;
-                    const float IconSize=Practice?52.f:46.f;
-                    SeedTile(Goal.Missing[J],L+(Span-IconSize)*.5f,T+(Practice?472:474),IconSize);
-                    Txt(M->GetTowerDisplayName(Goal.Missing[J]),L+2,T+(Practice?532:522),Span-4,Practice?Mint:Cream,Practice?1.1f:.95f,true);
                 }
             }
-            else if(Practice)
+            if(Practice && !Previewing)
             {
-                Txt(TEXT("Look what we've saved!"),X+18,T+201,400,Mint,1.26f,true);
-                Txt(TEXT("A recipe tells us which seeds"),X+18,T+266,400,Cream,1.18f,true);
-                Txt(TEXT("we can combine into a plant."),X+18,T+298,400,Cream,1.18f,true);
-                Txt(TEXT("See the question mark? That's the seed we still need."),X+45,T+483,1032,Cream,1.13f,true);
-                Txt(TEXT("Tap Silver Ragwort to see what we can grow!"),X+45,T+517,1032,Gold,1.3f,true);
+                Txt(TEXT("These are the seeds we kept."),X+18,T+218,400,Mint,1.24f,true);
+                Txt(TEXT("A recipe shows what they can grow into."),X+18,T+258,400,Cream,1.12f,true);
+                Txt(TEXT("Tap Silver Ragwort to see what we need."),RowX+6,T+266,CardW-12,Gold,1.27f,true);
+                Txt(TEXT("A question mark means a seed is missing."),RowX+6,T+310,CardW-12,Cream,1.15f,true);
                 GuideArrow({RowX-7,FirstY+34},{1,0});
             }
-            else if(M->WaitingForGarden && !PC->GardenInspect)
             {
-                Txt(StarterRecipes?TEXT("Preview a recipe. Keep its seeds across rounds."):TEXT("Select a seed to highlight matching recipes."),X+45,T+485,1032,Gold,1.16f,true);
-                Txt(TEXT("Tap your garden level to check seed odds."),X+45,T+517,1032,Cream,1.02f,true);
+                const int Level=M->GetQualityLevel();
+                const float L=X+31, Top=T+475, OddsStep=142.f;
+                if(OddsLesson)LiftControl(L+94,Top+37,.056f);
+                const bool Hot=Hit(75,L,Top,1057,72);
+                LeafKey(0,L,Top,185,70,Hot);
+                ButtonText(TEXT("Seed odds"),L+10,Top+11,165,Gold,1.12f,true);
+                Txt(Level>=8?TEXT("Max level"):FString::Printf(TEXT("Level %d"),Level),L+10,Top+39,165,Cream,1.f,true);
+                Chevron(L+163,Top+44,Gold);
+                if(OddsLesson)Canvas->Canvas->PopTransform();
+                for(int J=0;J<6;++J)
+                {
+                    const float Col=L+202+J*OddsStep;
+                    const auto Tone=SeedTints[J];
+                    ButtonText(SeedSporeGrades::Labels[J],Col+2,Top+9,OddsStep-4,Tone,1.01f,true);
+                    ButtonText(SeedPercent(Level,J),Col+2,Top+37,OddsStep-4,Tone,1.36f,true);
+                }
+                if(OddsLesson)
+                {
+                    Panel(X+42,T+301,410,94);
+                    Txt(M->GetCurrentWave()==6?TEXT("Let's look ahead!"):TEXT("Your rolls just got better!"),X+54,T+316,386,Gold,1.27f,true);
+                    Txt(TEXT("Tap Seed Odds to compare levels."),X+54,T+354,386,Cream,1.1f,true);
+                    GuideArrow({L+91,Top-4},{0,1});
+                    Buttons.RemoveAll([](const auto& B){return B.Value!=-1 && B.Value!=75;});
+                }
             }
-            else if(Selected && !M->Draft.Contains(Selected))
-            {
-                SeedTile(Selected->GetTowerId(),X+33,T+479,62);
-                Txt(Selected->GetBotanicalDisplayName(),X+111,T+496,884,Gold,1.35f);
-            }
-            else Txt(StarterRecipes?TEXT("Pick a recipe to see which seeds to keep."):TEXT("Select a seed to highlight its recipes, or preview a plant on the right."),X+45,T+504,1032,Cream,1.16f,true);
             if(Practice)
             {
                 if(Previewing)

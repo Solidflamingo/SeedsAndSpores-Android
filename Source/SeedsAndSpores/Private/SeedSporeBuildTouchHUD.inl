@@ -1,53 +1,43 @@
     // Render the same projected cells that the board uses for snapping.
     if(Mobile && PC->IsBuilding() && !GuideOpen)
     {
-        const FVector Origin=SeedSporeBoard::Snap(Gardener->GetFocus());
+        FVector Origin=SeedSporeBoard::Snap(Gardener->GetFocus());
+        Origin.Z=SeedSporeBoard::SoilZ+SeedSporeBoard::Cell*.031;
         const double Step=SeedSporeBoard::Cell;
-        const auto GridColor=C(TEXT("fff6cb")).CopyWithNewOpacity(.24f);
+        const auto GridColor=FLinearColor(.86f,.9f,.51f,.86f);
         const FVector2D Base=Screen(Origin);
         const FVector2D Dx=Screen(Origin+FVector(Step,0,0))-Base;
         const FVector2D Dy=Screen(Origin+FVector(0,Step,0))-Base;
         // Cover the full camera, including partial tiles behind the floating HUD.
         const FVector2D ViewMin=-SafeOrigin/S;
         const FVector2D ViewMax=ViewMin+FVector2D(Canvas->SizeX,Canvas->SizeY)/S;
-        const int NX=FMath::CeilToInt(FMath::Max(Base.X-ViewMin.X,ViewMax.X-Base.X)/FMath::Max(1.,Dx.Size()))+1;
-        const int NY=FMath::CeilToInt(FMath::Max(Base.Y-ViewMin.Y,ViewMax.Y-Base.Y)/FMath::Max(1.,Dy.Size()))+1;
+        const int NX=FMath::CeilToInt(FMath::Max(Base.X-ViewMin.X,ViewMax.X-Base.X)*1.46/FMath::Max(1.,Dx.Size()))+1;
+        const int NY=FMath::CeilToInt(FMath::Max(Base.Y-ViewMin.Y,ViewMax.Y-Base.Y)*1.46/FMath::Max(1.,Dy.Size()))+1;
         const auto Soil=M->GardenBounds.ExpandBy(-85);
-        TSet<FIntPoint> Occupied,Hedges;
+        TSet<FIntPoint> Hedges;
         auto Key=[Step](FVector P){return FIntPoint(FMath::RoundToInt32(P.X/Step),FMath::RoundToInt32(P.Y/Step));};
         for(auto R:M->Rocks) if(R.IsValid()) Hedges.Add(Key(R->GetActorLocation()));
-        for(TActorIterator<ASeedSporeTower> It(GetWorld());It;++It)
-            if(!It->IsHidden()) Occupied.Add(Key(It->GetActorLocation()));
         // Collect cell state once, then draw contiguous spans. No per-cell line/quad switches.
         constexpr uint8 Empty=0, SoilCell=1, HedgeCell=2;
         const int Columns=2*NX+1, Rows=2*NY+1;
         TArray<uint8,TInlineAllocator<2048>> Cells;
         Cells.SetNumZeroed((Columns+2)*(Rows+2));
         auto CellAt=[&](int I,int J)->uint8& {return Cells[(J+NY+1)*(Columns+2)+I+NX+1];};
-        const auto Edge=C(TEXT("153928")).CopyWithNewOpacity(.76f);
         for(int J=-NY;J<=NY;++J) for(int I=-NX;I<=NX;++I)
         {
-            const auto A=Base+Dx*(I-.5)+Dy*(J-.5);
-            const auto D=A+Dx+Dy;
-            if(D.Y<ViewMin.Y || A.Y>ViewMax.Y || D.X<ViewMin.X || A.X>ViewMax.X) continue;
             const FVector Site=Origin+FVector(I*Step,J*Step,0);
             const auto CellKey=Key(Site);
             if(!Soil.IsInsideXY(Site) || M->Rim.Contains(CellKey) || M->NoPlant.Contains(CellKey)) continue;
             CellAt(I,J)=Hedges.Contains(CellKey)?HedgeCell:SoilCell;
-            if(Occupied.Contains(CellKey))
-                for(auto Corner:{A,A+Dx,A+Dy,D})
-                {
-                    Line(Corner,Corner+(A+D-2.*Corner)*FVector2D(.20,0),Edge,3.f);
-                    Line(Corner,Corner+(A+D-2.*Corner)*FVector2D(0,.20),Edge,3.f);
-                }
         }
         for(bool Horizontal:{true,false})
         {
             const int Along=Horizontal?NX:NY, Across=Horizontal?NY:NX;
-            const FVector2D U=Horizontal?Dx:Dy,V=Horizontal?Dy:Dx;
+            const FVector AlongX(Step,0,0),AlongY(0,Step,0);
+            const FVector U=Horizontal?AlongX:AlongY,V=Horizontal?AlongY:AlongX;
             for(int Row=-Across;Row<=Across+1;++Row)
             {
-                const auto Start=Base+V*(Row-.5)-U*.5;
+                const auto Start=Origin+V*(Row-.5)-U*.5;
                 int First=INDEX_NONE;
                 bool InRun=false;
                 for(int Col=-Along;Col<=Along+1;++Col)
@@ -56,7 +46,7 @@
                     const uint8 B=Horizontal?CellAt(Col,Row-1):CellAt(Row-1,Col);
                     const bool Visible=(A!=Empty || B!=Empty) && !(A==HedgeCell && B==HedgeCell);
                     if(Visible && !InRun)First=Col;
-                    if(!Visible && InRun)Line(Start+U*First,Start+U*Col,GridColor,FMath::Max(1.f,1.05f/float(S)));
+                    if(!Visible && InRun)GroundLines.Emplace(Start+U*First,Start+U*Col,GridColor,-1.f,1.45f*UnitPerPixel,SDPG_World);
                     InRun=Visible;
                 }
             }
@@ -83,9 +73,7 @@
             if(PC->ScreenGround(PC->TouchStart,Hover))
             {
                 const FVector Site=SeedSporeBoard::Snap(Hover);
-                const auto P=Screen(Site);
-                Rect(P.X-Dx.X*.5+1,P.Y-Dy.Y*.5+1,Dx.X-2,Dy.Y-2,Cream.CopyWithNewOpacity(.28f));
-                Ring(Site,49,Cream,2.4f);
+                GroundArc(Site,float(Step*.43),Gold,3.f);
             }
         }
         if(PC->SiteErrorUntil>Now) Tile(PC->BadSite,Red,true);

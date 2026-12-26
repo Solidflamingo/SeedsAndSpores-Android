@@ -62,7 +62,7 @@ for(int J=1;J<Count;++J)
             {
                 const FVector At=Pose.TransformPosition(FVector(Eye.X,Eye.Y,Eye.Z));
                 const double R=CM*Eye.W;
-                // Advance only along the orthographic view ray to clear sculpted eyelids.
+                // Advance only along the viewing direction to clear sculpted eyelids.
                 FX.Add(SeedFusion::KickEyes,At+EyeAxis*(R*1.36+Height*.15),R*1.53*100./(11.*Unit),FRotator(0,0,48));
             }
         }

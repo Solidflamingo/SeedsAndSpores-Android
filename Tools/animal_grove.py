@@ -192,20 +192,22 @@ for k,(x,y,h,w,c) in enumerate(trees):
         rod('744533',(x,y,23),(x+cos(a)*32,y+sin(a)*32,2),10,2,6)
     rod('794735',(x,y,-1),p,w*.26,w*.15,9)
     rod('905736',p,q,w*.16,w*.07,8)
-    for j in range(4):
-        a=k+j*tau/4
-        tip=(q[0]+w*.6*cos(a),q[1]+w*.55*sin(a),h*(.7+.051*j))
-        rod('815137',p,tip,w*.1,w*.055,6)
-        tuft(colors[0],*tip,w*.56,w*.52,w*.52,9)
-        tuft(colors[1],tip[0],tip[1],tip[2]+w*.19,w*.59,w*.55,w*.51,10)
-        tuft(colors[2],tip[0]-4,tip[1],tip[2]+w*.34,w*.52,w*.48,w*.49,9)
-    tuft(colors[2],q[0],q[1],h,w*.82,w*.75,w*.86,11)
-    tuft(colors[3],q[0]-5,q[1],h+w*.24,w*.78,w*.65,w*.71,11)
-    for j in range(14):
-        a=j*2.4+k;l=random.uniform(.15,.96)
-        b=q[0]+cos(a)*w*l;d=q[1]+sin(a)*w*l
-        z=h+w*(.91-l*l*.72)
-        tuft(colors[4 if l<.65 else 3],b,d,z,.21*w,.19*w,.16*w,7)
+    # Miniature grove of living succulent stems. Broad scalloped rosettes
+    # and lanterns frame the animals without hiding them behind tree crowns.
+    for t in range(3):
+        r=w*(.63-.11*t)
+        for l in range(7):
+            a=l*tau/7+k+t*.45
+            z=h*(.79+.126*t)
+            center=(q[0]+r*cos(a),q[1]+r*sin(a),z)
+            oval(colors[t+1],center,(r*1.06,r*.44,r*.28),(0,-.22-t*.26,a),7)
+            tip=(q[0]+1.65*r*cos(a),q[1]+1.65*r*sin(a),z+r*.32)
+            rod(colors[t+2],(q[0]+.74*r*cos(a),q[1]+.74*r*sin(a),z+r*.23),tip,2.5,1.3,5)
+    if k%3!=0:
+        for l in range(5):
+            a=l*tau/5
+            ell(milk,q[0]+16*cos(a),q[1]+16*sin(a),h+19,13,13,9,n=6)
+        ell(sun,q[0],q[1],h+26,15,15,12,n=8)
     if k in (0,4,6,11,12):
         px=x-math.copysign(w*.6,x)
         rod('583822',(px,y,h*.74),(px,y,h*.42),1.4,n=5)

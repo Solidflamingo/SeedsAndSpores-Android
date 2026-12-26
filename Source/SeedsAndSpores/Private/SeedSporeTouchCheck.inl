@@ -229,12 +229,31 @@
             if(Misses)UE_LOG(LogTemp,Error,TEXT("GardenCheck inaccessible edge taps %d"),Misses);
             UE_LOG(LogTemp,Display,TEXT("GardenCheck tile edge checks=%d misses=%d"),EdgeTests,Misses);
             ProjectWorldLocationToScreen(M->GetActiveRoute()[1],CheckAnchor,true);
-            Press(75);
-            CaptureStage=20;CaptureTime=0;
+            Press(64);
+            CaptureStage=16;CaptureTime=0;
+        }
+        else if(CaptureStage==16 && CaptureTime>.35)
+        {
+            if(!InventoryOpen)UE_LOG(LogTemp,Error,TEXT("Garden failed to open"));
+            Press(75);CaptureStage=17;CaptureTime=0;
+        }
+        else if(CaptureStage==17 && CaptureTime>.35)
+        {
+            if(!ShopOpen)UE_LOG(LogTemp,Error,TEXT("Seed odds failed to open"));
+            Press(76);CaptureStage=18;CaptureTime=0;
+        }
+        else if(CaptureStage==18 && CaptureTime>.35)
+        {
+            if(!InventoryOpen)UE_LOG(LogTemp,Error,TEXT("Seed odds lost the garden"));
+            Press(64);M->AwardCombatGold(20);CaptureStage=19;CaptureTime=0;
+        }
+        else if(CaptureStage==19 && CaptureTime>.35)
+        {
+            Press(2);CaptureStage=20;CaptureTime=0;
         }
         else if(CaptureStage==20 && CaptureTime>.35)
         {
-            Press(2);
+            if(M->GetQualityLevel()!=1)UE_LOG(LogTemp,Error,TEXT("Upgrade failed to change odds"));
             Shot(TEXT("MobileShop"));
         }
         else if(CaptureStage==21 && CaptureTime>.35)
@@ -242,7 +261,6 @@
             const int Gold=M->GetGold();
             Press(25);
             UE_LOG(LogTemp,Display,TEXT("GardenCheck shop=%d"),Gold-M->GetGold()==10 && ShopSuccess);
-            Press(76);
             CaptureStage=22;CaptureTime=0;
         }
         else if((CaptureStage==22 || CaptureStage==24) && CaptureTime>.3 && Orders.IsEmpty() && M->GetRollsLeft())

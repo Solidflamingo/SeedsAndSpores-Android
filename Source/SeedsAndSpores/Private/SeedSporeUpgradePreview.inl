@@ -64,7 +64,7 @@
                 const float U=X+24+I*288;
                 const bool Hot=Hit(I?(Enough?184:-1):185,U,T+Height-81,278,62);
                 const bool Bright=I?Enough:Hot;
-                LeafKey(Bright?3:I?7:0,U,T+Height-81,278,62,Hot,1.f,I && Enough?FLinearColor(1.f,.81f,.48f):FLinearColor::White);
+                LeafKey(Bright?3:I?7:8,U,T+Height-81,278,62,Hot,1.f,I && Enough?FLinearColor(1.f,.81f,.48f):FLinearColor::White);
                 const FString Label=I?(Enough?FString::Printf(TEXT("Confirm  %dg"),Cost):FString::Printf(TEXT("Needs %dg"),Cost)):FString(TEXT("Cancel"));
                 if(SilverLesson && I && Enough)GuideArrow({U+290,T+Height-50},{-1,0});
                 ButtonText(Label,U+12,T+Height-63,254,Bright?Ink:Cream,1.42f,true);

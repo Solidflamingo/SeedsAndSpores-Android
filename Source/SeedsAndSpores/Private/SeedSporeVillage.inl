@@ -18,7 +18,7 @@
     // The cottage and potager overlook the first planting bed.
     if(Full)
     {
-        Scenery[53]->AddInstance(FTransform(FQuat::Identity,Gate,FVector(SeedSporeBoard::TileScale)),true);
+        Scenery[53]->AddInstance(FTransform(FQuat::Identity,Gate,FVector(.51,.82,1.)*SeedSporeBoard::TileScale),true);
         for(int K=1;K<=6;++K)
             for(int J=-1;J<=1;++J)Clearings.Add(VillageAt(-K,J*1.55));
         for(int K=0;K<12;++K) Detail(52,VillageAt(-1.3,K%2?1.65:-1.65)+FVector(0,0,45),1.8,K*43);

@@ -237,7 +237,7 @@ void ASeedSporeDefenseController::PrepareFusionMeshes(ASeedSporeDefensePawn* Kee
     }
 }
 
-// The game uses an orthographic camera tilted toward the garden. Framing is
+// The game uses a perspective camera tilted toward the garden. Framing is
 // relative to the crown, with the same screen centre on tablets and phones.
 void ASeedSporeDefenseController::FrameWaveStart()
 {

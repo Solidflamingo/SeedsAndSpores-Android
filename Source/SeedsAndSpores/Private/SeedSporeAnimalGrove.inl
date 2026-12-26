@@ -28,7 +28,11 @@ void ASeedSporeDefenseGameMode::PrepareSanctuary()
         Setup(Part,Model(Name));
         Part->SetWorldLocation(HeartBase+FVector(0,0,1));
         Part->SetWorldScale3D(FVector(U/100.));
-        if(Woodland.Num()==2)Part->SetTranslucentSortPriority(-6);
+        if(Woodland.Num()==2)
+        {
+            Part->SetTranslucentSortPriority(-6);
+            Part->SetCastShadow(true);
+        }
     }
     int Species=0;
     for(const TCHAR* Name:{TEXT("Fox"),TEXT("Chick"),TEXT("Bunny"),TEXT("Lamb"),TEXT("Duck"),TEXT("Piglet"),TEXT("Shadow")})

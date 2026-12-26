@@ -23,6 +23,8 @@
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
+#include "SceneView.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/CommandLine.h"
@@ -528,30 +530,21 @@ bool ASeedSporeDefenseController::GetCursorGround(FVector& Point) const
 
 bool ASeedSporeDefenseController::ScreenGround(FVector2D Screen,FVector& Point) const
 {
-    if(bTouchMode)
-    {
-        // Invert the same orthographic soil plane used to draw the grid. Standard
-        // deprojection truncates fractional pixels before it constructs the ray.
-        const FVector Base(0,0,SeedSporeBoard::SoilZ);
-        constexpr double Span=4096.;
-        FVector2D O,A,B;
-        if(!ProjectWorldLocationToScreen(Base,O,true) ||
-           !ProjectWorldLocationToScreen(Base+FVector(Span,0,0),A,true) ||
-           !ProjectWorldLocationToScreen(Base+FVector(0,Span,0),B,true)) return false;
-        const FVector2D U=A-O,V=B-O,D=Screen-O;
-        const double Det=U.X*V.Y-U.Y*V.X;
-        if(FMath::Abs(Det)<.001) return false;
-        Point=Base+FVector(D.X*V.Y-D.Y*V.X,U.X*D.Y-U.Y*D.X,0)*(Span/Det);
-        return !Point.ContainsNaN();
-    }
-    FVector Origin;
-    FVector Direction;
-    if (!DeprojectScreenPositionToWorld(Screen.X,Screen.Y,Origin,Direction) || FMath::IsNearlyZero(Direction.Z))
-    {
-        return false;
-    }
-    // An ortho camera's deprojected origin may be on either side of the plane.
-    Point = Origin + Direction * ((SeedSporeBoard::SoilZ - Origin.Z) / Direction.Z);
+    // Intersect the perspective ray with the soil, retaining fractional touch coordinates.
+    // UE's integer-pixel deprojection can cross the seam when two cells share a tap.
+    const auto* ViewOwner=GetLocalPlayer();
+    FSceneViewProjectionData Projection;
+    if(!ViewOwner || !ViewOwner->ViewportClient || !ViewOwner->ViewportClient->Viewport ||
+        !ViewOwner->GetProjectionData(ViewOwner->ViewportClient->Viewport,Projection))return false;
+    const FIntRect View=Projection.GetConstrainedViewRect();
+    if(View.Width()<=0 || View.Height()<=0)return false;
+    const FVector4 Clip(2.*(Screen.X-View.Min.X)/View.Width()-1.,1.-2.*(Screen.Y-View.Min.Y)/View.Height(),1.,1.);
+    const auto Near=Projection.ComputeViewProjectionMatrix().Inverse().TransformFVector4(Clip);
+    if(FMath::IsNearlyZero(Near.W))return false;
+    const auto Origin=Projection.ViewOrigin;
+    const FVector Ray=FVector(Near)/Near.W-Origin;
+    if(Ray.Z>=-UE_SMALL_NUMBER)return false;
+    Point=Origin+Ray*((SeedSporeBoard::SoilZ-Origin.Z)/Ray.Z);
     return !Point.ContainsNaN();
 }
 
@@ -723,10 +716,7 @@ void ASeedSporeDefenseController::RollTower()
 
 void ASeedSporeDefenseController::UpgradeQuality()
 {
-    if (ASeedSporeDefenseGameMode* GameMode = GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())
-    {
-        GameMode->UpgradeGemQuality();
-    }
+    ClickCommand(2,FVector2D::ZeroVector);
 }
 
 void ASeedSporeDefenseController::UpgradeExtraChance()
@@ -1185,7 +1175,12 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         }
         if(ShopOpen || Key==2 || Key==25)
         {
-            if(Key==76){ShopOpen=false;return;}
+            if(Key==76)
+            {
+                ShopOpen=false;
+                if(!Rules->bSchool && !BoostPanel)InventoryOpen=true;
+                return;
+            }
             const int Gold=Rules->GetGold();
             if(Key==2) Rules->UpgradeGemQuality();
             else if(Key==3) Rules->UpgradeExtraChance();
@@ -1194,6 +1189,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
             else if(Key==27 || Key==28){Rules->CycleChance(Key==27?-1:1);ShopNoteUntil=0;return;}
             else return;
             ShopSuccess=Gold>Rules->GetGold();
+            if(Key==2 && ShopSuccess)OddsChangedAt=FPlatformTime::Seconds();
             ShopNote=Rules->GetLastActionMessage();
             ShopNoteUntil=GetWorld()->GetTimeSeconds()+2.4;
             if(ShopSuccess) if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(Key==2 || Key==3 || Key==29?TEXT("SeedPouch"):TEXT("Purse"));
@@ -1331,7 +1327,6 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     switch(Key)
     {
         case 1: BuildHere();break;
-        case 2: UpgradeQuality();break;
         case 3: UpgradeExtraChance();break;
         case 4: bBuilding=false;bRemove=true;break;
         case 5: SelectedWorldTower.Reset();if(!bTouchMode) Keeper->LookAtPoint(Keeper->GetActorLocation());bBuilding=false;bRemove=false;break;

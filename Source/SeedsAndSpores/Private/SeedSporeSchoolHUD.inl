@@ -277,26 +277,16 @@ if(M->bSchool && !GuideOpen)
     const bool OnBar=Id>=10 && Id<=14;
     if(OnMap)
     {
-        const auto P=Screen(Stage.Point);
-        const double HalfX=AxisX.Size()*SeedSporeBoard::Cell*.5;
-        const double HalfY=AxisY.Size()*SeedSporeBoard::Cell*.5;
-        const float Lift=Id==2702?HalfY*.7:0.;
-        const auto Center=P-FVector2D(0,Lift);
-        const FVector2D Half(HalfX,HalfY+Lift);
-        Aim=FBox2D(SafeOrigin+(Center-Half)*S,SafeOrigin+(Center+Half)*S);
+        constexpr double R=SeedSporeBoard::Cell*.5;
+        const FVector2D Corners[]={Screen(Stage.Point+FVector(-R,-R,0)),Screen(Stage.Point+FVector(R,-R,0)),
+                                   Screen(Stage.Point+FVector(R,R,0)),Screen(Stage.Point+FVector(-R,R,0))};
+        Aim=FBox2D(ForceInit);
+        for(const auto& Point:Corners)Aim+=SafeOrigin+Point*S;
+        if(Id==2702)Aim.Min.Y-=Aim.GetSize().Y*.7;
         if(Id==2700)
         {
-            Rect(P.X-HalfX,P.Y-HalfY,2*HalfX,2*HalfY,Mint.CopyWithNewOpacity(.24f+.18f*LessonPulse));
-            for(int Sign:{1,-1})
-            {
-                Line({P.X-HalfX,P.Y+Sign*HalfY},{P.X+HalfX,P.Y+Sign*HalfY},Ink,8);
-                Line({P.X+Sign*HalfX,P.Y-HalfY},{P.X+Sign*HalfX,P.Y+HalfY},Ink,8);
-            }
-            for(int Sign:{1,-1})
-            {
-                Line({P.X-HalfX,P.Y+Sign*HalfY},{P.X+HalfX,P.Y+Sign*HalfY},Gold,4);
-                Line({P.X+Sign*HalfX,P.Y-HalfY},{P.X+Sign*HalfX,P.Y+HalfY},Gold,4);
-            }
+            for(int I=0;I<4;++I)Line(Corners[I],Corners[(I+1)%4],Ink,8);
+            for(int I=0;I<4;++I)Line(Corners[I],Corners[(I+1)%4],Gold,3.5f+1.5f*LessonPulse);
         }
     }
     // A player can look anywhere without losing the prompt for the next world target.
@@ -327,6 +317,7 @@ if(M->bSchool && !GuideOpen)
             // Let the actual seed pulse. Leave the rest of the roll visible for comparison.
             GuideArrow({Center.X-Half.X-110,Center.Y},{1,0});
         }
+        else if(Id==64 || Id==2)GuideArrow({Center.X+Half.X+12,Center.Y},{-1,0});
         else if(Id==17 || (RecipeStep && (Id==9 || Id==6)) || (RoundFX==4 && Id==7))
             GuideArrow({Center.X,Center.Y-Half.Y-10},{0,1});
         else if(OnMap || Id==2720)
@@ -356,10 +347,10 @@ if(M->bSchool && !GuideOpen)
     const bool Low=Id==64 || Id==2 || Id==96 || Id==61 || Id==1 || Id==6 || Id==7 || Id==9;
     const float BannerW=FMath::Min(Id==60?425.f:Id==96?485.f:Id==7?518.f:650.f,W-350);
     const bool RecipeAction=Id==17 || Id==7 || Id==9 || (Id==6 && M->GetCurrentWave()==3);
-    const float L=Id==60?W-BannerW-24:Low && !RecipeAction?FMath::Clamp(float(Anchor.X)-BannerW*.5f,20.f,W-BannerW-20.f):(W-BannerW)*.5f;
+    const float L=(Id==64 || Id==2)?FMath::Min(GardenX+GardenWidth+106.f,W-BannerW-20.f):Id==60?W-BannerW-24:Low && !RecipeAction?FMath::Clamp(float(Anchor.X)-BannerW*.5f,20.f,W-BannerW-20.f):(W-BannerW)*.5f;
     const bool FirstRoll=Id==1 && M->GetCurrentWave()==0;
     const float Extra=FirstRoll?32.f:0.f;
-    const float T=RecipeAction?74.f:(Id==31 || Id==60 || Id==75)?156.f:Low?FMath::Max(66.f,float((Aim.Min.Y-SafeOrigin.Y)/S)-197.f-Extra):
+    const float T=(Id==64 || Id==2)?FMath::Max(280.f,LifeY-122.f):RecipeAction?74.f:(Id==31 || Id==60 || Id==75)?156.f:Low?FMath::Max(66.f,float((Aim.Min.Y-SafeOrigin.Y)/S)-197.f-Extra):
         Id==2720?H*.57f:OnMap && Anchor.Y<195?H-233.f:69.f;
     Textile(-1,L,T,BannerW,102+Extra);
     Txt(Stage.Title,L+14,T+10,BannerW-28,Gold,1.62f,true);

@@ -134,7 +134,6 @@ void ASeedSporeDefenseGameMode::BeginPlay()
         return;
     }
 
-    FitArenaBoard();
     ResetRun();
 #if !UE_BUILD_SHIPPING
     if(GetWorld()->WorldType==EWorldType::Game && FParse::Param(FCommandLine::Get(),TEXT("GardenAudit"))) AuditGarden();
@@ -145,13 +144,14 @@ void ASeedSporeDefenseGameMode::FitArenaBoard()
 {
     for (TActorIterator<ADirectionalLight> Sun(GetWorld()); Sun; ++Sun)
     {
-        Sun->SetActorRotation(FRotator(-63, -48, 0));
+        Sun->SetActorRotation(FRotator(-53, -39, 0));
     }
     for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
     {
         UStaticMeshComponent* Board = It->GetStaticMeshComponent();
         if (!Board || !Board->GetStaticMesh() ||
-            Board->GetStaticMesh()->GetName() != TEXT("SM_SeedSporeBoard"))
+            (Board->GetStaticMesh()->GetName() != TEXT("SM_SeedSporeBoard") &&
+             (!Board->GetMaterial(0) || Board->GetMaterial(0)->GetFName()!=TEXT("M_SewnLawn"))))
         {
             continue;
         }
@@ -161,7 +161,13 @@ void ASeedSporeDefenseGameMode::FitArenaBoard()
         Board->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane")));
         Board->SetMaterial(0,Meadow);
         Board->SetWorldLocationAndRotation(FVector(0,0,SeedSporeBoard::SoilZ),FRotator::ZeroRotator);
-        SeedSporeBoard::Fit(Board, 30000.0*SeedSporeBoard::ModelScale);
+        if(FullGrove())
+        {
+            const auto Mid=GardenBounds.GetCenter();
+            Board->SetWorldLocation(FVector(Mid.X,Mid.Y,SeedSporeBoard::SoilZ));
+            Board->SetWorldScale3D(FVector(44.98,34.98,1.)*(SeedSporeBoard::Cell/100.));
+        }
+        else SeedSporeBoard::Fit(Board, 30000.0*SeedSporeBoard::ModelScale);
         return;
     }
     UE_LOG(LogTemp, Error, TEXT("Seeds and Spores Board missing. Open /Game/Maps/SeedSporeArena."));
@@ -253,7 +259,7 @@ void ASeedSporeDefenseGameMode::SelectRoute(int32 PlayerNumber)
             // Four open tiles between the spawn and the first two-cell-wide hut.
             // Anchors mark the turning tile. Courtyards extend into the inside of each turn.
             static const FIntPoint Court[]={
-                {-19,-8},{-13,-8},{-13,5},{13,5},{13,-10},{-1,-10},{-1,10},{9,10}
+                {-19,-8},{-13,-8},{-13,5},{13,5},{13,-10},{-1,-10},{-1,12},{9,12}
             };
             ActiveRoute.SetNum(UE_ARRAY_COUNT(Court));
             for(int I=0;I<UE_ARRAY_COUNT(Court);++I)
@@ -356,7 +362,7 @@ void ASeedSporeDefenseGameMode::DressLane()
     Scenery.Reset();
     auto* BorderCloth=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Gameplay/Garden/M_QuiltBorder.M_QuiltBorder"));
     auto* GardenCloth=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Gameplay/Garden/M_QuiltGarden.M_QuiltGarden"));
-    for(auto Name:{TEXT("Sett0"),TEXT("Sett1"),TEXT("Sett2"),TEXT("Hedge"),TEXT("Grass0"),TEXT("Grass1"),TEXT("Grass2"),
+    for(auto Name:{TEXT("Sett0"),TEXT("Sett1"),TEXT("Sett2"),TEXT("BedSeam"),TEXT("Grass0"),TEXT("Grass1"),TEXT("Grass2"),
                    TEXT("GroveTree0"),TEXT("GroveTree1"),TEXT("GroveTree2"),TEXT("GroveTree3"),TEXT("Wild0"),TEXT("Wild1"),TEXT("Wild2"),TEXT("Wild3"),TEXT("Rimrock"),
                    TEXT("Meadow0"),TEXT("Meadow1"),TEXT("Meadow2"),TEXT("GeraniumPots"),TEXT("Apiary"),TEXT("BirdBath"),
                    TEXT("Toadstools"),TEXT("Lavender"),TEXT("StonePosy"),
@@ -364,7 +370,7 @@ void ASeedSporeDefenseGameMode::DressLane()
                    TEXT("Sett3"),TEXT("Sett4"),TEXT("Sett5"),TEXT("Sett6"),TEXT("Sett7"),TEXT("GroveBrook0"),TEXT("GroveBrook1"),TEXT("BrookBridge"),TEXT("HedgeJoin0"),TEXT("HedgeJoin1"),TEXT("KitchenSoil"),TEXT("CourtFence"),TEXT("Weevil"),TEXT("BurrowLoam"),
                    TEXT("RoseArbor"),TEXT("PetalBank0"),TEXT("PetalBank1"),TEXT("PetalBank2"),TEXT("PetalBank3"),TEXT("HoneyScout"),
                    TEXT("Planter"),TEXT("Trowel"),TEXT("Reel0"),TEXT("Reel1"),TEXT("Sprinkler"),
-                   TEXT("Sachet0"),TEXT("Sachet1"),TEXT("Sachet2"),TEXT("Echeveria0"),TEXT("Echeveria1")})
+                   TEXT("Sachet0"),TEXT("Sachet1"),TEXT("Sachet2"),TEXT("Echeveria0"),TEXT("Echeveria1"),TEXT("Sprig0"),TEXT("Sprig1"),TEXT("MossBed")})
     {
         const int32 Index=Scenery.Num();
         FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/SM_%s.SM_%s"),Index==15 || FCString::Strncmp(Name,TEXT("Sett"),4)==0?TEXT("Trails"):Index>=7 && Index<15?TEXT("Edging"):TEXT("Garden"),Name,Name);
@@ -386,7 +392,7 @@ void ASeedSporeDefenseGameMode::DressLane()
             if(GardenCloth && Surface->GetFName()==TEXT("M_Foliage"))Part->SetMaterial(0,GardenCloth);
         }
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Part->SetCastShadow((Index>=61 && Index<=69) || Index==3 || Index==15 || Index==47 || Index==54 || (Index>=25 && Index<=34) || (Index>=19 && Index<=23) || (Index>=7 && Index<11));
+        Part->SetCastShadow((Index>=61 && Index<=71) || Index==3 || Index==15 || Index==47 || Index==54 || (Index>=25 && Index<=34) || (Index>=19 && Index<=23) || (Index>=7 && Index<11));
         Part->RegisterComponent();
         Part->SetVisibility(true);
         Part->SetHiddenInGame(false);
@@ -400,43 +406,40 @@ void ASeedSporeDefenseGameMode::DressLane()
     // The pathfinder and placement checks still use the original GardenBounds.
     SceneryBounds=GardenBounds;
     const FVector Across(-LastStep.Y,LastStep.X,0);
-    for(double Sign:{-1.,1.})
+    if(!Full) for(double Sign:{-1.,1.})
         SceneryBounds+=ExitTile+LastStep*Unit*(Full?8:6)+Across*(Sign*Unit*(Full?5.6:5.));
     if(!Full)Scenery[10]->AddInstance(FTransform(FRotator(0,24,0),HeartBase,FVector(1.32,1.32,1.53)*SeedSporeBoard::ModelScale),true);
     SetActorHiddenInGame(false);
     FRandomStream Random(300+ActiveRoutePlayer);
-    auto Wall=[&](FVector A,FVector B)
+    // The binding hugs the non-playable side of the tile boundary. No tall
+    // posts, including at the four corner joins. Leave the inlet unstitched.
+    auto BindEdge=[&](const FVector& From,const FVector& To)
     {
-        auto D=B-A;
-        const int32 Count=FMath::CeilToInt32(D.Size()/1024.);
-        const double Stretch=D.Size()/Count/1024.;
-        for(int32 I=0;I<Count;++I)
-            Scenery[3]->AddInstance(FTransform(D.Rotation(),A+D*((I+.5)/Count),FVector(Stretch,SeedSporeBoard::ModelScale,SeedSporeBoard::ModelScale)),true);
+        const FVector Run=To-From;
+        const int Sections=FMath::Max(1,FMath::RoundToInt(Run.Size()/(8.*Unit)));
+        const FVector Size(Run.Size()/(800.*Sections),Unit/100.,Unit/100.);
+        for(int I=0;I<Sections;++I)
+            Scenery[3]->AddInstance(FTransform(Run.Rotation(),From+Run*((I+.5)/Sections),Size),true);
     };
     auto A=SceneryBounds.Min,B=SceneryBounds.Max;
     A.Z=B.Z=SeedSporeBoard::SoilZ;
     const FVector C(A.X,B.Y,A.Z),D(B.X,A.Y,A.Z);
-    // Keep the decorative beds tied to their original bounds. Only the inner
-    // faces move to the first playable cell, with the west gate left open.
+    FitArenaBoard();
     FVector NW=A,SE=B;
     if(Full)
     {
-        constexpr double Face=65.*SeedSporeBoard::ModelScale;
-        if(A.X==GardenBounds.Min.X) NW.X=(Grid(GardenBounds.Min).X+.5)*Unit-Face;
-        // The southern parapet is in front of the board. Put its projected
-        // leaf line at the last playable row so the canopy cannot hide a tile.
-        const double Rise=169.*SeedSporeBoard::ModelScale/FMath::Tan(FMath::DegreesToRadians(SeedSporeBoard::CameraDownAngle));
-        if(B.Y==GardenBounds.Max.Y) SE.Y=(Grid(GardenBounds.Max).Y-.5)*Unit+Face+Rise;
+        NW.X=(Grid(GardenBounds.Min).X+.38)*Unit;
+        SE.Y=(Grid(GardenBounds.Max).Y-.38)*Unit;
     }
     const FVector SW(NW.X,SE.Y,A.Z);
     if(Full)
     {
         const FVector Gap(NW.X,ActiveRoute[0].Y,A.Z);
-        Wall(NW,Gap-FVector(0,Unit*1.50,0));
-        Wall(Gap+FVector(0,Unit*1.50,0),SW);
+        BindEdge(NW,Gap-FVector(0,Unit*1.30,0));
+        BindEdge(Gap+FVector(0,Unit*1.30,0),SW);
     }
-    else Wall(NW,SW);
-    Wall(NW,D);Wall(SE,SW);Wall(SE,D);
+    else BindEdge(NW,SW);
+    BindEdge(NW,D);BindEdge(SE,SW);BindEdge(SE,D);
     // Use a separate stream so adding small props does not change the rest of the grove.
     FRandomStream Orchard(3071+ActiveRoutePlayer);
     auto Detail=[&](int Type,FVector At,double Scale,double Yaw)
@@ -488,7 +491,7 @@ void ASeedSporeDefenseGameMode::DressLane()
     TSet<FVector> RoadTiles;
     for(auto Point:Ground) RoadTiles.Add(SeedSporeBoard::Snap(Point));
     PavedTiles=RoadTiles;
-    for(int32 I=0;I<380;++I)
+    for(int32 I=0;I<240;++I)
     {
         FVector P(Random.FRandRange(A.X,B.X),Random.FRandRange(A.Y,B.Y),A.Z);
         if(RoadTiles.Contains(SeedSporeBoard::Snap(P)) || InClearing(P,1.24)) continue;
@@ -497,7 +500,7 @@ void ASeedSporeDefenseGameMode::DressLane()
     }
 
     // Low sweeps of clover break up bare soil without covering a tile or a cobble.
-    for(int J=0;J<21;++J)
+    for(int J=0;J<14;++J)
     {
         FVector P(Orchard.FRandRange(GardenBounds.Min.X,GardenBounds.Max.X),
                   Orchard.FRandRange(GardenBounds.Min.Y,GardenBounds.Max.Y),A.Z);
@@ -612,6 +615,18 @@ void ASeedSporeDefenseGameMode::DressLane()
             }
             continue;
         }
+        if(Full)
+        {
+            const int Pattern=Orchard.RandRange(0,11);
+            // The bank fills the protected cell. Offset blossoms break up the grid.
+            const double Angle=Orchard.FRandRange(0,360);
+            Scenery[72]->AddInstance(FTransform(FRotator(0,Angle,0),At,FVector(Unit/100.)),true);
+            At+=FVector(Orchard.FRandRange(-.13,.13),Orchard.FRandRange(-.13,.13),.105)*Unit;
+            const double Size=Orchard.FRandRange(.40,.84);
+            const int Type=Pattern<4?71:Pattern<7?70:Pattern==9?69:68;
+            Scenery[Type]->AddInstance(FTransform(FRotator(0,Orchard.FRandRange(0,360),0),At,FVector(Size*Unit/100.)),true);
+            continue;
+        }
         bool Edge=false;
         for(const auto Offset:{FIntPoint(1,0),FIntPoint(0,1),FIntPoint(-1,0),FIntPoint(0,-1)})
             if(!Rim.Contains(Tile+Offset) && GardenBounds.IsInsideXY(At+FVector(Offset.X*Unit,Offset.Y*Unit,0))) Edge=true;
@@ -648,7 +663,7 @@ void ASeedSporeDefenseGameMode::DressLane()
             if(!Remove.IsEmpty())Group->RemoveInstances(Remove,true);
         }
     }
-    // The west and south fences occupy the outer cells. Reserve them after
+    // The west and south stitched edges occupy the outer cells. Reserve them after
     // scenery generation, without adding another row of visible rocks.
     if(Full)
     {
@@ -1325,7 +1340,7 @@ bool ASeedSporeDefenseGameMode::CanPlaceTower(const FString& TowerId, const FVec
     const auto Snapped=SeedSporeBoard::Snap(Location);
     const FIntPoint Tile(FMath::RoundToInt32(Snapped.X/SeedSporeBoard::Cell),FMath::RoundToInt32(Snapped.Y/SeedSporeBoard::Cell));
     if(NoPlant.Contains(Tile)){Reason=TEXT("Keep the gate, huts and grove clear.");return false;}
-    if(Rim.Contains(Tile)) {Reason=TEXT("Build inside the garden fence.");return false;}
+    if(Rim.Contains(Tile)) {Reason=TEXT("Build inside the garden edge.");return false;}
     if(!FullGrove())for (const FVector& Mine : MineLocations)
     {
         if (FVector::DistSquared2D(Location, Mine) < FMath::Square(315.0))
@@ -2328,7 +2343,7 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     if(RefreshShadows)RefreshPlantShadows();
     const auto* Viewer=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController());
-    // Orthographic landscape view with a margin for camera tilt, movement and tall plants.
+    // Landscape view with a margin for camera tilt, movement and tall plants.
     const auto* CameraPawn=Viewer?Cast<ASeedSporeDefensePawn>(Viewer->GetPawn()):nullptr;
     ViewCentre=CameraPawn?CameraPawn->GetFocus():FVector::ZeroVector;
     AnimationRadius=CameraPawn?CameraPawn->GetViewWidth()*.7+SeedSporeBoard::Cell*2.:1.e30;

@@ -199,7 +199,7 @@ private:
     bool ShopOpen=false,BoostPanel=false;
     bool ShopSuccess=false;
     FString ShopNote;
-    double ShopNoteUntil=0;
+    double ShopNoteUntil=0, OddsChangedAt=-100.;
     FVector BadSite=FVector::ZeroVector;
     FString SiteError;
     double SiteErrorUntil=0;

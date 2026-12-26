@@ -43,27 +43,26 @@ m=lib.load_asset(game+'Garden/M_SewnLawn')
 ed.delete_all_material_expressions(m)
 world=node('WorldPosition',-1600,450)
 uv=custom(-1300,450,'Meadow knit','return P.xy / 2048.;',{'P':world},u.CustomMaterialOutputType.CMOT_FLOAT2)
-yarn=cloth(uv)
-old=node('TextureSample',-520,0,texture=lib.load_asset(game+'Garden/T_GroveLawn'))
-link(node('TextureCoordinate',-860,0,u_tiling=10.,v_tiling=10.),old,'UVs')
-quilt=custom(0,0,'Curved running stitch and overlapping fabric panels','''
-float2 q=UV*.293;
-q+=.115*sin(q.yx*4.+float2(.7,1.5))+.055*sin(q.yx*7.5+q.xy*2.);
-float2 d=abs(frac(q)-.5);
-float edge=.5-max(d.x,d.y);
-float along=(d.x>d.y)?q.y:q.x;
-float pitch=abs(frac(along*32.)-.5);
-float dash=1.-smoothstep(.26,.4,pitch);
-float seam=1.-smoothstep(.0015,.0055,abs(edge-.009));
-float weight=saturate(1.6-32.*fwidth(edge));
-float nap=clamp(1.045+(Knit.r-.579)*1.86+(Knit.b-.5)*.93,.49,1.53);
-float variation=frac(dot(floor(q),float2(.353,.687)));
-float3 color=Grass*lerp(float3(.76,1.,.84),float3(1.13,1.07,.69),variation)*nap;
-float loam=smoothstep(.01,.17,Grass.r-Grass.g);
-color=lerp(color,Grass*float3(.96,.90,.89)*nap,loam);
-color*=1.-.27*weight*(1.-smoothstep(0.,.016,edge));
-return lerp(color,lerp(float3(.48,.63,.24),float3(.86,.53,.28),loam),weight*seam*dash*.43);
-''',{'UV':uv,'Grass':old,'Knit':yarn},u.CustomMaterialOutputType.CMOT_FLOAT3)
+# ambientCG Fabric034, CC0. Keep the pile soft so the route arrows remain legible.
+felt=lib.load_asset(game+'Garden/T_Fabric034')
+yarn=node('TextureSample',-500,410,texture=felt,sampler_type=u.MaterialSamplerType.SAMPLERTYPE_MASKS)
+link(uv,yarn,'UVs')
+# A soft ground of wool with islands of warm exposed loam. Sample the pile at
+# two scales so the meadow stays quiet at a distance and tactile when close.
+broad=node('TextureSample',-520,0,texture=lib.load_asset(game+'Garden/T_Clay003'),sampler_type=u.MaterialSamplerType.SAMPLERTYPE_MASKS)
+link(node('TextureCoordinate',-860,0,u_tiling=1.3,v_tiling=1.1),broad,'UVs')
+stitches=node('TextureSample',-525,660,texture=lib.load_asset(game+'Loom/T_LoomTwill'),sampler_type=u.MaterialSamplerType.SAMPLERTYPE_MASKS)
+link(uv,stitches,'UVs')
+quilt=custom(0,0,'Felt nap and muted loam','''
+float2 p=UV*.65;
+float light=sin(p.x*.66+p.y*.51)+.45*cos(p.y*1.21-p.x*.53);
+float grain=clamp(1.+.57*(Knit.r-.52),.88,1.13);
+float3 moss=lerp(float3(.116,.238,.061),float3(.202,.333,.076),saturate(.43+.22*light+.7*(Clay.r-.5)));
+float island=sin(p.x+.77*sin(p.y*1.32))+.82*cos(p.y*1.42+p.x*.72)+.25*sin(p.y*3.2-p.x);
+float dirt=smoothstep(.76,1.96,island+1.3*(Clay.r-.52));
+float knit=clamp(1.+.89*(Fibres.r-.58)+.47*(Fibres.b-.5),.83,1.16);
+return lerp(moss,float3(.238,.18,.071),dirt*.71)*grain*knit;
+''',{'UV':uv,'Clay':broad,'Knit':yarn,'Fibres':stitches},u.CustomMaterialOutputType.CMOT_FLOAT3)
 glow=node('Multiply',430,250,const_b=690.)
 link(quilt,glow,'A')
 ed.connect_material_property(quilt,'',basepin)

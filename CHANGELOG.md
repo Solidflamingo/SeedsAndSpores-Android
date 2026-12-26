@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.14.3
+
+Android version code 62
+
+* Classic now sits inside a deep terracotta pot on a potting bench. A split in the rim marks the bug entrance. Stitched edging, felt rosettes, flowers and ferns replace the blue posts and trees around the growing area. The grassy soil has a quieter woven finish.
+* The keeper wears his stitched orange hat over long hair, with a new field coat, scarf, boots and spade. The grove has new flowering canopies.
+* A slight perspective tilt gives the garden more depth. Grid lines sit beneath the keeper and a pulsing leaf marks the planting tile. The last hut, its lane and the grove sit two tiles farther south.
+* Seed Odds now lives in Garden. See all six chances there at every level, including level 8. Tap the odds to compare levels. The tutorial shows where to find them.
+* Upgrade pulses when affordable and shows how your odds changed. Plant and Cancel are 8% smaller and anchored to the bottom right. Cancel is red. Routine planting messages are gone, and placement errors still appear.
+* The title screen looks out across the potting shed. The camera eases toward the pot as a new game begins. Reduced Motion keeps the view still.
+
 ## 1.14.2
 
 Android version code 61

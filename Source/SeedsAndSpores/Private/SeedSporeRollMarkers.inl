@@ -47,19 +47,7 @@ if(!GuideOpen && !PC->InventoryOpen && !PC->ShopOpen && !M->ExhibitionWave &&
             }
             auto* Asset=MarkerMeshes[Kind].Get();
             if(!Asset)return;
-            if(UsedMarkers==RollMarkers.Num())
-            {
-                auto* NewMarker=NewObject<UStaticMeshComponent>(GetWorld());
-                NewMarker->SetMobility(EComponentMobility::Movable);
-                NewMarker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-                NewMarker->SetGenerateOverlapEvents(false);
-                NewMarker->SetCanEverAffectNavigation(false);
-                NewMarker->SetCastShadow(false);
-                NewMarker->RegisterComponentWithWorld(GetWorld());
-                RollMarkers.Add(NewMarker);
-            }
-            auto* Marker=RollMarkers[UsedMarkers++].Get();
-            if(Marker->GetStaticMesh()!=Asset)Marker->SetStaticMesh(Asset);
+            auto* Marker=TakeMarker(Asset);
             // Rock the twins side to side so they never turn edge-on into one seed.
             const double Yaw=Kind==2?29.*sin(TimeFX*2.5):TimeFX*(Kind==0?74.:56.);
             const double Scale=Size*UnitPerPixel/(2.*Asset->GetBounds().BoxExtent.X);
