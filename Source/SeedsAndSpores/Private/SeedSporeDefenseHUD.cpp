@@ -86,6 +86,8 @@ void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
         if(GuideOpen)
         {
             Section=4;
+            if(auto* OwnerPC=Cast<ASeedSporeDefenseController>(GetOwningPlayerController());OwnerPC && OwnerPC->Front==ASeedSporeDefenseController::EFront::Title)
+                Section=Sheet=GradeIndex=FocusEntry=Lesson=0;
             auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
             if(Rules && Rules->bSchool && Rules->GetCurrentWave()==2)
             {
@@ -167,6 +169,46 @@ void ASeedSporeDefenseHUD::DrawHUD()
     {
 #include "SeedSporeRunCheck.inl"
     }
+#endif
+#if WITH_EDITOR
+    ON_SCOPE_EXIT
+    {
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenRaceCheck")))
+        {
+            static double Start=FPlatformTime::Seconds(),Next=Start+12.;
+            static int Step=0;
+            const int Keys[]={3025,31,3002,3026,2980,2980,75};
+            const double ClockNow=FPlatformTime::Seconds();
+            if(ClockNow>Start+50){UE_LOG(LogTemp,Error,TEXT("Race check timeout %d"),Step);FPlatformMisc::RequestExit(false);}
+            else if(ClockNow>=Next && Step<UE_ARRAY_COUNT(Keys))
+            {
+                int Key=Keys[Step];
+                const auto* Target=Buttons.FindByPredicate([Key](const auto& Pair){return Pair.Value==Key;});
+                if(Target && CommandAt(Target->Key.GetCenter())==Key)
+                {
+                    FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/FString::Printf(TEXT("RaceCheck%d.png"),Step)),true,false);
+                    const auto Point=Target->Key.GetCenter();
+                    PC->ClickCommand(Key,Point);
+                    UE_LOG(LogTemp,Display,TEXT("RaceCheck step=%d id=%d"),Step,Key);
+                    Next=ClockNow+.65;
+                    ++Step;
+                }
+            }
+            else if(ClockNow>=Next && Step==UE_ARRAY_COUNT(Keys))
+            {
+                bool Ok=M->IsGardenRace() && M->GetFinalWave()==40 && M->PlaySpeed()==4 && PC->ShopOpen && !M->AcceptsTest(TEXT("Classic")) && !M->AcceptsTest(TEXT("Race"));
+                for(int N=1;N<=40;++N)
+                {
+                    const auto* Unit=M->RaceUnit(N);
+                    Ok &= N%8==0 ? Unit && Unit->GetBoolField(TEXT("flies"))==(N==16) : !Unit;
+                }
+                UE_LOG(LogTemp,Display,TEXT("RaceCheck schedule=%d"),int(Ok));
+                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("RaceCheckOdds.png")),true,false);
+                ++Step;Next=ClockNow+.5;
+            }
+            else if(ClockNow>=Next && Step>UE_ARRAY_COUNT(Keys))FPlatformMisc::RequestExit(false);
+        }
+    };
 #endif
     Buttons.Reset();
     const bool Mobile=PC->bTouchMode || M->bSchool;
@@ -568,7 +610,16 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
         if(auto* Tex=Icons[Name].Get();Tex && !ThreadPortrait(Name,Tex,X,T,Size,Size)) DrawTexture(Tex,Pixel(X*S),Pixel(T*S),Pixel(Size*S),Pixel(Size*S),0,0,1,1,FLinearColor::White,BLEND_Translucent);
     };
+    const bool MenuGuide=GuideOpen && PC->Front==ASeedSporeDefenseController::EFront::Title;
+    const auto DrawFront=[&](){
 #include "SeedSporeStartMenu.inl"
+    };
+    if(!MenuGuide)
+    {
+        const auto PageBefore=PC->Front;
+        DrawFront();
+        if(PageBefore!=ASeedSporeDefenseController::EFront::Playing)return;
+    }
 #include "SeedSporeScenesHUD.inl"
     auto PathArrow=[&](FVector2D Q,FVector2D D,FLinearColor Tint,float ScaleFX)
     {
@@ -1428,7 +1479,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
         return FString::Printf(TEXT("%d%%"),BaseRate);
     };
-    const float GapLeft=StockX+2*HalfBank+12,GapRight=W-(Planting?330:450);
+    const float GapLeft=StockX+2*HalfBank+12,GapRight=W-((Planting || M->IsGardenRace())?330:450);
     const double SinceUpgrade=FPlatformTime::Seconds()-PC->OddsChangedAt;
     const bool UpNotice=PC->SiteErrorUntil<=Now && SinceUpgrade>=0 && SinceUpgrade<2.73 &&
         M->GetQualityLevel()>0 && !PC->InventoryOpen && !PC->ShopOpen && !GuideOpen;
@@ -1472,7 +1523,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const float PW=FMath::Min(560.f,GapRight-GapLeft-8.f);
         const float X=(GapLeft+GapRight-PW)*.5f;
         const float BadgeW=FMath::Clamp(PW*.115f,44.f,60.f),D=(PW-34-BadgeW)/6;
-        const bool Down=Hit(75,X,BarTop-4,PW,BarH+8);
+        const bool Down=Hit(75,X,BarTop-4,M->IsGardenRace()?BadgeW+19:PW,BarH+8);
         const float Swing=Swinging?FMath::Sin(34*TapAge)*FMath::Exp(-8*TapAge):0;
         const FVector Nail((X+PW*.5f)*S,-SafeOrigin.Y,0);
         Canvas->Canvas->PushRelativeTransform(FTranslationMatrix(-Nail)*FRotationMatrix(FRotator(0,1.2f*Swing,0))*
@@ -1490,7 +1541,27 @@ void ASeedSporeDefenseHUD::DrawHUD()
         MenuRound(X+13,BarMid-15,BadgeW-4,30,13,C(TEXT("315539")));
         Art(TEXT("Sprig"),X+16,BarMid-LeafSize*.5f,LeafSize,LeafSize,Mint);
         ButtonText(FString::FromInt(M->GetQualityLevel()),X+16+LeafSize,BarMid-12,BadgeW-LeafSize-9,Gold,1.30f,true);
-        for(int I=0;I<6;++I)
+        if(M->IsGardenRace())
+        {
+            constexpr int Finish=ASeedSporeDefenseGameMode::RaceFinish;
+            const float Start=X+BadgeW+38,End=X+PW-30;
+            const float Progress=(WaveNumber-1.f)/(Finish-1.f);
+            const float At=FMath::Lerp(Start,End,Progress);
+            Line({Start,BarMid},{End,BarMid},C(TEXT("563523")),10);
+            Line({Start,BarMid},{End,BarMid},C(TEXT("bd8950")),5);
+            if(Progress>0)Line({Start,BarMid},{At,BarMid},Gold,5);
+            for(int N=8;N<=Finish;N+=8)
+            {
+                const float Pin=FMath::Lerp(Start,End,(N-1.f)/(Finish-1.f));
+                if(FMath::Abs(Pin-At)<32)continue;
+                MenuRound(Pin-15,BarMid-14,30,28,12,N<WaveNumber?C(TEXT("466937")):C(TEXT("5c3728")));
+                Txt(FString::FromInt(N),Pin-14,BarMid-10,28,Gold,1.f,true);
+            }
+            MenuRound(At-18,BarMid-18,36,36,18,Gold);
+            MenuRound(At-16,BarMid-16,32,32,16,Ink);
+            Portrait(TEXT(""),At-15,BarMid-15,30);
+        }
+        else for(int I=0;I<6;++I)
         {
             const float U=X+17+BadgeW+I*D;
             const float R=FMath::Min(8.f,D*.105f);
@@ -1588,7 +1659,21 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Txt(Gain,L+DamageW+5+Slide,Mid-9*Size,Span,FMath::Lerp(Sun,Amber,Heat).CopyWithNewOpacity(Fade),Size,true);
         }
     }
-    if(!Planting && !M->IsGameOver())
+    if(M->IsGardenRace() && !M->IsGameOver() && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen && !PC->Fusing() && !UpNotice)
+    {
+        const float Mid=(GapRight+GapLeft)*.5f;
+        Button(2980,FString::Printf(TEXT("Players   1/%d"),ASeedSporeDefenseGameMode::RaceSeats),Mid-75,73,150,RaceRoster);
+        if(RaceRoster)
+        {
+            Panel(Mid-165,119,330,103,false);
+            Hit(-1,Mid-165,119,330,103);
+            Portrait(TEXT(""),Mid-148,138,60);
+            Heading(TEXT("You   /   Practice"),Mid-80,148,224,1.2f);
+            Txt(FString::Printf(TEXT("Wave %d    %d lives    4x"),WaveNumber,M->GetLives()),Mid-80,177,224,Cream,1.f,true);
+        }
+    }
+    else RaceRoster=false;
+    if(!Planting && !M->IsGameOver() && !M->IsGardenRace())
     {
         Button(60,FString::Printf(TEXT("Speed  %dx"),M->PlaySpeed()),W-438,19,110,M->PlaySpeed()>1);
     }
@@ -2305,6 +2390,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         return;
     }
     if(!GuideOpen || !M->GetReferenceData())return;
+    if(MenuGuide)DrawFront();
 #if !UE_BUILD_SHIPPING
     // The guide pauses the world. Drive the visual check using display time while open.
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")) && GetWorld()->IsPaused())
@@ -2334,7 +2420,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     Hit(-1,0,0,W,H);
     Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,FLinearColor(.003f,.012f,.017f,.8f));
     Panel(GX,GY,988,592);
-    Heading(TEXT("Field guide"),GX+359,GY+39,270,1.64f);
+    Heading(MenuGuide?TEXT("Help"):TEXT("Field guide"),GX+359,GY+39,270,1.64f);
     if(!Section)
     {
         // Warm the illustrations while the first guide page is open.

@@ -35,9 +35,30 @@ public:
     FVector HutCenter(int Index) const;
     double HutYaw(int Index) const;
     double VisualStepAlpha() const { return FMath::Clamp(CombatRemainder*60.,0.,1.); }
+    static constexpr int32 RaceFinish=40;
+    static constexpr int32 RaceInterval=8;
+    static constexpr int32 RaceSeats=8;
+    const FJsonObject* RaceUnit(int N) const { return RaceBoss(N)?RaceUnits.FindRef(N).Get():nullptr; }
+    int RaceLeaks=0;
+    bool IsGardenRace() const { return bGardenRace; }
+    bool RaceBoss(int N) const { return bGardenRace && N>0 && N<=RaceFinish && N%RaceInterval==0; }
+    float RaceHealth(int N,int Count) const
+    {
+        return RaceBoss(N)?FMath::Max(1,Count)*(1.f+.05f*(N/RaceInterval)):1.f;
+    }
+    void StartGardenRace();
+    void ConfigureRace()
+    {
+        bGardenRace=true;
+        bCombinedGarden=false;
+        FinalWave=RaceFinish;
+        CombatSpeed=4;
+        DifficultyName=TEXT("Easy");
+        PendingTest=INDEX_NONE;
+    }
     int32 CombatSpeed=1;
-    int32 PlaySpeed() const { return CombatSpeed; }
-    void CycleSpeed() { if((!bIntermission || Coach==ECoach::Speed) && !bGameOver) CombatSpeed=CombatSpeed>=16?1:CombatSpeed*2; }
+    int32 PlaySpeed() const { return bGardenRace?4:CombatSpeed; }
+    void CycleSpeed() { if(bGardenRace)return; if((!bIntermission || Coach==ECoach::Speed) && !bGameOver) CombatSpeed=CombatSpeed>=16?1:CombatSpeed*2; }
     FBox GardenBounds=FBox(ForceInit);
     FBox SceneryBounds=FBox(ForceInit);
     int AnimalCount=-1;
@@ -190,6 +211,7 @@ public:
     enum class EGardenTier : uint8 { Easy, Medium };
     void StartGarden(EGardenTier Tier=EGardenTier::Easy)
     {
+        bGardenRace=false;
         bCombinedGarden=true;
         GardenTier=Tier;
         DifficultyName=TEXT("Easy");
@@ -197,6 +219,7 @@ public:
     }
     FString GardenDifficultyLabel() const
     {
+        if(bGardenRace)return TEXT("Race");
         if(!bCombinedGarden)return DifficultyName;
         return GardenTier==EGardenTier::Medium?TEXT("Medium"):TEXT("Easy");
     }
@@ -204,7 +227,7 @@ public:
     {
         return bCombinedGarden && !Test && GardenTier==EGardenTier::Easy?.85f:1.f;
     }
-    bool AcceptsTest(const FString& Schedule) const { return Schedule==ModeName || (bCombinedGarden && Schedule==TEXT("Race")); }
+    bool AcceptsTest(const FString& Schedule) const { return !bGardenRace && (Schedule==ModeName || (bCombinedGarden && Schedule==TEXT("Race"))); }
     USeedSporeDataSubsystem* GetReferenceData() const { return DataSubsystem.Get(); }
     int32 GetQualityUpgradeCost() const;
     int32 GetExtraChanceUpgradeCost() const;
@@ -275,7 +298,11 @@ private:
     int32 Lives = 25;
     int32 Gold = 0;
     int32 GoldEarnedTotal = 0;
+    bool bGardenRace=false;
     bool bCombinedGarden=false;
+    TMap<int,TSharedPtr<FJsonObject>> RaceUnits;
+    int RacePack=1;
+    float ReturningBossHP=0;
     EGardenTier GardenTier=EGardenTier::Easy;
     int32 FinalWave = 0;
     int32 QualityLevel = 0;

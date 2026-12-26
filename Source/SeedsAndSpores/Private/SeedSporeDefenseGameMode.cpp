@@ -2095,7 +2095,8 @@ void ASeedSporeDefenseGameMode::ResetRun()
     bTestWave = false;
     bGameOver = false;
     bWon = false;
-    CombatSpeed=1;
+    ReturningBossHP=0;
+    CombatSpeed=bGardenRace?4:1;
     PrepareRound();
     LastActionMessage = TEXT("Select Plant, then choose five tiles.");
 }
@@ -2234,6 +2235,7 @@ const FJsonObject* ASeedSporeDefenseGameMode::CavernUnit(int& Number,bool& Test)
 const FJsonObject* ASeedSporeDefenseGameMode::NextRegularUnit() const
 {
     if(!bCombinedGarden && CurrentWaveIndex+1>=FinalWave)return nullptr;
+    if(const auto* Boss=RaceUnit(CurrentWaveIndex+2))return Boss;
     auto* Wave=DataSubsystem->GetWaveRecord(WaveTemplate(CurrentWaveIndex+2)-1);
     const TSharedPtr<FJsonObject>* Unit=nullptr;
     if(!Wave) return nullptr;
@@ -2256,7 +2258,8 @@ void ASeedSporeDefenseGameMode::BeginWaveIntro()
     const FSeedSporeBugStats Bug(*CurrentUnitData);
     float Magic=1;
     DataSubsystem->TryGetDamageMultiplier(TEXT("magic"),Bug.ArmorType,Magic);
-    if(bTestWave)IntroTip=TEXT("Deal as much damage as you can to rack up points!");
+    if(RaceBoss(CurrentWaveNumber))IntroTip=CurrentWaveNumber==16?TEXT("Flying boss! Use air attacks. Leaks cost 5 lives."):TEXT("Boss leaks cost 5 lives. Each lap strips 10 armour.");
+    else if(bTestWave)IntroTip=TEXT("Deal as much damage as you can to rack up points!");
     else if(CurrentUnitData->GetBoolField(TEXT("flies")))
         IntroTip=TEXT("They fly over hedges. Use plants that attack air.");
     else if(Magic<.999f)
@@ -2271,6 +2274,22 @@ void ASeedSporeDefenseGameMode::BeginWaveIntro()
     {
         Audio->SetBossMusic(true);
         Audio->PlayWaveStart();
+    }
+}
+
+void ASeedSporeDefenseGameMode::StartGardenRace()
+{
+    ConfigureRace();
+    RaceUnits.Reset();
+    for(int N=RaceInterval;N<=RaceFinish;N+=RaceInterval)
+    {
+        const auto* Row=DataSubsystem->GetWaveRecord(N-1);
+        if(!Row)continue;
+        auto Boss=MakeShared<FJsonObject>(*Row->GetObjectField(TEXT("standard")));
+        Boss->SetBoolField(TEXT("flies"),N==16);
+        Boss->SetStringField(TEXT("targeted_as"),N==16?TEXT("air"):TEXT("ground"));
+        Boss->SetNumberField(TEXT("leak_points"),5);
+        RaceUnits.Add(N,Boss);
     }
 }
 
@@ -2314,7 +2333,10 @@ void ASeedSporeDefenseGameMode::StartNextWave()
         CurrentUnitData = *UnitObject;
     }
     CurrentWaveNumber = bCombinedGarden?CurrentWaveIndex+1:FMath::FloorToInt(WaveNumber);
-    CreepsToSpawn = FMath::Max(0, FMath::FloorToInt(CreepCount));
+    RaceLeaks=0;
+    if(RaceBoss(CurrentWaveNumber))CurrentUnitData=RaceUnits.FindChecked(CurrentWaveNumber);
+    RacePack=FMath::Max(0,FMath::FloorToInt(CreepCount));
+    CreepsToSpawn=RaceBoss(CurrentWaveNumber)?1:RacePack;
     SpawnInterval = FMath::Max(0.05f, static_cast<float>(WaveSpawnInterval));
     SpawnTimer = 0.0f;
     bIntermission = false;
@@ -2381,7 +2403,13 @@ void ASeedSporeDefenseGameMode::SpawnWaveCreep()
 
     bool bAir=false;
     CurrentUnitData->TryGetBoolField(TEXT("flies"),bAir);
-    Creep->InitializeCreep(*CurrentUnitData,bAir || Ground.IsEmpty()?ActiveRoute:Ground,EnemyHealthScale(bTestWave));
+    Creep->InitializeCreep(*CurrentUnitData,bAir || Ground.IsEmpty()?ActiveRoute:Ground,EnemyHealthScale(bTestWave)*RaceHealth(CurrentWaveNumber,RacePack));
+    if(RaceBoss(CurrentWaveNumber))
+    {
+        Creep->SetActorScale3D(Creep->GetActorScale3D()*1.65);
+        if(ReturningBossHP>0)Creep->ResumeRaceLap(ReturningBossHP,RaceLeaks);
+        ReturningBossHP=0;
+    }
     Creep->bDamageTarget=bTestWave;
     if(bTestWave)
     {
@@ -2836,9 +2864,18 @@ void ASeedSporeDefenseGameMode::NotifyCreepLeaked(ASeedSporeCreep* Creep)
         EnteringBoss.Reset();
         return;
     }
-    HeartDelta=-FMath::Min(Lives,Creep->GetLeakPoints());
+    HeartDelta=-FMath::Min(Lives,RaceBoss(CurrentWaveNumber)?5:Creep->GetLeakPoints());
     HeartChangedAt=GetWorld()->GetTimeSeconds();
     Lives+=HeartDelta;
+    if(RaceBoss(CurrentWaveNumber) && Lives>0)
+    {
+        ++RaceLeaks;
+        ReturningBossHP=Creep->GetCurrentHealth();
+        CreepsToSpawn=1;
+        SpawnTimer=1.f;
+        if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
+            LocalPC->WaveNotice(RaceLeaks<=4?TEXT("Boss returns   -5 lives   -10 armour   +10% HP"):TEXT("Boss returns   -5 lives   -10 armour"));
+    }
     if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
         if(!TeachingRoll)LocalPC->OnGardenLeak();
     if (USeedSporeAudioSubsystem* Audio = GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())

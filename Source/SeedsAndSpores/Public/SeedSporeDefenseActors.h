@@ -47,6 +47,11 @@ public:
     bool InsideHut() const {return bInsideHut;}
     int32 GetPestFaceId() const;
     float GetMaxHealth() const { return MaxHealth; }
+    void ResumeRaceLap(float Remaining,int Leaks)
+    {
+        Health=FMath::Min(MaxHealth,Remaining+(Leaks<=4?MaxHealth*.10f:0.f));
+        Armor-=10.f*FMath::Min(Leaks,19);
+    }
     float GetCurrentHealth() const { return Health; }
     int32 GetGoldReward() const { return GoldReward; }
     int32 GetLeakPoints() const { return LeakPoints; }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.7
+
+Android version code 79
+
+* Open Help from the title screen to explore the Field Guide without starting a game.
+* Multiplayer opens a solo Race practice course. Online rooms, opponents and garden visits are still in development.
+* Start waves manually at fixed 4x speed. Defeat the wave 40 boss to finish. Race skips damage tests.
+* Fight one boss every eight waves. Only the wave 16 boss flies. A leak costs five lives and sends the boss back to the entrance with ten less armour. It heals up to 10% of maximum health on each of its first four returns.
+* Follow the wooden course tracker and open Players for practice status. Tap the sprout and garden level to check seed odds.
+
 ## 2.0.6
 
 Android version code 78

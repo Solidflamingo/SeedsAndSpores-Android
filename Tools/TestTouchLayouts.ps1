@@ -20,7 +20,7 @@ $checks=@{
 $markers=@{
     School=@('School completed and returned to the title')
     Touch=@('touch pan=1 zoom=1 safe=1','tile edge checks=20 misses=0','shop=1','canceled=1','accepted=1','inspect stays open=1','touch selected=1','keeper running')
-    Menu=@('Verified disabled menu action 3002','Verified disabled menu action 3019','GardenMenuCheck reached gameplay')
+    Menu=@('Verified disabled menu action 3019','GardenMenuCheck reached gameplay')
     Edges=@('Tracing Screenshot "GuideLily"')
 }
 $failed=@()

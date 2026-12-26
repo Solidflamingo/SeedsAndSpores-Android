@@ -88,9 +88,9 @@
         const float TrackAge=TrackAt?float(Clock-TrackAt):0.f;
         if(!PC->FromRun && !Entering) Audio->UpdateTitleIntro(TrackAge);
         const float Pulse=PC->ReducedMotion?0.f:.5f+.5f*FMath::Sin(TrackAge*1.55f);
-        const bool Solo=PC->Front==EPage::Solo || (Entering && !M->bSchool);
+        const bool Solo=PC->Front==EPage::Solo || (Entering && !M->bSchool && !M->IsGardenRace());
         const bool Title=PC->Front==EPage::Title || (Entering && M->bSchool);
-        const bool Multi=PC->Front==EPage::Multi;
+        const bool Multi=PC->Front==EPage::Multi || (Entering && M->IsGardenRace());
         const float L=W*.035f, D=397.f;
         const float Top=(H-566)*.5f-((Title || Solo)?20.f:0.f)+FMath::Min(36.f,20.f+.16f*(H-620.f));
         Hit(-1,-100,-100,W+200,H+200);
@@ -198,7 +198,7 @@
             auto Tint=[Arrival](FLinearColor Col){Col.A*=Arrival;return Col;};
             const float T=B+Row*((Title || Solo)?72:91);
             const float Inset=0.f;
-            if(Id==3002 || Id==3019)
+            if(Id==3019)
             {
                 // Disabled modes have no hit area, pressed pose or chevron.
                 const float Depth=(Title || Solo)?66.f:78.f;
@@ -256,21 +256,29 @@
                 }
             }
             MenuButton(3002,2,TEXT("Multiplayer"),TEXT("Petal"));
-            MenuButton(3003,3,TEXT("Settings"),TEXT("Sun"));
-            if(!PC->bAppleLayout)
+            MenuButton(3025,3,TEXT("Help"),TEXT("Book"));
+            for(int J=0;J<(PC->bAppleLayout?1:2);++J)
             {
-                const float Alpha=Intro?FMath::SmoothStep(.14f,.46f,Age):MenuOpacity;
-                const float QuitY=B+289;
-                const bool Over=Alpha>.45f && Hit(3015,CX+91,QuitY,215,54);
-                const float QuitLeft=CX+91+MenuNudge(4);
-                LeafKey(6,QuitLeft,QuitY,215,54,Over,Alpha);
-                ButtonText(TEXT("Quit"),QuitLeft,QuitY+14,215,Cream.CopyWithNewOpacity(Alpha),1.32f,true);
+                const float Width=PC->bAppleLayout?D:(D-10)*.5f;
+                const float FooterLeft=CX+J*(Width+10),V=B+288;
+                const bool Hot=MenuOpacity>.45f && Hit(J?3015:3003,FooterLeft,V,Width,55);
+                const float U=FooterLeft+MenuNudge(4+J);
+                LeafKey(J?6:0,U,V,Width,55,Hot,MenuOpacity);
+                if(!J)Art(TEXT("Sun"),U+12,V+12,30,30,Cream.CopyWithNewOpacity(MenuOpacity));
+                ButtonText(J?TEXT("Quit"):TEXT("Settings"),U+(J?5:44),V+15,Width-(J?10:54),Cream.CopyWithNewOpacity(MenuOpacity),1.22f,true);
             }
             break;
         case EPage::Entering:
         case EPage::Solo:
         case EPage::Multi:
-            if(Multi){Header(TEXT("Multiplayer"));Back();}
+            if(Multi)
+            {
+                Header(TEXT("Multiplayer"));
+                MenuButton(3026,1,TEXT("Race"),TEXT("Sun"),true,TEXT("Solo practice  /  4x"));
+                Txt(TEXT("40 waves. Defeat a boss every 8 waves."),CX,B+190,D,Cream.CopyWithNewOpacity(MenuOpacity),1.f,true);
+                Txt(TEXT("Online lobbies are not connected."),CX,B+224,D,Mint.CopyWithNewOpacity(MenuOpacity),.96f,true);
+                if(!Entering)Back();
+            }
             else
             {
                 MenuButton(3005,1,TEXT("Easy"),TEXT("Sprig"),true);
@@ -350,13 +358,13 @@
             if(Age>12.25 && Clock>NextCheck && CheckStep<UE_ARRAY_COUNT(Steps))
             {
                 const int32 Id=Steps[CheckStep];
-                if(Title || PC->Front==EPage::Solo)
+                if(PC->Front==EPage::Solo)
                 {
-                    const int Disabled=Title?3002:3019;
+                    const int Disabled=3019;
                     const auto Before=PC->Front;
-                    const auto At=CommandAt(SafeOrigin+FVector2D((CX+D*.5f)*S,(B+(Title?177.f:221.f))*S));
+
                     PC->FrontCommand(Disabled);
-                    if((Title && At>0) || PC->Front!=Before || Buttons.ContainsByPredicate([Disabled](const auto& P){return P.Value==Disabled;}))
+                    if(PC->Front!=Before || Buttons.ContainsByPredicate([Disabled](const auto& P){return P.Value==Disabled;}))
                         {UE_LOG(LogTemp,Error,TEXT("Disabled menu action %d accepted input"),Disabled);}
                     else UE_LOG(LogTemp,Display,TEXT("Verified disabled menu action %d"),Disabled);
                 }
@@ -386,7 +394,7 @@
         }
 #endif
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("2.0.6"),W-92,16,74,Cream.CopyWithNewOpacity(MenuOpacity*FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("2.0.7"),W-92,16,74,Cream.CopyWithNewOpacity(MenuOpacity*FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Entering)
         {
             Hit(-1,-150,-150,W+300,H+300);

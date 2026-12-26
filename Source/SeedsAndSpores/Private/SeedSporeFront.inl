@@ -1,5 +1,7 @@
 void ASeedSporeDefenseController::MenuBack()
 {
+    if(Front==EFront::Title)
+        if(auto* Guide=Cast<ASeedSporeDefenseHUD>(GetHUD());Guide && Guide->GuideOpen){ClickCommand(31,{});return;}
     if(Scene==EScene::Inspect && InventoryOpen){ToggleInventory();return;}
     if(Scene!=EScene::None){ClickCommand(3000,{});return;}
     if(!PendingUpgrade.IsEmpty()){PendingUpgrade.Reset();return;}
@@ -15,7 +17,7 @@ void ASeedSporeDefenseController::MenuBack()
 
 void ASeedSporeDefenseController::FrontCommand(int32 Key)
 {
-    if(Key==3002 || Key==3019)return;
+    if(Key==3019)return;
     auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>();
     if(!Rules || !Audio) return;
@@ -40,7 +42,8 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
     const auto Prev=Front;
     if(Front==EFront::Title && Key>=3001)InviteTutorial=false;
     const bool School=Front==EFront::Title && Key==3017;
-    const bool Solo=Front==EFront::Solo || School;
+    const bool Race=Front==EFront::Multi && Key==3026;
+    const bool Solo=Front==EFront::Solo || School || Race;
     if(Front==EFront::Playing && Key==3000)
     {
         FromRun=true;
@@ -55,6 +58,7 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         return;
     }
 #endif
+    else if(Front==EFront::Title && Key==3002) Front=EFront::Multi;
     else if(Front==EFront::Title && Key==3001) Front=EFront::Solo;
     else if(Front==EFront::Solo && Key==3018){ShowRun(0);Front=EFront::History;}
     else if(Front==EFront::History)
@@ -78,7 +82,7 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         UGameplayStatics::OpenLevel(this,FName(TEXT("/Game/Maps/SeedSporeArena")));
         return;
     }
-    else if((Solo && (School||Key==3005||Key==3006)) || (Front==EFront::Pause && (Key==3004||Key==3007)))
+    else if((Solo && (Race||School||Key==3005||Key==3006)) || (Front==EFront::Pause && (Key==3004||Key==3007)))
     {
         if(Solo)
         {
@@ -87,7 +91,8 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
             if(!School)
             {
                 using Tier=ASeedSporeDefenseGameMode::EGardenTier;
-                Rules->StartGarden(Key==3006?Tier::Medium:Tier::Easy);
+                if(Race)Rules->StartGardenRace();
+                else Rules->StartGarden(Key==3006?Tier::Medium:Tier::Easy);
             }
             CenterLane();
             ResetPins();

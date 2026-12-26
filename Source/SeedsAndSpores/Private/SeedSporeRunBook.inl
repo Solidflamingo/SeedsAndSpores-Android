@@ -78,7 +78,7 @@ void ASeedSporeDefenseController::LogRun(ASeedSporeDefenseGameMode* Game)
     Orders.Reset();
     LoadBook();
     FSeedSporeResult R;
-    R.Mode=Game->GetModeName();
+    R.Mode=Game->IsGardenRace()?FString(TEXT("Race")):Game->GetModeName();
     R.Wave=Game->GetCurrentWave();
     R.Won=Game->HasWon();
     R.Date=FDateTime::Now().ToString(TEXT("%d/%m/%Y   %H:%M"));

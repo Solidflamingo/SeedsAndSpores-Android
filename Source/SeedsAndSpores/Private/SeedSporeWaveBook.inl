@@ -15,7 +15,7 @@
                 Record->TryGetObjectField(TEXT("standard"),Unit);
             if(!Unit || !Unit->IsValid())continue;
             if(Current==N)Active=Rows.Num();
-            Rows.Add(FEntry{N,int(Record->GetNumberField(TEXT("per_active_lane"))),false,Unit->Get()});
+            Rows.Add(FEntry{N,M->RaceBoss(N)?1:int(Record->GetNumberField(TEXT("per_active_lane"))),false,M->RaceBoss(N)?M->RaceUnit(N):Unit->Get()});
             for(int J=0;J<Data->GetTestCount();++J)
             {
                 const auto* Boss=Data->GetTestRecord(J);
@@ -90,10 +90,10 @@
             MenuRound(L+20,V,419,64,14,Pick?Gold:Hot?Mint:C(TEXT("33584b")));
             MenuRound(L+22,V+2,415,60,12,Pick?C(TEXT("34553c")):C(TEXT("162f30")));
             FaceArt(R,L+27,V+4,56);
-            if(R.Test)
+            if(R.Test || M->RaceBoss(R.Number))
             {
                 Txt(TEXT("Boss"),L+88,V+10,59,Lavender,1.08f,true);
-                Txt(TEXT("Test"),L+88,V+33,59,Lavender,1.08f,true);
+                Txt(R.Test?FString(TEXT("Test")):FString::FromInt(R.Number),L+88,V+33,59,Lavender,1.08f,true);
             }
             else Txt(FString::Printf(TEXT("%02d"),R.Number),L+91,V+19,53,Gold,1.27f,true);
             Txt(Title(R),L+155,V+10,235,Pick?Gold:Cream,1.15f);
@@ -137,11 +137,11 @@
             Txt(Label,RX+258,V,113,Dim,1.06f);
             Txt(Value,RX+372,V-1,248,Tint,1.16f,true);
         };
-        Stat(0,TEXT("HP"),R.Test?FString(TEXT("Unlimited")):FText::AsNumber(FMath::RoundToInt(Bug.Health*M->EnemyHealthScale(R.Test))).ToString(),Cream);
-        Stat(1,TEXT("Armour"),FString::Printf(TEXT("%g   %s"),Bug.Armor+Bonus,*Kind),Gold);
+        Stat(0,TEXT("HP"),R.Test?FString(TEXT("Unlimited")):FText::AsNumber(FMath::RoundToInt(Bug.Health*M->EnemyHealthScale(R.Test)*(M->RaceBoss(R.Number)?M->RaceHealth(R.Number,int(Data->GetWaveRecord(R.Number-1)->GetNumberField(TEXT("per_active_lane")))):1.f))).ToString(),Cream);
+        Stat(1,TEXT("Armour"),FString::Printf(TEXT("%g   %s"),Bug.Armor+Bonus-(M->RaceBoss(R.Number) && R.Number==M->GetCurrentWave() && !Planting?10.f*M->RaceLeaks:0.f),*Kind),Gold);
         Stat(2,TEXT("Speed"),FString::FromInt(FMath::RoundToInt(Bug.MoveSpeed)),Cream);
         Stat(3,TEXT("Enemies"),FString::Printf(TEXT("%d   %s"),R.Count,R.Unit->GetBoolField(TEXT("flies"))?TEXT("Flying"):TEXT("Ground")),Sky);
-        Stat(4,TEXT("Lives lost"),R.Test?FString(TEXT("None")):FString::Printf(TEXT("%d per bug"),Bug.LeakPoints),R.Test?Mint:Red);
+        Stat(4,TEXT("Lives lost"),M->RaceBoss(R.Number)?FString(TEXT("5 per lap")):R.Test?FString(TEXT("None")):FString::Printf(TEXT("%d per bug"),Bug.LeakPoints),R.Test?Mint:Red);
         // Matchups use exactly the same attack vs armour table as combat.
         struct FMatchup{FString Name;int Percent;};
         TArray<FMatchup> Weak,Resists;

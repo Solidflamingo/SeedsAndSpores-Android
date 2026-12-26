@@ -1056,6 +1056,22 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         }
         return;
     }
+    if(Front==EFront::Title)
+    {
+        if(auto* Guide=Cast<ASeedSporeDefenseHUD>(GetHUD());Guide && (Guide->GuideOpen || Key==3025))
+        {
+            if(Key<=0 || (Guide->GuideOpen && Key>=3000))return;
+            Guide->GuideCommand(Key==3025?31:Key);
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Tap"));
+            return;
+        }
+    }
+    if(Key==2980 && Front==EFront::Playing)
+    {
+        if(auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD()))Panel->RaceRoster=!Panel->RaceRoster;
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Tap"));
+        return;
+    }
     if(Key>=3000 || Front!=EFront::Playing){
         if(Key>=3000 && Key<3020){ClickAt=FPlatformTime::Seconds();MenuPoint=Mouse;}
         FrontCommand(Key);return;
