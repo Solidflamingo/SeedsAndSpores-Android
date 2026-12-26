@@ -492,6 +492,21 @@ namespace
     }
 }
 
+// Animate the mesh only. Plant jobs and the camera remain on the ground.
+void ASeedSporeDefensePawn::VisitLeap(float Phase,bool Landing)
+{
+    if(!Keeper || Limbs.Num()<17)return;
+    const double T=FMath::Clamp(Landing?1.f-Phase:Phase,0.f,1.f);
+    const double Air=FMath::SmoothStep(.18,1.,T);
+    const double Bend=FMath::Sin(PI*FMath::Clamp(T/.34,0.,1.));
+    const double Tuck=FMath::SmoothStep(.18,.66,T);
+    Keeper->SetRelativeLocation(FVector(0,0,SeedSporeBoard::Cell*(2.65*Air-.11*Bend)));
+    Keeper->SetRelativeRotation(FRotator(-18*Bend+9*Tuck,TravelYaw+20*Tuck,6*Tuck));
+    Articulate(-33-54*Tuck,-31-44*Tuck,FRotator(15,0,-10),30*Bend+62*Tuck,30*Bend+28*Tuck);
+    Limbs[13]->SetRelativeRotation(FRotator(42*Tuck+18*Bend,0,0));
+    Limbs[14]->SetRelativeRotation(FRotator(-16*Tuck+18*Bend,0,0));
+}
+
 void ASeedSporeDefensePawn::RunPose(double PhaseRadians,double Weight)
 {
     const double Cycle=PhaseRadians/(2.*PI);

@@ -448,10 +448,11 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         ImpactHold=FMath::Max(0.f,ImpactHold-Dt*1.25f);
         return;
     }
+    const float KickRate=Kicking && Count==4 && RevealTime<0 ? 1.5f : 1.f;
     const float Step=Tempo*(Performing?FMath::Min(Dt,1.f/30.f):
         FMath::Min(.045f,Dt)*Rate*SeedFusion::Playback*(Water?1.f:1.15f));
     const double Before=FusionTime;
-    FusionTime+=Step;
+    FusionTime+=Step*KickRate;
     const double Time=FusionTime;
     const double RecallAt=SeedFusion::Beat*Count;
     const bool Ancient=MergeShow==EMergeShow::Ancient;
@@ -776,13 +777,14 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         Sound(Power>=4?TEXT("CrownNova"):TEXT("CrownBurst"));
     if(Water)
     {
-        const double T=FMath::Clamp((Age-.23)/.67,0.,1.);
-        const double Hop=4*T*(1.-T), Land=FMath::SmoothStep(.86,.94,Age)*(1.-FMath::SmoothStep(.94,1.21,Age));
-        const FVector Away=RewardSite+FVector(-1.57-.98*T*(2.-T),.23+.24*T,0)*Unit;
-        if(Age<1.39)Cam->ScoopSeed(Away,Hop*sin(T*17),2.8*Hop,1.42*Land,1.55*Hop,-8-28*Hop,.72*Hop,1.-FMath::SmoothStep(0.,.24,Age));
-        else Walk(Away,RestSite,(Age-1.39)/1.03,0,0,0);
-        if(Age<.91 && RevealTime>=.91)Sound(TEXT("HedgeBrush"));
-        FX.Puff(Away,Age-.9,.53);
+        const FVector PourSite=RewardSite+FVector(-1.57,.23,0)*Unit;
+        if(Age<.30)
+        {
+            const double Tilt=1.-FMath::SmoothStep(0.,.30,Age);
+            Cam->ScoopSeed(PourSite,0,0,0,0,-8,0,Tilt);
+            Cam->SetTools(true,false,Tilt);
+        }
+        else Walk(PourSite,RestSite,(Age-.30)/1.16,0,0,0);
     }
     else if(Kicking)
     {

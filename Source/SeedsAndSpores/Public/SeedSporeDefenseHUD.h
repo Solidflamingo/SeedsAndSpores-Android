@@ -12,6 +12,10 @@ class SEEDSANDSPORES_API ASeedSporeDefenseHUD : public AHUD
 
 public:
     virtual void DrawHUD() override;
+    bool LobbyKey(int Key);
+    TSharedPtr<struct FGardenLocalRoom> LocalRoom;
+    int Visiting=0;
+    FVector VisitorGoal=FVector::ZeroVector;
 #if WITH_EDITOR
     void CheckSchool(class ASeedSporeDefenseGameMode* M, class ASeedSporeDefenseController* PC, class ASeedSporeDefensePawn* Gardener);
 #endif

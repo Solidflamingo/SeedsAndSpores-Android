@@ -15,6 +15,7 @@ public class SeedsAndSpores : ModuleRules
             "Json"
         });
 
+        PrivateDependencyModuleNames.AddRange(new[] { "Sockets", "AssetRegistry" });
         if (Target.Platform == UnrealTargetPlatform.Android)
         {
             PrivateDependencyModuleNames.Add("ApplicationCore");

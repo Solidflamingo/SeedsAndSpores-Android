@@ -112,7 +112,7 @@ void ASeedSporeDefenseController::BeginPlay()
     {
         Front=EFront::Title;
         bool Seen=false;
-        GConfig->GetBool(TEXT("Garden"),TEXT("TutorialInvitationSeen"),Seen,GGameUserSettingsIni);
+        GConfig->GetBool(TEXT("Garden"),TEXT("TutorialCompleted"),Seen,GGameUserSettingsIni);
         InviteTutorial=!Seen || FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck"));
         MenuChanged=MenuEpoch=0;
         UGameplayStatics::SetGamePaused(this,true);
@@ -330,6 +330,11 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
     }
     if(Mode->bSchool && SchoolRecapDone && Mode->GetCurrentWave()==6 && !Mode->IsGameOver() && (Mode->InBuildPhase() || Mode->ExhibitionWave))
     {
+        if(FinaleTime<0 && !FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
+        {
+            GConfig->SetBool(TEXT("Garden"),TEXT("TutorialCompleted"),true,GGameUserSettingsIni);
+            GConfig->Flush(false,GGameUserSettingsIni);
+        }
         FinaleTime=FMath::Max(0.f,FinaleTime)+FMath::Min(DeltaSeconds,.075f);
         if(FinaleTime>=1.f)FrameExhibition(Mode,KeeperPawn,FinaleTime-1.f,false);
         return;
@@ -373,7 +378,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
     const bool HasCursor=PointerAt(Mouse);
     const bool OnBoard=HasCursor && (!Panel || Panel->CommandAt(Mouse)==0);
     if (!IsInputKeyDown(EKeys::LeftMouseButton)) bSteer=false;
-    if(!RockOrder.IsValid() || Mode->IsGameOver() || !Mode->InBuildPhase())
+    if(!RockOrder.IsValid() || Mode->IsGameOver())
     {
         TrimTime=0;
         RockOrder.Reset();
@@ -1026,6 +1031,7 @@ void ASeedSporeDefenseController::ToggleInventory()
 
 void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
 {
+    if(auto* RoomHUD=Cast<ASeedSporeDefenseHUD>(GetHUD()); RoomHUD && RoomHUD->LobbyKey(Key))return;
     if(Fusing())return;
     const bool InspectGarden=Scene==EScene::Inspect && (Key==64 || (InventoryOpen &&
         (Key==65 || Key==66 || (Key>=80 && Key<=95) || (Key>=200 && Key<1000))));
@@ -1060,12 +1066,18 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     {
         if(auto* Guide=Cast<ASeedSporeDefenseHUD>(GetHUD());Guide && (Guide->GuideOpen || Key==3025))
         {
+            if(Key==3017){Guide->GuideCommand(31);FrontCommand(3017);return;}
             if(Key<=0 || (Guide->GuideOpen && Key>=3000))return;
             Guide->GuideCommand(Key==3025?31:Key);
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Tap"));
             return;
         }
     }
+    if(auto* H=Cast<ASeedSporeDefenseHUD>(GetHUD()); H && H->LocalRoom)
+    {
+        if(H->Visiting && Key!=2980)return;
+    }
+
     if(Key==2980 && Front==EFront::Playing)
     {
         if(auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD()))Panel->RaceRoster=!Panel->RaceRoster;
@@ -1262,7 +1274,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
                 ShopNote=Rules->GetLastActionMessage();
                 ShopNoteUntil=GetWorld()->GetTimeSeconds()+2.4;
             }
-            if(ShopSuccess) if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(Key==2 || Key==3 || Key==29?TEXT("SeedPouch"):TEXT("Purse"));
+            if(ShopSuccess) if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(Key==2?TEXT("GardenFlourish"):Key==3 || Key==29?TEXT("SeedPouch"):TEXT("Purse"));
             return;
         }
         if(Key>=10 && Key<=14) ResetPlan();
@@ -1445,6 +1457,12 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
     FVector Cursor;
     if(Scene!=EScene::None && Scene!=EScene::Inspect)return;
     if(!Mode || !Keeper || !GetCursorGround(Cursor)) return;
+    if(auto* H=Cast<ASeedSporeDefenseHUD>(GetHUD());H && H->Visiting)
+    {
+        H->VisitorGoal=Mode->GardenBounds.GetClosestPointTo(Cursor);
+        return;
+    }
+
     if(Mode->IsGameOver())
     {
         if(Mode->bSchool)return;

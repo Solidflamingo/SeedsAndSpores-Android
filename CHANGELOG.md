@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.1.0
+
+Android version code 80
+
+* Local Race for 2 to 8 players. Use the same trusted Wi-Fi or LAN and game version. One player hosts from Multiplayer, everyone else joins and presses Ready. If discovery misses a room, enter the host's LAN IPv4 address. Allow TCP and UDP port 39860 on the private network. Keep the host in the game.
+* Finish 40 waves at 4x with a boss every eight waves. Only wave 16 flies. A boss leak costs five lives and the boss returns weaker. The first player to defeat the final boss wins.
+* Use Players to visit and Home to return. Pan, zoom and run around as a small non-blocking visitor while both gardens keep playing. Player colours identify keepers and race markers.
+* Sidewinder grows from 37 by 28 to 39 by 29 pitches. Both sides of the lower loop move out one tile and its bottom lane moves one tile south.
+* Remove hedges during waves. New arrivals follow the updated route.
+* Four matching seeds now kick 50% faster with the same sprout timing. Removed the extra hop after watering an upgrade. Centred combine markers and added Garden upgrade feedback.
+* Help and the Field Guide share the same controls and artwork. The tutorial shortcut moves to the bottom right and retires on completion. Replay it from Help.
+
 ## 2.0.7
 
 Android version code 79

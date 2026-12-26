@@ -35,9 +35,11 @@
 #include "Misc/FileHelper.h"
 
 
+#include "SeedSporeLocalRoom.inl"
 void ASeedSporeDefenseHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     if(HidMenuWorld)UGameplayStatics::SetEnableWorldRendering(this,true);
+    LocalRoom.Reset();
     // These world-space overlays have no actor owner to unregister them on map exit.
     if(IsValid(GroundRings.Get())) GroundRings->DestroyComponent();
     GroundRings=nullptr;
@@ -173,18 +175,19 @@ void ASeedSporeDefenseHUD::DrawHUD()
 #if WITH_EDITOR
     ON_SCOPE_EXIT
     {
+#include "SeedSporeVisitCheck.inl"
         if(FParse::Param(FCommandLine::Get(),TEXT("GardenRaceCheck")))
         {
             static double Start=FPlatformTime::Seconds(),Next=Start+12.;
             static int Step=0;
-            const int Keys[]={3025,31,3002,3026,2980,2980,75};
+            const int Keys[]={3025,33,31,3002,3026,31,33,31,2980,2980,75};
             const double ClockNow=FPlatformTime::Seconds();
             if(ClockNow>Start+50){UE_LOG(LogTemp,Error,TEXT("Race check timeout %d"),Step);FPlatformMisc::RequestExit(false);}
             else if(ClockNow>=Next && Step<UE_ARRAY_COUNT(Keys))
             {
                 int Key=Keys[Step];
                 const auto* Target=Buttons.FindByPredicate([Key](const auto& Pair){return Pair.Value==Key;});
-                if(Target && CommandAt(Target->Key.GetCenter())==Key)
+                if(PC->Scene==ASeedSporeDefenseController::EScene::None && Target && CommandAt(Target->Key.GetCenter())==Key)
                 {
                     FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/FString::Printf(TEXT("RaceCheck%d.png"),Step)),true,false);
                     const auto Point=Target->Key.GetCenter();
@@ -381,11 +384,9 @@ void ASeedSporeDefenseHUD::DrawHUD()
     auto Textile=[&](int Face,float X,float Y,float A,float B,FLinearColor Tint=FLinearColor::White,bool Raised=false,bool Compressed=false)
     {
         const bool Sheet=Face>=0;
-        static const FString KeysName=TEXT("TitleStitches"),PanelName=TEXT("SewnPanel");
-        static const FString RaisedName=TEXT("RaisedKeys");
+        static const FString PanelName=TEXT("SewnPanel");
         static const FString ActionName=TEXT("GardenCaps"),CounterName=TEXT("GardenCounters");
-        const bool OnBoard=PC->Front==ASeedSporeDefenseController::EFront::Playing;
-        const FString& SheetName=OnBoard?(Raised?ActionName:CounterName):(Raised?RaisedName:KeysName);
+        const FString& SheetName=Raised?ActionName:CounterName;
         const FString& Key=Sheet?SheetName:PanelName;
         if(!Icons.Contains(Key))
         {
@@ -405,7 +406,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Round(X-Rim,Y-Rim,A+2*Rim,B+2*Rim,18,C(TEXT("101e1a")).CopyWithNewOpacity(Tint.A));
             Round(X-1.5f,Y-1.5f,A+3,B+3,15,C(TEXT("ab9158")).CopyWithNewOpacity(Tint.A));
         }
-        const bool Cap=Sheet && Raised && OnBoard;
+        const bool Cap=Sheet && Raised;
         const float X0=Sheet?20.f:0.f,X1=Sheet?1663.f:1672.f;
         const float Y0=Sheet?(43.f+Face*294.f):0.f,Y1=Sheet?Y0+269.f:938.f;
         const float Lip=Sheet?FMath::Clamp(B*.31f,9.f,20.f):FMath::Clamp(B*.107f,9.f,29.f);
@@ -576,9 +577,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const bool Raised=K!=7;
         const float Lift=Down?.90f:Pressed?1.24f:1.f;
         if(Raised)KeyShade(X,T,A,B,Alpha,Down);
-        const bool BoardKey=PC->Front==ASeedSporeDefenseController::EFront::Playing;
-        const float Sink=Down && !BoardKey?FMath::Min(2.f,B*.04f):0.f;
-        Textile(Faces[K],X-1,T-1+Sink,A+2,B+3-Sink,Yarn[K]*Dye*FLinearColor(Lift,Lift,Lift,Alpha),Raised && (BoardKey || !Down),Down);
+        Textile(Faces[K],X-1,T-1,A+2,B+3,Yarn[K]*Dye*FLinearColor(Lift,Lift,Lift,Alpha),Raised,Down);
     };
     enum class ETrim{Rim,Inset,Wreath,Socket,Vine,Label,Tab,Wave,Bank,Plant,Book,Tick};
     auto GroveTrim=[&](ETrim Style,float X,float T,float A,float B,FLinearColor Tint=FLinearColor::White)
@@ -610,6 +609,35 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
         if(auto* Tex=Icons[Name].Get();Tex && !ThreadPortrait(Name,Tex,X,T,Size,Size)) DrawTexture(Tex,Pixel(X*S),Pixel(T*S),Pixel(Size*S),Pixel(Size*S),0,0,1,1,FLinearColor::White,BLEND_Translucent);
     };
+    auto SeatIcon=[&](int I,float X,float T,float Diameter){
+        MenuRound(X-3,T-3,Diameter+6,Diameter+6,Diameter*.5f+3,Ink);
+        MenuRound(X-2,T-2,Diameter+4,Diameter+4,Diameter*.5f+2,FGardenLocalRoom::Colour(I));
+        MenuRound(X+1,T+1,Diameter-2,Diameter-2,Diameter*.5f-1,Ink);
+        Portrait(TEXT(""),X+2,T+2,Diameter-4);
+    };
+    if(LocalRoom)
+    {
+        auto& Room=*LocalRoom;
+        Room.Exchange(this,PC->GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>(),Gardener);
+        if(Room.Started && !Room.Launched && Room.Seat)
+        {
+            Room.Launched=true;
+            PC->FrontCommand(3026);
+            return;
+        }
+        if(Room.Launched && (!Room.Problem.IsEmpty() || Room.Winner))
+        {
+            Buttons.Reset();Hit(-1,0,0,W,H);
+            Rect(0,0,W,H,Ink.CopyWithNewOpacity(.65f));
+            Panel(W*.5f-218,H*.5f-92,436,184,false);
+            if(Room.Winner)SeatIcon(Room.Winner,W*.5f-24,H*.5f-78,48);
+            Heading(Room.Winner?FString::Printf(TEXT("Player %d wins the Race!"),Room.Winner):Room.Problem,W*.5f-202,H*.5f,404,1.4f);
+            const bool Hot=Hit(3048,W*.5f-115,H*.5f+29,230,48);
+            LeafKey(3,W*.5f-115,H*.5f+29,230,48,Hot);
+            ButtonText(TEXT("Main menu"),W*.5f-115,H*.5f+42,230,Ink,1.2f,true);
+            return;
+        }
+    }
     const bool MenuGuide=GuideOpen && PC->Front==ASeedSporeDefenseController::EFront::Title;
     const auto DrawFront=[&](){
 #include "SeedSporeStartMenu.inl"
@@ -671,6 +699,44 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const float Gutter=FMath::Clamp(.085f*Width,8.f,16.f);
         ButtonText(Label,X+Gutter,T+8.5f,Width-2*Gutter,Active||Hover?Cream:Gold,.99f,true);
     };
+    ON_SCOPE_EXIT
+    {
+        if(LocalRoom && LocalRoom->JumpAt>=0)
+        {
+            const double Age=FPlatformTime::Seconds()-LocalRoom->JumpAt;
+            const float Fade=FMath::SmoothStep(.09,.325,Age)*(1.-FMath::SmoothStep(.36,.65,Age));
+            Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,Ink.CopyWithNewOpacity(Fade));
+        }
+    };
+    if(LocalRoom && LocalRoom->Seat && M->IsGardenRace() && PC->Front==ASeedSporeDefenseController::EFront::Playing)
+    {
+        {
+            LocalRoom->Tick(this,PC,M,Gardener);
+            if(Visiting)
+            {
+                const auto& Friend=*LocalRoom->Peers[Visiting];
+                Panel(20,16,335,86,false);
+                SeatIcon(Visiting,35,32,52);
+                Heading(FString::Printf(TEXT("Player %d's garden"),Visiting),94,43,248,1.32f);
+                Txt(FString::Printf(TEXT("Wave %d    %d lives"),FMath::Max(1,Friend.Wave),Friend.Lives),94,63,248,FGardenLocalRoom::Colour(Visiting),1.f,true);
+                Button(2980,TEXT("Players"),W*.5f-145,73,140,RaceRoster);
+                Button(2960,TEXT("Home"),W*.5f+5,73,140,true);
+            }
+            if(RaceRoster)
+            {
+                int Row=0;
+                for(int I=1;I<=8;++I)if(LocalRoom->Live(I) && I!=Visiting)
+                {
+                    const auto& Peer=*LocalRoom->Peers[I];
+                    Button(2960+I,FString::Printf(TEXT("Visit %d    Wave %d    %d lives"),I,FMath::Max(1,Peer.Wave),Peer.Lives),W*.5f-170,124+Row*49,340);
+                    SeatIcon(I,W*.5f-210,125+Row*49,32);
+                    ++Row;
+                }
+                if(!Row)Button(-1,TEXT("Waiting for keepers"),W*.5f-155,124,310);
+            }
+            if(Visiting)return;
+        }
+    }
     // Use the rendered view's projection for every world anchor, including the near edge.
     auto ProjectPoint=[&](const FVector& P)
     {
@@ -1557,7 +1623,19 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 MenuRound(Pin-15,BarMid-14,30,28,12,N<WaveNumber?C(TEXT("466937")):C(TEXT("5c3728")));
                 Txt(FString::FromInt(N),Pin-14,BarMid-10,28,Gold,1.f,true);
             }
-            MenuRound(At-18,BarMid-18,36,36,18,Gold);
+            if(LocalRoom)
+            {
+                int Stacks[41]={};
+                for(int I=1;I<=8;++I)if(LocalRoom->Live(I))
+                {
+                    const int N=FMath::Clamp(LocalRoom->Peers[I]->Wave,1,40);
+                    const float OtherX=FMath::Lerp(Start,End,(N-1.f)/39.f);
+                    const float Shift=(FMath::Abs(OtherX-At)<21?22:0)+Stacks[N]++*12;
+                    const float Pin=OtherX+(OtherX>(Start+End)*.5f?-Shift:Shift);
+                    MenuRound(Pin-6,BarMid-6,12,12,6,FGardenLocalRoom::Colour(I));
+                }
+            }
+            MenuRound(At-18,BarMid-18,36,36,18,LocalRoom?FGardenLocalRoom::Colour(LocalRoom->Seat):Gold);
             MenuRound(At-16,BarMid-16,32,32,16,Ink);
             Portrait(TEXT(""),At-15,BarMid-15,30);
         }
@@ -1662,6 +1740,14 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(M->IsGardenRace() && !M->IsGameOver() && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen && !PC->Fusing() && !UpNotice)
     {
         const float Mid=(GapRight+GapLeft)*.5f;
+        if(LocalRoom && LocalRoom->Seat)
+        {
+            int Count=1;
+            for(int I=1;I<=8;++I)Count+=LocalRoom->Live(I)?1:0;
+            Button(2980,FString::Printf(TEXT("Players   %d/8"),Count),Mid-75,73,150,RaceRoster);
+        }
+        else
+        {
         Button(2980,FString::Printf(TEXT("Players   1/%d"),ASeedSporeDefenseGameMode::RaceSeats),Mid-75,73,150,RaceRoster);
         if(RaceRoster)
         {
@@ -1670,6 +1756,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Portrait(TEXT(""),Mid-148,138,60);
             Heading(TEXT("You   /   Practice"),Mid-80,148,224,1.2f);
             Txt(FString::Printf(TEXT("Wave %d    %d lives    4x"),WaveNumber,M->GetLives()),Mid-80,177,224,Cream,1.f,true);
+        }
         }
     }
     else RaceRoster=false;
@@ -1913,12 +2000,28 @@ void ASeedSporeDefenseHUD::DrawHUD()
             const bool Over=Hit(Max?78:Ready?2:-1,GardenX,ShopY,GardenWidth,GardenHeight);
             const double Age=FPlatformTime::Seconds()-PC->OddsChangedAt;
             const bool Bounce=Age>=0 && Age<.36;
-            if(Ready || Bounce)LiftControl(GardenX+GardenWidth*.5f,ShopY+GardenHeight*.5f,Bounce?.08f:.038f);
+            if(Bounce)
+            {
+                const double Phase=Age/.36;
+                const double ScaleFX=PC->ReducedMotion?1.:1.-.092*FMath::Sin(Phase*3.5*PI)*FMath::Square(1.-Phase)+.08*FMath::Sin(Phase*PI);
+                const FVector Pivot((GardenX+GardenWidth*.5)*S,(ShopY+GardenHeight*.5)*S,0);
+                Canvas->Canvas->PushRelativeTransform(FScaleMatrix(FVector(ScaleFX,ScaleFX,1))*FTranslationMatrix(Pivot*(1.-ScaleFX)));
+            }
+            else if(Ready)LiftControl(GardenX+GardenWidth*.5f,ShopY+GardenHeight*.5f,.038f);
             LeafKey(Max?5:Ready?3:7,GardenX,ShopY,GardenWidth,GardenHeight,(Max || Ready) && Over,1.f,
-                Ready?FLinearColor(1.f+.13f*LessonPulse,1.f+.1f*LessonPulse,1.f):FLinearColor::White);
+                Bounce?FLinearColor(1.65f,1.65f,1.16f):Ready?FLinearColor(1.f+.13f*LessonPulse,1.f+.1f*LessonPulse,1.f):FLinearColor::White);
             ButtonText(Max?TEXT("Seed boost"):TEXT("Upgrade"),GardenX+10,ShopY+(Max?23:10),GardenWidth-20,Ready?Ink:Cream,Max?1.2f:1.26f,true);
             if(!Max)ButtonText(FString::Printf(TEXT("%dG"),Cost),GardenX+10,ShopY+34,GardenWidth-20,Ready?Ink:Dim,1.05f,true);
             if(Ready || Bounce)Canvas->Canvas->PopTransform();
+            if(Age>=0 && Age<.56 && !PC->ReducedMotion)
+            {
+                const float Phase=Age/.56f;
+                for(int J=0;J<5;++J)
+                {
+                    const float U=GardenX+12+(GardenWidth-24)*J*.25f+6*FMath::Sin(J*4.f+Phase*5);
+                    Art(J%2?TEXT("Sprig"):TEXT("Sparkle"),U-9,ShopY+19-Phase*(40+9*(J%3)),18,18,Gold.CopyWithNewOpacity(FMath::Sin(Phase*PI)));
+                }
+            }
             const bool CanHeal=M->GetGold()>=10 && M->GetLives()<50;
             const bool Life=Hit(CanHeal?25:-1,GardenX,LifeY,GardenWidth,49);
             LeafKey(CanHeal?0:7,GardenX,LifeY,GardenWidth,49,CanHeal && Life);
@@ -2420,6 +2523,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     Hit(-1,0,0,W,H);
     Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,FLinearColor(.003f,.012f,.017f,.8f));
     Panel(GX,GY,988,592);
+    if(MenuGuide)Button(3017,TEXT("Tutorial"),GX+24,GY+21,168);
     Heading(MenuGuide?TEXT("Help"):TEXT("Field guide"),GX+359,GY+39,270,1.64f);
     if(!Section)
     {

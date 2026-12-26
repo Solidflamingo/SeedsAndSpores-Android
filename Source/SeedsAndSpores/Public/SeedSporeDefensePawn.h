@@ -29,6 +29,7 @@ public:
     void FocusRoute(const TArray<FVector>& Route);
     void Kneel(float Drop,float Bend);
     void MoveKeeper(float DeltaSeconds);
+    void VisitLeap(float Phase,bool Landing);
     // Distance from one foot strike to the next in unscaled model cm.
     static constexpr double RunStep=138.;
     void RunPose(double PhaseRadians,double Weight);

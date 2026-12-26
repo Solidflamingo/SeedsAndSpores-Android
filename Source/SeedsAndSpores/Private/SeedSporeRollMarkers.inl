@@ -31,13 +31,13 @@ if(!GuideOpen && !PC->InventoryOpen && !PC->ShopOpen && !M->ExhibitionWave &&
             if(Glow)Glow->SetVectorParameterValue(TEXT("CueTint"),Hue*(6800.f+4100.f*DrawPulse));
         }
         if(Plant==Selected)return; // The selected seed has its own overhead arrow.
-        const double Size=PixelSize*(Count>1?.87:Bloom?1.22:1.07);
+        double Size=PixelSize*(Count>1?.87:Bloom?1.22:1.07);
         const double TimeFX=PC->ReducedMotion?0.:double(Now);
         const double Top=Plant->RollLift+Plant->CrownHeight()+Plant->CrownWidth()*.18*AxisY.Size()/AxisZ.Size();
         const double Height=Top+(.52*Size+2.+1.1*sin(TimeFX*3.4))/AxisZ.Size();
         FVector Anchor=Base+FVector(0,0,Height);
         // Stacked tiles can project the cue onto the seed in the row above.
-        // Tuck it beside its own crown instead, keeping the pair together.
+        // Keep it on the centreline of its own crown in a tight stack.
         {
             const auto Tip=Screen(Anchor);
             const auto& Nearby=M->Draft.Contains(Plant)?M->Draft:Ready;
@@ -47,8 +47,8 @@ if(!GuideOpen && !PC->InventoryOpen && !PC->ShopOpen && !M->ExhibitionWave &&
                 const auto Foot=Screen(Other->GetActorLocation());
                 if(FMath::Abs(Foot.X-Tip.X)>.45*Tile*AxisX.Size() || Foot.Y>=Root.Y)continue;
                 if(Tip.Y>Foot.Y+.45*Tile*AxisY.Size() || Tip.Y<Foot.Y-Other->CrownHeight()*AxisZ.Size()-Size)continue;
-                Anchor.X+=Tile*(Count>1?.34:.41);
-                Anchor.Z=Base.Z+Height*.65;
+                Size*=.82;
+                Anchor.Z=Base.Z+Top+.16*Size/AxisZ.Size();
                 break;
             }
         }

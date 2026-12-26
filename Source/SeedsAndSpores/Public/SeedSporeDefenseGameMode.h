@@ -243,6 +243,7 @@ public:
 #endif
 #if !UE_BUILD_SHIPPING
     void EndReviewRun(){CurrentWaveNumber=17;ClearedWaves=16;BugsDefeated=126;RunDamage=54321;Lives=0;bGameOver=true;}
+    void VisitCheckStart(){ RollsLeft=0; WaveReady=true; StartNextWave(); }
     bool SetReviewPlant(ASeedSporeTower* Plant,const FString& Id){return InitializeTowerFromRecord(Plant,Id);}
 #endif
 private:

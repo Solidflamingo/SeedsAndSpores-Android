@@ -1,5 +1,10 @@
 void ASeedSporeDefenseController::MenuBack()
 {
+    if(auto* Room=Cast<ASeedSporeDefenseHUD>(GetHUD());Room && Room->LocalRoom)
+    {
+        if(Front==EFront::Multi){ClickCommand(3049,{});return;}
+        if(Room->Visiting){ClickCommand(2960,{});return;}
+    }
     if(Front==EFront::Title)
         if(auto* Guide=Cast<ASeedSporeDefenseHUD>(GetHUD());Guide && Guide->GuideOpen){ClickCommand(31,{});return;}
     if(Scene==EScene::Inspect && InventoryOpen){ToggleInventory();return;}
@@ -40,7 +45,7 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         return;
     }
     const auto Prev=Front;
-    if(Front==EFront::Title && Key>=3001)InviteTutorial=false;
+
     const bool School=Front==EFront::Title && Key==3017;
     const bool Race=Front==EFront::Multi && Key==3026;
     const bool Solo=Front==EFront::Solo || School || Race;

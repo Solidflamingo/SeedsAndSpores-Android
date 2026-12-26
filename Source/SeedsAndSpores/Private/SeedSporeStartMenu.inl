@@ -223,8 +223,7 @@
             LeafKey(Highlight?3:0,KeyLeft+Inset,V+((Title || Solo)?6:0),D-2*Inset,(Title || Solo)?66:78,Over,Arrival);
             MenuRound(KeyLeft+19+Inset,V+15,45,45,22,Tint(Ink.CopyWithNewOpacity(Highlight?.9f:.55f)));
             Art(Pic,KeyLeft+23+Inset,V+19,37,37,Tint(FLinearColor::White));
-            const bool ShowHint=Id==3017 && PC->InviteTutorial;
-            ButtonText(Label,KeyLeft+85,V+(Sub.IsEmpty()?24:12),ShowHint?139.f:D-140,Tint(Letter),ShowHint?1.35f:1.58f);
+            ButtonText(Label,KeyLeft+85,V+(Sub.IsEmpty()?24:12),D-140,Tint(Letter),1.58f);
             if(!Sub.IsEmpty())Txt(Sub,KeyLeft+86,V+43,D-125,Tint(Highlight?Ink:Mint),1.0f);
             const float End=KeyLeft+D-33-Inset+(Over?4:0);
             Line({End-6,V+28},{End+3,V+37},Tint(Letter),3);
@@ -240,27 +239,20 @@
         {
         case EPage::Title:
             MenuButton(3001,0,TEXT("Single Player"),TEXT("Sprig"),true);
-            MenuButton(3017,1,TEXT("Tutorial"),TEXT("Book"));
-            if(PC->InviteTutorial && !Entering && Age>=1.05f)
+            MenuButton(3002,1,TEXT("Multiplayer"),TEXT("Petal"));
+            MenuButton(3025,2,TEXT("Help"),TEXT("Book"));
+            if(PC->InviteTutorial && !Entering)
             {
-                // The invitation shares Tutorial's existing hit area and stays off the film.
-                const float HintX=CX+MenuNudge(1)+D-161,HintY=B+86;
-                const float Shine=PC->ReducedMotion?1.f:.74f+.26f*FMath::Sin(Age*4);
-                MenuRound(HintX,HintY,112,37,16,Gold.CopyWithNewOpacity(Shine));
-                Txt(TEXT("Start here"),HintX+6,HintY+8,100,Ink,1.05f,true);
-                if(!PC->InviteRecorded && !FParse::Param(FCommandLine::Get(),TEXT("GardenCheck")))
-                {
-                    PC->InviteRecorded=true;
-                    GConfig->SetBool(TEXT("Garden"),TEXT("TutorialInvitationSeen"),true,GGameUserSettingsIni);
-                    GConfig->Flush(false,GGameUserSettingsIni);
-                }
+                const float TX=W-258,TY=H-88;
+                const bool Glow=MenuOpacity>.45f && Hit(3017,TX,TY,232,65);
+                LeafKey(0,TX,TY,232,65,Glow,MenuOpacity);
+                Art(TEXT("Book"),TX+14,TY+13,38,38,Cream.CopyWithNewOpacity(MenuOpacity));
+                ButtonText(TEXT("Tutorial"),TX+58,TY+18,163,Cream.CopyWithNewOpacity(MenuOpacity),1.58f,true);
             }
-            MenuButton(3002,2,TEXT("Multiplayer"),TEXT("Petal"));
-            MenuButton(3025,3,TEXT("Help"),TEXT("Book"));
             for(int J=0;J<(PC->bAppleLayout?1:2);++J)
             {
                 const float Width=PC->bAppleLayout?D:(D-10)*.5f;
-                const float FooterLeft=CX+J*(Width+10),V=B+288;
+                const float FooterLeft=CX+J*(Width+10),V=B+216;
                 const bool Hot=MenuOpacity>.45f && Hit(J?3015:3003,FooterLeft,V,Width,55);
                 const float U=FooterLeft+MenuNudge(4+J);
                 LeafKey(J?6:0,U,V,Width,55,Hot,MenuOpacity);
@@ -273,11 +265,61 @@
         case EPage::Multi:
             if(Multi)
             {
-                Header(TEXT("Multiplayer"));
-                MenuButton(3026,1,TEXT("Race"),TEXT("Sun"),true,TEXT("Solo practice  /  4x"));
-                Txt(TEXT("40 waves. Defeat a boss every 8 waves."),CX,B+190,D,Cream.CopyWithNewOpacity(MenuOpacity),1.f,true);
-                Txt(TEXT("Online lobbies are not connected."),CX,B+224,D,Mint.CopyWithNewOpacity(MenuOpacity),.96f,true);
-                if(!Entering)Back();
+                if(!LocalRoom)
+                {
+                    MenuButton(3040,0,TEXT("Host Race"),TEXT("Sun"),true,TEXT("Local network   /   2 to 8 players"));
+                    MenuButton(3041,1,TEXT("Join Race"),TEXT("Petal"),false,TEXT("Same Wi-Fi or wired network"));
+                    MenuButton(3026,2,TEXT("Practice"),TEXT("Sprig"),false,TEXT("Solo   /   40 waves   /   4x"));
+                    if(!Entering)Back();
+                }
+                else if(!Entering)
+                {
+                    auto& R=*LocalRoom;
+                    const float LW=FMath::Min(680.f,W-60),LX=(W-LW)*.5f,LY=(H-492)*.5f;
+                    Rect(0,0,W,H,Ink.CopyWithNewOpacity(.62f));
+                    Panel(LX,LY,LW,492,false);
+                    auto KeyLan=[&](int ID,FString SLabel,float X,float Y0,float Span,bool Main=false){
+                        const bool Active=ID>0 && Hit(ID,X,Y0,Span,48);
+                        LeafKey(ID<=0?7:Main?3:0,X,Y0,Span,47,Active);
+                        ButtonText(SLabel,X+6,Y0+13,Span-12,Main?Ink:Cream,1.16f,true);
+                    };
+                    Heading(R.Hosting?TEXT("Host Race"):TEXT("Join Race"),LX+10,LY+37,LW-20,1.68f);
+                    KeyLan(3049,TEXT("Back"),LX+22,LY+417,145);
+                    if(!R.Problem.IsEmpty())Heading(R.Problem,LX+20,LY+202,LW-40,1.35f);
+                    else if(R.Looking)
+                    {
+                        Txt(TEXT("Nearby hosts"),LX+24,LY+83,280,Gold,1.3f,true);
+                        if(!R.Found.Num())Txt(TEXT("Searching on this network…"),LX+24,LY+153,280,Cream,1.f,true);
+                        for(int J=0;J<R.Found.Num();++J)KeyLan(3050+J,R.Found[J],LX+28,LY+132+J*62,270);
+                        const float KX=LX+LW-324;
+                        Txt(R.Digits.IsEmpty()?TEXT("Or enter the host IP"):R.Digits,KX,LY+84,300,Cream,1.25f,true);
+                        for(int J=0;J<12;++J)
+                        {
+                            int N=J==9?10:J==10?0:J==11?11:J+1;
+                            KeyLan(3060+N,N==11?TEXT("Del"):N==10?TEXT("."):FString::FromInt(N),KX+102*(J%3),LY+132+65*(J/3),92);
+                        }
+                        KeyLan(3072,TEXT("Join"),KX,LY+417,296,true);
+                    }
+                    else
+                    {
+                        Txt(FString::Printf(TEXT("%s   /   %d of 8   /   40 waves at 4x"),*R.Address,R.Players()),LX+20,LY+65,LW-40,Cream,1.16f,true);
+                        for(int J=1;J<=8;++J)
+                        {
+                            const float PX=LX+32+(J-1)%2*(LW*.5f-4),PY=LY+111+(J-1)/2*60;
+                            if(J==R.Seat || R.Live(J))
+                            {
+                                const bool Set=J==R.Seat?R.Ready:R.Peers[J]->Ready!=0;
+                                SeatIcon(J,PX,PY,42);
+                                Txt(FString::Printf(TEXT("Player %d%s"),J,J==R.Seat?TEXT("  (you)"):TEXT("")),PX+53,PY+10,145,FGardenLocalRoom::Colour(J),1.13f);
+                                Txt(J==1?TEXT("Host"):Set?TEXT("Ready"):TEXT("Waiting"),PX+205,PY+11,85,Set?Mint:Gold,1.f);
+                            }
+                            else Txt(TEXT("Open"),PX+53,PY+11,155,Dim,.97f);
+                        }
+                        Txt(R.Hosting?TEXT("Keep this device connected for the whole race."):R.Seat?TEXT("The host starts once everyone is ready."):TEXT("Connecting…"),LX+22,LY+363,LW-44,Mint,1.1f,true);
+                        if(R.Hosting)KeyLan(R.CanStart()?3042:0,TEXT("Start Race"),LX+LW-272,LY+417,248,R.CanStart());
+                        else if(R.Seat)KeyLan(3043,R.Ready?TEXT("Cancel"):TEXT("Ready"),LX+LW-272,LY+417,248,!R.Ready);
+                    }
+                }
             }
             else
             {
@@ -287,7 +329,7 @@
                 for(int J=0;J<2;++J)
                 {
                     const float Half=(D-10)*.5f;
-                    const float X=CX+J*(Half+10), V=B+288;
+                    const float X=CX+J*(Half+10), V=B+216;
                     const bool Hot=Hit(J?3003:3018,X,V,Half,60);
                     const float U=X+MenuNudge(4+J);
                     LeafKey(0,U,V,Half,60,Hot,MenuOpacity);
@@ -394,7 +436,7 @@
         }
 #endif
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("2.0.7"),W-92,16,74,Cream.CopyWithNewOpacity(MenuOpacity*FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("2.1.0"),W-92,16,74,Cream.CopyWithNewOpacity(MenuOpacity*FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Entering)
         {
             Hit(-1,-150,-150,W+300,H+300);

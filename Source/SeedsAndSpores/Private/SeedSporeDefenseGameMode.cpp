@@ -265,7 +265,7 @@ void ASeedSporeDefenseGameMode::SelectRoute(int32 PlayerNumber)
             // Sidewinder. The vertical leg from hut 1 to 2 and the return
             // from 4 to 5 share a buildable crossing, never a checkpoint.
             static const FIntPoint Court[]={
-                {-16,-7},{3,-7},{3,9},{-11,9},{-11,-1},{14,-1},{14,8}
+                {-17,-7},{4,-7},{4,10},{-12,10},{-12,-1},{15,-1},{15,9}
             };
             ActiveRoute.SetNum(UE_ARRAY_COUNT(Court));
             for(int I=0;I<UE_ARRAY_COUNT(Court);++I)
@@ -338,11 +338,11 @@ void ASeedSporeDefenseGameMode::DressLane()
     const auto& Lane=LaneMasks[ActiveRoutePlayer-1];
     constexpr double Unit=SeedSporeBoard::Cell;
     const bool Full=FullGrove();
-    // 37 by 28 playable pitches, with an extra west and south fence index.
+    // 39 by 29 playable pitches, with an extra west and south fence index.
     auto GridIndex=[Full,&Lane](int Index,int Origin){
         if(!Full)return FMath::RoundToInt32(Index*SeedSporeBoard::ModelScale/SeedSporeBoard::TileScale);
-        return Origin==25 ? -16+FMath::RoundToInt32(37.*(Index-Lane.X)/(Lane.Width-1))
-                          : -15+FMath::RoundToInt32(28.*(Index-Lane.Y)/(Lane.Height-1));
+        return Origin==25 ? -17+FMath::RoundToInt32(39.*(Index-Lane.X)/(Lane.Width-1))
+                          : -15+FMath::RoundToInt32(29.*(Index-Lane.Y)/(Lane.Height-1));
     };
     GardenBounds=FBox(FVector(GridIndex(Lane.X,25)*Unit,GridIndex(Lane.Y,52)*Unit,0),
         FVector(GridIndex(Lane.X+Lane.Width-1,25)*Unit,GridIndex(Lane.Y+Lane.Height-1,52)*Unit,0)).ExpandBy(100.);
