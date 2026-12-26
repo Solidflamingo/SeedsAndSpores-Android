@@ -49,17 +49,17 @@ for(int J=1;J<Count;++J)
     {
         const double Coil=FMath::SmoothStep(-Load,-.26,Flight);
         const double Cut=FMath::SmoothStep(-.19,.0,Flight);
-        const double Finish=FMath::SmoothStep(.0,.20,Flight);
+        const double BatFollow=FMath::SmoothStep(.0,.20,Flight);
         const double Reset=1.-FMath::SmoothStep(.22,.61,Flight);
         const double Back=Coil*(1.-Cut);
         const double Hop=Meteor?.99*sin(PI*FMath::SmoothStep(-.80,0.,Flight)):
             Spin?.47*sin(PI*FMath::SmoothStep(-.14,.5,Flight)):0.;
-        const double Turn=Bat?(-109*Back+81*Finish*Reset):
-            Spin?360*FMath::SmoothStep(-.69,0.,Flight)+73*Finish*Reset:-47*Back;
+        const double Turn=Bat?(-109*Back+81*BatFollow*Reset):
+            Spin?360*FMath::SmoothStep(-.69,0.,Flight)+73*BatFollow*Reset:-47*Back;
         const double Wind=Meteor?2.12*Back:Bat?1.28*Back:.29*Back;
-        const double Drive=Cut*(1.-Finish);
+        const double Drive=Cut*(1.-BatFollow);
         Cam->ScoopSeed(Boots,0,Wind,(Meteor?1.:.82)*Drive,
-            (Spin?1.27:Bat?.9:.24)*Finish*Reset,Yaw+Turn,Hop,Meteor?Drive*.51:0.);
+            (Spin?1.27:Bat?.9:.24)*BatFollow*Reset,Yaw+Turn,Hop,Meteor?Drive*.51:0.);
         const double Lock=FMath::SmoothStep(-.14,0.,Flight)*(1.-FMath::SmoothStep(.015,.23,Flight));
         const FVector Contact=Site+FVector(0,0,(Meteor?.17:Spin?.23:.35)*Unit);
         Cam->SetActorLocation(Boots+(Contact-Cam->SpadeEdge()).GetClampedToMaxSize(.48*Unit)*Lock);
