@@ -4,12 +4,62 @@
 
 Android version code 62
 
-* Classic now sits inside a deep terracotta pot on a potting bench. A split in the rim marks the bug entrance. Stitched edging, felt rosettes, flowers and ferns replace the blue posts and trees around the growing area. The grassy soil has a quieter woven finish.
-* The keeper wears his stitched orange hat over long hair, with a new field coat, scarf, boots and spade. The grove has new flowering canopies.
-* A slight perspective tilt gives the garden more depth. Grid lines sit beneath the keeper and a pulsing leaf marks the planting tile. The last hut, its lane and the grove sit two tiles farther south.
-* Seed Odds now lives in Garden. See all six chances there at every level, including level 8. Tap the odds to compare levels. The tutorial shows where to find them.
-* Upgrade pulses when affordable and shows how your odds changed. Plant and Cancel are 8% smaller and anchored to the bottom right. Cancel is red. Routine planting messages are gone, and placement errors still appear.
-* The title screen looks out across the potting shed. The camera eases toward the pot as a new game begins. Reduced Motion keeps the view still.
+### The potting shed
+
+* The title illustration now shows the garden growing in a pot on a sunny workbench. The oversized keeper portrait has gone, leaving a clear view of the hedges, sunflower and carrot hut.
+* The background drifts and gently changes scale as the light shifts. Starting Classic or the tutorial brings the carrot hut toward the centre as the scene fades into play.
+* The transition takes about 1.9 seconds, up from 1.4. Reduced Motion keeps the background still and skips the push toward the hut.
+
+### Classic garden and route
+
+* Rebuilt the planter with a deeper tapered terracotta body, a rolled rim with two stitched seams, a saucer and a lower workbench. Repositioned the watering can, seed packets, thread reels and trowels around it.
+* A chipped rim and branching crack lead into the bug cavern. Removed the tall ridge behind the opening and narrowed the bare soil around it so it stays inside the pot.
+* Removed the blue pointed posts on all four edges. A low, leaf-trimmed seam follows the planting boundary and leaves an opening for the bugs.
+* Replaced the trees on blocked plots with moss beds, felt succulents, fiddleheads and flowering stems. These plots stay blocked for building and pathfinding.
+* Added a separate woven material for the foliage and seed packets, raised thread on the larger leaves and a second row of smaller cuttings below the rim.
+* Reworked the lawn with a finer knit, softer patches of soil and fewer scattered grass and clover clusters. Changed the sunlight angle and added shadows to the grove, foliage and workbench props.
+* Moved the sixth hut, final lane and Animal Grove two tiles south. The unblocked Classic route now takes 106 tile steps, up from 104. The board stays 45 × 35, the grove stays 5 × 5 and tile size is unchanged.
+* Replaced the grove’s rounded tree crowns with layered, flowering rosettes.
+
+### Keeper and camera
+
+* Redesigned the keeper with a younger face, longer hair, loose strands, stubble, a hoop earring, a green field coat and a scarf. Kept his stitched orange hat and updated the boots, sleeves and spade.
+* The keeper’s size now follows his shoulder rig so the length of the scarf does not shrink the character.
+* Switched to a perspective camera with a 21° field of view. The downward angle changed slightly from 42° to 40°.
+* Increased the maximum view width from 58 to 78 tile widths. The wide Classic opening centres on the board, with more of the pot visible at full zoom.
+* Reworked tap and mouse targeting for the new view. The game keeps fractional touch positions when deciding which tile was tapped. On-board indicators and tutorial targets follow the same camera projection.
+
+### Planting and controls
+
+* A three-dimensional vine and pulsing leaf mark each queued planting tile. Reduced Motion holds the leaf still.
+* The planting grid sits on the ground, so its lines pass behind the keeper. A gold arc marks the tile under your finger.
+* Removed “Tap soil to plant” and “Planting…” from normal play. Invalid placements still explain what went wrong.
+* Reduced the width and height of Plant and its Cancel button by 8%. Their touch areas follow the new size. Move uses the same bottom-right Cancel position.
+* Planting, moving, combining and upgrade confirmations use red Cancel controls. Start Wave retains its larger size and pulses directly on the stitched button.
+* Moved temporary instructions clear of Total Damage and suppressed competing hints while the new odds are on screen.
+
+### Garden and upgrades
+
+* Removed the garden level and six odds from the top of the board. Open Garden to see all six rarity percentages along the bottom, including at level 8.
+* Seed Odds replaces “Seeds to look for”. It stays visible while browsing recipes. For a complete recipe, choose the combine location using the seed portraits under the plant preview.
+* Tap the odds strip to compare Now and Next. Closing the comparison in normal play returns to Garden.
+* Shortened Upgrade Garden to Upgrade, with the gold cost underneath. The button is grey and unavailable when you are short of gold. It pulses when affordable and bounces after a purchase.
+* Garden Upgraded briefly shows all six old and new percentages side by side. The keyboard shortcut G triggers the same feedback. Seed Boost remains available at level 8.
+* Applied the game’s display lettering to upgrade feedback, rarity labels, odds and comparison headings.
+
+### Tutorial and Field Guide
+
+* The first upgrade lesson points to Upgrade, then Garden, then Seed Odds. Before and Now show what changed after the purchase.
+* The sixth-wave recap points to the bottom of Garden for current odds. The comparison uses Now and Next to explain a future purchase.
+* Updated the Field Guide’s Garden and gold lesson to explain where to check odds, how Buy Life works and when Seed Boost unlocks.
+* The gold planting target follows all four projected corners of its tile. The Garden and Upgrade prompts use the actual controls and arrows.
+* Moved the Seed Odds arrow clear of its instructions and placed the wave explanation below the sixth enemy row.
+
+### Verification
+
+* Ran the 108-step tutorial at phone and tablet screen sizes. All six waves finished with 25 lives.
+* Passed 20 tile-edge checks with no misses. The game audit checked 119 models, 25 recipes, 80 merges, 8 routes and 50 wave definitions.
+* Installed the APK over 1.14.2 on an Android emulator and checked Classic, Garden, Seed Odds, planting and cancellation. Verified Windows startup. Physical Samsung devices were not tested for this release.
 
 ## 1.14.2
 
