@@ -7,7 +7,8 @@ mode="${1:-development}"
 case "$mode" in
   development) flags=(-clientconfig=Development) ;;
   distribution) flags=(-clientconfig=Shipping -distribution) ;;
-  *) fail "Expected development or distribution." ;;
+  sideload) flags=(-clientconfig=Shipping "-xcodebuildoptions=CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=") ;;
+  *) fail "Expected development, distribution or sideload." ;;
 esac
 cd "$(dirname "$0")/.."
 root="$PWD"
@@ -19,7 +20,13 @@ xcodebuild -version
 sdk=$(xcrun --sdk iphoneos --show-sdk-version)
 [[ "${sdk%%.*}" -ge 26 ]] || fail "Select Xcode with the iOS 26 SDK or newer."
 xcrun --sdk iphoneos metal --version || fail "Install the Xcode Metal toolchain."
-[[ "${APPLE_TEAM_ID:-}" =~ ^[A-Z0-9]{10}$ ]] || fail "Set APPLE_TEAM_ID to your Xcode development team ID."
+team=""
+if [[ "$mode" == sideload ]]; then
+    command -v python3 >/dev/null || fail "Install Python 3 to package the IPA."
+else
+    team="${APPLE_TEAM_ID:-}"
+    [[ "$team" =~ ^[A-Z0-9]{10}$ ]] || fail "Set APPLE_TEAM_ID to your Xcode development team ID."
+fi
 bundle="${IOS_BUNDLE_ID:-com.seedsandspores.garden}"
 [[ "$bundle" =~ ^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$ ]] || fail "Invalid IOS_BUNDLE_ID."
 git diff --quiet HEAD -- || fail "Commit or set aside tracked edits first. This script builds HEAD."
@@ -34,10 +41,11 @@ git archive "$commit" SeedsAndSpores.uproject Config Source Content | tar -xf - 
 ini="$src/Config/DefaultEngine.ini"
 version=$(awk -F= '/^VersionInfo=/{print $2;exit}' "$ini")
 [[ -n "$version" ]] || fail "Missing iOS version."
-awk -v b="$bundle" -v t="$APPLE_TEAM_ID" '
+awk -v b="$bundle" -v t="$team" '
+  /^bUseAutomaticCodeSigning=/ && t == "" {print "bUseAutomaticCodeSigning=False"; next}
   /^BundleIdentifier=/ {print "BundleIdentifier=" b; next}
   {print}
-  /^\[\/Script\/MacTargetPlatform.XcodeProjectSettings\]/ {print "CodeSigningTeam=" t}
+  /^\[\/Script\/MacTargetPlatform.XcodeProjectSettings\]/ && t != "" {print "CodeSigningTeam=" t}
 ' "$ini" > "$ini.local"
 mv "$ini.local" "$ini"
 project="$src/SeedsAndSpores.uproject"
@@ -45,6 +53,11 @@ bash "$build" SeedsAndSporesEditor Mac Development "-Project=$project" -WaitMute
 # Distribution produces an Xcode archive. It never uploads the app.
 archives="$HOME/Library/Developer/Xcode/Archives"
 touch "$out/started"
+# Apply to nested Xcode invocations too, including the device target built by UBT.
+if [[ "$mode" == sideload ]]; then
+    export XCODE_XCCONFIG_FILE="$out/TesterSigning.xcconfig"
+    printf '%s\n' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= > "$XCODE_XCCONFIG_FILE"
+fi
 bash "$uat" BuildCookRun "-project=$project" -nop4 -unattended -utf8output \
   -platform=IOS "${flags[@]}" -build -cook -stage -pak -package \
   -archive "-archivedirectory=$out/Package"
@@ -66,7 +79,13 @@ while IFS= read -r -d '' product; do
     binary="$app/$("$plist" -c 'Print :CFBundleExecutable' "$info")"
     xcrun lipo "$binary" -verify_arch arm64
     [[ -n "$(find "$app" -iname '*.pak' -size +0 -print -quit)" ]] || continue
-    codesign --verify --deep --strict --verbose=2 "$app"
+    if [[ "$mode" == sideload ]]; then
+        product="$out/Package/SeedsAndSpores-$version-iOS-Unsigned.ipa"
+        python3 Tools/PackagePlaytestIPA.py "$app" "$product" "$bundle" "$version"
+        printf 'Device signing is still required before installation.\n'
+    else
+        codesign --verify --deep --strict --verbose=2 "$app"
+    fi
     printf '%s\n' "$product" > "$out/ProductPath.txt"
     printf 'Verified %s %s at %s\n' "$bundle" "$version" "$product"
     exit 0
