@@ -2,6 +2,12 @@
 
 The iOS target uses the shared Unreal touch controller, landscape HUD and 3D resolution budget. Metal targets 60 fps on iOS and iPadOS 17 or newer. The HUD keeps the full safe margin on both sides and omits Quit. Board picking and pinch gestures use the full viewport. Only Android applies the JNI surface correction.
 
+## Shared playtest builds
+
+After pushing main and the matching release tag, run `./Tools/BuildPlaytest.ps1 -Version 2.0.6` with the new version number. Set `SEEDS_IOS_HOST` to a trusted SSH alias for the configured Apple builder. Use `-CheckOnly` to check the shared source, versions and host connection, or `-IOSOnly` to finish a missing iPhone package. The host needs the toolchain below, GitHub access and noninteractive SSH. Each job uses a fresh checkout in the host's home directory. Retain it until the transferred IPA is verified.
+
+All three builds must match the same tagged game files. This check does not establish network compatibility. When multiplayer lands, verify mixed Windows, Android and iPhone sessions including joining, synchronized wave progress, reconnects and incompatible version handling.
+
 ## Windows preview
 
 Build the Development Editor target with Unreal 5.8 before running these checks. The PowerShell script accepts an alternate UnrealEditor.exe path with `-Editor`.
@@ -11,7 +17,7 @@ Build the Development Editor target with Unreal 5.8 before running these checks.
 .\Tools\TestTouchLayouts.ps1 -Devices Phone,Pad -Cases School
 ```
 
-The first command exercises the shared touch path, menu navigation and edge placement for each layout. Screens and logs go to `Saved/TouchReview`. The optional tutorial run saves its frames separately in `Saved_ApplePhone` and `Saved_ApplePad`. The phone preview reserves 6.8% on each side and 5.4% below the canvas at 1512 Ã— 698. The 1200 Ã— 900 tablet preview reserves 2.5% below it. These are synthetic margins. Unreal supplies actual device insets at runtime.
+The first command exercises the shared touch path, menu navigation and edge placement for each layout. Screens and logs go to `Saved/TouchReview`. The optional tutorial run saves its frames separately in `Saved_ApplePhone` and `Saved_ApplePad`. The phone preview reserves 6.8% on each side and 5.4% below the canvas at 1512 Ãƒâ€” 698. The 1200 Ãƒâ€” 900 tablet preview reserves 2.5% below it. These are synthetic margins. Unreal supplies actual device insets at runtime.
 
 ## GitHub playtest package
 
@@ -45,5 +51,5 @@ For TestFlight, use an enrolled developer team, a registered identifier, an App 
 - Open the title, settings, history and Easy mode. Rotate between landscape orientations and check the corners, camera cutout and home indicator.
 - Pan with one finger and pinch with two. Release either finger first. Verify no accidental planting or keeper commands. Try every edge with Plant and Cancel, then select towers close to each edge.
 - Complete all six tutorial waves. Inspect the Field Guide, scroll the enemy list, pin a recipe, compare odds, combine at the crossing and move the spore. Return to the title.
-- Background and resume during a wave and a combine. Check gesture cancellation, audio recovery, the save history and frame pacing during 16Ã— combat.
+- Background and resume during a wave and a combine. Check gesture cancellation, audio recovery, the save history and frame pacing during 16Ãƒâ€” combat.
 - Verify Metal shadows, stitched fonts, live recipe previews and timing on actual hardware. Preview runs use the Windows renderer and muted audio.
