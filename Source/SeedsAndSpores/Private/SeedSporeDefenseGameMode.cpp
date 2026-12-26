@@ -2009,7 +2009,7 @@ void ASeedSporeDefenseGameMode::ResetRun()
     ClearBeds();
     RefreshPath();
     Gold = 10;
-    IntroLeft=0;
+    IntroLeft=BankLeft=0;BankedDamage=0;EnteringBoss.Reset();
     RoundDamage = 0;
     GoldEarnedTotal = 0;
     RunDamage=0;BugsDefeated=ClearedWaves=0;
@@ -2183,12 +2183,13 @@ bool ASeedSporeDefenseGameMode::AirWave() const
 
 void ASeedSporeDefenseGameMode::BeginWaveIntro()
 {
-    IntroLeft=IntroSeconds;
+    IntroLeft=bTestWave?BossCard+BossShot:IntroSeconds;
+    EnteringBoss.Reset();
     if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))LocalPC->WaveAt=-10;
     const FSeedSporeBugStats Bug(*CurrentUnitData);
     float Magic=1;
     DataSubsystem->TryGetDamageMultiplier(TEXT("magic"),Bug.ArmorType,Magic);
-    if(bTestWave)IntroTip=TEXT("Every hit adds to your score. No lives at risk.");
+    if(bTestWave)IntroTip=TEXT("Deal as much damage as you can to rack up points!");
     else if(CurrentUnitData->GetBoolField(TEXT("flies")))
         IntroTip=TEXT("They fly over hedges. Use plants that attack air.");
     else if(Magic<.999f)
@@ -2198,6 +2199,7 @@ void ASeedSporeDefenseGameMode::BeginWaveIntro()
     else if(CurrentWaveNumber==1) IntroTip=TEXT("Stop the bugs before they reach the Animal Grove.");
     else if(Bug.MoveSpeed>=320)IntroTip=TEXT("Fast bugs! Slow them down near your strongest plants.");
     else IntroTip=FString::Printf(TEXT("Each bug that reaches the grove costs %d %s."),Bug.LeakPoints,Bug.LeakPoints==1?TEXT("life"):TEXT("lives"));
+    if(bTestWave)return;
     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
     {
         Audio->SetBossMusic(true);
@@ -2314,6 +2316,11 @@ void ASeedSporeDefenseGameMode::SpawnWaveCreep()
     CurrentUnitData->TryGetBoolField(TEXT("flies"),bAir);
     Creep->InitializeCreep(*CurrentUnitData,bAir || Ground.IsEmpty()?ActiveRoute:Ground);
     Creep->bDamageTarget=bTestWave;
+    if(bTestWave)
+    {
+        Creep->SetActorScale3D(Creep->GetActorScale3D()*1.35);
+        EnteringBoss=Creep;
+    }
     --CreepsToSpawn;
     ++ActiveCreeps;
 }
@@ -2327,7 +2334,7 @@ void ASeedSporeDefenseGameMode::FinishWaveIfReady()
         return;
     }
 
-    if (CreepsToSpawn > 0 || ActiveCreeps > 0 || bIntermission || bGameOver)
+    if (BankLeft>0 || CreepsToSpawn > 0 || ActiveCreeps > 0 || bIntermission || bGameOver)
     {
         return;
     }
@@ -2573,11 +2580,51 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
 
     // No damage or leaks behind a close-up. Resume on the first frame of the pullback.
     if(Viewer && Viewer->Fusing())return;
+    if(BankLeft>0)
+    {
+        const float BeforeBank=BankLeft;
+        BankLeft=FMath::Max(0.f,BankLeft-DeltaSeconds);
+        if(BeforeBank>BankDuration-.42f && BankLeft<=BankDuration-.42f)
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("CrownGoal"));
+        if(BankLeft<=0)FinishWaveIfReady();
+        return;
+    }
     // Keep the title readable even at 8x combat speed. Pausing stops this clock.
     if(IntroLeft>0)
     {
         const float Used=FMath::Min(IntroLeft,DeltaSeconds);
         IntroLeft-=Used;
+        if(bTestWave && IntroLeft<=BossShot && ActiveRoute.Num()>=2)
+        {
+            auto* Eye=Viewer?Cast<ASeedSporeDefensePawn>(Viewer->GetPawn()):nullptr;
+            const float T=BossShot-IntroLeft;
+            const bool Still=Viewer && Viewer->UsesReducedMotion();
+            const double Unit=SeedSporeBoard::Cell;
+            const auto Direction=(ActiveRoute[1]-ActiveRoute[0]).GetSafeNormal2D();
+            if(IntroLeft+Used>BossShot)
+            {
+                if(Eye){BossFocus=Eye->GetFocus();BossWide=Eye->GetViewWidth();}
+                if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
+                {Audio->SetBossMusic(true);Audio->PlayWaveStart();}
+            }
+            if(Eye && !Still && BossWide>0)
+            {
+                const float Close=FMath::SmoothStep(0.f,.89f,T)*(1.f-FMath::SmoothStep(1.73f,BossShot,T));
+                const float Width=FMath::Lerp(BossWide,float(7.4*Unit),Close);
+                Eye->Zoom(Width/Eye->GetViewWidth());
+                Eye->LookAtPoint(FMath::Lerp(BossFocus,ActiveRoute[0]+Direction*.28*Unit-FVector(0,.64*Unit,0),double(Close)));
+            }
+            if(T>=.86f && CreepsToSpawn>0)SpawnWaveCreep();
+            if(auto* Boss=EnteringBoss.Get();Boss && !Still)
+            {
+                const double Rise=FMath::SmoothStep(.86,1.36,double(T));
+                const double Pop=FMath::Sin(PI*FMath::Clamp((T-1.19f)/.46f,0.f,1.f));
+                Boss->SetActorLocation(ActiveRoute[0]-Direction*(1.-Rise)*.84*Unit+FVector(0,0,Unit*(.19*Pop-.16*(1.-Rise))));
+                Boss->SetActorRotation(Direction.Rotation()+FRotator(18*Pop,0,8*Pop));
+                if(T-Used<1.42f && T>=1.42f)
+                    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("CrownBreak"));
+            }
+        }
         DeltaSeconds-=Used;
         if(DeltaSeconds<=0)return;
     }
@@ -2701,6 +2748,10 @@ void ASeedSporeDefenseGameMode::NotifyCreepLeaked(ASeedSporeCreep* Creep)
     // The extra test unit measures damage and is not a regular leak.
     if (bTestWave)
     {
+        BankedDamage=RoundDamage;
+        RunDamage+=BankedDamage;
+        BankLeft=BankedDamage>0?BankDuration:0.f;
+        EnteringBoss.Reset();
         return;
     }
     HeartDelta=-FMath::Min(Lives,Creep->GetLeakPoints());

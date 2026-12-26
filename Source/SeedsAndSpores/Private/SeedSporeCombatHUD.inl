@@ -244,7 +244,7 @@
     for(TActorIterator<ASeedSporeCreep> It(GetWorld());It;++It) if(It->IsAlive() && !It->InsideHut())
     {
         if(!M->InAnimationView(It->DisplayPoint()))continue;
-        const auto P=Screen(It->DisplayPoint()+FVector(0,0,99*SeedSporeBoard::PestScale));
+        const auto P=Screen(It->DisplayPoint()+FVector(0,0,(It->bDamageTarget?148:99)*SeedSporeBoard::PestScale));
         if(M->ExhibitionWave)continue;
 #if WITH_EDITOR
         if(FParse::Param(FCommandLine::Get(),TEXT("GardenGraduation")))
@@ -260,8 +260,11 @@
 #endif
         if(It->bDamageTarget)
         {
-            Round(P.X-63,P.Y-12,126,23,10,Ink);
-            Txt(TEXT("Test +")+Amount(M->RoundDamage),P.X-60,P.Y-11,120,Gold,.96f,true);
+            if(M->IntroLeft>0)continue;
+            const FString Hits=FText::AsNumber(FMath::RoundToInt64(M->RoundDamage)).ToString();
+            for(const FVector2D D:{FVector2D(-1.6,0),FVector2D(1.6,0),FVector2D(0,-1.6),FVector2D(0,2.)})
+                ButtonText(Hits,P.X-90+D.X,P.Y-13+D.Y,180,Ink,1.38f,true);
+            ButtonText(Hits,P.X-90,P.Y-13,180,C(TEXT("ff5450")),1.38f,true);
         }
         else
         {

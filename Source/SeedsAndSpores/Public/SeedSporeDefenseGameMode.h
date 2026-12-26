@@ -150,6 +150,13 @@ public:
     int32 BugsDefeated=0,ClearedWaves=0;
     static constexpr float IntroSeconds=3.f;
     float IntroLeft=0;
+    static constexpr float BossShot=2.65f;
+    static constexpr float BossCard=5.65f;
+    static constexpr float BankDuration=1.32f;
+    float BankLeft=0, BossWide=0;
+    double BankedDamage=0;
+    FVector BossFocus=FVector::ZeroVector;
+    TWeakObjectPtr<ASeedSporeCreep> EnteringBoss;
     FString IntroTip;
     void BeginWaveIntro();
     int32 EnemiesLeft() const { return ActiveCreeps+CreepsToSpawn; }

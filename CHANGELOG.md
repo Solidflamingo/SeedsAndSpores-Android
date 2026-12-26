@@ -4,6 +4,8 @@
 
 Android version code 69
 
+- Replace Damage Test with Boss Rush. Start Wave shows the scoring rules for five seconds before the music changes. The camera follows a 35% larger boss out of the cave before combat.
+- Show red damage numbers over the boss. Bank the entire bonus at the grove with a burst and animated roll-up in the damage counter. The boss cannot die or take a life.
 - Normal Keep now gives the chosen seed a 0.32-second hop, twist and soft landing with a new pop alongside its existing sound.
 - Enlarge the keeper by 20%. Tap clear ground between waves to run there. Entering Plant mode stops free movement. A leaf, mint ring and tap sound mark the destination.
 - Improve pinned recipe contrast with a dark backing, stronger plus signs, gold arrows, checks for owned ingredients and minus signs for missing ones.

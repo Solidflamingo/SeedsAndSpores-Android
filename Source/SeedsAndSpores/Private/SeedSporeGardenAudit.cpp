@@ -901,10 +901,12 @@ void ASeedSporeDefenseGameMode::AuditGarden()
                 It->ReceiveHit(1234.f);
                 Check(It->IsAlive() && It->GetCurrentHealth()==HP && BugsDefeated==PriorBugs && Gold==AfterBonus,
                       TEXT("Test survives overkill, no duplicate reward"));
-                Check(FMath::IsNearlyEqual(RunDamage-PriorDamage,2.*HP+1234.,.01),TEXT("Uncapped hits count once in final score"));
+                Check(RunDamage==PriorDamage,TEXT("Boss points wait for grove"));
                 const int Before=Lives;
                 for(int Step=0;Step<600 && It->IsAlive();++Step) It->AdvanceCombat(.5f);
                 Check(!It->IsAlive() && Before==Lives && RoundDamage==2.*HP+1234.,TEXT("Score without killing test unit"));
+                Check(FMath::IsNearlyEqual(RunDamage-PriorDamage,2.*HP+1234.,.01),TEXT("Uncapped hits banked once"));
+                Tick(BankDuration+.01f);
                 UE_LOG(LogTemp,Display,TEXT("ClassicCheck wave=%d HP=%.0f score=%.0f lives=%d"),Wave,HP,RoundDamage,Lives);
             }
         }

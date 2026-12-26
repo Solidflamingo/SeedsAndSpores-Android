@@ -38,7 +38,7 @@
         };
         auto Title=[&](const FEntry& Item){
             const int Id=FaceId(Item);
-            return Id>0 && Id<=int(UE_ARRAY_COUNT(Names))?FString(Names[Id-1]):Item.Test?FString(TEXT("Damage test")):FString(TEXT("Garden pest"));
+            return Id>0 && Id<=int(UE_ARRAY_COUNT(Names))?FString(Names[Id-1]):Item.Test?FString(TEXT("Boss Rush")):FString(TEXT("Garden pest"));
         };
         auto FaceArt=[&](const FEntry& Item,float X,float Y0,float Size){
             const int Id=FaceId(Item);
@@ -76,7 +76,7 @@
             MenuRound(L+20,V,419,64,14,Pick?Gold:Hot?Mint:C(TEXT("33584b")));
             MenuRound(L+22,V+2,415,60,12,Pick?C(TEXT("34553c")):C(TEXT("162f30")));
             FaceArt(R,L+27,V+4,56);
-            Txt(R.Test?TEXT("Test"):FString::Printf(TEXT("%02d"),R.Number),L+91,V+19,53,R.Test?Lavender:Gold,1.27f,true);
+            Txt(R.Test?TEXT("Boss"):FString::Printf(TEXT("%02d"),R.Number),L+91,V+19,53,R.Test?Lavender:Gold,1.27f,true);
             Txt(Title(R),L+155,V+10,235,Pick?Gold:Cream,1.15f);
             const bool Air=R.Unit->GetBoolField(TEXT("flies"));
             Txt(Air?TEXT("Flying"):TEXT("Ground"),L+155,V+36,93,Air?Sky:Dim,.97f);

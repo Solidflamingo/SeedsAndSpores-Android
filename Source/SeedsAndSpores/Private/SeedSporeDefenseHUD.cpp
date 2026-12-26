@@ -1395,13 +1395,17 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(!M->IsGameOver() && !M->ExhibitionWave && !M->bSchool)
     {
         // Group rapid hits in real time so 8x combat still reads as one reward at a time.
-        const int64 Total=FMath::RoundToInt64(M->RunDamage);
+        const bool Banking=M->BankLeft>0.f;
+        const float BankAge=M->BankDuration-M->BankLeft;
+        const float Credit=FMath::SmoothStep(.42f,1.02f,BankAge);
+        const int64 Total=FMath::RoundToInt64(M->RunDamage-M->BankedDamage*(1.-Credit));
         if(Total<DamageReadout || Total==0)
         {
             DamageBurst=DamageBucket=0;
             DamageBatchAt=DamagePulseAt=-1.;
         }
-        if(Total>DamageReadout)
+        if(Banking)DamageBucket=DamageBurst=0;
+        if(!Banking && Total>DamageReadout)
         {
             if(!DamageBucket)DamageBatchAt=MotionClock;
             DamageBucket+=Total-DamageReadout;
@@ -1413,10 +1417,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
             DamageBucket=0;
             DamagePulseAt=MotionClock;
         }
-        const float Age=float(MotionClock-DamagePulseAt);
+        const float Age=Banking?FMath::Max(0.f,BankAge-.42f):float(MotionClock-DamagePulseAt);
         const float Heat=FMath::Clamp((FMath::LogX(10.f,float(DamageBurst+1))-1.f)/3.f,0.f,1.f);
         const float Rank=FMath::Clamp((FMath::LogX(10.f,float(Total+1))-3.f)/4.f,0.f,1.f);
-        const float Flash=FMath::Square(1.f-FMath::Clamp(Age/.33f,0.f,1.f));
+        const float Flash=Banking?(BankAge<.42f?0.f:1.55f*FMath::Square(1.f-FMath::Clamp(Age/.61f,0.f,1.f))):FMath::Square(1.f-FMath::Clamp(Age/.33f,0.f,1.f));
         const float Kick=PC->UsesReducedMotion()?0.f:Flash*(.65f+2.2f*Heat+1.7f*Rank);
         const float L=WaveX+Kick*FMath::Sin(89.f*Age), V=BarTop+BarH+7.f+Kick*.68f*FMath::Cos(71.f*Age);
         const auto Amber=C(TEXT("ffb334")),Sun=C(TEXT("ffe48d"));
@@ -1438,6 +1442,23 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const float CounterScale=1.31f+.10f*Rank+.04f*Kick;
         ButtonText(FText::AsNumber(Total).ToString(),L+44,Mid-9*CounterScale,DamageW-54,
             FMath::Lerp(FMath::Lerp(Sun,Amber,Rank),Cream,Flash),CounterScale,true);
+        if(Banking)
+        {
+            const float Fly=PC->ReducedMotion?1.f:FMath::SmoothStep(0.f,.42f,BankAge);
+            const float Alpha=FMath::SmoothStep(0.f,.26f,M->BankLeft);
+            const float X=FMath::Lerp(W*.5f,L+DamageW+94,Fly);
+            const float BankY=FMath::Lerp(H*.42f,Mid,Fly)-38.f*FMath::Sin(PI*Fly);
+            const float Pop=PC->ReducedMotion?0.f:FMath::Sin(PI*FMath::Clamp(Age/.32f,0.f,1.f));
+            if(!PC->ReducedMotion && BankAge>=.42f && Age<.65f)
+            {
+                Motion(EFx::Scatter,{L+DamageW*.52f,Mid},230,Age/.65f);
+                Motion(EFx::Leaves,{X,BankY},168,Age/.65f);
+            }
+            const auto Bonus=TEXT("+")+FText::AsNumber(FMath::RoundToInt64(M->BankedDamage)).ToString();
+            const float Size=1.64f+.54f*(1-Fly)+.42f*Pop;
+            ButtonText(Bonus,X-91,BankY-9*Size+3,182,Ink.CopyWithNewOpacity(Alpha),Size,true);
+            ButtonText(Bonus,X-91,BankY-9*Size,182,Sun.CopyWithNewOpacity(Alpha),Size,true);
+        }
         if(DamageBurst && Age<.54f)
         {
             const float Fade=1.f-FMath::SmoothStep(.19f,.54f,Age);

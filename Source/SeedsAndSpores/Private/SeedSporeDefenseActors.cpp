@@ -418,7 +418,7 @@ void ASeedSporeCreep::ReceiveHit(float Damage,ASeedSporeTower* Source)
     {
         const double Before=Mode->RoundDamage;
         Mode->RoundDamage+=Applied;
-        Mode->RunDamage+=Applied;
+        if(!bDamageTarget)Mode->RunDamage+=Applied;
         if(bDamageTarget && Before<MaxHealth && Mode->RoundDamage>=MaxHealth)
             Mode->AwardTestThreshold(this);
     }

@@ -1,3 +1,57 @@
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenBossCheck")))
+    {
+        auto Capture=[&](const FString& Name){
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/(Name+TEXT(".png"))),true,false);
+            ++CaptureStage;
+        };
+        if(!CaptureStage && CaptureTime>.5f)
+        {
+            M->CurrentWaveNumber=14;
+            M->WaveReady=true;M->RollsLeft=0;M->CombatSpeed=8;
+            for(int I=0;I<M->GetReferenceData()->GetTestCount();++I)
+            {
+                const auto* Row=M->GetReferenceData()->GetTestRecord(I);
+                if(Row->GetStringField(TEXT("mode"))==M->GetModeName() && Row->GetNumberField(TEXT("after"))==14)
+                    {M->PendingTest=I;break;}
+            }
+            Capture(TEXT("BossReady"));
+            CaptureTime=0;
+        }
+        else if(CaptureStage==1 && CaptureTime>.45f)
+        {
+            M->BeginDefense();++CaptureStage;CaptureTime=0;
+        }
+        else if(CaptureStage==2 && CaptureTime>4.9f)
+        {
+            if(!M->IsTestWave() || M->GetActiveCreepCount())UE_LOG(LogTemp,Error,TEXT("Boss early start"));
+            Capture(TEXT("BossCard"));
+        }
+        else if(CaptureStage==3 && M->IntroLeft<1.31f)Capture(TEXT("BossCave"));
+        else if(CaptureStage==4 && M->IntroLeft<=0)
+        {
+            if(auto* Bug=M->EnteringBoss.Get())
+            {
+                Bug->ReceiveHit(12750.f);
+                if(M->RunDamage!=0 || !Bug->IsAlive())UE_LOG(LogTemp,Error,TEXT("Boss early credit"));
+                Capture(TEXT("BossHits"));
+            }
+        }
+        else if(CaptureStage==5 && CaptureTime>9.2f)
+        {
+            if(auto* Bug=M->EnteringBoss.Get())
+                for(int I=0;I<1000 && Bug->IsAlive();++I)Bug->AdvanceCombat(.5f);
+            ++CaptureStage;
+        }
+        else if(CaptureStage==6 && M->BankLeft<.8f)Capture(TEXT("BossBank"));
+        else if(CaptureStage==7 && M->BankLeft<=0)
+        {
+            if(M->RunDamage!=12750 || M->GetLives()!=25 || !M->InBuildPhase())UE_LOG(LogTemp,Error,TEXT("Boss settlement failed"));
+            UE_LOG(LogTemp,Display,TEXT("Boss settlement %.0f lives %d"),M->RunDamage,M->GetLives());
+            FPlatformMisc::RequestExit(false);
+        }
+        if(CaptureTime>15.f){UE_LOG(LogTemp,Error,TEXT("Boss test stalled"));FPlatformMisc::RequestExit(false);}
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenWalkCheck")))
     {
         auto* Cam=CastChecked<ASeedSporeDefensePawn>(GetPawn());

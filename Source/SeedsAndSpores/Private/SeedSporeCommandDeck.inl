@@ -196,7 +196,7 @@
         };
         const int PestPortraitId=Enemy->GetPestFaceId();
         const bool Known=PestPortraitId>0 && PestPortraitId<=int(UE_ARRAY_COUNT(PestTitles));
-        const FString Title=Known?PestTitles[PestPortraitId-1]:(M->IsTestWave()?TEXT("Damage test"):TEXT("Garden pest"));
+        const FString Title=Known?PestTitles[PestPortraitId-1]:(M->IsTestWave()?TEXT("Boss Rush"):TEXT("Garden pest"));
         const float X=Mobile?Left+167+CardShift:Dock;
         const float Top=Y-28;
         // Use the actual combat timers and winning aura sources. A tap snapshots details so
@@ -242,7 +242,7 @@
         Rect(Info,Top+86,259,5,Ink);
         Rect(Info,Top+86,259*Enemy->GetHealthFraction(),5,Mint);
         const int Lost=Enemy->GetLeakPoints();
-        Txt(M->IsTestWave()?FString(TEXT("Damage test    No lives lost")):FString::Printf(TEXT("%dg reward    Costs %d %s"),Enemy->GetGoldReward(),Lost,Lost==1?TEXT("life"):TEXT("lives")),Info,Top+99,262,Gold,.98f);
+        Txt(M->IsTestWave()?FString(TEXT("Boss Rush    No lives lost")):FString::Printf(TEXT("%dg reward    Costs %d %s"),Enemy->GetGoldReward(),Lost,Lost==1?TEXT("life"):TEXT("lives")),Info,Top+99,262,Gold,.98f);
     }
     else if(Mobile && ShowUnit)
     {

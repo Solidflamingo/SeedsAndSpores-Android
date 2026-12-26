@@ -3,18 +3,13 @@
     const float LaunchX=W-22-LaunchWidth,LaunchY=H-14-LaunchHeight;
     if(!PC->bRelocating && M->CanBeginDefense() && (!M->bSchool || PC->NextLesson(M).Key==96) && !PC->InventoryOpen && !PC->ShopOpen && !GuideOpen)
     {
-        if(M->PendingTest!=INDEX_NONE && !Selected)
-        {
-            Textile(-1,W*.5f-260,67,520,42);
-            Txt(TEXT("Damage test    Use your current plants. No lives at risk."),W*.5f-248,76,496,Gold,1.07f,true);
-        }
         const bool Over=Hit(96,LaunchX,LaunchY-4,LaunchWidth,LaunchHeight+8);
         if(!PC->ReducedMotion)LiftControl(LaunchX+LaunchWidth*.5f,LaunchY+LaunchHeight,LessonTarget==96?.071f:.032f);
         const float Shine=PC->ReducedMotion?.6f:.5f+.5f*FMath::Sin(Now*4);
         LeafKey(3,LaunchX,LaunchY,LaunchWidth,LaunchHeight,Over,1.f,FLinearColor(1.f+.12f*Shine,1.f+.09f*Shine,1.f));
         Motion(EFx::Leaves,{LaunchX+LaunchWidth-9,LaunchY+5},45,LoopFX);
         Art(TEXT("Arrow"),LaunchX+17,LaunchY+32,34,34,Ink);
-        ButtonText(M->PendingTest!=INDEX_NONE?TEXT("Start test"):TEXT("Start wave"),LaunchX+53,LaunchY+34,172,Ink,1.65f,true);
+        ButtonText(TEXT("Start wave"),LaunchX+53,LaunchY+34,172,Ink,1.65f,true);
         if(!PC->ReducedMotion)Canvas->Canvas->PopTransform();
     }
     if(Teaching && !GuideOpen && !PC->ShopOpen)

@@ -226,21 +226,24 @@
                 Rect(0,0,6,H,Warn);
                 Rect(W-6,0,6,H,Warn);
             }
-            if(M->IntroLeft>0 && !M->InBuildPhase() && !M->IsGameOver())
+            if(M->IntroLeft>(M->IsTestWave()?M->BossShot:0.f) && !M->InBuildPhase() && !M->IsGameOver())
             {
-                const float AgeFX=M->IntroSeconds-M->IntroLeft;
-                const float FadeFX=FMath::SmoothStep(0.f,.15f,AgeFX)*FMath::SmoothStep(0.f,.5f,M->IntroLeft);
+                const float LeftFX=M->IntroLeft-(M->IsTestWave()?M->BossShot:0.f);
+                const float AgeFX=(M->IsTestWave()?M->BossCard:M->IntroSeconds)-LeftFX;
+                const float FadeFX=FMath::SmoothStep(0.f,.15f,AgeFX)*FMath::SmoothStep(0.f,M->IsTestWave()?.65f:.5f,LeftFX);
                 const float MidX=W*.5f,MidY=H*.445f;
                 const int N=M->GetCurrentWave();
                 const bool Test=M->IsTestWave();
                 const FString LabelFX=Test?(N==14 || N==28 || N==42?FString::Printf(TEXT("Test%d"),N):FString(TEXT("TestBug"))):
                     N<=42?FString::Printf(TEXT("Wave%d"),N):FString(TEXT("WaveBugs"));
                 const auto Accent=Test?Lavender:Gold;
-                MenuRound(MidX-321,MidY-90,642,190,42,Ink.CopyWithNewOpacity(.86f*FadeFX));
-                Txt(Test?FString(TEXT("Damage test")):FString::Printf(TEXT("Wave %d"),N),MidX-137,MidY-80,274,Accent.CopyWithNewOpacity(FadeFX),1.55f,true);
+                MenuRound(MidX-321,MidY-90,642,Test?231:190,42,Ink.CopyWithNewOpacity(.92f*FadeFX));
+                Txt(Test?FString(TEXT("Boss Rush")):FString::Printf(TEXT("Wave %d"),N),MidX-137,MidY-80,274,Accent.CopyWithNewOpacity(FadeFX),1.55f,true);
                 if(!PC->ReducedMotion && AgeFX<.533f)
                     Motion(EFx::Scatter,{MidX,MidY},446,AgeFX*1.875f,FLinearColor::White.CopyWithNewOpacity(.72f*FadeFX));
-                Word(LabelFX,{MidX,MidY},483*RewardPop(AgeFX),FadeFX);
+                if(LabelFX!=TEXT("TestBug"))Word(LabelFX,{MidX,MidY},483*RewardPop(AgeFX),FadeFX);
+                else Txt(TEXT("Bonus boss!"),MidX-240,MidY-19,480,Gold.CopyWithNewOpacity(FadeFX),2.f,true);
+                if(Test)Txt(TEXT("You can't kill this boss, but you won't lose any lives."),MidX-304,MidY+89,608,Mint.CopyWithNewOpacity(FadeFX),1.19f,true);
                 Txt(M->IntroTip,MidX-300,MidY+52,600,Cream.CopyWithNewOpacity(FadeFX),1.21f,true);
                 for(int Sign:{-1,1})Motion(EFx::Leaves,{MidX+Sign*281,MidY},50,LoopFX,FLinearColor::White.CopyWithNewOpacity(FadeFX));
 #if WITH_EDITOR
