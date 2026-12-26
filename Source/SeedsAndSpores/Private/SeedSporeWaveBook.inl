@@ -76,10 +76,10 @@
             LeafKey(Key<0?7:3,L+X,T+V,139,Key==31?46:54,Hot);
             ButtonText(Label,L+X+6,T+V+(Key==31?12:16),127,Key<0?Dim:Ink,1.15f,true);
         };
-        Nav(31,952,17,TEXT("Close"));
+        if(!LessonBook)Nav(31,952,17,TEXT("Close"));
         // Reserve the right header for the bug's name. Guidance goes below the wave list.
-        if(LessonBook)GuideArrow({L+935,T+40},{1,0});
-        for(int J=0;J<6;++J)
+        if(LessonBook)WaveSelection=Active;
+        for(int J=0;!LessonBook && J<6;++J)
         {
             const int K=WavePage+J;
             if(!Rows.IsValidIndex(K))break;
@@ -102,14 +102,14 @@
             if(K==Active)Txt(TEXT("Current"),L+267,V+35,102,Mint,.98f,true);
             Txt(TEXT(">"),L+402,V+19,28,Pick?Gold:Dim,1.22f,true);
         }
-        if(PC->RecipeLimit>0)
+        if(!LessonBook && PC->RecipeLimit>0)
         {
             const float Thumb=FMath::Max(40.f,399.f*6/Rows.Num());
             MenuRound(L+448,T+85,9,399,4,Ink);
             MenuRound(L+448,T+85+(399-Thumb)*PC->RecipeOffset/PC->RecipeLimit,9,Thumb,4,Gold);
             Txt(Mobile?TEXT("Swipe up or down for more waves"):TEXT("Scroll for more waves"),L+20,T+509,419,Mint,1.09f,true);
         }
-        else if(M->bSchool)
+        else if(!LessonBook && M->bSchool)
         {
             Txt(TEXT("A wave is a group of bugs."),L+30,T+490,399,Gold,1.21f,true);
             Txt(TEXT("Tap a row to see what is coming."),L+30,T+519,399,Cream,1.06f,true);
@@ -171,5 +171,31 @@
             }
         };
         Matchups(Weak,false);Matchups(Resists,true);
+        if(TeachingBug)
+        {
+            Buttons.Reset();
+            Hit(-1,0,0,W,H);
+            static const TCHAR* const Topics[]={TEXT("Threat tier"),TEXT("Health and speed"),TEXT("Armour"),TEXT("Attack matchups"),TEXT("Protect the grove")};
+            const FString Tips[][3]={
+                {TEXT("Easy, Medium or Hard?"),TEXT("Health, speed and armour matter."),TEXT("A harder wave needs more firepower.")},
+                {FString::Printf(TEXT("Each bug has %g HP."),Bug.Health),TEXT("Bring its HP to zero to stop it."),TEXT("Faster bugs spend less time in range.")},
+                {FString::Printf(TEXT("This bug wears %s armour."),*Kind),TEXT("The number affects damage per hit."),TEXT("Negative armour makes hits hurt more.")},
+                {TEXT("Green shows attacks that hit harder."),TEXT("Orange shows attacks it resists."),TEXT("Pick a green attack if you can.")},
+                {FString::Printf(TEXT("%d bugs are coming this wave."),R.Count),FString::Printf(TEXT("Each one that slips through costs %d life."),Bug.LeakPoints),TEXT("Tap the wave bar later to plan ahead.")}};
+            const int Page=FMath::Clamp(BugTour,0,4);
+            MenuRound(L+19,T+88,410,453,20,Ink);
+            Txt(FString::Printf(TEXT("%d of 5"),Page+1),L+35,T+128,378,Mint,1.15f,true);
+            Txt(Topics[Page],L+35,T+179,378,Gold,1.55f,true);
+            for(int J=0;J<3;++J)Txt(Tips[Page][J],L+34,T+246+J*44,380,Cream,1.13f,true);
+            Nav(31,154,438,Page==4?TEXT("Close"):TEXT("Next"));
+            if(Page==0)GuideArrow({RX+16,T+257},{1,0});
+            if(Page==1 || Page==2 || Page==4)
+            {
+                const int Row=Page==1?0:Page==2?1:3;
+                GuideArrow({RX+246,T+104+Row*41},{1,0});
+                if(Page!=2)GuideArrow({RX+246,T+104+(Page==1?2:4)*41},{1,0});
+            }
+            if(Page==3)GuideArrow({RX-10,T+355},{1,0});
+        }
         return;
     }

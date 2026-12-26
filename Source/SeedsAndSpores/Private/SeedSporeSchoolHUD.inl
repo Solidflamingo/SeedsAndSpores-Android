@@ -274,6 +274,32 @@ if(M->bSchool && !GuideOpen)
         Nav(Id,L+BW-125,Page==PC->StatPages-1?TEXT("Close"):TEXT("Next"));
         return;
     }
+    if(Id==2726)
+    {
+        const int Page=PC->RingPage;
+        if(Page==1 && GetWorld()->GetTimeSeconds()-LuckyAt<1.48f)return;
+        const int Slot=Page==2?4:Page==3?1:0;
+        const auto Tint=SeedTints[Page==2?1:Page==3?0:2];
+        if(M->Draft.IsValidIndex(Slot) && M->Draft[Slot].IsValid())
+        {
+            const FVector Point=M->Draft[Slot]->GetActorLocation();
+            const auto Pos=Screen(Point);
+            const double Span=(Screen(Point+FVector(.5*SeedSporeBoard::Cell,0,0))-Pos).Size();
+            GuideArrow({Pos.X-Span-9,Pos.Y},{1,0});
+            MenuRound(Pos.X-66,Pos.Y+Span*.8+5,132,36,14,Ink);
+            ButtonText(Page==2?TEXT("Uncommon"):Page==3?TEXT("Common"):TEXT("Rare"),Pos.X-62,Pos.Y+Span*.8+12,124,Tint,1.13f,true);
+        }
+        const double IconY=H*.203+Slot*H*.132;
+        GuideArrow({W-195,IconY},{1,0});
+        const float L=W*.5f-387;
+        Textile(-1,L,75,774,103);
+        Txt(Stage.Title,L+14,87,562,Tint,1.53f,true);
+        Txt(Stage.Tip,L+12,132,573,Cream,1.15f,true);
+        const bool Hot=Hit(Id,L+596,94,153,63);
+        LeafKey(3,L+596,94,153,63,Hot);
+        ButtonText(TEXT("Next"),L+602,110,141,Ink,1.33f,true);
+        return;
+    }
     if(Id==2724)
     {
         Spotlight(GardenX+101,LifeY-31,106,26,false,.72f,17.f);
@@ -349,7 +375,12 @@ if(M->bSchool && !GuideOpen)
             Spotlight(Center.X,Center.Y,Half.X+2,Half.Y+2,false,.75f,16.f);
             GuideArrow({Center.X+Half.X+12,Center.Y},{-1,0});
         }
-        else if(Id==17 || (RecipeStep && (Id==9 || Id==6)) || (RoundFX==4 && Id==7))
+        else if(Id==17)
+        {
+            Spotlight(Center.X,Center.Y,Half.X+3,Half.Y+3,false,.76f,16.f);
+            GuideArrow({Center.X,Center.Y-Half.Y-10},{0,1});
+        }
+        else if((RecipeStep && (Id==9 || Id==6)) || (RoundFX==4 && Id==7))
             GuideArrow({Center.X,Center.Y-Half.Y-10},{0,1});
         else if(OnMap || Id==2720)
         {

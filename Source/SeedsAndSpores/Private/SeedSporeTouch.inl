@@ -166,6 +166,11 @@ void ASeedSporeDefenseController::MarkSite(FVector Site)
             if(FVector::Dist2D(Candidate,It->GetActorLocation())<190*SeedSporeBoard::BoardGrowth) Cost+=1500;
         for(auto R:Rules->Rocks)
             if(R.IsValid() && FVector::Dist2D(Candidate,R->GetActorLocation())<185*SeedSporeBoard::BoardGrowth) Cost+=1000;
+        for(int Hut=1;Hut<Rules->GetActiveRoute().Num();++Hut)
+        {
+            const FVector Delta=Candidate-Rules->GetActiveRoute()[Hut];
+            if(FMath::Max(FMath::Abs(Delta.X),FMath::Abs(Delta.Y))<1.21*SeedSporeBoard::Cell)Cost+=5000;
+        }
         if(Cost<Best){PlantStand=Candidate;Best=Cost;}
     }
     if(Best==TNumericLimits<double>::Max()) PlantStand=Bounds.GetClosestPointTo(Site);

@@ -1,3 +1,19 @@
+    if(FParse::Param(FCommandLine::Get(),TEXT("GardenStrideCheck")))
+    {
+        auto* Runner=CastChecked<ASeedSporeDefensePawn>(GetPawn());
+        if(CaptureTime<.75f)return;
+        if(!CaptureStage)
+        {
+            Runner->Zoom(6*SeedSporeBoard::Cell/Runner->GetViewWidth());
+            Runner->RunTo(Runner->GetActorLocation()+FVector(8,2,0)*SeedSporeBoard::Cell);
+            ++CaptureStage;
+            return;
+        }
+        if(CaptureStage>16){FPlatformMisc::RequestExit(false);return;}
+        Runner->LookAtPoint(Runner->GetActorLocation());
+        FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/FString::Printf(TEXT("Stride%d.png"),CaptureStage++)),true,false);
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("GardenBossCheck")))
     {
         auto Capture=[&](const FString& Name){
@@ -201,6 +217,8 @@
             if(!Held && ImpactHold>0)++Hits;
         }
         const bool Good=Started && !Fusing() && IsValid(Actors.Last()) && Actors.Last()->GetTowerId()==C.Output;
+        if(Good && FVector::Dist2D(GetPawn()->GetActorLocation(),Actors.Last()->GetActorLocation())>SeedSporeBoard::Cell*1.65)
+            UE_LOG(LogTemp,Error,TEXT("Keeper ended too far from %s"),*C.Output);
         UE_LOG(LogTemp,Display,TEXT("Keeper %s recipe=%d roll=%d count=%d upgrade=%d frames=%d hits=%d ok=%d"),*C.Output,C.Recipe,C.Roll,C.Count,C.Upgrade,Frames,Hits,Good);
         if(!Good || Hits==0)UE_LOG(LogTemp,Error,TEXT("Keeper result %s"),*C.Output);
         for(auto* Actor:Actors)if(IsValid(Actor))Actor->Destroy();

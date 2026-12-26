@@ -25,7 +25,7 @@
             ButtonText(Name,BX+10,BY+Depth*.5f-10,Width-20,Active?(Key==2 || (Key==76 && (Practice || Recap))?Ink:Cream):Dim,1.1f,true);
         };
         Heading(Boost?FString(TEXT("Seed boost")):FString::Printf(TEXT("Garden Level %d"),Level),X+220,T+42,600,1.56f);
-        if(!Practice && (!Recap || Boost))KeyButton(76,X+862,T+20,143,TEXT("Close"),true);
+        if(!Practice && !Recap)KeyButton(76,X+862,T+20,143,TEXT("Close"),true);
         const int A=Practice?0:Level;
         const int B=FMath::Min(8,A+1);
         for(int I=0;I<6;++I)
@@ -51,6 +51,53 @@
                     Txt(FString::Printf(TEXT("Level %d"),J),X+21,V+25,137,J==Level?Gold:Dim,.87f,true);
                 }
             }
+        }
+        if(Recap && Boost)
+        {
+            const int Stage=PC->BoostStep;
+            const FString Target=M->ChanceTarget();
+            const double Age=FPlatformTime::Seconds()-PC->BoostDemoAt;
+            const float Pulse=PC->ReducedMotion?0.f:float(sin(Now*6.));
+            MenuRound(X+55,T+212,930,285,21,Ink);
+            if(Stage<2)
+            {
+                Txt(Stage?TEXT("Try a boost before you plant"):TEXT("Which Mythic do you need?"),X+64,T+228,912,Gold,1.48f,true);
+                SeedTile(Target,X+116,T+283,134+Pulse*3);
+                Txt(M->GetTowerDisplayName(Target),X+66,T+436,240,SeedTints[4],1.16f,true);
+                if(!Stage)
+                {
+                    Txt(TEXT("Tap Next to change your target."),X+349,T+299,530,Cream,1.32f,true);
+                    GuideArrow({X+471,T+400},{1,0});
+                    KeyButton(28,X+497,T+373,239,TEXT("Next"),true);
+                }
+                else
+                {
+                    Txt(TEXT("This Mythic gets an extra chance in your next five seeds."),X+317,T+281,634,Cream,1.15f,true);
+                    Txt(TEXT("Practice only. Your gold is safe."),X+314,T+322,634,Mint,1.1f,true);
+                    GuideArrow({X+423,T+409},{1,0});
+                    KeyButton(29,X+445,T+382,396,FString::Printf(TEXT("Boost this round    %dg"),M->ChancePrice()),true);
+                }
+            }
+            else
+            {
+                Txt(TEXT("A lucky example roll"),X+68,T+228,904,Gold,1.41f,true);
+                const FString Samples[]={TEXT("h00A"),TEXT("h00H"),Target,TEXT("h009"),TEXT("h00B")};
+                for(int J=0;J<5;++J)
+                {
+                    const float K=PC->ReducedMotion?1.f:float(FMath::SmoothStep(0.,.25,Age-J*.23));
+                    if(K>.01f)
+                    {
+                        const float D=(J==2?115.f:86.f)*K;
+                        SeedTile(Samples[J],X+236+142*J-D*.5,T+325-D*.5,D);
+                    }
+                }
+                if(Age>1.3)
+                {
+                    Txt(TEXT("One boosted Mythic at most. You might also get none."),X+60,T+389,920,Mint,1.15f,true);
+                    KeyButton(76,X+414,T+435,212,TEXT("Close"),true);
+                }
+            }
+            return;
         }
         if(Practice || Last)
         {
@@ -83,20 +130,11 @@
         };
         const double Rate=BoostRate(BL);
         const FString OddsText=BL<5?FString::Printf(TEXT("%.1f%%  to  %.1f%% per seed"),100*Rate,100*BoostRate(BL+1)):FString::Printf(TEXT("%.1f%% per seed"),100*Rate);
-            if(Recap)
-            {
-                Txt(TEXT("Before planting, choose a Mythic with Prev or Next."),X+36,T+212,968,Gold,1.3f,true);
-                Txt(FString::Printf(TEXT("Spend %d gold for an extra chance on each of your next five seeds."),M->ChancePrice()),X+36,T+251,968,Cream,1.13f,true);
-                Txt(TEXT("You can get one bonus seed at most. Try the arrows, then tap Close."),X+36,T+289,968,Mint,1.13f,true);
-            }
-            else
-            {
             Txt(TEXT("Improve your boost"),X+43,T+219,413,Gold,1.3f,true);
             Txt(OddsText,X+41,T+255,417,Mint,1.12f,true);
             KeyButton(3,X+557,T+219,407,BL<5?FString::Printf(TEXT("Upgrade boost   %dg"),M->GetExtraChanceUpgradeCost()):TEXT("Maximum boost"),BL<5);
             if(PC->ShopNoteUntil>Now)Txt(PC->ShopNote,X+37,T+297,966,PC->ShopSuccess?Mint:Gold,1.04f,true);
-            }
-            const bool Used=!Recap && M->ChanceUsed();
+            const bool Used=M->ChanceUsed();
             const bool Allowed=!Recap && Planting && !M->WaveReady && M->GetRollsLeft()==5 && !Used;
             MenuRound(X+32,T+337,976,166,19,Ink);
             Txt(TEXT("Choose a seed to boost"),X+48,T+350,462,Gold,1.15f,true);

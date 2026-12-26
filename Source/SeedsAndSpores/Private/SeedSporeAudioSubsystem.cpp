@@ -71,6 +71,8 @@ namespace
         {TEXT("ForgeStrike"), TEXT("/Game/Audio/SFX/ForgeStrike.ForgeStrike")},
         {TEXT("LeafFlick"), TEXT("/Game/Audio/SFX/LeafFlick.LeafFlick")},
         {TEXT("OrchardEnter"), TEXT("/Game/Audio/SFX/OrchardEnter.OrchardEnter")},
+        {TEXT("BootEarth"), TEXT("/Game/Audio/SFX/BootEarth.BootEarth")},
+        {TEXT("BootGrass"), TEXT("/Game/Audio/SFX/BootGrass.BootGrass")},
         {TEXT("BootThock"), TEXT("/Game/Audio/SFX/BootThock.BootThock")},
         {TEXT("PollenPoof"), TEXT("/Game/Audio/SFX/PollenPoof.PollenPoof")},
         {TEXT("CrownGoal"), TEXT("/Game/Audio/SFX/CrownGoal.CrownGoal")},
@@ -692,6 +694,6 @@ void USeedSporeAudioSubsystem::GardenSound(FName Name)
             UGameplayStatics::PlaySound2D(World,Entry->Get(),Volume*EffectsLevel/5.f,FMath::FRandRange(.97f,1.03f));
             return;
         }
-        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("CanRain")?.94f:Name==TEXT("FlamingoHello")?.66f:Name==TEXT("HedgeRise")?.22f:Name==TEXT("VineLift")?.91f:Name==TEXT("VineLand")?.97f:Name==TEXT("LuckyBloom")?.82f:Name==TEXT("VineFusion")?.81f:Name==TEXT("SproutAscend")?.76f:Name==TEXT("PlantSurge")?.78f:Name==TEXT("GrowthDew")?.58f:Name==TEXT("RecipeBud")?.68f:Name==TEXT("LeafJournal")?1.08f:Name==TEXT("SeedPouch")?1.25f:Name==TEXT("WavePress")?.84f:Name==TEXT("OrchardEnter")?.85f:Name==TEXT("BootThock")?1.18f:Name==TEXT("BudClick")?.88f:Name==TEXT("LogoBloom")?.38f:Highest?1.12f:Mythic?1.02f:Epic?.86f:Rare?.62f:Green?.45f:Reveal?.31f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Epic?1.f:Rare?1.12f:Green?1.08f:1.f):FMath::FRandRange(.95f,1.04f));
+        UGameplayStatics::PlaySound2D(World,Entry->Get(),(Name==TEXT("CanRain")?.94f:Name==TEXT("FlamingoHello")?.66f:Name==TEXT("HedgeRise")?.22f:Name==TEXT("VineLift")?.91f:Name==TEXT("VineLand")?.97f:Name==TEXT("LuckyBloom")?.82f:Name==TEXT("VineFusion")?.81f:Name==TEXT("SproutAscend")?.76f:Name==TEXT("PlantSurge")?.78f:Name==TEXT("GrowthDew")?.58f:Name==TEXT("RecipeBud")?.68f:Name==TEXT("LeafJournal")?1.08f:Name==TEXT("SeedPouch")?1.25f:Name==TEXT("WavePress")?.84f:Name==TEXT("OrchardEnter")?.85f:Name==TEXT("BootThock")?1.18f:Name==TEXT("BudClick")?.88f:Name==TEXT("LogoBloom")?.38f:Highest?1.12f:Mythic?1.02f:Epic?.86f:Rare?.62f:Green?.45f:Reveal?.31f:Name==TEXT("BootEarth")?.49f:Name==TEXT("Step")?.39f:.62f)*EffectsLevel/5.f,Reveal?(Epic?1.f:Rare?1.12f:Green?1.08f:1.f):FMath::FRandRange(.95f,1.04f));
     }
 }

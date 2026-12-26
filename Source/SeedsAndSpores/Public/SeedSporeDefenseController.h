@@ -171,6 +171,9 @@ private:
     int SchoolRouteSeen=-1;
     bool PinLessonDone=false, FeeLessonDone=false;
     float RangeTime=0.f;
+    FVector RestSite=FVector::ZeroVector;
+    int32 RingPage=0, BoostStep=0;
+    double BoostDemoAt=0.;
     bool SchoolGarden=false, SchoolShop=false, SchoolGuide=false, SchoolSpeed=false;
     struct FLesson
     {

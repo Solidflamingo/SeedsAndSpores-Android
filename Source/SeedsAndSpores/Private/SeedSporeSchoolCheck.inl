@@ -90,7 +90,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             }
     }
     const int Action=TitlePage?3017:PC->Front!=Page::Playing?0:Intro?97+PC->TourPage:
-        GuideOpen?31:(PC->PendingRecipe!=INDEX_NONE || !PC->PendingUpgrade.IsEmpty())?184:PC->NextLesson(M).Key;
+        GuideOpen?(GuideTour==1?33:31):(PC->PendingRecipe!=INDEX_NONE || !PC->PendingUpgrade.IsEmpty())?184:PC->NextLesson(M).Key;
     static bool TestedPan=false,GoldShot=false;
     static bool SawHint=false,Dragged=false;
     if(M->bSchool && PC->bTouchMode && M->GetCurrentWave()==1 && !M->InBuildPhase())
@@ -329,7 +329,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                 ++Steps;Last=Time;
                 if(Action==2703)
                 {
-                    if(!PC->SchoolSporeRuleSeen || !PC->SchoolUpgradeSeen || PC->SchoolSporePage!=2 || PC->LessonBug || PC->LessonTrap || !PC->SchoolRecapDone || !PC->SchoolBoostSeen || PC->LessonView || !PC->SchoolOddsSeen || PC->SchoolRouteSeen!=5 || !PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || !PC->PinLessonDone || !PC->FeeLessonDone || M->GetQualityLevel()!=2 || M->GetCurrentWave()!=6 || M->IsGameOver() || M->ExhibitionWave!=39 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
+                    if(PC->RingPage!=4 || PC->BoostStep!=2 || !PC->SchoolSporeRuleSeen || !PC->SchoolUpgradeSeen || PC->SchoolSporePage!=2 || PC->LessonBug || PC->LessonTrap || !PC->SchoolRecapDone || !PC->SchoolBoostSeen || PC->LessonView || !PC->SchoolOddsSeen || PC->SchoolRouteSeen!=5 || !PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || !PC->PinLessonDone || !PC->FeeLessonDone || M->GetQualityLevel()!=2 || M->GetCurrentWave()!=6 || M->IsGameOver() || M->ExhibitionWave!=39 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
                     FPlatformMisc::RequestExit(false);
                 }
                 else if(PC->bTouchMode)

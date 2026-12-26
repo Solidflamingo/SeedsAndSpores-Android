@@ -53,8 +53,12 @@ for(int J=1;J<Count;++J)
     const double Stride=sin(PI*Run)*sin(6*PI*FMath::Clamp(Now/(KickAt-Load),0.,1.));
     const double Heading=(Boots-Previous).Rotation().Yaw;
     if(Flight<-Load)
+    {
         Cam->ScoopSeed(FMath::Lerp(Previous,Boots,Run),Stride,0,0,0,
                        Heading+FMath::FindDeltaAngleDegrees(Heading,Yaw)*Run);
+        Cam->RunPose(Run*FVector::Dist2D(Previous,Boots)*PI/(Cam->RunStep*SeedSporeBoard::BuilderWidth/118.),
+                     FMath::SmoothStep(0.,.12,Run)*(1.-FMath::SmoothStep(.8,1.,Run)));
+    }
     else if(Tier>=2)
     {
         const double Coil=FMath::SmoothStep(-Load,-.31,Flight);

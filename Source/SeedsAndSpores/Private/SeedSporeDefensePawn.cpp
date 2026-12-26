@@ -302,7 +302,7 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("CanRain"));
     const float Phase=1-PourLeft/.9f;
     const float Pour=FMath::SmoothStep(0.f,.25f,Phase)*(1-FMath::SmoothStep(.68f,1.f,Phase));
-    const double Step = SeedSporeBoard::KeeperSpeed * DeltaSeconds*(FreeRun?1.16:1.);
+    const double Step = SeedSporeBoard::KeeperSpeed * 1.20 * DeltaSeconds*(FreeRun?1.16:1.);
     FVector Next=Here;
     if(bWalking)
     {
@@ -327,11 +327,7 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     }
     const float Travel=FVector::Dist2D(Here,Next);
     WalkBlend=FMath::FInterpTo(WalkBlend,Travel>0.01f?1.f:0.f,DeltaSeconds,19.f);
-    const float OldGait=Gait;
-    Gait=FMath::Fmod(Gait+Travel*PI/(64.f*SeedSporeBoard::KeeperScale),2*PI);
-    if(FMath::Sin(OldGait)*FMath::Sin(Gait)<0)
-        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Step"));
-    Dig=FMath::Max(0.f,Dig-DeltaSeconds);
+    Gait=FMath::Fmod(Gait+Travel*PI/(RunStep*Keeper->GetRelativeScale3D().X),2*PI);
     const float Stride=WalkBlend*FMath::Cos(Gait), Lift=WalkBlend*FMath::Sin(Gait);
     const float Scoop=FMath::Sin(Dig/.4f*PI);
     const auto* PC=Cast<ASeedSporeDefenseController>(GetController());
@@ -394,13 +390,14 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     DetailPose(FRotator(3*Shift-9*Scoop+4*Tip-16*Curl+6*WalkBlend,32*Look-8*Stride+18*Wind-22*Sweep,6*Tip),
         FRotator(-8*Bob-11*WalkBlend-12*Hop-13*Scoop,9*Stride-17*Sweep,4*Shift+7*Stride),
         FRotator(Blade+14*Tip+13*Hop-9*Stride,-9*Sweep,12*Sweep));
-    const double Pump=WalkBlend*(15+12*Run);
+    const double Pump=WalkBlend*23;
     const double Carry=FMath::Clamp(double(WalkBlend+Pour+Scoop+Sweep+Hop),0.,1.);
     const double Spin=sin(2*PI*Rotation);
-    Articulate(12+Pump+14*Stride+35*Tip+43*Curl+24*Sweep,
-        17-19*Carry+30*Run-10*Wind+15*Spin+5*Stride,
-        FRotator(Blade+17*(1.-Carry)+18*Carry+8*Tip-8*Stride,6*Spin,16*Sweep+16*(1.-Carry)),
+    Articulate(-44+Pump+13*Stride+35*Tip+43*Curl+24*Sweep,
+        -29+26*Carry-10*Wind+15*Spin+5*Stride,
+        FRotator(Blade+43*(1.-Carry)+37*Carry+8*Tip-8*Stride,6*Spin,16*Sweep-15*(1.-Carry)),
         74*FMath::Max(0.f,Lift)+53*Curl+18*Bend,74*FMath::Max(0.f,-Lift)+53*Curl+18*Bend);
+    if(WalkBlend>.001f && Hop<.001 && PourLeft<=0)RunPose(Gait,WalkBlend);
     SetActorLocation(Next);
     const bool Can=PourLeft>0 || (Rules && Rules->InBuildPhase() && Dig<=0 &&
         ((PC && PC->IsBuilding()) || (Rules->GetRollsLeft()>0 && Rules->GetRollsLeft()<5)));
@@ -420,14 +417,65 @@ void ASeedSporeDefensePawn::Emote(int Mood)
     Limbs[4]->SetStaticMesh(Expressions[Mood]);
 }
 
+// Two-link solve in the sagittal plane. One cycle covers 176 model cm.
+// Contact takes 24% of a cycle. During contact the foot cancels body travel.
+void ASeedSporeDefensePawn::RunPose(double PhaseRadians,double Weight)
+{
+    const double Cycle=PhaseRadians/(2.*PI);
+    const double Phase01=Cycle-FMath::FloorToDouble(Cycle);
+    const double HipHeight=33.-3.5*cos(4.*PI*(Phase01-.12));
+    const double Drive=cos(PhaseRadians-PI*.24);
+    const int Foot=Phase01<.5?0:1;
+    const double Now=GetWorld()->GetTimeSeconds();
+    if(Weight>.30 && LastFoot!=Foot && Now-LastFootAt>.108)
+    {
+        LastFoot=Foot;
+        LastFootAt=Now;
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
+            Audio->GardenSound(Foot?TEXT("BootGrass"):TEXT("BootEarth"));
+    }
+    auto Blend=[Weight](USceneComponent* Bone,FRotator Target)
+    {
+        Bone->SetRelativeRotation(FQuat::Slerp(Bone->GetRelativeRotation().Quaternion(),Target.Quaternion(),Weight));
+    };
+    const double Scale=Keeper->GetRelativeScale3D().X;
+    Keeper->SetRelativeLocation(FMath::Lerp(Keeper->GetRelativeLocation(),FVector(0,0,(HipHeight-39.)*Scale),Weight));
+    const double Yaw=Keeper->GetRelativeRotation().Yaw;
+    Blend(Keeper,FRotator(-9,Yaw,1.7*Drive));
+    const auto Inv=Keeper->GetRelativeRotation().Quaternion().Inverse();
+    const auto Forward=FRotator(0,Yaw,0).Quaternion();
+    for(int J=0;J<2;++J)
+    {
+        const double Side=J?1.:-1.;
+        const double Phase=FMath::Fmod(Phase01+.5*J,1.);
+        const double Fly=FMath::Clamp((Phase-.24)/.76,0.,1.);
+        const double Toe=sin(PI*Fly);
+        const double Reach=Phase<.24?RunStep*(.24-2.*Phase):-RunStep*.24+RunStep*.48*FMath::SmoothStep(.07,.9,Fly)-6.*sin(2.*PI*Fly);
+        const double LiftFoot=Toe*Toe*(18.+8.*sin(2.*PI*Fly));
+        const double Drop=FMath::Min(HipHeight-LiftFoot,sqrt(FMath::Max(1.,38.9*38.9-Reach*Reach)));
+        const double Knee=acos(FMath::Clamp((Reach*Reach+Drop*Drop-19.*19.-20.*20.)/760.,-1.,1.));
+        const double Hip=atan2(Reach,Drop)+atan2(20.*sin(Knee),19.+20.*cos(Knee));
+        const auto Pivot=Inv.RotateVector(Forward.RotateVector(FVector(0,Side*13.,39.)));
+        Limbs[J]->SetRelativeLocation(FMath::Lerp(Limbs[J]->GetRelativeLocation(),Pivot,Weight));
+        Blend(Limbs[J],(Inv*Forward*FRotator(FMath::RadiansToDegrees(Hip),0,0).Quaternion()).Rotator());
+        Blend(Limbs[10+J],FRotator(-FMath::RadiansToDegrees(Knee),0,0));
+        const double Pump=Side*cos(PhaseRadians+.2);
+        Blend(Limbs[2+J],FRotator(-6.+Pump*(J?24.:37.),0,Side*3.));
+        Blend(Limbs[6+J],FRotator(-6.+13.*Pump,0,0));
+        Blend(Limbs[8+J],FRotator(0,0,Side*4.));
+    }
+    Blend(Grip,FRotator(64.-22.*cos(PhaseRadians+.2),0,-13.));
+}
+
 void ASeedSporeDefensePawn::Articulate(double L,double R,FRotator Tool,double KL,double KR)
 {
     Limbs[6]->SetRelativeRotation(FRotator(L,0,0));
     Limbs[7]->SetRelativeRotation(FRotator(R,0,0));
     Limbs[8]->SetRelativeRotation(FRotator(-.22*L,0,-9));
-    // Counter the elbow angle and rotate the closed glove with the crossbar.
-    Limbs[9]->SetRelativeRotation(FRotator(-R,0,0).Quaternion()*Tool.Quaternion());
-    Grip->SetRelativeRotation(FRotator::ZeroRotator);
+    // The wrist follows the forearm. The handle rotates inside the grip.
+    const FQuat Wrist=FRotator(FMath::Clamp(-R*.22,-14.,14.),0,0).Quaternion();
+    Limbs[9]->SetRelativeRotation(Wrist);
+    Grip->SetRelativeRotation(Wrist.Inverse()*FRotator(-R,0,0).Quaternion()*Tool.Quaternion());
     Limbs[10]->SetRelativeRotation(FRotator(-KL,0,0));
     Limbs[11]->SetRelativeRotation(FRotator(-KR,0,0));
     const double EyeTime=FMath::Fmod(double(GetWorld()->GetTimeSeconds()),7.83);

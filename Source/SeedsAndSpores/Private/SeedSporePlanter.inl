@@ -8,7 +8,7 @@ auto Bench=[&](int Model,double X,double Y,double Size,double Turn,double Height
 };
 Bench(60,0,0,1.,0,0);
 // Leave room for the tall foot and a full-size watering can on the bench.
-Bench(61,-37.,-.6,4.85,-68);
+Bench(61,-41.,-2.,4.85,-76);
 Bench(83,0,0,1,0,0);
 Bench(84,0,0,1,0,0);
 Bench(80,-7.,24.55,1.36,-9,-11.87);
@@ -19,10 +19,10 @@ Bench(81,41.,-4.,1.68,-30,-11.87);
 Bench(62,28.,-19.,1.65,0);
 Bench(66,-19.,-22.,1.78,19);
 for(int J=0;J<5;++J)Bench(82,-36.+J*2.,21.,1.,J*30.,-12.08);
-Bench(65,-31.,7.4,2.1,-28);
-Bench(64,35.,6.,3.55,85);
+Bench(65,-31.,16.4,2.1,-28);
+Bench(64,39.,5.,3.55,85);
 Bench(63,-27.,14.,1.85,14);
-Bench(67,27.,14.,1.87,23);
+Bench(67,28.,18.,1.87,23);
 Bench(73,18.7,-12.5,1.05,0,.12);
 Bench(74,17.5,-12.,1.38,12,.19);
 for(int J=0;J<3;++J) Bench(76+J,0,0,0,0,-15.);

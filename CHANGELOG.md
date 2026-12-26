@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.2
+
+Android version code 74
+
+- Walk through a real enemy record, including wave difficulty, health, speed, armour, attack matchups and lives at risk.
+- Start the Field Guide lesson in How to Play, then explore Seeds and compare tiers. The Silver Ragwort lesson spotlights Upgrade and shows its gold price.
+- Match gold, green and white rings on planted seeds with their portraits. Try the level 8 boost selector and see a sample roll without spending gold.
+- The keeper runs 20% faster on regular movement orders with longer strides, alternating boot sounds, new leg motion and revised arm and tool poses.
+- Keep the gardener near the finished tower after combining or upgrading. Improve planting positions around huts.
+- Expand the dining table and runners, reposition tools, and add a deeper table frame, turned legs and a tiled kitchen floor.
+
 ## 2.0.1
 
 Android version code 73

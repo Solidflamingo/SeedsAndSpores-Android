@@ -38,7 +38,7 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     {
         if(SchoolSporePage==1)return {SporePath,TEXT("Some spores grow even stronger together!"),TEXT("Combine Fire Coral and Violet Webcap from your garden to grow Lion's Mane.")};
         if(!ShopOpen && !InventoryOpen)return {75,TEXT("At garden level 8, you unlock Seed Boost!"),TEXT("Tap the odds bar to preview a max-level garden.")};
-        return {SchoolBoostSeen?76:int(ShopRecap),TEXT(""),TEXT("")};
+        return {!SchoolBoostSeen?int(ShopRecap):BoostStep==0?28:BoostStep==1?29:76,TEXT(""),TEXT("")};
     }
     if(Round>=6)return {Finish,TEXT("You did it, Gardener!"),TEXT("Ready for your own maze? Try Single Player!")};
     if(!SawCavern)return {2720,TEXT("Who's peeking out of the cave?"),TEXT("Tap the bug to meet our first visitors. Easy means they're weak.")};
@@ -60,11 +60,19 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     if(Round==2 && Game->WaveReady && !SchoolGuide)
     {
         if(ReturnTime>=0)return {0,TEXT(""),TEXT("")};
-        return {31,TEXT("Want to find more recipes?"),TEXT("Tap Field Guide to see what else you can grow.")};
+        return {31,TEXT("Want to learn more about your seeds?"),TEXT("Tap Field Guide. Let's see where to find help.")};
     }
     if(Round==5)
     {
         if(Game->GetQualityLevel()<2)return {2,TEXT("Let's upgrade our garden again!"),TEXT("Tap Upgrade to unlock a 10% chance of a Rare on each seed.")};
+        if(Orders.IsEmpty() && Game->GetRollsLeft()==4 && RingPage==0)
+            return {2726,TEXT("We got a Rare!"),TEXT("See the gold ring? This seed starts two tiers above Common.")};
+        if(Game->GetRollsLeft()==0 && RingPage>=1 && RingPage<=3 && !SchoolSporePage)
+        {
+            if(RingPage==1)return {2726,TEXT("The rings show rarity"),TEXT("Gold means Rare. Look for the same ring on the right.")};
+            if(RingPage==2)return {2726,TEXT("Green means Uncommon"),TEXT("One tier above Common. Oak helps us make a spore!")};
+            return {2726,TEXT("White means Common"),TEXT("This is the starting tier. Even Common seeds can make special plants!")};
+        }
         if(SchoolMovedSpore && !FeeLessonDone)return {2725,TEXT("Fire Coral is on the path!"),TEXT("Moving any seed, plant or spore costs 15 gold each time.")};
         if(Game->WaveReady && Game->CoachPlant.IsValid())
         {
@@ -108,7 +116,7 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
             if(Game->CoachPlant->GetTowerId()==TEXT("h01A") && SelectedWorldTower!=Game->CoachPlant)
                 return {Reselect,TEXT("Let's upgrade Silver Ragwort!"),TEXT("Tap Silver Ragwort to reopen its growth card."),Game->CoachPlant->GetActorLocation()};
             if(Game->CoachPlant->GetTowerId()==TEXT("h01A"))
-                return {17,TEXT("Some plants can be upgraded!"),TEXT("Tap Upgrade beside Silver Ragwort's card to see how it gets stronger.")};
+                return {17,TEXT("Many plants can be upgraded for gold!"),FString::Printf(TEXT("Upgrading Silver Ragwort costs %d gold. Tap Upgrade to see what changes."),Game->GetUpgradeCost(TEXT("h01A"),TEXT("h02O")))};
             if(Game->CoachPlant->GetTowerId()==TEXT("h02O"))
                 return {UpgradeTip,TEXT("You grew Frosted Silver Ragwort!"),TEXT("It hits much harder now. Just in time for the flying bugs!")};
         }
@@ -202,8 +210,16 @@ bool ASeedSporeDefenseController::HandleLesson(ASeedSporeDefenseGameMode* Game,i
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Choose"));
         return true;
     }
-    if(Step.Key==76 && SchoolBoostSeen && (Key==27 || Key==28)){Game->CycleChance(Key==27?-1:1);return true;}
     if(Key<=0 || Key!=Step.Key)return true;
+    if(Key==2726){++RingPage;LessonManual=false;return true;}
+    if(ShopOpen && SchoolBoostSeen && (Key==28 || Key==29))
+    {
+        if(Key==28)Game->CycleChance(1);
+        ++BoostStep;
+        BoostDemoAt=FPlatformTime::Seconds();
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("RecipeBud"));
+        return true;
+    }
     if(Key==2724){PinLessonDone=true;return true;}
     if(Key==2725){FeeLessonDone=true;return true;}
     if(Key==SporeBuild || Key==SporePath)
@@ -388,6 +404,12 @@ void ASeedSporeDefenseController::FrameLesson(ASeedSporeDefenseGameMode* Game,AS
         const auto Target=GroveLesson::Site(Game,Row,5-Game->GetRollsLeft());
         Width=float(Unit*9.5);
         Goal=Target-FVector(0,.025*Width,0);
+    }
+    if(Step==2726)
+    {
+        const int Index=RingPage==2?4:RingPage==3?1:0;
+        Width=float(Unit*9.);
+        Goal=GroveLesson::Site(Game,5,Index)+FVector(.04*Width,-.03*Width,0);
     }
     if(!SawCavern)
     {

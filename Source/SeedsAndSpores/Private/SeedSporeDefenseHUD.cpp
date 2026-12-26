@@ -67,9 +67,20 @@ void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
         GuideLinks.Reset();
         return;
     }
-    if(Id==36){FromCavern=false;WaveBook=GuideOpen=true;WavePage=INDEX_NONE;return;}
+    if(Id==36){BugTour=0;FromCavern=false;WaveBook=GuideOpen=true;WavePage=INDEX_NONE;return;}
     if(Id==31)
     {
+        if(GuideOpen && WaveBook && FromCavern && BugTour<4)
+        {
+            const auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+            if(Rules && Rules->bSchool && Rules->GetCurrentWave()==0){++BugTour;return;}
+        }
+        if(GuideOpen && !WaveBook && GuideTour>0 && GuideTour<3)
+        {
+            if(GuideTour==2)++GuideTour;
+            return;
+        }
+        GuideTour=0;
         GuideOpen=!GuideOpen;
         if(WaveBook)if(auto* OwnerPC=Cast<ASeedSporeDefenseController>(GetOwningPlayerController()))OwnerPC->RecipeLimit=OwnerPC->RecipeOffset=0;
         WaveBook=false;
@@ -79,10 +90,9 @@ void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
             auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
             if(Rules && Rules->bSchool && Rules->GetCurrentWave()==2)
             {
-                Section=3;
-                Sheet=0;
-                FocusEntry=INDEX_NONE;
-                Lesson=3;
+                Section=0;
+                Sheet=GradeIndex=FocusEntry=Lesson=0;
+                GuideTour=1;
             }
             if(Rules && Rules->WaitingForGarden && (Rules->ViewedTips&56)==24)
             {
@@ -103,6 +113,7 @@ void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
     if(Id>=32 && Id<=35)
     {
         if(Section>=2 || Id>33) Sheet=FocusEntry=0;
+        if(GuideTour==1 && Id==33){GuideTour=2;FocusEntry=0;}
         Section=Id-32;
     }
     if(Id==196)Section=4;
@@ -2280,7 +2291,46 @@ void ASeedSporeDefenseHUD::DrawHUD()
     }
     Button(196,TEXT("Damage chart"),GX+645,GY+22,185,Section==4);
     Button(31,TEXT("Close"),GX+841,GY+22,118);
-    if(M->bSchool && M->GetCurrentWave()==2)GuideArrow({GX+969,GY+43},{-1,0});
+    ON_SCOPE_EXIT
+    {
+        if(GuideTour>0)
+        {
+            Buttons.Reset();
+            Hit(-1,0,0,W,H);
+            if(GuideTour==1)
+            {
+                Spotlight(GX+251,GY+108,74,24,false,.58f,13.f);
+                GuideArrow({GX+251,GY+147},{0,-1});
+                Textile(-1,GX+155,GY+238,678,114);
+                Txt(TEXT("How to Play is your refresher"),GX+169,GY+255,650,Gold,1.5f,true);
+                Txt(TEXT("Come back here for help with mazes and recipes. Tap Seeds above."),GX+169,GY+305,650,Cream,1.16f,true);
+                Hit(33,GX+178,GY+86,146,48);
+            }
+            else
+            {
+                const bool LastPage=GuideTour==3;
+                const float V=GY+(LastPage?240:382);
+                Textile(-1,GX+25,V,604,LastPage?149:172);
+                Txt(LastPage?TEXT("Compare rarities"):TEXT("Meet your seeds"),GX+38,V+18,578,Gold,1.43f,true);
+                Txt(LastPage?TEXT("Tap a tier on the right to compare its stats."):TEXT("Each seed has a Growth Card on the right."),GX+38,V+59,578,Cream,1.16f,true);
+                Txt(LastPage?TEXT("Tap Close to get back to our maze."):TEXT("Check its targets, damage, speed and range."),GX+38,V+89,578,Mint,1.14f,true);
+                if(LastPage)
+                {
+                    GuideArrow({GX+963,GY+44},{-1,0});
+                    Hit(31,GX+841,GY+22,118,46);
+                    for(int I=0;I<6;I++)Hit(52+I,GX+656+(I%3)*97,GY+427+(I/3)*65,96,64);
+                }
+                else
+                {
+                    GuideArrow({GX+634,GY+223},{1,0});
+                    const bool Hot=Hit(31,GX+243,V+120,168,45);
+                    LeafKey(3,GX+243,V+120,168,45,Hot);
+                    ButtonText(TEXT("Next"),GX+248,V+129,158,Ink,1.18f,true);
+                    for(int I=0;I<8;I++)Hit(40+I,GX+29+(I%4)*151,GY+141+(I/4)*154,141,145);
+                }
+            }
+        }
+    };
     const TCHAR* Tabs[]={TEXT("How to play"),TEXT("Seeds"),TEXT("Plants"),TEXT("Spores")};
     for(int I=0;I<4;I++)Button(32+I,Tabs[I],GX+29+I*151,GY+87,142,I==Section);
     if(Section==4)

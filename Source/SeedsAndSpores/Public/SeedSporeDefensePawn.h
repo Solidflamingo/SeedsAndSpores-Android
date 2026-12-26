@@ -29,6 +29,8 @@ public:
     void FocusRoute(const TArray<FVector>& Route);
     void Kneel(float Drop,float Bend);
     void MoveKeeper(float DeltaSeconds);
+    static constexpr double RunStep=88.;
+    void RunPose(double PhaseRadians,double Weight);
     void BootSeed(FVector Feet,FVector Target,float Heading,double Time);
     void SlamSeed(FVector Site,double Age);
     FVector SpadeEdge() const;
@@ -94,6 +96,8 @@ private:
     double TravelYaw=68.;
     float WalkBlend=0;
     FVector Focus=FVector::ZeroVector;
+    double LastFootAt=-1.;
+    int LastFoot=INDEX_NONE;
     float Gait=0.f;
     float Dig=0.f;
     FVector Goal = FVector::ZeroVector;

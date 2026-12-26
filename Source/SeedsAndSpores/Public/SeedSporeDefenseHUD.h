@@ -32,6 +32,7 @@ public:
 private:
     UPROPERTY(Transient)
     TObjectPtr<class UFont> Face;
+    int32 BugTour=0, GuideTour=0;
     int32 Lesson=0, Section=0, Sheet=0, FocusEntry=0, GradeIndex=0;
     TArray<FString> Starts[6];
     TArray<FString> Catalog[4];

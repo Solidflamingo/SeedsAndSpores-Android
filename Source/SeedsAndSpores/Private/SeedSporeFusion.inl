@@ -411,7 +411,9 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     {
         for(auto Seed:FusionSeeds)if(Seed.IsValid())Seed->PresentSeed({},0,0);
         for(auto& Mesh:FusionMeshes)Mesh->SetVisibility(false);
-        Cam->SetActorLocation(KeeperHome);
+        Cam->StopPlanting();
+        if(!Success)Cam->SetActorLocation(KeeperHome);
+        else Cam->FacePlant(RewardSite);
         Cam->MoveKeeper(0.f);
         FusionSeeds.Reset();
         FusionRecipe=INDEX_NONE;WaterBranch=INDEX_NONE;
@@ -529,11 +531,14 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         T=FMath::Clamp(T,0.,1.);
         const double S=FMath::SmoothStep(0.,1.,T);
         const double Run=FMath::Square(sin(PI*T));
-        const float Stride=Run*sin(3*PI*T);
+        const double Distance=FVector::Dist2D(A,B);
+        const double PhaseRadians=S*Distance*PI/(Cam->RunStep*SeedSporeBoard::BuilderWidth/118.);
+        const float Stride=Run*sin(PhaseRadians);
         const double Heading=(B-A).Rotation().Yaw;
         const double Turn=FMath::FindDeltaAngleDegrees(-11.,Heading);
-        const float Face=-11.+FMath::Clamp(Turn,-72.,72.)*Run;
+        const float Face=-11.+Turn*FMath::SmoothStep(0.,.16,T)*(1.-FMath::SmoothStep(.8,1.,T));
         Cam->ScoopSeed(FMath::Lerp(A,B,S),Stride,Wind,Press,Toss,Face);
+        if(Distance>.12*Unit)Cam->RunPose(PhaseRadians,FMath::SmoothStep(0.,.15,T)*(1.-FMath::SmoothStep(.81,1.,T)));
     };
     if(Water && RevealTime<0)
     {
@@ -750,6 +755,23 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     if(FusionRecipe!=INDEX_NONE && Age<SeedFusion::FlourishStart && RevealTime>=SeedFusion::FlourishStart)
         if(const auto* Bloom=SeedFusion::Signature(Result->GetTowerId()))Sound(Bloom->Cue);
     const FVector Feet=RewardSite+CastStance*Unit;
+    if(Age<=0.)
+    {
+    RestSite=RewardSite;
+    double BestScore=1.e20;
+    for(int J=0;J<12;++J)
+    {
+        const FVector Try=RewardSite+FVector(-cos(J*PI/6.),sin(J*PI/6.),0)*(Unit*1.55);
+        if(!Game->GardenBounds.IsInsideXY(Try))continue;
+        double Score=Try.X-RewardSite.X+.35*FMath::Abs(Try.Y-RewardSite.Y);
+        for(const auto& Hedge:Game->Rocks)if(Hedge.IsValid() && FVector::Dist2D(Hedge->GetActorLocation(),Try)<.77*Unit)Score+=4*Unit;
+        for(TActorIterator<ASeedSporeTower> Other(GetWorld());Other;++Other)
+            if(FVector::Dist2D(Other->GetActorLocation(),Try)<.84*Unit)Score+=6*Unit;
+        for(int H=1;H<Game->GetActiveRoute().Num();++H)
+            if(FVector::Dist2D(Game->GetActiveRoute()[H],Try)<1.48*Unit)Score+=8*Unit;
+        if(Score<BestScore){RestSite=Try;BestScore=Score;}
+    }
+    }
     if(!Water && !FusionSpore && Power>=2 && Age<.51 && RevealTime>=.51)
         Sound(Power>=4?TEXT("CrownNova"):TEXT("CrownBurst"));
     if(Water)
@@ -758,31 +780,18 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         const double Hop=4*T*(1.-T), Land=FMath::SmoothStep(.86,.94,Age)*(1.-FMath::SmoothStep(.94,1.21,Age));
         const FVector Away=RewardSite+FVector(-1.57-.98*T*(2.-T),.23+.24*T,0)*Unit;
         if(Age<1.39)Cam->ScoopSeed(Away,Hop*sin(T*17),2.8*Hop,1.42*Land,1.55*Hop,-8-28*Hop,.72*Hop,1.-FMath::SmoothStep(0.,.24,Age));
-        else Walk(Away,KeeperHome,(Age-1.39)/1.03,0,0,0);
+        else Walk(Away,RestSite,(Age-1.39)/1.03,0,0,0);
         if(Age<.91 && RevealTime>=.91)Sound(TEXT("HedgeBrush"));
         FX.Puff(Away,Age-.9,.53);
     }
     else if(Kicking)
     {
         FX.ComicBurst(RewardSite,Age,1.+.075*Power);
-        Walk(LastKickSpot,KeeperHome,(Age-.14)/1.14,0,0,0);
+        Walk(LastKickSpot,RestSite,(Age-.14)/1.14,0,0,0);
     }
     else if(FusionSpore)
     {
-        if(!FusionNetwork)
-        {
-            // Back out of the shot on the shovel side. A straight trip home
-            // can run directly across the new colony just as it breaks ground.
-            const FVector Aside=RewardSite+FVector(-1.88,-.53,0)*Unit;
-            if(Age<.78)Walk(RewardSite+Stance*Unit,Aside,Age/.78,0,0,0);
-            else
-            {
-                const double Return=FMath::SmoothStep(1.08,2.40,Age);
-                const FVector Skirt=RewardSite+FVector(-2.18,-2.1,0)*Unit;
-                const FVector Via=FMath::Lerp(Aside,Skirt,Return);
-                Walk(Via,KeeperHome,Return,0,0,0);
-            }
-        }
+        Walk(FusionNetwork?KeeperHome:RewardSite+Stance*Unit,RestSite,Age/1.25,0,0,0);
     }
     else if(Age<.49)
     {
@@ -795,7 +804,7 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     else
     {
         // Stay out of the new plant's silhouette during the signature move.
-        const FVector Exit=FusionRecipe==INDEX_NONE?KeeperHome:Feet-FVector(2.9*Unit,0,0);
+        const FVector Exit=RestSite;
         Walk(Feet,Exit,(Age-.49)/.95,0,0,0);
     }
     const double Rise=FusionSpore?FMath::SmoothStep(.19,1.06,Age):FMath::SmoothStep(.19,.73,Age);
