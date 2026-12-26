@@ -978,7 +978,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(!SowVine)SowVine=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Garden/SM_PlantVine.SM_PlantVine"));
         if(!SowBud)SowBud=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Garden/SM_PlantBud.SM_PlantBud"));
         const double Beat=PC->ReducedMotion?.5:.5+.5*sin(Now*7.);
-        const double Scale=SeedSporeBoard::Cell/100.;
+        const double Scale=.91*SeedSporeBoard::Cell/100.;
+        Site.Y+=.074*SeedSporeBoard::Cell;
         Site.Z=SeedSporeBoard::SoilZ+.067*SeedSporeBoard::Cell;
         if(SowVine)TakeMarker(SowVine)->SetWorldTransform(FTransform(FQuat::Identity,Site,FVector(Scale)));
         if(SowBud)TakeMarker(SowBud)->SetWorldTransform(FTransform(FRotator(0,6.*Beat-3.,0),Site,FVector(Scale*(.91+.27*Beat))));
@@ -1295,8 +1296,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
         {0,0,440,149,TEXT("Every seed and plant has a Growth Card"),TEXT("Tap any seed or plant at any time to see its stats.")},
         {12,63,145,44,TEXT("Damage per hit"),TEXT("Bluebell deals 7 to 8 damage per hit before armour.")},
         {158,63,165,44,TEXT("Attack speed"),TEXT("At 1.25 shots per second, Bluebell fires 5 times in 4 seconds.")},
-        {325,63,103,44,TEXT("Range"),TEXT("Tap any seed or plant. The circle shows how far it can reach.")},
-        {308,29,125,33,TEXT("Bloom is a damage type"),TEXT("Bloom hits Royal armour harder. Tap Bloom to compare types.")},
+        {325,63,103,44,TEXT("Range"),TEXT("Bluebell fires when a bug enters the circle and stops when it leaves.")},
+        {308,29,125,33,TEXT("Every tower has an attack type"),TEXT("Bluebell uses Bloom. Check the Field Guide to see which armour it's strong or weak against.")},
         {44,110,352,29,TEXT("Bluebell slows bugs by 20%"),TEXT("Slower bugs stay in range longer, giving your plants more shots.")},
         {308,5,120,23,TEXT("Defeat bugs to level up"),TEXT("Each bug Bluebell defeats earns it 1 XP. Every 10 XP adds 10% damage.")}};
     static_assert(UE_ARRAY_COUNT(CardParts)==ASeedSporeDefenseController::StatPages);
@@ -2352,9 +2353,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
     FString Latin;
     Data->TryGetTowerScientificName(Id,Latin);
     Txt(Section==3?TEXT("Ground cover    Enemies walk over it"):Latin,X+22,T+46,275,Dim,.91f,true);
-    const float Offset=Section==2?64.f:0.f;
+    const float Offset=Section==2?64.f:32.f;
     const float SizeFX=141-Offset;
     Portrait(Id,X+(319-SizeFX)*.5f,T+59,SizeFX);
+    const float CardBottom=T+490;
     T-=Offset;
     ASeedSporeDefenseGameMode::FWeapon Base;
     if(!M->ReadWeapon(Id,Base)) return;
@@ -2377,7 +2379,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
     StatsLine(X+18,T+224,283,CardStats,Base.Range);
     const auto GuideEffects=EffectLines(Ability,32);
     for(int I=0;I<GuideEffects.Num();++I)
-        Txt(GuideEffects[I],X+16,T+(GuideEffects.Num()==1?272:264+I*40/GuideEffects.Num()),287,Mint,1.f,true);
+        Txt(GuideEffects[I],X+16,T+268+I*19,287,Mint,.95f,true);
+    T+=FMath::Max(0,GuideEffects.Num()*19-32);
     Rect(X+27,T+305,265,1,Brass);
     const FJsonObject* Recipe=nullptr;
     for(int I=0;I<Data->GetRecipeCount();I++)
@@ -2404,7 +2407,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             const TArray<TSharedPtr<FJsonValue>>* Items=nullptr;
             if(!Recipe->TryGetArrayField(Key,Items)||Items->IsEmpty())return;
             Txt(Label,X+15,Top,289,Mint,.93f,true);
-            const bool Stack=Section==2;
+            const bool Stack=Section==2 && T+535<=CardBottom;
             const float Width=284.f/Items->Num();
             for(int I=0;I<Items->Num();I++)
             {
@@ -2436,10 +2439,10 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
         const int Parents=Links.Num();
         Links.Append(M->GetUpgradeTargets(Id));
-        const int PerPage=Recipe?1:3;
+        const int PerPage=Recipe?1:FMath::Clamp(int((CardBottom-T-368)/58),1,3);
         const int PageCount=FMath::Max(1,(Links.Num()+PerPage-1)/PerPage);
         LinkPage%=PageCount;
-        const float Top=Recipe?T+475:T+318;
+        const float Top=Recipe?FMath::Min(CardBottom-74,T+475):T+318;
         for(int I=0;I<PerPage && Links.IsValidIndex(LinkPage*PerPage+I);++I)
         {
             const int Index=LinkPage*PerPage+I;
@@ -2456,6 +2459,6 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Txt(FString::Printf(TEXT("%dg"),Cost),X+Width-61,RowY+8,64,Gold,.93f,true);
             Txt(M->GetTowerDisplayName(Other),X+71,RowY+28,Width-71,Cream,1.06f);
         }
-        if(PageCount>1)Button(183,TEXT("More"),Recipe?X+241:X+112,Recipe?Top+10:T+497,Recipe?65:95);
+        if(PageCount>1)Button(183,TEXT("More"),Recipe?X+241:X+112,Recipe?Top+10:CardBottom-52,Recipe?65:95);
     }
 }

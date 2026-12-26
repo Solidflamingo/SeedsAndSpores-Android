@@ -37,7 +37,7 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     if(Round==6 && !SchoolRecapDone)
     {
         if(SchoolSporePage==1)return {SporePath,TEXT("Some spores grow even stronger together!"),TEXT("Combine Fire Coral and Violet Webcap from your garden to grow Lion's Mane.")};
-        if(!ShopOpen && !InventoryOpen)return {75,TEXT("Six waves down!"),TEXT("Tap the percentages at the top to see how boosts work.")};
+        if(!ShopOpen && !InventoryOpen)return {75,TEXT("At garden level 8, you unlock Seed Boost!"),TEXT("Tap the odds bar to preview a max-level garden.")};
         return {SchoolBoostSeen?76:int(ShopRecap),TEXT(""),TEXT("")};
     }
     if(Round>=6)return {Finish,TEXT("You did it, Gardener!"),TEXT("Ready for your own maze? Try Single Player!")};
@@ -55,6 +55,8 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
         if(!InventoryOpen)return {64,TEXT("Our seeds go together!"),TEXT("Tap Garden to see what Bluebell and Sunflower can grow into.")};
         return {GoalPage!=80?80:PinnedRecipes.IsEmpty()?187:64,TEXT(""),TEXT("")};
     }
+    if(Round==1 && SchoolGarden && !InventoryOpen && !PinLessonDone)
+        return {2724,TEXT("Your pinned recipe is over here!"),TEXT("Green ticks show what you have. A red minus means you still need that seed.")};
     if(Round==2 && Game->WaveReady && !SchoolGuide)
     {
         if(ReturnTime>=0)return {0,TEXT(""),TEXT("")};
@@ -62,15 +64,17 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     }
     if(Round==5)
     {
+        if(Game->GetQualityLevel()<2)return {2,TEXT("Let's upgrade our garden again!"),TEXT("Tap Upgrade to unlock a 10% chance of a Rare on each seed.")};
+        if(SchoolMovedSpore && !FeeLessonDone)return {2725,TEXT("Fire Coral is on the path!"),TEXT("Moving any seed, plant or spore costs 15 gold each time.")};
         if(Game->WaveReady && Game->CoachPlant.IsValid())
         {
             if(ReturnTime>=0)return {0,TEXT(""),TEXT("")};
             if(!SchoolMovedSpore)
             {
                 if(!SchoolSporeRuleSeen)return {SporeRule,TEXT("Spores don't block bugs!"),TEXT("Bugs walk straight over them. A spore can hit them as they pass.")};
-                if(bRelocating)return {Tile,TEXT("Tap here to move Fire Coral"),TEXT(""),
+                if(bRelocating)return {Tile,TEXT("Tap the leaf to move Fire Coral for 15 gold"),TEXT(""),
                     SeedSporeBoard::Snap(Game->GetActiveRoute()[1]+FVector(2,1,0)*SeedSporeBoard::Cell)};
-                return {63,TEXT("Let's put Fire Coral inside our maze!"),TEXT("Tap Move to put it on the path where bugs walk.")};
+                return {63,TEXT("Let's put Fire Coral inside our maze!"),TEXT("Tap Move. Moving Fire Coral onto the path costs 15 gold.")};
             }
         }
         else if(!Game->GetRollsLeft() && !SchoolSporePage)
@@ -127,7 +131,7 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     if(Game->GetRollsLeft()>0)
     {
         static const TCHAR* const Tips[]={
-            TEXT("Tap Plant, then follow the gold squares."),
+            TEXT("Tap Plant, then tap the leaf on the soil."),
             TEXT("Tap Plant and watch the arrows find a way through the gap."),
             TEXT("Tap Plant. We'll send the bugs past our plants twice."),
             TEXT("Tap Plant. We'll start on the square you just cleared."),
@@ -136,12 +140,12 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
         if(!bBuilding)
         {
             static const TCHAR* const Starts[]={TEXT("Let's plant our first seeds!"),TEXT("Let's grow our maze!"),
-                TEXT("Let's block that shortcut!"),TEXT("We've got room to plant!"),TEXT("Let's find a pair!"),TEXT("One more roll, Gardener!")};
+                TEXT("Let's block that shortcut!"),TEXT("We've got room to plant!"),TEXT("Let's find a pair!"),TEXT("Let's hope we get a Rare this time!")};
             return {1,Starts[Round],Tips[Round]};
         }
         if(!Orders.IsEmpty())return {0,TEXT(""),TEXT("")};
         const int Index=5-Game->GetRollsLeft();
-        return {Tile,FString::Printf(TEXT("Tap the gold square    %d of 5"),Index+1),TEXT(""),Site(Game,Round,Index)};
+        return {Tile,FString::Printf(TEXT("Tap the leaf    %d of 5"),Index+1),TEXT(""),Site(Game,Round,Index)};
     }
     const int Slot=Slots[Round];
     if(!Game->Draft.IsValidIndex(Slot) || !Game->Draft[Slot].IsValid())return {0,TEXT(""),TEXT("")};
@@ -198,7 +202,10 @@ bool ASeedSporeDefenseController::HandleLesson(ASeedSporeDefenseGameMode* Game,i
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Choose"));
         return true;
     }
+    if(Step.Key==76 && SchoolBoostSeen && (Key==27 || Key==28)){Game->CycleChance(Key==27?-1:1);return true;}
     if(Key<=0 || Key!=Step.Key)return true;
+    if(Key==2724){PinLessonDone=true;return true;}
+    if(Key==2725){FeeLessonDone=true;return true;}
     if(Key==SporeBuild || Key==SporePath)
     {
         ++SchoolSporePage;
@@ -267,7 +274,7 @@ bool ASeedSporeDefenseController::HandleLesson(ASeedSporeDefenseGameMode* Game,i
     if(Key==1 || Key==Hedge)
     {
         SelectedWorldTower.Reset();SelectedRock.Reset();TouchDetails.Reset();SelectedEnemy.Reset();
-        if(Key==1)bBuilding=true;
+        if(Key==1){bBuilding=true;LessonManual=false;CancelCameraEase();}
         if(Key==Hedge)
             for(const auto& R:Game->Rocks)if(R.IsValid() && FVector::Dist2D(R->GetActorLocation(),Step.Point)<20)SelectedRock=R;
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(Key==1?TEXT("Tap"):TEXT("Choose"));
@@ -313,7 +320,7 @@ void ASeedSporeDefenseController::FrameLesson(ASeedSporeDefenseGameMode* Game,AS
         }
         RouteAge+=Dt;
     }
-    if(LessonManual || bGesture)return;
+    if((LessonManual && Step!=GroveLesson::Stats) || bGesture)return;
     const bool Overview=Step==96 || ShowingRoute;
     const bool Clearing=Row==3 && (Step==GroveLesson::Hedge || SelectedRock.IsValid() || RockOrder.IsValid());
     const double CenterY=Clearing?2.:Row==0?1.:Row==1?2.:Row==4?2.:2.5;
@@ -379,8 +386,8 @@ void ASeedSporeDefenseController::FrameLesson(ASeedSporeDefenseGameMode* Game,AS
     if(bBuilding && Game->GetRollsLeft()>0)
     {
         const auto Target=GroveLesson::Site(Game,Row,5-Game->GetRollsLeft());
-        Goal.X=FMath::Clamp(Goal.X,Target.X-.25*Width,Target.X+.25*Width);
-        Goal.Y=FMath::Clamp(Goal.Y,Target.Y-.145*Width,Target.Y+.065*Width);
+        Width=float(Unit*9.5);
+        Goal=Target-FVector(0,.025*Width,0);
     }
     if(!SawCavern)
     {
@@ -388,6 +395,7 @@ void ASeedSporeDefenseController::FrameLesson(ASeedSporeDefenseGameMode* Game,AS
         Width=TourWidth;
     }
     const bool RangePage=Step==GroveLesson::Stats && SchoolStatPage==3 && Game->CoachPlant.IsValid();
+    RangeTime=RangePage?RangeTime+Dt:0.f;
     SchoolRangeMix=ReducedMotion?float(RangePage):FMath::FInterpConstantTo(SchoolRangeMix,float(RangePage),Dt,3.6f);
     if(RangePage)
     {

@@ -375,9 +375,9 @@ void ASeedSporeDefenseGameMode::DressLane()
                    TEXT("KeeperCottage"),TEXT("Windmill"),TEXT("MillSails"),TEXT("Glasshouse"),TEXT("FarmStand"),TEXT("LilyPool"),TEXT("Allotment0"),TEXT("Allotment1"),TEXT("Allotment2"),TEXT("Pickets"),TEXT("Drift0"),TEXT("Drift1"),TEXT("Drift2"),TEXT("ChimneyPuff"),TEXT("Skipper"),
                    TEXT("Sett3"),TEXT("Sett4"),TEXT("Sett5"),TEXT("Sett6"),TEXT("Sett7"),TEXT("GroveBrook0"),TEXT("GroveBrook1"),TEXT("BrookBridge"),TEXT("HedgeJoin0"),TEXT("HedgeJoin1"),TEXT("KitchenSoil"),TEXT("CourtFence"),TEXT("Weevil"),TEXT("BurrowLoam"),
                    TEXT("RoseArbor"),TEXT("PetalBank0"),TEXT("PetalBank1"),TEXT("PetalBank2"),TEXT("PetalBank3"),TEXT("HoneyScout"),
-                   TEXT("Planter"),TEXT("Trowel"),TEXT("Reel0"),TEXT("Reel1"),TEXT("Sprinkler"),
+                   TEXT("DiningPot"),TEXT("Trowel"),TEXT("Reel0"),TEXT("Reel1"),TEXT("Sprinkler"),
                    TEXT("Sachet0"),TEXT("Sachet1"),TEXT("Sachet2"),TEXT("Echeveria0"),TEXT("Echeveria1"),TEXT("Sprig0"),TEXT("Sprig1"),TEXT("MossBed"),
-                   TEXT("RimSun"),TEXT("Windfall"),TEXT("Crumbs"),TEXT("Robin"),TEXT("RobinWing"),TEXT("RobinLeft"),TEXT("Runner"),TEXT("Snips"),TEXT("Cutting"),TEXT("Ladybird")})
+                   TEXT("RimSun"),TEXT("Windfall"),TEXT("Crumbs"),TEXT("Robin"),TEXT("RobinWing"),TEXT("RobinLeft"),TEXT("Runner"),TEXT("Snips"),TEXT("Cutting"),TEXT("Ladybird"),TEXT("DiningTable"),TEXT("DroppedCloth")})
     {
         const int32 Index=Scenery.Num();
         FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/SM_%s.SM_%s"),Index==15 || FCString::Strncmp(Name,TEXT("Sett"),4)==0?TEXT("Trails"):Index>=7 && Index<15?TEXT("Edging"):TEXT("Garden"),Name,Name);
@@ -2058,6 +2058,7 @@ void ASeedSporeDefenseGameMode::ResetRun()
 
 void ASeedSporeDefenseGameMode::PrepareRound()
 {
+    if(bSchool && CurrentWaveNumber==5)Gold=FMath::Max(Gold,GetQualityUpgradeCost()+15);
     CombatRemainder=0;
     bIntermission = true;
     if(Coach==ECoach::AwaitClear)Coach=ECoach::Speed;

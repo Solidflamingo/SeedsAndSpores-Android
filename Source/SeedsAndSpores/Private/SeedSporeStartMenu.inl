@@ -385,7 +385,7 @@
         }
 #endif
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("1.15.2"),W-92,16,74,Cream.CopyWithNewOpacity(MenuOpacity*FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("2.0.0"),W-92,16,74,Cream.CopyWithNewOpacity(MenuOpacity*FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Entering)
         {
             Hit(-1,-150,-150,W+300,H+300);

@@ -2,8 +2,8 @@
     {
         const bool Recap=M->bSchool && M->GetCurrentWave()==6;
         const bool Practice=M->bSchool && !PC->SchoolShop && !Recap;
-        const int Level=M->GetQualityLevel();
-        const bool Boost=Level==8 && PC->BoostPanel;
+        const int Level=Recap?8:M->GetQualityLevel();
+        const bool Boost=Recap?PC->SchoolBoostSeen:Level==8 && PC->BoostPanel;
         const bool Last=Recap && !PC->SchoolBoostSeen;
         const float DepthFX=Boost?530:Practice || Recap?403:Level==8?278:332;
         if(Swinging && TapAge<.21f){Hit(-1,0,0,W,H);return;}
@@ -25,7 +25,7 @@
             ButtonText(Name,BX+10,BY+Depth*.5f-10,Width-20,Active?(Key==2 || (Key==76 && (Practice || Recap))?Ink:Cream):Dim,1.1f,true);
         };
         Heading(Boost?FString(TEXT("Seed boost")):FString::Printf(TEXT("Garden Level %d"),Level),X+220,T+42,600,1.56f);
-        if(!Practice && !Recap)KeyButton(76,X+862,T+20,143,TEXT("Close"),true);
+        if(!Practice && (!Recap || Boost))KeyButton(76,X+862,T+20,143,TEXT("Close"),true);
         const int A=Practice?0:Level;
         const int B=FMath::Min(8,A+1);
         for(int I=0;I<6;++I)
@@ -52,13 +52,13 @@
                 }
             }
         }
-        if(Practice || Recap)
+        if(Practice || Last)
         {
             Txt(Practice?TEXT("Each new seed now has a 30% chance to be Uncommon!"):
-                Last?TEXT("Every garden upgrade improves your rolls."):TEXT("Looking for a particular Mythic seed?"),X+25,T+251,990,Gold,1.36f,true);
-            Txt(Practice?TEXT("These odds apply to every roll from now on. Tap Close to keep playing."):
-                Last?TEXT("Tap the percentages at the top anytime to check your odds."):TEXT("At level 8, tap Seed Boost before planting to choose a Mythic and boost its odds for one round."),X+30,T+289,980,Cream,1.16f,true);
-            KeyButton(Last?2714:76,X+420,T+328,200,Last?TEXT("Next"):TEXT("Close"),true);
+                TEXT("At maximum level, Upgrade turns into Seed Boost!"),X+25,T+247,990,Gold,1.36f,true);
+            Txt(Practice?TEXT("Uncommon is one tier stronger than Common. Upgrades improve every future roll."):
+                TEXT("Need a specific Mythic for a recipe? Let's see how to improve your chances."),X+30,T+286,980,Cream,1.16f,true);
+            KeyButton(Last?2714:76,X+390,T+328,260,Last?TEXT("Seed Boost"):TEXT("Close"),true);
         }
         else if(!Boost)
         {
@@ -83,12 +83,21 @@
         };
         const double Rate=BoostRate(BL);
         const FString OddsText=BL<5?FString::Printf(TEXT("%.1f%%  to  %.1f%% per seed"),100*Rate,100*BoostRate(BL+1)):FString::Printf(TEXT("%.1f%% per seed"),100*Rate);
+            if(Recap)
+            {
+                Txt(TEXT("Before planting, choose a Mythic with Prev or Next."),X+36,T+212,968,Gold,1.3f,true);
+                Txt(FString::Printf(TEXT("Spend %d gold for an extra chance on each of your next five seeds."),M->ChancePrice()),X+36,T+251,968,Cream,1.13f,true);
+                Txt(TEXT("You can get one bonus seed at most. Try the arrows, then tap Close."),X+36,T+289,968,Mint,1.13f,true);
+            }
+            else
+            {
             Txt(TEXT("Improve your boost"),X+43,T+219,413,Gold,1.3f,true);
             Txt(OddsText,X+41,T+255,417,Mint,1.12f,true);
             KeyButton(3,X+557,T+219,407,BL<5?FString::Printf(TEXT("Upgrade boost   %dg"),M->GetExtraChanceUpgradeCost()):TEXT("Maximum boost"),BL<5);
             if(PC->ShopNoteUntil>Now)Txt(PC->ShopNote,X+37,T+297,966,PC->ShopSuccess?Mint:Gold,1.04f,true);
-            const bool Used=M->ChanceUsed();
-            const bool Allowed=Planting && !M->WaveReady && M->GetRollsLeft()==5 && !Used;
+            }
+            const bool Used=!Recap && M->ChanceUsed();
+            const bool Allowed=!Recap && Planting && !M->WaveReady && M->GetRollsLeft()==5 && !Used;
             MenuRound(X+32,T+337,976,166,19,Ink);
             Txt(TEXT("Choose a seed to boost"),X+48,T+350,462,Gold,1.15f,true);
             KeyButton(27,X+50,T+402,72,TEXT("Prev"),!Used);

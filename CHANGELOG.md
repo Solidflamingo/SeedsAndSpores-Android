@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.0
+
+Android version code 72
+
+- The tutorial now uses the planting leaf, follows each planting round more closely and keeps visible edge tiles tappable.
+- Watch Bluebell fire inside its range, compare attacks against bug armour and learn what a higher rarity means. The tutorial also explains the pinned recipe symbols.
+- Upgrade the garden before the wave six Rare roll. Fire Coral’s move lesson shows the 15 gold cost shared by seeds, plants and spores.
+- Explore a level 8 garden and browse Mythic targets in a practice Seed Boost panel without spending gold.
+- Removed the frame limiter on both live recipe previews and sped up special combinations by 10%. Upgrade speed stays the same.
+- Gave Field Guide effects separate lines and adjusted the upgrade links to fit.
+- Reworked the keeper’s stride, arm movement and shovel carry. Added a dining table with draped cloths, larger tools and a deeper soil layer.
+
 ## 1.15.2
 
 Android version code 71

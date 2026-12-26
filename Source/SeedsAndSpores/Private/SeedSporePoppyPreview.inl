@@ -10,6 +10,10 @@ void ASeedSporeDefenseController::OpenLessonPreview(ASeedSporeDefensePawn* Camer
     LessonView->UpdateResourceImmediate(true);
     LessonCamera=NewObject<USceneCaptureComponent2D>(Camera);
     LessonCamera->bCaptureEveryFrame=false;
+    LessonCamera->ShowFlags.SetDynamicShadows(false);
+    LessonCamera->ShowFlags.SetMotionBlur(false);
+    LessonCamera->ShowFlags.SetAmbientOcclusion(false);
+    LessonCamera->ShowFlags.SetBloom(false);
 #if PLATFORM_WINDOWS
     // Keep the desktop renderer's exposure state between manually timed captures.
     // The arena uses daylight intensity and needs the same exposure as the main view.
@@ -60,7 +64,7 @@ void ASeedSporeDefenseController::ShowPoppies(ASeedSporeDefenseGameMode* Game,AS
         }
     }
     LessonAge+=FMath::Min(.1f,Dt)*SeedFusion::Playback;
-    if(LessonFrame>=3.8f || (LessonFrame>=0 && LessonAge-LessonFrame<.032f))return;
+    if(LessonFrame>=3.8f)return;
     const double Time=ReducedMotion?4.:LessonAge;
     const double Grow=FMath::SmoothStep(0.,.38,Time-1.98);
     for(int I=0;I<5;++I)

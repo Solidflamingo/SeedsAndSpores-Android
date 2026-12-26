@@ -127,6 +127,42 @@
                     if(Panel->CommandAt(FVector2D(x,y))==Cmd){Tap(FVector(x,y,0));return true;}
             return false;
         };
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenEdgeCheck")))
+        {
+            if(CaptureTime<.55f)return;
+            if(CaptureStage==0)
+            {
+                Cam->Zoom(17.*SeedSporeBoard::Cell/Cam->GetViewWidth());
+                Cam->LookAtPoint(M->GardenBounds.GetCenter());
+                bBuilding=true;
+                ++CaptureStage;CaptureTime=0;
+            }
+            else if(CaptureStage==1)
+            {
+                for(const FVector2D Point:{FVector2D(15,H*.5),FVector2D(W-15,H*.52),FVector2D(W*.52,70),FVector2D(W*.43,H-60)})
+                {
+                    FVector Soil;
+                    if(!ScreenGround(Point,Soil)){UE_LOG(LogTemp,Error,TEXT("Ground missed"));continue;}
+                    const FVector Expected=SeedSporeBoard::Snap(Soil);
+                    const int Cmd=Panel->CommandAt(Point);
+                    TouchStartAt(ETouchIndex::Touch1,FVector(Point,0));
+                    TouchEndAt(ETouchIndex::Touch1,FVector(Point,0));
+                    UE_LOG(LogTemp,Display,TEXT("Edge tap %s command %d order %d"),*Point.ToString(),Cmd,Orders.Contains(Expected));
+                    if(!Orders.Contains(Expected))UE_LOG(LogTemp,Error,TEXT("Edge tap failed %s"),*SiteError);
+                    ResetPlan();
+                }
+                bBuilding=false;
+                Panel->GuideCommand(31);
+                Panel->GuideCommand(34);
+                ++CaptureStage;CaptureTime=0;
+            }
+            else if(CaptureStage==2){Panel->GuideCommand(50);++CaptureStage;CaptureTime=0;}
+            else if(CaptureStage==3)Shot(TEXT("GuideBlueberry"));
+            else if(CaptureStage==4){Panel->GuideCommand(49);++CaptureStage;CaptureTime=0;}
+            else if(CaptureStage==5)Shot(TEXT("GuideLily"));
+            else FPlatformMisc::RequestExit(false);
+            return;
+        }
         if(FParse::Param(FCommandLine::Get(),TEXT("GardenPinsCheck")))
         {
             if(CaptureTime<.42f)return;

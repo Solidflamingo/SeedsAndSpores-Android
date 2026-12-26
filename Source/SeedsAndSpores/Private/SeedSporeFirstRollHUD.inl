@@ -13,26 +13,7 @@ if(Opening && (FirstRoll || FirstDefence || GroveView))
     const double Beat=PC->ReducedMotion?0.:.5+.5*sin(Age*5.);
     if(FirstRoll && !Chosen)
     {
-        // Outline the five actual buildable tiles. The active tile fills next.
-        for(int J=Planted;J<5;++J)
-        {
-            FVector Site=Middle+FVector(J-2,0,0)*Unit;
-            Site.Z=SeedSporeBoard::SoilZ+Unit*.031;
-            const double R=Unit*.5;
-            const FVector2D P[]={Screen(Site+FVector(-R,-R,0)),Screen(Site+FVector(R,-R,0)),
-                Screen(Site+FVector(R,R,0)),Screen(Site+FVector(-R,R,0))};
-            const bool Hot=J==Planted;
-            FCanvasTileItem White(FVector2D::ZeroVector,FVector2D(1,1),FLinearColor::White);
-            for(int I=1;I<=2;++I)
-            {
-                FCanvasTriangleItem Fill(P[0]*S,P[I]*S,P[I+1]*S,White.Texture);
-                Fill.BlendMode=SE_BLEND_Translucent;
-                Fill.SetColor(Hot?Gold.CopyWithNewOpacity(.23f):Ink.CopyWithNewOpacity(.16f));
-                Canvas->DrawItem(Fill);
-            }
-            for(int I=0;I<4;++I)Line(P[I],P[(I+1)%4],Gold.CopyWithNewOpacity(Hot?1.f:.74f),Hot?3:2);
-            if(Hot)PlantMarker(Site);
-        }
+        if(Planted<5)PlantMarker(Middle+FVector(Planted-2,0,0)*Unit);
     }
     if(FirstRoll && Planted==5)
     {

@@ -28,7 +28,7 @@ void ASeedSporeDefenseController::ShowSpores(ASeedSporeDefenseGameMode* Game,ASe
         }
     }
     LessonAge+=FMath::Min(.1f,Dt)*SeedFusion::Playback;
-    if(LessonModels.Num()!=3 || LessonFrame>4.75f || (LessonFrame>=0 && LessonAge-LessonFrame<.032f))return;
+    if(LessonModels.Num()!=3 || LessonFrame>4.75f)return;
     const double T=ReducedMotion?5.:LessonAge;
     // Hold the receiving cap in place. The donor feeds it along the same
     // mycelial bridge as a garden combine, then the camera follows the bloom.

@@ -328,7 +328,7 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     const float Travel=FVector::Dist2D(Here,Next);
     WalkBlend=FMath::FInterpTo(WalkBlend,Travel>0.01f?1.f:0.f,DeltaSeconds,19.f);
     const float OldGait=Gait;
-    Gait=FMath::Fmod(Gait+Travel*PI/(88.f*SeedSporeBoard::KeeperScale),2*PI);
+    Gait=FMath::Fmod(Gait+Travel*PI/(64.f*SeedSporeBoard::KeeperScale),2*PI);
     if(FMath::Sin(OldGait)*FMath::Sin(Gait)<0)
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Step"));
     Dig=FMath::Max(0.f,Dig-DeltaSeconds);
@@ -366,12 +366,12 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     const float Breath=Rest*(.5f+.5f*FMath::Sin(Time*2.25f));
     const float Shift=Rest*FMath::Sin(Time*1.62f);
     const float Bob=FMath::Square(Lift);
-    const float Run=FreeRun && !Quiet?WalkBlend:0.f;
-    const float Rise=Run*Bob*8+1.9f*Breath+4.6f*Bob-10*Bend-4*Scoop;
+    const float Run=WalkBlend;
+    const float Rise=Run*Bob*3+1.9f*Breath+1.8f*Bob-10*Bend-4*Scoop;
     const float Lean=-10*Pour-9*Run-15*Scoop-7*WalkBlend+1.7f*Breath-16*Bend+6*Tip+7*Wind-4*Sweep;
     // Rotate about his waist in midair, never about his boots or the world origin.
     const FRotator Attitude(Lean+360*FMath::SmoothStep(.035f,.97f,Air),
-        TravelYaw+Look*23+Shift*3+Stride*7-24*Wind+27*Sweep,Stride*5+Shift*2+Look*4-Tip*4);
+        TravelYaw+Look*23+Shift*3+Stride*3-24*Wind+27*Sweep,Stride*1.5+Shift*2+Look*4-Tip*4);
     const double Size=Keeper->GetRelativeScale3D().X;
     const FVector Mid(0,0,73);
     const FVector Offset=FVector(0,0,Rise+85*Hop)+(Mid-Attitude.RotateVector(Mid))*Hop;
@@ -381,15 +381,15 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     {
         const float Side=I?1.f:-1.f;
         const float Flex=FMath::Max(0.f,-Side*Lift);
-        const float Foot=Side*Stride*(38+14*Run)+(17+11*Run)*Flex-47*Bend-(63+Side*17)*Curl+9*Scoop;
+        const float Foot=Side*Stride*37+38*Flex-47*Bend-(63+Side*17)*Curl+9*Scoop;
         const float Toe=FMath::Sin(FMath::DegreesToRadians(Foot+Lean));
         const float Heel=FMath::Cos(FMath::DegreesToRadians(Foot+Lean));
         const float Contact=39*(Heel-1)+FMath::Max(-24*Toe,12*Toe);
-        Limbs[I]->SetRelativeLocation(FVector(-6*Bend,16*Side,39-Rise+Run*Bob*8+Contact+(15+10*Run)*Flex+19*Curl));
+        Limbs[I]->SetRelativeLocation(FVector(-6*Bend,16*Side,39-Rise+Run*Bob*3+Contact*(1.-Run)+4*Flex+19*Curl));
         Limbs[I]->SetRelativeRotation(FRotator(Foot,0,Side*Curl*9));
     }
-    Limbs[2]->SetRelativeRotation(FRotator(Stride*(36+18*Run)+Look*11+Tip*54+Wind*36-26*Sweep-42*Bend+85*Hop-55*Curl,8*Tip,-9-22*Sweep));
-    Limbs[3]->SetRelativeRotation(FRotator(6+32*Pour-Stride*(21+18*Run)+WalkBlend*27+Scoop*37+Tip*32-14*Wind+51*Sweep+Breath*4-16*Bend+93*Hop-60*Curl,9*Sweep,4+16*Sweep+13*Hop));
+    Limbs[2]->SetRelativeRotation(FRotator(Stride*40+Look*11+Tip*54+Wind*36-26*Sweep-42*Bend+85*Hop-55*Curl,8*Tip,-9-22*Sweep));
+    Limbs[3]->SetRelativeRotation(FRotator(-6+44*Pour-Stride*29+WalkBlend*13+Scoop*37+Tip*32-14*Wind+51*Sweep+Breath*4-16*Bend+93*Hop-60*Curl,9*Sweep,4+16*Sweep+13*Hop));
     Emote(PourLeft>0?(Phase>.68f?2:1):Hop>.2f || Tip>.4f?2:Look>.53f?3:WalkBlend>.6f || Sweep>.2f?1:0);
     DetailPose(FRotator(3*Shift-9*Scoop+4*Tip-16*Curl+6*WalkBlend,32*Look-8*Stride+18*Wind-22*Sweep,6*Tip),
         FRotator(-8*Bob-11*WalkBlend-12*Hop-13*Scoop,9*Stride-17*Sweep,4*Shift+7*Stride),
@@ -397,10 +397,10 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     const double Pump=WalkBlend*(15+12*Run);
     const double Carry=FMath::Clamp(double(WalkBlend+Pour+Scoop+Sweep+Hop),0.,1.);
     const double Spin=sin(2*PI*Rotation);
-    Articulate(-56+Pump+12*Stride+35*Tip+43*Curl+24*Sweep,
-        -19+17*Carry-10*Wind+15*Spin+5*Stride,
-        FRotator(Blade+43*(1.-Carry)+18*Carry+8*Tip-8*Stride,6*Spin,16*Sweep),
-        45*FMath::Max(0.f,Lift)+53*Curl+18*Bend,45*FMath::Max(0.f,-Lift)+53*Curl+18*Bend);
+    Articulate(12+Pump+14*Stride+35*Tip+43*Curl+24*Sweep,
+        17-19*Carry+30*Run-10*Wind+15*Spin+5*Stride,
+        FRotator(Blade+17*(1.-Carry)+18*Carry+8*Tip-8*Stride,6*Spin,16*Sweep+16*(1.-Carry)),
+        74*FMath::Max(0.f,Lift)+53*Curl+18*Bend,74*FMath::Max(0.f,-Lift)+53*Curl+18*Bend);
     SetActorLocation(Next);
     const bool Can=PourLeft>0 || (Rules && Rules->InBuildPhase() && Dig<=0 &&
         ((PC && PC->IsBuilding()) || (Rules->GetRollsLeft()>0 && Rules->GetRollsLeft()<5)));

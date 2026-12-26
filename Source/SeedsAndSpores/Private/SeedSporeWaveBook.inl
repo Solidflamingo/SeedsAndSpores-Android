@@ -121,29 +121,17 @@
         const FString Kind=CombatLabel(Bug.ArmorType,Defences);
         const float RX=L+461;
         Heading(Title(R),RX,T+39,LessonBook?392:472);
-        if(LessonBook && WaveSelection==Active && !R.Test)
-        {
-            // Use the first wave's actual numbers. No damage-table vocabulary is needed yet.
-            MenuRound(RX,T+85,637,228,20,Ink);
-            Art(TEXT("Glint"),RX+6,T+87,241,220,Mint.CopyWithNewOpacity(.32f));
-            FaceArt(R,RX+18,T+92,212);
-            Txt(FString::Printf(TEXT("Wave %d"),R.Number),RX+239,T+115,375,Gold,1.6f,true);
-            Txt(FString::Printf(TEXT("%d bugs will leave the cave"),R.Count),RX+239,T+168,375,Cream,1.33f,true);
-            Txt(TEXT("one after another."),RX+239,T+204,375,Cream,1.33f,true);
-            Txt(TEXT("They walk around hedges."),RX+231,T+258,391,Mint,1.14f,true);
-            Art(TEXT("Sprig"),RX+19,T+341,48,48);
-            Txt(FString::Printf(TEXT("Each bug has %d health."),FMath::RoundToInt(Bug.Health)),RX+87,T+330,530,Gold,1.32f);
-            Txt(TEXT("Our seeds shoot until the bug runs out of health."),RX+87,T+366,530,Cream,1.14f);
-            Art(TEXT("Heart"),RX+19,T+423,48,48);
-            Txt(TEXT("Protect the Animal Grove"),RX+87,T+414,530,Gold,1.32f);
-            Txt(FString::Printf(TEXT("Each bug that gets through costs you %d %s."),Bug.LeakPoints,
-                Bug.LeakPoints==1?TEXT("life"):TEXT("lives")),RX+87,T+450,530,Cream,1.14f);
-            Txt(TEXT("Ready? Tap Close and let's plant!"),RX+10,T+508,617,Mint,1.28f,true);
-            return;
-        }
+        const bool TeachingBug=LessonBook && WaveSelection==Active && !R.Test;
         MenuRound(RX,T+85,637,230,20,Ink);
         Art(TEXT("Glint"),RX+2,T+80,253,226,Mint.CopyWithNewOpacity(.38f));
-        FaceArt(R,RX+20,T+91,216);
+        if(TeachingBug)
+        {
+            FaceArt(R,RX+45,T+93,147);
+            Txt(GateTier==2?TEXT("Hard"):GateTier?TEXT("Medium"):TEXT("Easy"),RX+10,T+245,222,Gold,1.23f,true);
+            Txt(TEXT("Tier uses HP, speed and armour"),RX+7,T+278,230,Cream,.94f,true);
+            MenuRound(RX+243,T+129,378,35,12,Gold.CopyWithNewOpacity(.17f));
+        }
+        else FaceArt(R,RX+20,T+91,216);
         auto Stat=[&](int Index,const FString& Label,const FString& Value,FLinearColor Tint){
             const float V=T+94+41*Index;
             Txt(Label,RX+258,V,113,Dim,1.06f);
@@ -170,7 +158,7 @@
             const float X=RX+(Strong?324:0);
             const auto Color=Strong?C(TEXT("ffb496")):Mint;
             MenuRound(X,T+327,313,220,17,Strong?C(TEXT("382b25")):C(TEXT("193e32")));
-            Txt(Strong?TEXT("Resists"):TEXT("Weak to"),X+16,T+341,282,Color,1.24f);
+            Txt(TeachingBug?(Strong?TEXT("Armour reduces damage"):TEXT("Hits this armour harder")):Strong?TEXT("Resists"):TEXT("Weak to"),X+16,T+341,282,Color,1.24f);
             List.StableSort([](const FMatchup& A,const FMatchup& B){return FMath::Abs(A.Percent)>FMath::Abs(B.Percent);});
             if(List.IsEmpty())Txt(TEXT("None"),X+17,T+386,276,Dim,1.08f);
             if(List.Num()==7 && List[0].Percent==List.Last().Percent){List.SetNum(1);List[0].Name=TEXT("All attacks");}

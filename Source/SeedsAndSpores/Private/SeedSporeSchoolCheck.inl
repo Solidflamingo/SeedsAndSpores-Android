@@ -201,7 +201,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
         UE_LOG(LogTemp,Display,TEXT("Testing lost Silver Ragwort selection"));
         return;
     }
-    const bool Watching=(SporeDemo && PC->LessonAge<4.23f) || (PoppyDemo && PC->LessonAge<3.36f) || (Action==2703 && !M->IsGameOver() && PC->FinaleTime<10.15f) ||
+    const bool Watching=(Action==2705 && PC->SchoolStatPage==3 && PC->RangeTime<2.35f) || (SporeDemo && PC->LessonAge<4.23f) || (PoppyDemo && PC->LessonAge<3.36f) || (Action==2703 && !M->IsGameOver() && PC->FinaleTime<10.15f) ||
         (Intro && (PC->TourFade>=0.f || (Action==94 && PC->TourTime<3.5f) ||
         (Action==95 && PC->TourTime<7.2f) || (Action==96 && PC->TourTime<8.0f) || (Action==97 && PC->TourTime<7.f) || (Action==98 && PC->TourTime<6.f) || (Action==99 && PC->TourTime<5.f)));
     if(!Watching && Action && Time-Last>(TitlePage?2.6:Intro?.49:Action==2708?2.74:Action==96?1.85:.42))
@@ -329,7 +329,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                 ++Steps;Last=Time;
                 if(Action==2703)
                 {
-                    if(!PC->SchoolSporeRuleSeen || !PC->SchoolUpgradeSeen || PC->SchoolSporePage!=2 || PC->LessonBug || PC->LessonTrap || !PC->SchoolRecapDone || !PC->SchoolBoostSeen || PC->LessonView || !PC->SchoolOddsSeen || PC->SchoolRouteSeen!=5 || !PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || M->GetQualityLevel()!=1 || M->GetCurrentWave()!=6 || M->IsGameOver() || M->ExhibitionWave!=39 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
+                    if(!PC->SchoolSporeRuleSeen || !PC->SchoolUpgradeSeen || PC->SchoolSporePage!=2 || PC->LessonBug || PC->LessonTrap || !PC->SchoolRecapDone || !PC->SchoolBoostSeen || PC->LessonView || !PC->SchoolOddsSeen || PC->SchoolRouteSeen!=5 || !PC->SchoolGarden || !PC->SchoolGuide || !PC->SchoolShop || !PC->SchoolSpeed || !PC->PinLessonDone || !PC->FeeLessonDone || M->GetQualityLevel()!=2 || M->GetCurrentWave()!=6 || M->IsGameOver() || M->ExhibitionWave!=39 || M->GetActiveCreepCount()<1 || Gardener->GetViewWidth()<SeedSporeBoard::MaxViewWidth-1.f || M->GetLives()!=25)UE_LOG(LogTemp,Error,TEXT("School defense failed"));
                     FPlatformMisc::RequestExit(false);
                 }
                 else if(PC->bTouchMode)

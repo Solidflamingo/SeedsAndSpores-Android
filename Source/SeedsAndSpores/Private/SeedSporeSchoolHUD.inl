@@ -226,7 +226,24 @@ if(M->bSchool && !GuideOpen)
         {
             auto Foot=M->CoachPlant->GetActorLocation();
             Foot.Z=SeedSporeBoard::SoilZ+SeedSporeBoard::SoilTop+6.;
-            const auto Edge=Screen(Foot+FVector(M->CoachPlant->GetRange()*SeedSporeBoard::ModelScale,0,0));
+            const float Reach=M->CoachPlant->GetRange()*SeedSporeBoard::ModelScale;
+            const auto Edge=Screen(Foot+FVector(Reach,0,0));
+            GroundArc(Foot,Reach,Ink,7);
+            GroundArc(Foot,Reach,Gold,3);
+            const double PhaseFX=PC->ReducedMotion?.5:FMath::Fmod(double(PC->RangeTime),4.)*.25;
+            const double Along=-1.18*FMath::Cos(PhaseFX*2.*PI);
+            const auto BugPos=Screen(Foot+FVector(Along,-.42,0)*Reach);
+            const bool Inside=Along*Along+.42*.42<=1.;
+            const auto Source=Screen(Foot+FVector(0,0,SeedSporeBoard::Cell*.5));
+            if(Inside)
+            {
+                const auto Spark=FMath::Lerp(Source,BugPos,FMath::Fmod(PC->RangeTime*1.25f,1.f));
+                Line(Source,BugPos,Sky.CopyWithNewOpacity(.5f),3);
+                MenuRound(Spark.X-6,Spark.Y-6,12,12,6,Gold);
+            }
+            Art(GatePortrait.IsEmpty()?FString(TEXT("Bug")):GatePortrait,BugPos.X-18,BugPos.Y-18,36,36);
+            MenuRound(BugPos.X-58,BugPos.Y-54,116,30,12,Ink);
+            Txt(Inside?TEXT("Firing!"):TEXT("Out of range"),BugPos.X-56,BugPos.Y-50,112,Inside?Mint:Gold,.95f,true);
             const FVector2D Anchor(Origin.X,Origin.Y+85*K);
             if(Edge.X<Anchor.X-10)
             {
@@ -257,7 +274,12 @@ if(M->bSchool && !GuideOpen)
         Nav(Id,L+BW-125,Page==PC->StatPages-1?TEXT("Close"):TEXT("Next"));
         return;
     }
-    if(Id==2709 || Id==2717 || Id==2718)
+    if(Id==2724)
+    {
+        Spotlight(GardenX+101,LifeY-31,106,26,false,.72f,17.f);
+        GuideArrow({GardenX+220,LifeY-31},{-1,0});
+    }
+    if(Id==2709 || Id==2717 || Id==2718 || Id==2724 || Id==2725)
     {
         const float Span=FMath::Min(788.f,W-44);
         const auto At=Aim.bIsValid?(Aim.GetCenter()-SafeOrigin)/S:FVector2D(W*.5,H-60);
@@ -294,18 +316,12 @@ if(M->bSchool && !GuideOpen)
         Aim=FBox2D(ForceInit);
         for(const auto& Point:Corners)Aim+=SafeOrigin+Point*S;
         if(Id==2702)Aim.Min.Y-=Aim.GetSize().Y*.7;
-        if(Id==2700)
-        {
-            for(int I=0;I<4;++I)Line(Corners[I],Corners[(I+1)%4],Ink,8);
-            for(int I=0;I<4;++I)Line(Corners[I],Corners[(I+1)%4],Gold,3.5f+1.5f*LessonPulse);
-        }
+        if(Id==2700)PlantMarker(Site);
     }
     // A player can look anywhere without losing the prompt for the next world target.
     if(PC->LessonManual && (OnMap || Id==2720))
     {
-        const auto At=(Aim.GetCenter()-SafeOrigin)/S;
-        if(!Aim.bIsValid || At.X<95 || At.X>W-140 || At.Y<90 || At.Y>H-113 ||
-            (At.X<239 && At.Y>H-231))
+        if(!Aim.bIsValid || Aim.Max.X<=0 || Aim.Min.X>=BackdropX || Aim.Max.Y<=0 || Aim.Min.Y>=BackdropY)
         {
             const float LeftFX=W*.5f-158;
             const bool Hot=Hit(2706,LeftFX,77,316,68);
@@ -338,7 +354,7 @@ if(M->bSchool && !GuideOpen)
         else if(OnMap || Id==2720)
         {
             if(!Tile)Spotlight(Center.X,Center.Y,Half.X+5,Half.Y+5,true);
-            GuideArrow({Center.X+Half.X+10,Center.Y},{-1,0});
+            if(!Tile)GuideArrow({Center.X+Half.X+10,Center.Y},{-1,0});
         }
         else
         {

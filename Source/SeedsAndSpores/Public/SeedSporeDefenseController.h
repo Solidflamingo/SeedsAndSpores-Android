@@ -169,6 +169,8 @@ private:
     float CameraHintAge=-1.f, CameraHintFade=-1.f;
     void ManualCameraMoved();
     int SchoolRouteSeen=-1;
+    bool PinLessonDone=false, FeeLessonDone=false;
+    float RangeTime=0.f;
     bool SchoolGarden=false, SchoolShop=false, SchoolGuide=false, SchoolSpeed=false;
     struct FLesson
     {
