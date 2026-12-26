@@ -6,6 +6,7 @@ Android version code 67
 
 - Space the five seed portraits further apart and give each a stronger, even rarity rim.
 - Show Spore in mould green and Pinned in blue, with matching guidance in the tutorial and Field Guide.
+- Smooth the approach, kick and shovel swing. Limit pose skips on slow frames during combinations.
 - After the last shovel strike, the gardener switches to his watering can and waters the buried seeds before the spore sprouts.
 - Check current rarity odds on the hanging wood and felt sign. Tap it for the detailed odds, garden level and active seed boost. Updated the tutorial and Field Guide.
 - Align actions along the bottom, simplify Move and give each effect on the growth card more breathing room.

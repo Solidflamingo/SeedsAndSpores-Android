@@ -69,7 +69,7 @@ else
     if(Phase>=0.)
     {
         const double Tilt=FMath::SmoothStep(0.,.27,Phase)*(1.-FMath::SmoothStep(.70,1.,Phase));
-        Cam->ScoopSeed(RewardSite+Stance*Unit,0,0,.44*Tilt,0,4,0,.13*Tilt);
+        Cam->ScoopSeed(RewardSite+Stance*Unit,0,0,.44*Tilt,0,-11+15*Tilt,0,.13*Tilt);
         Cam->WaterColony(RewardSite,Phase,Tilt);
         if(Before<WaterAt+.28 && Time>=WaterAt+.28)Sound(TEXT("CrownSplash"));
         FX.Colony(RewardSite+FVector(0,0,.055*Unit),Time-WaterAt-.60,1.16);

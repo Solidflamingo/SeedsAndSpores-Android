@@ -40,15 +40,15 @@ for(int J=1;J<Count;++J)
     }
 
     const double Run=FMath::SmoothStep(0.,KickAt-Load,Now);
-    const double Stride=sin(PI*Run)*sin(6*PI*Run);
+    const double Stride=sin(PI*Run)*sin(6*PI*FMath::Clamp(Now/(KickAt-Load),0.,1.));
     const double Heading=(Boots-Previous).Rotation().Yaw;
     if(Flight<-Load)
         Cam->ScoopSeed(FMath::Lerp(Previous,Boots,Run),Stride,0,0,0,
                        Heading+FMath::FindDeltaAngleDegrees(Heading,Yaw)*Run);
     else if(Tier>=2)
     {
-        const double Coil=FMath::SmoothStep(-Load,-.26,Flight);
-        const double Cut=FMath::SmoothStep(-.19,.0,Flight);
+        const double Coil=FMath::SmoothStep(-Load,-.31,Flight);
+        const double Cut=FMath::SmoothStep(-.29,.0,Flight);
         const double BatFollow=FMath::SmoothStep(.0,.20,Flight);
         const double Reset=1.-FMath::SmoothStep(.22,.61,Flight);
         const double Back=Coil*(1.-Cut);
@@ -60,7 +60,7 @@ for(int J=1;J<Count;++J)
         const double Drive=Cut*(1.-BatFollow);
         Cam->ScoopSeed(Boots,0,Wind,(Meteor?1.:.82)*Drive,
             (Spin?1.27:Bat?.9:.24)*BatFollow*Reset,Yaw+Turn,Hop,Meteor?Drive*.51:0.);
-        const double Lock=FMath::SmoothStep(-.14,0.,Flight)*(1.-FMath::SmoothStep(.015,.23,Flight));
+        const double Lock=FMath::SmoothStep(-.21,0.,Flight)*(1.-FMath::SmoothStep(.015,.23,Flight));
         const FVector Contact=Site+FVector(0,0,(Meteor?.17:Spin?.23:.35)*Unit);
         Cam->SetActorLocation(Boots+(Contact-Cam->SpadeEdge()).GetClampedToMaxSize(.48*Unit)*Lock);
         CuttingEdge(Coil*(1.-FMath::SmoothStep(.21,.45,Flight)));

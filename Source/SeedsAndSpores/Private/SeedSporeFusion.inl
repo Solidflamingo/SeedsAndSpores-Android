@@ -430,13 +430,17 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     // Accelerate the scoops and merge. Give special recipes a full second to perform after impact.
     const bool Water=WaterBranch!=INDEX_NONE;
     const bool Kicking=!Water && FusionRecipe==INDEX_NONE;
-    const float Rate=RevealTime>=0.f || Water?RevealRate():float(SeedFusion::Rate*1.25);
+    // Keep reveals at their established tempo. Give the keeper time to
+    // transfer weight and complete each stroke before the impact cue.
+    const bool Performing=RevealTime<0.f && !Water && !FusionNetwork;
+    const float Rate=Performing?float(SeedFusion::Rate):
+        (RevealTime>=0.f || Water?RevealRate():float(SeedFusion::Rate*1.25));
     const int Power=FusionPower;
     const bool BareKick=Kicking && Power-(Count==4?2:1)<2;
     Cam->SetTools(Water,!Water && !FusionNetwork && !BareKick && !(FusionSpore && RevealTime>=0));
     const bool Royal=Power>=4;
     // A single playback multiplier keeps shovel contacts, audio and the reveal in sync.
-    const float Step=FMath::Min(.08f,Dt)*Rate*SeedFusion::Playback*(Water?1.f:1.15f);
+    const float Step=FMath::Min(Performing?1.f/30.f:.08f,Dt)*Rate*SeedFusion::Playback*(Water?1.f:1.15f);
     const double Before=FusionTime;
     FusionTime+=Step;
     const double Time=FusionTime;
@@ -488,10 +492,11 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     auto Walk=[&](FVector A,FVector B,double T,double Wind,double Press,double Toss)
     {
         const double S=FMath::SmoothStep(0.,1.,T);
-        const double Run=sin(PI*S);
-        const float Stride=Run*sin(4*PI*S);
+        const double Run=FMath::Square(sin(PI*T));
+        const float Stride=Run*sin(3*PI*T);
         const double Heading=(B-A).Rotation().Yaw;
-        const float Face=-11.+FMath::FindDeltaAngleDegrees(-11.,Heading)*Run;
+        const double Turn=FMath::FindDeltaAngleDegrees(-11.,Heading);
+        const float Face=-11.+FMath::Clamp(Turn,-72.,72.)*Run;
         Cam->ScoopSeed(FMath::Lerp(A,B,S),Stride,Wind,Press,Toss,Face);
     };
     if(Water && RevealTime<0)

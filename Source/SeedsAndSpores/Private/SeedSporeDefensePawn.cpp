@@ -370,8 +370,8 @@ void ASeedSporeDefensePawn::ScoopSeed(FVector Feet,float Stride,float Wind,float
 // Time zero is toe contact. The planted foot carries the weight through the swing.
 void ASeedSporeDefensePawn::BootSeed(FVector Feet,FVector Target,float Heading,double Time)
 {
-    const double Wind=FMath::SmoothStep(-.52,-.15,Time);
-    const double Swing=FMath::SmoothStep(-.15,.045,Time);
+    const double Wind=FMath::SmoothStep(-.52,-.23,Time);
+    const double Swing=FMath::SmoothStep(-.23,.06,Time);
     const double Follow=Swing*(1.-FMath::SmoothStep(.11,.5,Time));
     const double Back=Wind*(1.-Swing);
     const double Jump=sin(PI*FMath::SmoothStep(-.29,.32,Time));
@@ -392,8 +392,8 @@ void ASeedSporeDefensePawn::BootSeed(FVector Feet,FVector Target,float Heading,d
 void ASeedSporeDefensePawn::SlamSeed(FVector Site,double Age)
 {
     constexpr double Unit=SeedSporeBoard::Cell;
-    const double Wind=FMath::SmoothStep(.38,.68,Age);
-    const double Strike=FMath::SmoothStep(.68,.83,Age);
+    const double Wind=FMath::SmoothStep(.38,.57,Age);
+    const double Strike=FMath::SmoothStep(.57,.83,Age);
     const double Recovery=FMath::SmoothStep(.92,1.28,Age);
     const double Raise=Wind*(1.-Strike);
     const double Hit=Strike*(1.-Recovery);
@@ -401,13 +401,13 @@ void ASeedSporeDefensePawn::SlamSeed(FVector Site,double Age)
     const double Rebound=sin(PI*FMath::SmoothStep(.87,1.18,Age));
     ScoopSeed(GetActorLocation(),0,0,Hit,0,-11.-18.*Wind*(1.-Recovery),Hop);
     Keeper->SetRelativeRotation(FRotator(13*Raise-22*Hit+6*Rebound,-11.-18.*Wind*(1.-Recovery),-7*Raise+8*Hit));
-    Limbs[2]->SetRelativeRotation(FRotator(81*Raise-28*Hit,0,-18));
+    Limbs[2]->SetRelativeRotation(FRotator(81*Raise-28*Hit,0,-9-9*(Raise+Hit)));
     Limbs[3]->SetRelativeRotation(FRotator(139*Raise+24*Hit+19*Rebound,0,4+11*Raise));
     DetailPose(FRotator(12*Raise-7*Hit+8*Rebound,14*Raise,4*Hit),
         FRotator(-20*Raise+12*Hit-15*Rebound,11*Raise,10*Hit),FRotator(18*Raise+7*Rebound,0,7*Raise));
     // Align the blade with the soil at contact, including the fitted keeper scale.
     const FVector Blade=SpadeEdge();
-    const double Contact=FMath::SmoothStep(.75,.83,Age)*(1.-FMath::SmoothStep(.90,1.14,Age));
+    const double Contact=FMath::SmoothStep(.66,.83,Age)*(1.-FMath::SmoothStep(.90,1.14,Age));
     Keeper->AddWorldOffset((Site+FVector(0,0,.045*Unit)-Blade).GetClampedToMaxSize(.27*Unit)*Contact);
 }
 
