@@ -13,7 +13,8 @@ bool ASeedSporeDefenseController::InputKey(const FInputKeyEventArgs& Params)
     if(Front==EFront::Playing && TourTime<0)
     {
         const auto* Game=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
-        if(Game && Game->bSchool && !Params.Key.IsTouch() && Params.Key!=EKeys::LeftMouseButton &&
+        const auto* RoomHUD=Cast<ASeedSporeDefenseHUD>(GetHUD());
+        if((Fusing() || (Game && Game->bSchool) || (RoomHUD && RoomHUD->Visiting)) && Params.Event!=IE_Released && !Params.Key.IsTouch() && Params.Key!=EKeys::LeftMouseButton &&
             Params.Key!=EKeys::MouseScrollUp && Params.Key!=EKeys::MouseScrollDown &&
             Params.Key!=EKeys::W && Params.Key!=EKeys::S && Params.Key!=EKeys::A && Params.Key!=EKeys::D &&
             Params.Key!=EKeys::Up && Params.Key!=EKeys::Down && Params.Key!=EKeys::Left && Params.Key!=EKeys::Right &&
@@ -203,6 +204,7 @@ void ASeedSporeDefenseController::TouchStartAt(ETouchIndex::Type Finger,FVector 
     bSteer=false;
     Fingers[I]=FVector2D(Position);
     bContact[I]=true;
+    TwistSlack=0.;
     if(I==0)
     {
         TouchStart=Fingers[0];
@@ -265,15 +267,27 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
     const float OldWidth=Keeper->GetViewWidth();
     const FVector OldFocus=Keeper->GetFocus();
     const FVector2D Other=Fingers[1-I];
+    const double OldYaw=Keeper->OrbitYaw;
     if(bContact[1])
     {
-        const double Before=FVector2D::Distance(Previous,Other),After=FVector2D::Distance(Next,Other);
-        if(FMath::Min(Before,After)>Slop*2) Keeper->Zoom(Before/After);
+        const auto A=Previous-Other,B=Next-Other;
+        if(FMath::Min(A.Size(),B.Size())>Slop*2)
+        {
+            const double Delta=FMath::RadiansToDegrees(FMath::Atan2(A.X*B.Y-A.Y*B.X,A.X*B.X+A.Y*B.Y));
+            // Absorb incidental twist on a straight pinch, with no snap on crossing the threshold.
+            const double Pending=TwistSlack+Delta;
+            TwistSlack=FMath::Clamp(Pending,-3.,3.);
+            Keeper->TwistZoom((Previous+Other)*.5,(Next+Other)*.5,FVector2D(Width,Height),Pending-TwistSlack,A.Size()/B.Size());
+        }
+        else TwistSlack=0.;
     }
-    FVector Start,End;
-    if(ScreenGround(Previous,Start) && ScreenGround(Next,End))
-        Keeper->LookAtPoint(Keeper->GetFocus()+(Start-End)*(bContact[1]?.5:1.));
-    if(Guided && (OldWidth!=Keeper->GetViewWidth() || !OldFocus.Equals(Keeper->GetFocus())))
+    else
+    {
+        FVector Start,End;
+        if(ScreenGround(Previous,Start) && ScreenGround(Next,End))
+            Keeper->LookAtPoint(Keeper->GetFocus()+Start-End);
+    }
+    if(Guided && (OldYaw!=Keeper->OrbitYaw || OldWidth!=Keeper->GetViewWidth() || !OldFocus.Equals(Keeper->GetFocus())))
         ManualCameraMoved();
 }
 

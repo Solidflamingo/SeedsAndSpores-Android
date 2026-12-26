@@ -93,7 +93,23 @@ if(FParse::Param(FCommandLine::Get(),TEXT("VisitCheck")))
                     else if(StageId==5 && RaceRoster && Press(2962)){++StageId;Due=At+.8;}
                     else if(StageId==6 && R.JumpAt<0 && Visiting==2 && R.Decor.Num()>=5)
                     {
-                        if(TapWorld(Centre+Pitch*FVector(-4,-1,0)))
+                        int Wpx=0,Hpx=0;
+                        PC->GetViewportSize(Wpx,Hpx);
+                        const FVector Mid(.5*Wpx,.5*Hpx,0);
+                        const FVector A(100,0,0),B(80,90,0);
+                        PC->TouchStartAt(ETouchIndex::Touch1,Mid-A);
+                        PC->TouchStartAt(ETouchIndex::Touch2,Mid+A);
+                        PC->TouchSlide(ETouchIndex::Touch1,Mid-B);
+                        PC->TouchSlide(ETouchIndex::Touch2,Mid+B);
+                        PC->TouchEndAt(ETouchIndex::Touch2,Mid+B);
+                        PC->TouchEndAt(ETouchIndex::Touch1,Mid-B);
+                        UE_LOG(LogTemp,Display,TEXT("Visit twist yaw=%.2f ratio=%.3f"),Gardener->OrbitYaw,Gardener->GetViewWidth()/R.HomeWidth);
+                        StageId=11;Due=At+.25;
+                    }
+                    else if(StageId==11 && Gardener->OrbitYaw < -44. && Gardener->GetViewWidth()<R.HomeWidth*.84)
+                    {
+                        StageId=6;
+                        if(TapWorld(Centre+Pitch*FVector(-3,-1,0)))
                         {++StageId;Due=At+2.;}
                     }
                     else if(StageId==7)
@@ -104,7 +120,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("VisitCheck")))
                     else if(StageId==8 && Press(2960)){++StageId;Due=At+.75;}
                     else if(StageId==9 && !Visiting)
                     {
-                        const bool Good=SawWave && M->Rocks.Num()==3 && R.Mask.IsEmpty() && FVector::Dist2D(Gardener->GetFocus(),R.HomeFocus)<2. && FMath::Abs(Gardener->GetViewWidth()-R.HomeWidth)<2.;
+                        const bool Good=Gardener->OrbitYaw==R.HomeYaw && SawWave && M->Rocks.Num()==3 && R.Mask.IsEmpty() && FVector::Dist2D(Gardener->GetFocus(),R.HomeFocus)<2. && FMath::Abs(Gardener->GetViewWidth()-R.HomeWidth)<2.;
                         UE_LOG(LogTemp,Display,TEXT("Visit home pass=%d remoteParts=%d wave=%d"),int(Good),R.Decor.Num(),int(SawWave));
                         CaptureVisit(TEXT("Home"));++StageId;Due=At+2.;
                     }

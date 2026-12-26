@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.1.1
+
+Android version code 81
+
+* Twist two fingers to rotate the board while pinching and panning. The tilt stays fixed. Visiting a garden saves your home view, including rotation.
+* Updated the camera lesson, range demonstration, rarity callouts and keeper positioning for a rotated view. Extended the tutorial's east hedge so wave 5 follows both passes through the crossing again.
+* Eased the early difficulty spike on Easy by trimming wave 14 HP by another 15%. Medium and Race keep their wave 14 stats.
+* Wave 34 enemies have 30% less HP in Easy, Medium and Race. The enemy book and cave preview use the same scaling. Boss Test health is unchanged.
+* Desktop planting checks the entire queue for blocked paths and displays last-minute errors. Hidden bugs stay hidden during visits and gameplay shortcuts cannot issue orders to your home board while visiting.
+* Separated the player count into its own badge to preserve the menu lettering. Moved the visit controls clear of the crossing, expedited Race result announcements and stopped combat at the result screen.
+* Reduced repeated mesh updates on remote gardens, avoided unnecessary path rebuilding on upgrades and reduced combine effect buffer allocations.
+
 ## 2.1.0
 
 Android version code 80

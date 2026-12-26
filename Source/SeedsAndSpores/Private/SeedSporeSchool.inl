@@ -12,7 +12,8 @@ namespace GroveLesson
             {{0,1},{1,1},{2,1},{3,1},{4,1}},
             {{5,1},{-5,-1},{-2,3},{-1,3},{0,3}},
             {{0,-1},{6,1},{-6,-1},{-3,3},{-4,3}},
-            {{0,5},{1,5},{2,5},{3,5},{4,5}},
+            // Extend the east wall too. Otherwise the expanded loop makes the outside shortcut shorter.
+            {{0,5},{1,5},{2,5},{3,5},{7,1}},
             {{3,-6},{3,-5},{3,-4},{3,-3},{3,-2}}
         };
         const auto Tile=Plan[Round][Index];
@@ -126,16 +127,16 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
             if(Round==1 || Round==5)
             {
                 if(ReturnRouteRound==Round)
-                    return {Route,TEXT("Second pass from the left"),Round==1?
+                    return {Route,TEXT("Second pass after hut four"),Round==1?
                         TEXT("After hut four, bugs cross the same spot. Our seeds can hit them again!"):
                         TEXT("Fire Coral hits bugs again on the way back. One spore covers both paths!")};
-                return {Route,TEXT("First pass from above"),Round==1?
-                    TEXT("Bugs turn left between the hedges. Watch them cross the cobbles."):
+                return {Route,TEXT("First pass after hut one"),Round==1?
+                    TEXT("Bugs turn between the hedges. Watch them cross the cobbles."):
                     TEXT("Bugs walk over Fire Coral. It hits them without blocking the gap.")};
             }
             static const TCHAR* const Watch[]={
                 TEXT("See how the arrows go around your hedges?\nThe longer the path, the more shots Bluebell gets!"),
-                TEXT("Bugs come down through the gap, then return from the left.\nOur seeds can hit them on both trips!"),
+                TEXT("Bugs cross the gap twice, once after each turn.\nOur seeds can hit them on both trips!"),
                 TEXT("Follow the turns. Each extra turn gives Snap Pea more time to shoot."),
                 TEXT("Every fourth wave brings flying bugs! They fly over your maze.\nWatch the blue arrows. They follow the cobblestone paths."),
                 TEXT("See that zigzag? You've built a maze that gives our plants more shots!"),
@@ -151,7 +152,7 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     {
         static const TCHAR* const Tips[]={
             TEXT("Tap Plant. Let's build where the two cobblestone paths cross."),
-            TEXT("Tap Plant. Leave the crossing open and build along its lower edge."),
+            TEXT("Tap Plant. Follow the leaves and keep the crossing open."),
             TEXT("Tap Plant. Extend the hedges so bugs stay near the crossing."),
             TEXT("Tap Plant. We'll start on the square you just cleared."),
             TEXT("Tap Plant. Let's leave a gap on the other side to make a zigzag."),
@@ -195,7 +196,7 @@ bool ASeedSporeDefenseController::HandleLesson(ASeedSporeDefenseGameMode* Game,i
     using namespace GroveLesson;
     if(auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());Panel && Panel->GuideOpen)return false;
     if(PendingRecipe!=INDEX_NONE || !PendingUpgrade.IsEmpty())return Key!=184 && Key!=185;
-    if(Key==Recenter){LessonManual=false;CancelCameraEase();return true;}
+    if(Key==Recenter){if(auto* CameraPawn=Cast<ASeedSporeDefensePawn>(GetPawn()))CameraPawn->OrbitYaw=0.;LessonManual=false;CancelCameraEase();return true;}
     if(Fusing())return true;
     if(Key==60){if(CameraHintFade>=CameraHintSeconds)SchoolSpeed=true;return false;}
     if(Key==36 || Key==2720)return false;
@@ -424,7 +425,7 @@ void ASeedSporeDefenseController::FrameLesson(ASeedSporeDefenseGameMode* Game,AS
         if(auto* Oak=Game->Draft[GroveLesson::Slots[2]].Get())
         {
             Width=float(Unit*15.6);
-            Goal=Oak->GetActorLocation()-FVector(0,Unit*.92,0);
+            Goal=Oak->GetActorLocation()-FVector(0,Unit*.92,0).RotateAngleAxis(Camera->OrbitYaw,FVector::UpVector);
         }
     }
     // Keep both Poppies in the clear space between the prompt and action dock.
@@ -433,34 +434,34 @@ void ASeedSporeDefenseController::FrameLesson(ASeedSporeDefenseGameMode* Game,AS
     {
         Width=float(Unit*(Step==7?10.25:13.5));
         Goal=(Game->Draft[0]->GetActorLocation()+Game->Draft[2]->GetActorLocation())*.5;
-        Goal.Y-=.043*Width;
+        Goal-=FVector(0,.043*Width,0).RotateAngleAxis(Camera->OrbitYaw,FVector::UpVector);
     }
     if(Row==3 && (Step==17 || Step==GroveLesson::Reselect || Step==GroveLesson::UpgradeTip) && Game->CoachPlant.IsValid())
     {
         Width=float(Unit*12.);
-        Goal=Game->CoachPlant->GetActorLocation()-FVector(0,.045*Width,0);
+        Goal=Game->CoachPlant->GetActorLocation()-FVector(0,.045*Width,0).RotateAngleAxis(Camera->OrbitYaw,FVector::UpVector);
     }
     if(Row==5 && !Overview)
     {
         Width=float(Unit*12.);
-        Goal=Game->SidewinderCrossing()+FVector(2.,Game->WaveReady?-1.:-4.,0)*Unit-FVector(0,.042*Width,0);
+        Goal=Game->SidewinderCrossing()+FVector(2.,Game->WaveReady?-1.:-4.,0)*Unit-FVector(0,.042*Width,0).RotateAngleAxis(Camera->OrbitYaw,FVector::UpVector);
     }
     if(bBuilding && Game->GetRollsLeft()>0)
     {
         const auto Target=GroveLesson::Site(Game,Row,5-Game->GetRollsLeft());
         Width=float(Unit*9.5);
-        Goal=Target-FVector(0,.025*Width,0);
+        Goal=Target-FVector(0,.025*Width,0).RotateAngleAxis(Camera->OrbitYaw,FVector::UpVector);
     }
     if(Step==2726)
     {
         const int Index=RingPage==2?4:RingPage==3?1:0;
         Width=float(Unit*9.);
-        Goal=GroveLesson::Site(Game,5,Index)+FVector(.04*Width,-.025*Width,0);
+        Goal=GroveLesson::Site(Game,5,Index)+FVector(.04*Width,-.025*Width,0).RotateAngleAxis(Camera->OrbitYaw,FVector::UpVector);
     }
     if(Step==2727 || Step==2728)
     {
         Width=float(Unit*12.);
-        Goal=GroveLesson::Site(Game,5,2)+FVector(-.14*Width,-.018*Width,0);
+        Goal=GroveLesson::Site(Game,5,2)+FVector(-.14*Width,-.018*Width,0).RotateAngleAxis(Camera->OrbitYaw,FVector::UpVector);
     }
     if(!SawCavern)
     {
@@ -476,7 +477,7 @@ void ASeedSporeDefenseController::FrameLesson(ASeedSporeDefenseGameMode* Game,AS
         GetViewportSize(ViewW,ViewH);
         const float Radius=Game->CoachPlant->GetRange()*SeedSporeBoard::ModelScale;
         Width=Radius*FMath::Max(5.2f,2.56f*ViewW/FMath::Max(ViewH,1));
-        Goal=Game->CoachPlant->GetActorLocation()+FVector(.25*Width,.047*Width,0);
+        Goal=Game->CoachPlant->GetActorLocation()+FVector(.25*Width,.047*Width,0).RotateAngleAxis(Camera->OrbitYaw,FVector::UpVector);
     }
     const float Blend=ReducedMotion?1.f:1.f-FMath::Exp(-(ShowingRoute?3.f:Overview?1.65f:Step==7?3.6f:8.f)*Dt);
     const auto Pos=Camera->GetFocus();

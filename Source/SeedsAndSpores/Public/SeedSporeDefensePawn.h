@@ -43,6 +43,8 @@ public:
     void LookAtPoint(FVector P);
     FVector GetFocus() const {return Focus;}
     float GetViewWidth() const;
+    double OrbitYaw=0.;
+    void TwistZoom(FVector2D From,FVector2D To,FVector2D Size,double Twist,double Scale);
     void StopPlanting(){bWalking=false;Dig=PourLeft=0;FreeRun=false;}
     void StartPour(FVector Site){WaterSite=Site;PourLeft=.9f;RestClock=0;bWalking=false;}
     void TrimHedge(float Age);

@@ -21,7 +21,7 @@ if(M->bSchool && !GuideOpen)
             const float Pulse=PC->ReducedMotion?.8f:.5f+.5f*FMath::Sin(Age*5.f);
             const float Drift=PC->ReducedMotion?0.f:19.f*FMath::Sin(Age*3.4f);
             const float CX=X+116.f,CY=Y+28.f;
-            MenuRound(X,Y,232,160,26,Ink.CopyWithNewOpacity(.89f*Fade));
+            MenuRound(X,Y,232,PC->bTouchMode?188:160,26,Ink.CopyWithNewOpacity(.89f*Fade));
             if(PC->bTouchMode)
             {
                 static const FString Hand=TEXT("PanHand");
@@ -46,8 +46,10 @@ if(M->bSchool && !GuideOpen)
                 for(int K:{-1,1})Line({Tip-Side*10,Mid+K*10},{Tip,Mid},Tint,4);
             }
             Txt(PC->bTouchMode?TEXT("Drag to pan"):TEXT("Move the camera"),X+10,Y+86,212,Gold.CopyWithNewOpacity(Fade),1.43f,true);
-            Txt(PC->bTouchMode?TEXT("Pinch to zoom in or out"):TEXT("Scroll to zoom in or out"),
-                X+10,Y+121,212,Cream.CopyWithNewOpacity(Fade),1.12f,true);
+            Txt(PC->bTouchMode?TEXT("Pinch to zoom"):TEXT("Scroll to zoom in or out"),
+                X+10,Y+119,212,Cream.CopyWithNewOpacity(Fade),1.12f,true);
+            if(PC->bTouchMode)
+                Txt(TEXT("Twist two fingers to rotate"),X+7,Y+148,218,Gold.CopyWithNewOpacity(Fade),1.02f,true);
         }
         return;
     }
@@ -243,12 +245,12 @@ if(M->bSchool && !GuideOpen)
             auto Foot=M->CoachPlant->GetActorLocation();
             Foot.Z=SeedSporeBoard::SoilZ+SeedSporeBoard::SoilTop+6.;
             const float Reach=M->CoachPlant->GetRange()*SeedSporeBoard::ModelScale;
-            const auto Edge=Screen(Foot+FVector(Reach,0,0));
+            const auto Edge=Screen(Foot+FVector(Reach,0,0).RotateAngleAxis(Gardener->OrbitYaw,FVector::UpVector));
             GroundArc(Foot,Reach,Ink,7);
             GroundArc(Foot,Reach,Gold,3);
             const double PhaseFX=PC->ReducedMotion?.5:FMath::Fmod(double(PC->RangeTime),4.)*.25;
             const double Along=-1.18*FMath::Cos(PhaseFX*2.*PI);
-            const auto BugPos=Screen(Foot+FVector(Along,-.42,0)*Reach);
+            const auto BugPos=Screen(Foot+FVector(Along,-.42,0).RotateAngleAxis(Gardener->OrbitYaw,FVector::UpVector)*Reach);
             const bool Inside=Along*Along+.42*.42<=1.;
             const auto Source=Screen(Foot+FVector(0,0,SeedSporeBoard::Cell*.5));
             if(Inside)

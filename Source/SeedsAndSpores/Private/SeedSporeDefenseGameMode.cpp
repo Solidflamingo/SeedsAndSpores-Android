@@ -136,6 +136,9 @@ void ASeedSporeDefenseGameMode::BeginPlay()
     }
 
     ResetRun();
+#if WITH_EDITOR
+#include "SeedSporeBalance.inl"
+#endif
 #if !UE_BUILD_SHIPPING
     if(GetWorld()->WorldType==EWorldType::Game && FParse::Param(FCommandLine::Get(),TEXT("GardenAudit"))) AuditGarden();
 #endif
@@ -2005,13 +2008,14 @@ bool ASeedSporeDefenseGameMode::TryUpgradePlacedTower(ASeedSporeTower* SelectedT
         LastActionMessage = FString::Printf(TEXT("Upgrade costs %d gold."), Cost);
         return false;
     }
+    const bool WasSpore=SelectedTower->IsSpore();
     if (!InitializeTowerFromRecord(SelectedTower, TargetId))
     {
         return false;
     }
 
     Gold -= Cost;
-    RefreshPath();
+    if(WasSpore!=SelectedTower->IsSpore())RefreshPath();
     if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
         LocalPC->CelebrateTower(SelectedTower,false,{});
     // The watering sequence times its own impact to the moment the bud opens.
@@ -2403,7 +2407,7 @@ void ASeedSporeDefenseGameMode::SpawnWaveCreep()
 
     bool bAir=false;
     CurrentUnitData->TryGetBoolField(TEXT("flies"),bAir);
-    Creep->InitializeCreep(*CurrentUnitData,bAir || Ground.IsEmpty()?ActiveRoute:Ground,EnemyHealthScale(bTestWave)*RaceHealth(CurrentWaveNumber,RacePack));
+    Creep->InitializeCreep(*CurrentUnitData,bAir || Ground.IsEmpty()?ActiveRoute:Ground,EnemyHealthScale(bTestWave,CurrentWaveNumber)*RaceHealth(CurrentWaveNumber,RacePack));
     if(RaceBoss(CurrentWaveNumber))
     {
         Creep->SetActorScale3D(Creep->GetActorScale3D()*1.65);
@@ -2738,6 +2742,11 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
         DeltaSeconds-=Used;
         if(DeltaSeconds<=0)return;
     }
+    CombatBatch(DeltaSeconds);
+}
+
+void ASeedSporeDefenseGameMode::CombatBatch(float DeltaSeconds)
+{
     constexpr double Step=1./60.;
     // This changes only the number of normal simulation steps, never the outcome.
     CombatRemainder+=DeltaSeconds*PlaySpeed();

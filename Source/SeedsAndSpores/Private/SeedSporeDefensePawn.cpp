@@ -690,7 +690,7 @@ void ASeedSporeDefensePawn::SlamSeed(FVector Site,double Age)
 void ASeedSporeDefensePawn::PanCamera(FVector Direction, float DeltaSeconds)
 {
     if(!Direction.IsNearlyZero())
-        LookAtPoint(Focus+Direction.GetClampedToMaxSize2D(1.)*GetViewWidth()*.95*FMath::Min(DeltaSeconds,.06f));
+        LookAtPoint(Focus+Direction.RotateAngleAxis(OrbitYaw,FVector::UpVector).GetClampedToMaxSize2D(1.)*GetViewWidth()*.95*FMath::Min(DeltaSeconds,.06f));
 }
 
 void ASeedSporeDefensePawn::LookAtPoint(FVector P)
@@ -702,7 +702,8 @@ void ASeedSporeDefensePawn::LookAtPoint(FVector P)
     // Width still measures the span at the focus plane. Dolly to zoom without changing the lens.
     const double Distance=.5*GetViewWidth()/FMath::Tan(FMath::DegreesToRadians(.5*SeedSporeBoard::GardenFov));
     const double Lift=FMath::Lerp(.042,.097,FMath::SmoothStep(32.,69.,GetViewWidth()/SeedSporeBoard::Cell));
-    CameraComponent->SetWorldLocation(Focus+ShakeOffset+FVector(0,GetViewWidth()*Lift,0)-CameraComponent->GetForwardVector()*Distance);
+    CameraComponent->SetWorldRotation(FRotator(-SeedSporeBoard::CameraDownAngle,OrbitYaw-90.,0.));
+    CameraComponent->SetWorldLocation(Focus+ShakeOffset+FVector(0,GetViewWidth()*Lift,0).RotateAngleAxis(OrbitYaw,FVector::UpVector)-CameraComponent->GetForwardVector()*Distance);
     if(MapCamera.IsValid())
     {
         MapCamera->SetActorLocationAndRotation(CameraComponent->GetComponentLocation(),CameraComponent->GetComponentRotation());
@@ -713,6 +714,24 @@ void ASeedSporeDefensePawn::LookAtPoint(FVector P)
 float ASeedSporeDefensePawn::GetViewWidth() const
 {
     return CameraComponent->OrthoWidth;
+}
+
+void ASeedSporeDefensePawn::TwistZoom(FVector2D From,FVector2D To,FVector2D Size,double Twist,double Scale)
+{
+    // Touch packets can arrive in pairs before the camera manager refreshes.
+    // Intersect the current lens directly so the midpoint holds its soil anchor.
+    if(Size.X<=0 || Size.Y<=0)return;
+    auto Under=[&](FVector2D Pixel)
+    {
+        const FVector2D Plane=(Pixel-.5*Size)*(2.*FMath::Tan(FMath::DegreesToRadians(.5*SeedSporeBoard::GardenFov))/Size.X);
+        const FVector Ray=CameraComponent->GetForwardVector()+Plane.X*CameraComponent->GetRightVector()-Plane.Y*CameraComponent->GetUpVector();
+        const FVector Origin=CameraComponent->GetComponentLocation();
+        return Origin+Ray*((SeedSporeBoard::SoilZ-Origin.Z)/Ray.Z);
+    };
+    const FVector Anchor=Under(From);
+    OrbitYaw=FRotator::NormalizeAxis(OrbitYaw-Twist);
+    Zoom(Scale);
+    LookAtPoint(Focus+Anchor-Under(To));
 }
 
 void ASeedSporeDefensePawn::Zoom(float Factor)

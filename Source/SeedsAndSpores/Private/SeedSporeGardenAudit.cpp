@@ -294,17 +294,17 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             if(ActiveRoute.IsValidIndex(NextStop) && SeedSporeBoard::Snap(Step)==SeedSporeBoard::Snap(ActiveRoute[NextStop])) ++NextStop;
         if(FullGrove() && ActiveRoute.Num()==7)
         {
-            const int Steps[]={0,19,35,49,59,84,93};
-            Check(Ground.Num()==94,TEXT("Sidewinder covers 93 tile steps"));
-            Check(Ground.IsValidIndex(73) && Ground[25].Equals(SidewinderCrossing(),.01) &&
-                Ground[73].Equals(SidewinderCrossing(),.01) && CanPlaceTower({},Ground[25],Why),
+            const int Steps[]={0,21,38,54,65,92,102};
+            Check(Ground.Num()==103,TEXT("Sidewinder covers 102 tile steps"));
+            Check(Ground.IsValidIndex(81) && Ground[27].Equals(SidewinderCrossing(),.01) &&
+                Ground[81].Equals(SidewinderCrossing(),.01) && CanPlaceTower({},Ground[27],Why),
                 TEXT("Both Sidewinder passes share one buildable tile"));
             const auto GridSpan=(GardenBounds.GetSize()-FVector(200.))/SeedSporeBoard::Cell;
-            Check(FMath::IsNearlyEqual(GridSpan.X,37.,.01) && FMath::IsNearlyEqual(GridSpan.Y,28.,.01),TEXT("37 by 28 playable grid before blocked corners"));
+            Check(FMath::IsNearlyEqual(GridSpan.X,39.,.01) && FMath::IsNearlyEqual(GridSpan.Y,29.,.01),TEXT("39 by 29 playable grid before blocked corners"));
             for(int X=-2;X<=2;++X)for(int Y=-2;Y<=2;++Y)
                 Check(!CanPlaceTower({},HeartBase+FVector(X,Y,0)*SeedSporeBoard::Cell,Why),TEXT("Protected 5x5 Animal Grove"));
-            Check(Ground.Num()>92 && SeedSporeBoard::Snap(Ground[92]).Equals(HeartBase-FVector(0,2*SeedSporeBoard::Cell,0),.01),TEXT("Middle tile at grove entrance"));
-            Check((ActiveRoute.Last()-ActiveRoute[5]).Equals(FVector(0,9*SeedSporeBoard::Cell,0),.01),TEXT("Straight final approach"));
+            Check(Ground.Num()>101 && SeedSporeBoard::Snap(Ground[101]).Equals(HeartBase-FVector(0,2*SeedSporeBoard::Cell,0),.01),TEXT("Middle tile at grove entrance"));
+            Check((ActiveRoute.Last()-ActiveRoute[5]).Equals(FVector(0,10*SeedSporeBoard::Cell,0),.01),TEXT("Straight final approach"));
             for(int K=1;K<ActiveRoute.Num();++K)
             {
                 Check(Ground.IsValidIndex(Steps[K]) && Ground[Steps[K]].Equals(ActiveRoute[K],.001),TEXT("Sidewinder checkpoint spacing"));
@@ -360,9 +360,9 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         if(FullGrove())
         {
             const double Pitch=SeedSporeBoard::Cell;
-            for(int X=-16;X<=21;++X)for(int Y=-15;Y<=13;++Y)
+            for(int X=-17;X<=22;++X)for(int Y=-15;Y<=14;++Y)
             {
-                if(X!=-16 && Y!=13)continue;
+                if(X!=-17 && Y!=14)continue;
                 const FVector Spot(X*Pitch,Y*Pitch,10);
                 const bool Mouth=FVector::Dist2D(Spot,ActiveRoute[0])<Pitch*.1;
                 Check(!CanPlaceTower({},Spot,Problem),TEXT("No planting through the fence or cave"));
@@ -947,12 +947,12 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         const FSeedSporeBugStats RawStats(*Unit);
         StartGarden(EGardenTier::Medium);
         const float Damage=CalculateTowerDamage(100.f,TEXT("normal"),RawStats.ArmorType,RawStats.Armor);
-        Check(EnemyHealthScale(false)==1.f && EnemyHealthScale(true)==1.f,TEXT("Medium baseline"));
+        Check(EnemyHealthScale(false,I+1)==(I+1==34?.70f:1.f) && EnemyHealthScale(true,I+1)==1.f,TEXT("Medium baseline"));
         StartGarden();
         auto* ProbeBug=GetWorld()->SpawnActor<ASeedSporeCreep>(Site,FRotator::ZeroRotator);
-        ProbeBug->InitializeCreep(*Unit,Ground,EnemyHealthScale(false));
-        Check(ProbeBug->GetCurrentHealth()==RawStats.Health*.85f && ProbeBug->GetHealthFraction()==1.f &&
-              ProbeBug->GetArmor()==RawStats.Armor && EnemyHealthScale(true)==1.f &&
+        ProbeBug->InitializeCreep(*Unit,Ground,EnemyHealthScale(false,I+1));
+        Check(ProbeBug->GetCurrentHealth()==RawStats.Health*(I+1==34?.85f*.70f:I+1==14?.85f*.85f:.85f) && ProbeBug->GetHealthFraction()==1.f &&
+              ProbeBug->GetArmor()==RawStats.Armor && EnemyHealthScale(true,I+1)==1.f &&
               Damage==CalculateTowerDamage(100.f,TEXT("normal"),RawStats.ArmorType,RawStats.Armor),TEXT("Easy HP and unchanged armour"));
         ProbeBug->Destroy();
     }

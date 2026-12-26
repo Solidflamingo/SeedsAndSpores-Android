@@ -630,6 +630,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Buttons.Reset();Hit(-1,0,0,W,H);
             Rect(0,0,W,H,Ink.CopyWithNewOpacity(.65f));
             Panel(W*.5f-218,H*.5f-92,436,184,false);
+            if(Room.Winner && !UGameplayStatics::IsGamePaused(this))UGameplayStatics::SetGamePaused(this,true);
             if(Room.Winner)SeatIcon(Room.Winner,W*.5f-24,H*.5f-78,48);
             Heading(Room.Winner?FString::Printf(TEXT("Player %d wins the Race!"),Room.Winner):Room.Problem,W*.5f-202,H*.5f,404,1.4f);
             const bool Hot=Hit(3048,W*.5f-115,H*.5f+29,230,48);
@@ -719,8 +720,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 SeatIcon(Visiting,35,32,52);
                 Heading(FString::Printf(TEXT("Player %d's garden"),Visiting),94,43,248,1.32f);
                 Txt(FString::Printf(TEXT("Wave %d    %d lives"),FMath::Max(1,Friend.Wave),Friend.Lives),94,63,248,FGardenLocalRoom::Colour(Visiting),1.f,true);
-                Button(2980,TEXT("Players"),W*.5f-145,73,140,RaceRoster);
-                Button(2960,TEXT("Home"),W*.5f+5,73,140,true);
+                Button(2980,TEXT("Players"),W-320,27,144,RaceRoster);
+                Button(2960,TEXT("Home"),W-166,27,144,true);
             }
             if(RaceRoster)
             {
@@ -757,8 +758,11 @@ void ASeedSporeDefenseHUD::DrawHUD()
     // Mist follows the grove in world space. The clear inner lip stops outside the build grid.
     if(M->SceneryBounds.IsValid)
     {
-        const auto MistA=Screen(M->SceneryBounds.Min);
-        const auto MistB=Screen(M->SceneryBounds.Max);
+        FBox2D FogBounds(ForceInit);
+        for(double X:{M->SceneryBounds.Min.X,M->SceneryBounds.Max.X})
+            for(double FogY:{M->SceneryBounds.Min.Y,M->SceneryBounds.Max.Y})
+                FogBounds+=Screen(FVector(X,FogY,SeedSporeBoard::SoilZ));
+        const auto MistA=FogBounds.Min,MistB=FogBounds.Max;
         const double Drift=PC->UsesReducedMotion()?0.:FMath::Fmod(MotionClock*.008,1.);
         auto MistStrip=[&](bool Vertical,bool Reverse,double Edge,double UnitPx,double PhaseOffset)
         {
@@ -1739,16 +1743,24 @@ void ASeedSporeDefenseHUD::DrawHUD()
     }
     if(M->IsGardenRace() && !M->IsGameOver() && !GuideOpen && !PC->ShopOpen && !PC->InventoryOpen && !PC->Fusing() && !UpNotice)
     {
-        const float Mid=(GapRight+GapLeft)*.5f;
+        const float Mid=GapRight-80;
+        // Keep the dynamic fraction out of the display font's word lookup.
+        auto PlayersKey=[&](int Count)
+        {
+            Button(2980,TEXT(""),Mid-75,73,150,RaceRoster);
+            ButtonText(TEXT("Players"),Mid-67,81.5f,89,RaceRoster?Cream:Gold,.99f,true);
+            MenuRound(Mid+26,77,42,25,11,Ink.CopyWithNewOpacity(.76f));
+            Txt(FString::Printf(TEXT("%d/%d"),Count,ASeedSporeDefenseGameMode::RaceSeats),Mid+26,80,42,Cream,.99f,true);
+        };
         if(LocalRoom && LocalRoom->Seat)
         {
             int Count=1;
             for(int I=1;I<=8;++I)Count+=LocalRoom->Live(I)?1:0;
-            Button(2980,FString::Printf(TEXT("Players   %d/8"),Count),Mid-75,73,150,RaceRoster);
+            PlayersKey(Count);
         }
         else
         {
-        Button(2980,FString::Printf(TEXT("Players   1/%d"),ASeedSporeDefenseGameMode::RaceSeats),Mid-75,73,150,RaceRoster);
+        PlayersKey(1);
         if(RaceRoster)
         {
             Panel(Mid-165,119,330,103,false);

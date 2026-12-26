@@ -183,12 +183,16 @@ namespace SeedFusion
                 if(N<Draw.Num())
                 {
                     Batch->ClearInstances();
-                    const int Capacity=I==SilverEdge?36:I==Velvet || I==Fruit?18:I==Vapour?24:I==Hypha?192:I==Turf?10:I==Fern?6:I==PearlMist?96:I==Leaf?35:I==Tendrils?6:I==Roots?4:I>=MainFX?Draw.Num():13;
+                    const int InitialCapacity=I==SilverEdge?36:I==Velvet || I==Fruit?18:I==Vapour?24:I==Hypha?192:I==Turf?10:I==Fern?6:I==PearlMist?96:I==Leaf?35:I==Tendrils?6:I==Roots?4:I>=MainFX?Draw.Num():13;
+                    // Grow by half when a larger burst arrives instead of rebuilding for each particle.
+                    const int Capacity=FMath::Max3(InitialCapacity,Draw.Num(),N+N/2);
+                    Draw.Reserve(Capacity);
                     while(Draw.Num()<Capacity)Draw.Emplace(FQuat::Identity,Draw[0].GetLocation(),FVector::ZeroVector);
                     Batch->AddInstances(Draw,false,true,false);
                 }
                 else
                 {
+                    Draw.Reserve(N);
                     while(Draw.Num()<N)Draw.Emplace(FQuat::Identity,Draw[0].GetLocation(),FVector::ZeroVector);
                     Batch->BatchUpdateInstancesTransforms(0,Draw,true,true,true);
                 }

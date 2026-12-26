@@ -223,9 +223,12 @@ public:
         if(!bCombinedGarden)return DifficultyName;
         return GardenTier==EGardenTier::Medium?TEXT("Medium"):TEXT("Easy");
     }
-    float EnemyHealthScale(bool Test) const
+    float EnemyHealthScale(bool Test,int Wave=0) const
     {
-        return bCombinedGarden && !Test && GardenTier==EGardenTier::Easy?.85f:1.f;
+        if(Test)return 1.f;
+        const bool EasySolo=bCombinedGarden && GardenTier==EGardenTier::Easy;
+        const float WaveScale=Wave==34?.70f:(EasySolo && Wave==14?.85f:1.f);
+        return (EasySolo?.85f:1.f)*WaveScale;
     }
     bool AcceptsTest(const FString& Schedule) const { return !bGardenRace && (Schedule==ModeName || (bCombinedGarden && Schedule==TEXT("Race"))); }
     USeedSporeDataSubsystem* GetReferenceData() const { return DataSubsystem.Get(); }
@@ -247,6 +250,7 @@ public:
     bool SetReviewPlant(ASeedSporeTower* Plant,const FString& Id){return InitializeTowerFromRecord(Plant,Id);}
 #endif
 private:
+    void CombatBatch(float Seconds);
     UPROPERTY(Transient)
     TArray<TObjectPtr<class UStaticMeshComponent>> Woodland;
     UPROPERTY(Transient)

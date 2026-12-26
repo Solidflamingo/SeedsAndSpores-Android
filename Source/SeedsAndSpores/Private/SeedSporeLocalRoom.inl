@@ -66,7 +66,9 @@ struct FGardenLocalRoom
     };
     FLink Listener,Links[9],Beacon;
     int Seat=0,Showing=0,Winner=0,Destination=0;
-    double JumpAt=-1;
+    double JumpAt=-1, DecorStamp=-1;
+    bool SentVictory=false;
+    int SentWinner=0;
     bool Swapped=false,Landed=false;
     TWeakObjectPtr<ASeedSporeDefensePawn> Jumper;
     bool Hosting=false,Started=false,Launched=false,Looking=false,Ready=false;
@@ -80,6 +82,7 @@ struct FGardenLocalRoom
     TArray<TWeakObjectPtr<UStaticMeshComponent>> Decor;
     TArray<TWeakObjectPtr<AActor>> Mask;
     FVector HomeFocus=FVector::ZeroVector;
+    double HomeYaw=0.;
     float HomeWidth=0;
     static bool Local(uint32 IP)
     {
@@ -230,24 +233,28 @@ struct FGardenLocalRoom
     void Exchange(ASeedSporeDefenseHUD* HUD,ASeedSporeDefenseGameMode* M,ASeedSporeDefensePawn* K)
     {
         const double Now=FPlatformTime::Seconds();
+        if(Hosting && Started && !Winner && M->HasWon())Winner=Seat;
         Poll(Now);
-        if(!Problem.IsEmpty() || Looking || Now-Sent<(Started?.1:.3))return;
+        const bool FinishChanged=Winner!=SentWinner || M->HasWon()!=SentVictory;
+        if(!Problem.IsEmpty() || Looking || (!FinishChanged && Now-Sent<(Started?.1:.3)))return;
+        SentVictory=M->HasWon();SentWinner=Winner;
         Sent=Now;
         auto Packet=MakeUnique<FFrame>();
         auto& P=*Packet;
         P.Magic=Magic;P.Seat=Seat;P.View=HUD->Visiting;
         P.Started=Started;P.Ready=Ready;P.Won=M->HasWon();
-        if(Hosting && Started && !Winner && P.Won)Winner=Seat;
+
         P.Winner=Winner;
         P.Wave=FMath::Clamp(M->GetCurrentWave(),0,40);P.Lives=FMath::Max(0,M->GetLives());P.Hedges=M->Rocks.Num();P.Bugs=0;P.Count=0;
         P.Feet=FVector3f(K->GetActorLocation());P.Guest=FVector3f(HUD->VisitorGoal);
         bool Watched=false;
         for(int I=1;I<=8;++I)if(Live(I)&&Peers[I]->View==Seat)Watched=true;
         auto Add=[&](AActor* Actor){
+            if(Actor->IsHidden())return;
             TInlineComponentArray<UStaticMeshComponent*> Parts(Actor);
             for(auto* Part:Parts)
             {
-                if(P.Count>=MaxPieces || !Part->GetStaticMesh() || !Part->IsVisible() || Part->IsA<UInstancedStaticMeshComponent>())continue;
+                if(P.Count>=MaxPieces || !Part->GetStaticMesh() || !Part->IsVisible() || Part->bHiddenInGame || Part->IsA<UInstancedStaticMeshComponent>())continue;
                 const auto Path=Part->GetStaticMesh()->GetPathName();
                 if(!Path.StartsWith(TEXT("/Game/Art/")))continue;
                 auto& Item=P.Pieces[P.Count++];
@@ -325,8 +332,8 @@ struct FGardenLocalRoom
         const bool Changed=Showing!=V;
         if(Changed)
         {
-            if(!Showing){HomeFocus=K->GetFocus();HomeWidth=K->GetViewWidth();}
-            if(!V){K->Zoom(HomeWidth/K->GetViewWidth());K->LookAtPoint(HomeFocus);}
+            if(!Showing){HomeYaw=K->OrbitYaw;HomeFocus=K->GetFocus();HomeWidth=K->GetViewWidth();}
+            if(!V){K->OrbitYaw=HomeYaw;K->Zoom(HomeWidth/K->GetViewWidth());K->LookAtPoint(HomeFocus);}
             else { HUD->VisitorGoal=M->SidewinderCrossing()+FVector(2,1,0)*SeedSporeBoard::Cell; K->LookAtPoint(M->SidewinderCrossing()); }
             Showing=V;
             UE_LOG(LogTemp,Display,TEXT("Visit seat=%d viewing=%d homeHedges=%d"),Seat,Board,M->Rocks.Num());
@@ -349,40 +356,44 @@ struct FGardenLocalRoom
             if(M->PlantShade)M->PlantShade->SetVisibility(!V);
             for(auto& Rim:M->RarityRims)if(Rim)Rim->SetVisibility(!V);
         }
-        const int N=V?Peers[V]->Count:0;
-        while(Decor.Num()<N)
+        if(Changed || (V && DecorStamp!=Seen[V]))
         {
-            if(!Stage.IsValid())Stage=PC->GetWorld()->SpawnActor<AActor>();
-            auto* C=NewObject<UStaticMeshComponent>(Stage.Get());
-            C->SetMobility(EComponentMobility::Movable);
-            C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            C->SetCanEverAffectNavigation(false);
-            C->RegisterComponent();Decor.Add(C);
-        }
-        for(int J=0;J<Decor.Num();++J)
-        {
-            auto* C=Decor[J].Get();if(!C)continue;
-            if(J>=N){C->SetVisibility(false);continue;}
-            auto& B=Peers[V]->Pieces[J];
-            if(Catalog.IsEmpty())
+            DecorStamp=V?Seen[V]:-1.;
+            const int N=V?Peers[V]->Count:0;
+            while(Decor.Num()<N)
             {
-                TArray<FAssetData> Assets;
-                auto& Registry=FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
-                Registry.GetAssetsByPath(TEXT("/Game/Art"),Assets,true);
-                for(auto& Data:Assets)if(Data.AssetClassPath==UStaticMesh::StaticClass()->GetClassPathName())
-                {
-                    auto Name=Data.GetObjectPathString();
-                    Catalog.Add(FCrc::StrCrc32(*Name),Name);
-                }
+                if(!Stage.IsValid())Stage=PC->GetWorld()->SpawnActor<AActor>();
+                auto* C=NewObject<UStaticMeshComponent>(Stage.Get());
+                C->SetMobility(EComponentMobility::Movable);
+                C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                C->SetCanEverAffectNavigation(false);
+                C->RegisterComponent();Decor.Add(C);
             }
-            const FString* Known=Catalog.Find(B.Asset);
-            if(!Known || B.Pos.ContainsNaN() || B.Scale.ContainsNaN() || !FQuat(B.X,B.Y,B.Z,B.W).IsNormalized() ||
-                B.Pos.SizeSquared()>1.e12 || B.Scale.SizeSquared()>1.e8){C->SetVisibility(false);continue;}
-            const FString& Path=*Known;
-            if(!C->GetStaticMesh() || C->GetStaticMesh()->GetPathName()!=Path)
-                C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
-            C->SetWorldTransform(FTransform(FQuat(B.X,B.Y,B.Z,B.W),FVector(B.Pos),FVector(B.Scale)));
-            C->SetVisibility(true);
+            for(int J=0;J<Decor.Num();++J)
+            {
+                auto* C=Decor[J].Get();if(!C)continue;
+                if(J>=N){C->SetVisibility(false);continue;}
+                auto& B=Peers[V]->Pieces[J];
+                if(Catalog.IsEmpty())
+                {
+                    TArray<FAssetData> Assets;
+                    auto& Registry=FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+                    Registry.GetAssetsByPath(TEXT("/Game/Art"),Assets,true);
+                    for(auto& Data:Assets)if(Data.AssetClassPath==UStaticMesh::StaticClass()->GetClassPathName())
+                    {
+                        auto Name=Data.GetObjectPathString();
+                        Catalog.Add(FCrc::StrCrc32(*Name),Name);
+                    }
+                }
+                const FString* Known=Catalog.Find(B.Asset);
+                if(!Known || B.Pos.ContainsNaN() || B.Scale.ContainsNaN() || !FQuat(B.X,B.Y,B.Z,B.W).IsNormalized() ||
+                    B.Pos.SizeSquared()>1.e12 || B.Scale.SizeSquared()>1.e8){C->SetVisibility(false);continue;}
+                const FString& Path=*Known;
+                if(!C->GetStaticMesh() || C->GetStaticMesh()->GetPathName()!=Path)
+                    C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+                C->SetWorldTransform(FTransform(FQuat(B.X,B.Y,B.Z,B.W),FVector(B.Pos),FVector(B.Scale)));
+                C->SetVisibility(true);
+            }
         }
         auto Pose=[&](TWeakObjectPtr<ASeedSporeDefensePawn>& Slot,bool Active,FVector At,bool Small){
             auto* A=Slot.Get();

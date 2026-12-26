@@ -452,13 +452,15 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
                             const FVector P=Here+FRotator(0,I*18,0).Vector()*(Step*Reach);
                             const auto SiteGrid=SeedSporeBoard::Snap(P)/Step;
                             if(!Bounds.IsInsideXY(P) || Mode->Rim.Contains(FIntPoint(FMath::RoundToInt32(SiteGrid.X),FMath::RoundToInt32(SiteGrid.Y))))continue;
-                            if(FirstRare && (P.X<Site.X+1.4*Step || P.X>Site.X+2.9*Step))continue;
-                            const double HatY=P.Y-SeedSporeBoard::BuilderWidth*1.24*Slope;
+                            const double ScreenSide=(P-Site).RotateAngleAxis(-KeeperPawn->OrbitYaw,FVector::UpVector).X;
+                            if(FirstRare && (ScreenSide<1.4*Step || ScreenSide>2.9*Step))continue;
+                            const double HatY=-SeedSporeBoard::BuilderWidth*1.24*Slope;
                             double Clearance=Step;
                             for(const auto& Plant:Nearby)
                             {
-                                const double DX=P.X-Plant.P.X;
-                                const double DY=FMath::Max(0.,FMath::Max(HatY-Plant.P.Y,Plant.P.Y-Plant.Rise-P.Y));
+                                const FVector Relative=(Plant.P-P).RotateAngleAxis(-KeeperPawn->OrbitYaw,FVector::UpVector);
+                                const double DX=Relative.X;
+                                const double DY=FMath::Max(0.,FMath::Max(HatY-Relative.Y,Relative.Y-Plant.Rise));
                                 Clearance=FMath::Min(Clearance,FMath::Sqrt(DX*DX+DY*DY)-Plant.Radius-.55*SeedSporeBoard::BuilderWidth);
                             }
                             const bool OnHedge=Mode->Rocks.ContainsByPredicate([&](const auto& Rock){
@@ -470,7 +472,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
                         KeeperPawn->MoveTo(Best);
                     }
                 }
-                else if(bTouchMode)
+                else
                 {
                     BadSite=Site;
                     SiteError=Mode->GetLastActionMessage();
@@ -547,12 +549,12 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
 
     FVector Cursor;
     if(!SelectedWorldTower.IsValid()) bRelocating=false;
-    bHasPreview=(!bTouchMode || bRelocating) && OnBoard && (bRelocating || (bBuilding && Orders.Num()<Mode->GetRollsLeft() && Mode->InBuildPhase())) && GetCursorGround(Cursor);
+    bHasPreview=(!Panel || !Panel->Visiting) && (!bTouchMode || bRelocating) && OnBoard && (bRelocating || (bBuilding && Orders.Num()<Mode->GetRollsLeft() && Mode->InBuildPhase())) && GetCursorGround(Cursor);
     if (bHasPreview)
     {
         PreviewLocation = SeedSporeBoard::Snap(Cursor);
         if(bRelocating) Mode->MovePlant(SelectedWorldTower.Get(),PreviewLocation,PreviewProblem,false);
-        else Mode->CanPlaceTower(FString(), PreviewLocation, PreviewProblem);
+        else Mode->CanPlaceTower(FString(), PreviewLocation, PreviewProblem,Orders);
         if(Orders.Contains(PreviewLocation)) PreviewProblem=TEXT("Site already queued");
     }
     if (IsValid(PlacementMarker))
@@ -1522,7 +1524,7 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
         {
             MarkSite(Site);return;
         }
-        if(Orders.Num()<Mode->GetRollsLeft() && Mode->CanPlaceTower(FString(),Site,PreviewProblem))
+        if(Orders.Num()<Mode->GetRollsLeft() && Mode->CanPlaceTower(FString(),Site,PreviewProblem,Orders))
         {
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Tap"));
             if(Orders.IsEmpty())FramePlanting(&Site);

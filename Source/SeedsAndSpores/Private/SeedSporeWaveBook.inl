@@ -137,7 +137,7 @@
             Txt(Label,RX+258,V,113,Dim,1.06f);
             Txt(Value,RX+372,V-1,248,Tint,1.16f,true);
         };
-        Stat(0,TEXT("HP"),R.Test?FString(TEXT("Unlimited")):FText::AsNumber(FMath::RoundToInt(Bug.Health*M->EnemyHealthScale(R.Test)*(M->RaceBoss(R.Number)?M->RaceHealth(R.Number,int(Data->GetWaveRecord(R.Number-1)->GetNumberField(TEXT("per_active_lane")))):1.f))).ToString(),Cream);
+        Stat(0,TEXT("HP"),R.Test?FString(TEXT("Unlimited")):FText::AsNumber(FMath::RoundToInt(Bug.Health*M->EnemyHealthScale(R.Test,R.Number)*(M->RaceBoss(R.Number)?M->RaceHealth(R.Number,int(Data->GetWaveRecord(R.Number-1)->GetNumberField(TEXT("per_active_lane")))):1.f))).ToString(),Cream);
         Stat(1,TEXT("Armour"),FString::Printf(TEXT("%g   %s"),Bug.Armor+Bonus-(M->RaceBoss(R.Number) && R.Number==M->GetCurrentWave() && !Planting?10.f*M->RaceLeaks:0.f),*Kind),Gold);
         Stat(2,TEXT("Speed"),FString::FromInt(FMath::RoundToInt(Bug.MoveSpeed)),Cream);
         Stat(3,TEXT("Enemies"),FString::Printf(TEXT("%d   %s"),R.Count,R.Unit->GetBoolField(TEXT("flies"))?TEXT("Flying"):TEXT("Ground")),Sky);

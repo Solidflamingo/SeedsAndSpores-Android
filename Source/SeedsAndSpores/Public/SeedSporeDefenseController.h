@@ -226,6 +226,7 @@ private:
     TWeakObjectPtr<ASeedSporeTower> HintTower;
     FString TouchHint;
     double TouchHintUntil=0;
+    double TwistSlack=0.;
     bool bContact[2]={false,false};
     FVector2D Fingers[2]={FVector2D::ZeroVector,FVector2D::ZeroVector};
     FVector2D TouchStart=FVector2D::ZeroVector;

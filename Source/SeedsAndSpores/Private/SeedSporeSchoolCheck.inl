@@ -115,7 +115,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             if(FParse::Param(FCommandLine::Get(),TEXT("HintPinch")))
             {
                 PC->TouchStartAt(ETouchIndex::Touch2,A-FVector(200,0,0));
-                PC->TouchEndAt(ETouchIndex::Touch2,A-FVector(240,0,0));
+                PC->TouchEndAt(ETouchIndex::Touch2,A-FVector(180,150,0));
                 PC->TouchEndAt(ETouchIndex::Touch1,A);
             }
             else PC->TouchEndAt(ETouchIndex::Touch1,A+FVector(42,0,0));
