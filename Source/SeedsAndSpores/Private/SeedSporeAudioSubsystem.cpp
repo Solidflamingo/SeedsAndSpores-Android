@@ -154,6 +154,7 @@ namespace
         {TEXT("SoilBurst"), TEXT("/Game/Audio/SFX/SoilBurst.SoilBurst")},
         {TEXT("CanopyOpen"), TEXT("/Game/Audio/SFX/CanopyOpen.CanopyOpen")},
         {TEXT("SpadeDrop"), TEXT("/Game/Audio/SFX/SpadeDrop.SpadeDrop")},
+        {TEXT("Dusk"), TEXT("/Game/Audio/Music/DuskAtTheGrove.DuskAtTheGrove")},
         {TEXT("GroveLost"), TEXT("/Game/Audio/SFX/GroveLost.GroveLost")},
         {TEXT("LastPaws"), TEXT("/Game/Audio/SFX/LastPaws.LastPaws")},
         {TEXT("KeeperUp"), TEXT("/Game/Audio/SFX/KeeperUp.KeeperUp")},
@@ -590,6 +591,24 @@ void USeedSporeAudioSubsystem::SeedChirp(const FString& Family,int32 Tier,bool M
 
 void USeedSporeAudioSubsystem::GardenSound(FName Name)
 {
+    if(Name==TEXT("GroveLost"))
+    {
+        // Leave battle mode armed so RestartGrove crossfades back to planting.
+        if(BossComponent && MusicComponent)
+        {
+            BossPlaying=true;
+            BossComponent->FadeOut(.45f,0.f);
+            MusicComponent->Stop();
+            if(const auto* Cue=Sounds.Find(TEXT("Dusk")))
+            {
+                MusicComponent->SetSound(Cue->Get());
+                MusicComponent->FadeIn(.32f,1.f);
+            }
+        }
+        if(const auto* Collapse=Sounds.Find(Name))
+            UGameplayStatics::PlaySound2D(GetWorld(),Collapse->Get(),.94f*EffectsLevel/5.f);
+        return;
+    }
     // Use the dry leaf flutter from the ElevenLabs Silver cast bank.
     // Play it in menu space, independently of the combat voice budget.
     if(Name==TEXT("OrchardEnter") && EffectsLevel && GetWorld())

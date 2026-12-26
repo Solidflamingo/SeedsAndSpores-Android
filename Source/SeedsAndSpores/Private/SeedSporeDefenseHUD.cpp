@@ -71,6 +71,7 @@ void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
     if(Id==31)
     {
         GuideOpen=!GuideOpen;
+        if(WaveBook)if(auto* OwnerPC=Cast<ASeedSporeDefenseController>(GetOwningPlayerController()))OwnerPC->RecipeLimit=OwnerPC->RecipeOffset=0;
         WaveBook=false;
         if(GuideOpen)
         {
@@ -94,8 +95,8 @@ void ASeedSporeDefenseHUD::GuideCommand(int32 Id)
     }
     if(WaveBook)
     {
-        if(Id>=190 && Id<=195)WaveSelection=WavePage*6+Id-190;
-        if(Id==39 || Id==58){WavePage+=Id==58?1:-1;WaveSelection=WavePage*6;}
+        if(Id>=190 && Id<=195)WaveSelection=WavePage+Id-190;
+
         return;
     }
     if(Id>=160 && Id<=170){Lesson=Id-160;Section=0;return;}
@@ -1152,11 +1153,15 @@ void ASeedSporeDefenseHUD::DrawHUD()
     // don't disturb the cue. Each leak restarts one fade, never stacks opacity.
     const float HurtAge=Now-M->HeartChangedAt;
     const bool Healing=M->HeartDelta>0;
-    if(M->HeartDelta!=0 && HurtAge>=0 && HurtAge<.78f && !GuideOpen && !PC->InventoryOpen && !PC->ShopOpen)
+    const bool CriticalHitFX=!Healing && M->GetLives()<5;
+    const float HeartDuration=Healing?.78f:CriticalHitFX?1.42f:.96f;
+    if(M->HeartDelta!=0 && HurtAge>=0 && HurtAge<HeartDuration && !GuideOpen && !PC->InventoryOpen && !PC->ShopOpen)
     {
-        const float Strength=(PC->ReducedMotion?.26f:.61f)*(1-FMath::SmoothStep(.06f,.78f,HurtAge));
+        const float Echo=CriticalHitFX && !PC->ReducedMotion?.26f*FMath::SmoothStep(.31f,.59f,HurtAge):0.f;
+        const float Strength=((PC->ReducedMotion?(Healing?.26f:CriticalHitFX?.5f:.36f):Healing?.61f:CriticalHitFX?1.f:.82f)* (1.f-Echo*(1.f-FMath::SmoothStep(.44f,.68f,HurtAge))))*
+            (1-FMath::SmoothStep(.08f,HeartDuration,HurtAge));
         const FVector2D Size(BackdropX,BackdropY);
-        const double Depth=FMath::Min(Size.X,Size.Y)*(PC->ReducedMotion?.12:.21);
+        const double Depth=FMath::Min(Size.X,Size.Y)*(PC->ReducedMotion?.12:Healing?.21:CriticalHitFX?.34:.255);
         TArray<FCanvasUVTri> Band;
         Band.Reserve(96);
         auto Fade=[&](FVector2D A,FVector2D B,FVector2D C0,float P,float Q,float R){
@@ -1312,7 +1317,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     };
     const float GapLeft=StockX+2*HalfBank+12,GapRight=W-(Planting?330:450);
     const double SinceUpgrade=FPlatformTime::Seconds()-PC->OddsChangedAt;
-    const bool UpNotice=PC->SiteErrorUntil<=Now && SinceUpgrade>=0 && SinceUpgrade<3.73 &&
+    const bool UpNotice=PC->SiteErrorUntil<=Now && SinceUpgrade>=0 && SinceUpgrade<2.73 &&
         M->GetQualityLevel()>0 && !PC->InventoryOpen && !PC->ShopOpen && !GuideOpen;
     auto FrameVines=[&](float X){
         static const FString VineKey=TEXT("Briar");
@@ -1656,8 +1661,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
                             const float R=D*.196f;
                             const FVector2D Mark(L+D*.86f,T+D*.82f);
                             MenuRound(Mark.X-R-1,Mark.Y-R-1,2*R+2,2*R+2,R+1,Ink);
-                            MenuRound(Mark.X-R,Mark.Y-R,2*R,2*R,R,Need?Cream:Mint);
-                            if(Need)Line(Mark-FVector2D(.58*R,0),Mark+FVector2D(.58*R,0),Ink,2);
+                            MenuRound(Mark.X-R,Mark.Y-R,2*R,2*R,R,Need?C(TEXT("ed3544")):Mint);
+                            if(Need)Line(Mark-FVector2D(.58*R,0),Mark+FVector2D(.58*R,0),FLinearColor::White,2.4f);
                             else
                             {
                                 Line(Mark+FVector2D(-.6*R,0),Mark+FVector2D(-.14*R,.43*R),Ink,2.2f);
@@ -1717,7 +1722,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             if(UpNotice && !OddsLesson)
             {
                 const int Level=M->GetQualityLevel();
-                const float Alpha=PC->ReducedMotion?1.f:1.f-FMath::SmoothStep(3.25f,3.73f,float(Age));
+                const float Alpha=PC->ReducedMotion?1.f:1.f-FMath::SmoothStep(2.25f,2.73f,float(Age));
                 TArray<int,TInlineAllocator<6>> Changed;
                 for(int J=0;J<6;++J)
                     if(SeedPercent(Level-1,J)!=SeedPercent(Level,J))Changed.Add(J);
@@ -1842,7 +1847,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Txt(Shortcut,X+4,T+3,24,Gold,.72f);
         ButtonText(Name,X+7,T+(Key==1?18:31),70,Hot||Bright?Cream:Gold,Mobile?1.f:.9f,true);
     };
-    if(M->IsGameOver())return;
+    if(M->IsGameOver() && !(Cut==EStage::Inspect && PC->InventoryOpen))return;
+    else if(M->IsGameOver()){Buttons.Reset();}
     else if(Enemy)
     {
         if(!Mobile) Action(5,TEXT("Keeper"),0,0);

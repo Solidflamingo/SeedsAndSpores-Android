@@ -37,7 +37,7 @@ public:
     double VisualStepAlpha() const { return FMath::Clamp(CombatRemainder*60.,0.,1.); }
     int32 CombatSpeed=1;
     int32 PlaySpeed() const { return CombatSpeed; }
-    void CycleSpeed() { if((!bIntermission || Coach==ECoach::Speed) && !bGameOver) CombatSpeed=CombatSpeed>=8?1:CombatSpeed*2; }
+    void CycleSpeed() { if((!bIntermission || Coach==ECoach::Speed) && !bGameOver) CombatSpeed=CombatSpeed>=16?1:CombatSpeed*2; }
     FBox GardenBounds=FBox(ForceInit);
     FBox SceneryBounds=FBox(ForceInit);
     int AnimalCount=-1;
@@ -180,7 +180,10 @@ public:
     FString GetCurrentRecipeLabel() const;
     FString GetCurrentRecipeIngredients() const;
     int32 GetCurrentRecipeIndex() const { return CurrentRecipeIndex; }
-    int32 GetFinalWave() const { return FinalWave; }
+    int32 GetFinalWave() const { return bCombinedGarden?FMath::Max(50,CurrentWaveNumber+8):FinalWave; }
+    int32 WaveTemplate(int32 N) const { return bCombinedGarden && N>50 ? 43+(N-51)%8 : N; }
+    void StartEasyGarden(){bCombinedGarden=true;DifficultyName=TEXT("Easy");FinalWave=50;}
+    bool AcceptsTest(const FString& Schedule) const { return Schedule==ModeName || (bCombinedGarden && Schedule==TEXT("Race")); }
     USeedSporeDataSubsystem* GetReferenceData() const { return DataSubsystem.Get(); }
     int32 GetQualityUpgradeCost() const;
     int32 GetExtraChanceUpgradeCost() const;
@@ -251,6 +254,7 @@ private:
     int32 Lives = 25;
     int32 Gold = 0;
     int32 GoldEarnedTotal = 0;
+    bool bCombinedGarden=false;
     int32 FinalWave = 0;
     int32 QualityLevel = 0;
     int32 ExtraChanceLevel = 0;

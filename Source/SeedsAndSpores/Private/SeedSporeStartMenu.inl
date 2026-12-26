@@ -182,7 +182,7 @@
         }
         const float CX=PC->FromRun?(W-D)*.5f:L;
         const float StartY=PC->FromRun?(H-320)*.5f:Top+221;
-        const float B=StartY-(Solo?91.f:0.f);
+        const float B=StartY-(Solo?72.f:0.f);
         // Move the complete key as a unit. Leave the touch targets anchored to the layout.
         auto MenuNudge=[&](int32 Row)->float
         {
@@ -196,13 +196,13 @@
             const float Arrival=Intro?FMath::SmoothStep(.04f,.36f,Age-Row*.026f):MenuOpacity;
             if(Arrival<=0)return;
             auto Tint=[Arrival](FLinearColor Col){Col.A*=Arrival;return Col;};
-            const float T=B+Row*(Title?72:91);
+            const float T=B+Row*((Title || Solo)?72:91);
             const float Inset=0.f;
-            if(Id==3002 || Id==3006)
+            if(Id==3002 || Id==3006 || Id==3019)
             {
                 // Disabled modes have no hit area, pressed pose or chevron.
-                const float Depth=Title?66.f:78.f;
-                const float V=T-(Title?6.f:0.f);
+                const float Depth=(Title || Solo)?66.f:78.f;
+                const float V=T-((Title || Solo)?6.f:0.f);
                 const auto Muted=Tint(C(TEXT("d2d4c8")));
                 Textile(2,CX+Inset,T,D-2*Inset,Depth,Tint(FLinearColor(.59f,.65f,.66f)));
                 MenuRound(CX+19+Inset,V+15,45,45,22,Tint(C(TEXT("303638"))));
@@ -215,12 +215,12 @@
                 if(!Sub.IsEmpty())Txt(Sub,CX+86,V+43,D-125,Muted,1.0f);
                 return;
             }
-            const bool Over=Arrival>.45f && Hit(Id,CX,T,D,Title?66:80);
+            const bool Over=Arrival>.45f && Hit(Id,CX,T,D,(Title || Solo)?66:80);
             const bool Held=Mobile?(PC->bContact[0] && PC->TouchCommand==Id && !PC->bGesture):Over && PC->IsInputKeyDown(EKeys::LeftMouseButton);
-            const float V=T+(Held?4:Over?-2:0)-(Title?6:0);
+            const float V=T+(Held?4:Over?-2:0)-((Title || Solo)?6:0);
             const auto Letter=Highlight?C(TEXT("331a09")):Cream;
             const float KeyLeft=CX+MenuNudge(Row);
-            LeafKey(Highlight?3:0,KeyLeft+Inset,V+(Title?6:0),D-2*Inset,Title?66:78,Over,Arrival);
+            LeafKey(Highlight?3:0,KeyLeft+Inset,V+((Title || Solo)?6:0),D-2*Inset,(Title || Solo)?66:78,Over,Arrival);
             MenuRound(KeyLeft+19+Inset,V+15,45,45,22,Tint(Ink.CopyWithNewOpacity(Highlight?.9f:.55f)));
             Art(Pic,KeyLeft+23+Inset,V+19,37,37,Tint(FLinearColor::White));
             const bool ShowHint=Id==3017 && PC->InviteTutorial;
@@ -269,18 +269,26 @@
         case EPage::Entering:
         case EPage::Solo:
         case EPage::Multi:
-            if(Multi)Header(TEXT("Multiplayer"));
-            MenuButton(3005,1,TEXT("Classic"),TEXT("Sprig"),!Multi,TEXT("42 waves"));
-            MenuButton(3006,2,TEXT("Race"),TEXT("Sparkle"),false,TEXT("50 waves"));
-            if(Multi)Txt((PC->MultiChoice==3005?TEXT("Classic multiplayer is coming soon"):PC->MultiChoice==3006?TEXT("Race multiplayer is coming soon"):TEXT("Online play is coming soon")),CX,B+40,D,Cream,1.14f,true);
-            if(Multi)Back();
+            if(Multi){Header(TEXT("Multiplayer"));Back();}
             else
             {
-                MenuButton(3018,3,TEXT("History"),TEXT("Book"));
-                const bool Over=Hit(3004,CX+105,B+364,D-210,53);
-                const float BackX=CX+105+MenuNudge(4);
-                LeafKey(0,BackX,B+364,D-210,51,Over,MenuOpacity);
-                ButtonText(TEXT("Back"),BackX,B+378,D-210,Cream.CopyWithNewOpacity(MenuOpacity),1.2f,true);
+                MenuButton(3005,1,TEXT("Easy"),TEXT("Sprig"),true);
+                MenuButton(3006,2,TEXT("Medium"),TEXT("Petal"));
+                MenuButton(3019,3,TEXT("Hard"),TEXT("Sparkle"));
+                for(int J=0;J<2;++J)
+                {
+                    const float Half=(D-10)*.5f;
+                    const float X=CX+J*(Half+10), V=B+288;
+                    const bool Hot=Hit(J?3003:3018,X,V,Half,60);
+                    const float U=X+MenuNudge(4+J);
+                    LeafKey(0,U,V,Half,60,Hot,MenuOpacity);
+                    Art(J?TEXT("Sun"):TEXT("Book"),U+13,V+14,31,31,Cream.CopyWithNewOpacity(MenuOpacity));
+                    ButtonText(J?TEXT("Settings"):TEXT("History"),U+47,V+17,Half-55,Cream.CopyWithNewOpacity(MenuOpacity),1.24f,true);
+                }
+                const bool Over=Hit(3004,CX+105,B+356,D-210,51);
+                const float BackX=CX+105+MenuNudge(6);
+                LeafKey(6,BackX,B+356,D-210,51,Over,MenuOpacity);
+                ButtonText(TEXT("Back"),BackX,B+369,D-210,Cream.CopyWithNewOpacity(MenuOpacity),1.2f,true);
             }
             break;
         case EPage::History:
@@ -347,7 +355,7 @@
                     const auto Before=PC->Front;
                     const auto At=CommandAt({(CX+D*.5f)*S,(B+(Title?177.f:221.f))*S});
                     PC->FrontCommand(Disabled);
-                    if(At>0 || PC->Front!=Before || Buttons.ContainsByPredicate([Disabled](const auto& P){return P.Value==Disabled;}))
+                    if((Title && At>0) || PC->Front!=Before || Buttons.ContainsByPredicate([Disabled](const auto& P){return P.Value==Disabled;}))
                         {UE_LOG(LogTemp,Error,TEXT("Disabled menu action %d accepted input"),Disabled);}
                     else UE_LOG(LogTemp,Display,TEXT("Verified disabled menu action %d"),Disabled);
                 }
@@ -377,7 +385,7 @@
         }
 #endif
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("1.15.0"),W-92,16,74,Cream.CopyWithNewOpacity(MenuOpacity*FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.15.1"),W-92,16,74,Cream.CopyWithNewOpacity(MenuOpacity*FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Entering)
         {
             Hit(-1,-150,-150,W+300,H+300);

@@ -112,7 +112,7 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             else PC->TouchEndAt(ETouchIndex::Touch1,A+FVector(42,0,0));
             if(PC->CameraHintFade<0.f){UE_LOG(LogTemp,Error,TEXT("Gesture did not dismiss camera hint"));}
             else UE_LOG(LogTemp,Display,TEXT("Camera hint dismissed by gesture"));
-            for(int Expected:{2,4,8,1})
+            for(int Expected:{2,4,8,16,1})
             {
                 M->CycleSpeed();
                 if(M->PlaySpeed()!=Expected)UE_LOG(LogTemp,Error,TEXT("Unexpected speed, wanted %d"),Expected);

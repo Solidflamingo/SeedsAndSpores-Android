@@ -80,7 +80,7 @@ if(!GuideOpen && !PC->InventoryOpen && !PC->ShopOpen && !M->IsGameOver() &&
         Button(60,FString::Printf(TEXT("Speed  %dx"),M->CombatSpeed),W-438,19,110,true);
         Canvas->Canvas->PopTransform();
         GuideArrow({W-383,64},{0,-1});
-        Card(LeftTip,TopTip,TEXT("Bugs moving too slowly?"),TEXT("Use Speed to switch between 1x, 2x, 4x and 8x."),true);
+        Card(LeftTip,TopTip,TEXT("Bugs moving too slowly?"),TEXT("Use Speed to switch between 1x, 2x, 4x, 8x and 16x."),true);
         Button(173,TEXT("Keep current speed"),LeftTip+Span*.5f-114,TopTip+100,228);
     }
     else

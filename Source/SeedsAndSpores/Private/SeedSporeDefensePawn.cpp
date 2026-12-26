@@ -93,12 +93,12 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
     Grip->SetupAttachment(Limbs[9]);
     Grip->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Grip->SetRelativeLocation(FVector::ZeroVector);
-    Grip->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Trails/SM_RangerHoe.SM_RangerHoe")));
+    Grip->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Garden/SM_SunSpade.SM_SunSpade")));
     WaterCan=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlantingCan"));
     WaterCan->SetupAttachment(Limbs[9]);
     WaterCan->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     WaterCan->SetRelativeLocation(FVector::ZeroVector);
-    WaterCan->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Garden/SM_KeeperCan.SM_KeeperCan")));
+    WaterCan->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Garden/SM_DewFlask.SM_DewFlask")));
     WaterCan->SetVisibility(false);
     Drops=CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Sprinkle"));
     Drops->SetupAttachment(SceneRoot);
@@ -107,6 +107,10 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
     Drops->SetCastShadow(false);
     Drops->SetVisibility(false);
     HeldTool=Limbs[3]->GetStaticMesh();
+    Expressions.Add(Limbs[4]->GetStaticMesh());
+    for(auto Name:{TEXT("FocusFace"),TEXT("JoyFace"),TEXT("WonderFace"),TEXT("RestFace"),TEXT("RestPalmL"),TEXT("RestPalmR")})
+        Expressions.Add(LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Art/Gameplay/Trails/SM_Ranger%s.SM_Ranger%s"),Name,Name)));
+    for(int I=8;I<=9;++I)Expressions.Add(Limbs[I]->GetStaticMesh());
     LooseTool=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DroppedSpade"));
     LooseTool->SetupAttachment(SceneRoot);
     LooseTool->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -255,7 +259,7 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
         if(!Rules || Rules->IsGameOver() || (OwnerPC && OwnerPC->IsBuilding()))StopPlanting();
     }
     const float LastPour=PourLeft;
-    PourLeft=FMath::Max(0.f,PourLeft-DeltaSeconds*1.35f);
+    PourLeft=FMath::Max(0.f,PourLeft-DeltaSeconds*(1.35f*1.15f));
     if(LastPour>.765f && PourLeft<=.765f)
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("CanRain"));
     const float Phase=1-PourLeft/.9f;
@@ -348,6 +352,7 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     }
     Limbs[2]->SetRelativeRotation(FRotator(Stride*(36+18*Run)+Look*11+Tip*54+Wind*36-26*Sweep-42*Bend+85*Hop-55*Curl,8*Tip,-9-22*Sweep));
     Limbs[3]->SetRelativeRotation(FRotator(6+32*Pour-Stride*(21+18*Run)+WalkBlend*27+Scoop*37+Tip*32-14*Wind+51*Sweep+Breath*4-16*Bend+93*Hop-60*Curl,9*Sweep,4+16*Sweep+13*Hop));
+    Emote(PourLeft>0?(Phase>.68f?2:1):Hop>.2f || Tip>.4f?2:Look>.53f?3:WalkBlend>.6f || Sweep>.2f?1:0);
     DetailPose(FRotator(3*Shift-9*Scoop+4*Tip-16*Curl+6*WalkBlend,32*Look-8*Stride+18*Wind-22*Sweep,6*Tip),
         FRotator(-8*Bob-11*WalkBlend-12*Hop-13*Scoop,9*Stride-17*Sweep,4*Shift+7*Stride),
         FRotator(Blade+14*Tip+13*Hop-9*Stride,-9*Sweep,12*Sweep));
@@ -365,6 +370,18 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     if(!bWalking && WalkBlend<.01f)FreeRun=false;
 }
 
+void ASeedSporeDefensePawn::Emote(int Mood)
+{
+    if(!Expressions.IsValidIndex(8) || !Expressions[Mood] || Mood==CurrentMood)return;
+    const double Now=GetWorld()->GetTimeSeconds();
+    if(Mood!=4 && CurrentMood!=4 && Now-LastEmote<.18)return;
+    if(Mood==4 || CurrentMood==4)
+        for(int I=0;I<2;++I)Limbs[8+I]->SetStaticMesh(Expressions[(Mood==4?5:7)+I]);
+    CurrentMood=Mood;
+    LastEmote=Now;
+    Limbs[4]->SetStaticMesh(Expressions[Mood]);
+}
+
 void ASeedSporeDefensePawn::Articulate(double L,double R,FRotator Tool,double KL,double KR)
 {
     Limbs[6]->SetRelativeRotation(FRotator(L,0,0));
@@ -377,7 +394,8 @@ void ASeedSporeDefensePawn::Articulate(double L,double R,FRotator Tool,double KL
     Limbs[11]->SetRelativeRotation(FRotator(-KR,0,0));
     const double EyeTime=FMath::Fmod(double(GetWorld()->GetTimeSeconds()),7.83);
     const double Blink=FMath::Min(FMath::Abs(EyeTime-2.87),FMath::Abs(EyeTime-6.46));
-    const double Close=1.-FMath::SmoothStep(.022,.102,Blink);
+    const double Change=GetWorld()->GetTimeSeconds()-LastEmote;
+    const double Close=1.-FMath::SmoothStep(.022,.102,FMath::Min(Blink,Change));
     Limbs[12]->SetVisibility(Close>.01);
     Limbs[12]->SetRelativeLocation(FVector(0,0,19*(1.-Close)));
     Limbs[12]->SetRelativeScale3D(FVector(1,1,Close+.001));
@@ -400,6 +418,7 @@ void ASeedSporeDefensePawn::ScoopSeed(FVector Feet,float Stride,float Wind,float
 {
     RestClock=0;
     SetActorLocation(Feet);
+    Emote(Cast>.36f?3:Throw>.32f || Jump>.33f?2:1);
     DetailPose(FRotator(-14*DigIn+12*Throw-11*Cast+4*Stride,11*Wind-14*Throw,7*Jump),
         FRotator(-15*Jump-8*FMath::Abs(Stride)-12*Cast,13*Throw-6*Wind+8*Stride,-6*Stride),
         FRotator(-10*Wind+17*Throw-13*Cast,-6*DigIn,12*Jump));
@@ -503,23 +522,35 @@ void ASeedSporeDefensePawn::Zoom(float Factor)
 void ASeedSporeDefensePawn::Kneel(float Drop,float Bend)
 {
     const double Unit=Keeper->GetRelativeScale3D().X;
+    Emote(Drop>.45f?4:3);
     const double First=FMath::SmoothStep(0.f,.41f,Bend);
     const double Second=FMath::SmoothStep(.21f,.67f,Bend);
     const double Lift=FMath::SmoothStep(.66f,1.f,Bend);
     const double Sink=First*.42+Second*.58;
     const double Bow=sin(PI*Sink);
     RestClock=0;
-    Keeper->SetRelativeLocation(FVector(0,0,-27.*Unit*Sink));
-    Keeper->SetRelativeRotation(FRotator(-15*Bow-6*Sink,76,8*(First-Second)));
-    DetailPose(FRotator(-16*Sink+52*Lift,-6*Bow,4*Lift),FRotator(9*Sink-24*Lift,0,0),FRotator::ZeroRotator);
+    // Fold the shins behind the knees, settle onto the heels and let the arms
+    // fall independently before raising the chin. Keep the wrists neutral.
+    Keeper->SetRelativeLocation(FVector(-5*Sink,0,-23.*Unit*Sink));
+    Keeper->SetRelativeRotation(FRotator(-19*Bow-7*Sink,79,6*(First-Second)));
+    DetailPose(FRotator(-26*Sink+44*Lift,-9*Bow,3*Lift),FRotator(8*Sink-12*Lift,0,0),FRotator::ZeroRotator);
     for(int I=0;I<2;++I)
     {
         const double Fold=I?Second:First;
-        Limbs[I]->SetRelativeLocation(FVector(12*Fold,I?16:-16,39+27*Sink-26*Fold));
-        Limbs[I]->SetRelativeRotation(FRotator(-84*Fold,0,I?5*Fold:-5*Fold));
-        Limbs[I+2]->SetRelativeRotation(FRotator(12+24*Bow+8*Sink,0,(I?1:-1)*(9+19*Lift)));
+        const double Side=I?1.:-1.;
+        Limbs[I]->SetRelativeLocation(FVector(0,Side*16,39+23*Sink-23*Fold));
+        Limbs[I]->SetRelativeRotation(FRotator(72*Fold,Side*9*Fold,0));
+        const double Settle=I?First:Second;
+        Limbs[I+2]->SetRelativeRotation(FRotator(5-16*Settle+7*Bow,-Side*22*Settle,Side*(6+9*Settle)));
     }
-    Articulate(-42+26*Lift,-7-31*Drop+19*Lift,FRotator(31,0,0));
+    Articulate(-28-9*First,-8-25*Drop-6*Second,FRotator::ZeroRotator,149*First,149*Second);
+    Limbs[9]->SetRelativeRotation(FRotator(9*Drop,0,6*Drop));
+    if(Bend>.22f && Bend<.91f)
+    {
+        Limbs[12]->SetVisibility(true);
+        Limbs[12]->SetRelativeLocation(FVector::ZeroVector);
+        Limbs[12]->SetRelativeScale3D(FVector::OneVector);
+    }
     SetTools(false,Drop<=0);
     LooseTool->SetVisibility(Drop>0);
     if(Drop>0)

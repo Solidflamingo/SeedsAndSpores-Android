@@ -693,7 +693,9 @@ void ASeedSporeDefenseGameMode::AuditGarden()
     CycleSpeed();
     Check(PlaySpeed()==8,TEXT("Manual 8x during combat"));
     CycleSpeed();
-    Check(PlaySpeed()==1,TEXT("8x returns to normal speed"));
+    Check(PlaySpeed()==16,TEXT("16x fast finish"));
+    CycleSpeed();
+    Check(PlaySpeed()==1,TEXT("16x returns to normal speed"));
     CycleSpeed();CycleSpeed();
     Tick(IntroSeconds-.125f);
     Check(ActiveCreeps==0 && FMath::IsNearlyEqual(IntroLeft,.125f),TEXT("Intro ignores combat speed"));
@@ -924,6 +926,25 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         Check(CurrentWaveNumber==I+1 && CreepsToSpawn==int32(Row->GetNumberField(TEXT("per_active_lane"))) &&
             FMath::IsNearlyEqual(SpawnInterval,float(Row->GetNumberField(TEXT("spawn_wait_seconds")))),FString::Printf(TEXT("Wave %d"),I+1));
     }
+    ModeName=TEXT("Classic");StartEasyGarden();ResetRun();
+    int TestCount=0;
+    for(int N=1;N<=59 && !bGameOver;++N)
+    {
+        Check(NextRegularUnit()!=nullptr,TEXT("Available enemy preview"));
+        StartNextWave();
+        Check(CurrentWaveNumber==N && !bTestWave,TEXT("Easy endless numbering"));
+        CreepsToSpawn=0;IntroLeft=0;FinishWaveIfReady();
+        const bool Expected=N==14 || N==25 || N==28 || N==42 || N==50 || N==58;
+        Check((PendingTest!=INDEX_NONE)==Expected,TEXT("Combined boss schedule"));
+        if(PendingTest!=INDEX_NONE)
+        {
+            ++TestCount;
+            BeginDefense();
+            Check(bTestWave && !bGameOver,TEXT("Combined test begins"));
+            CreepsToSpawn=0;IntroLeft=0;FinishWaveIfReady();
+        }
+    }
+    Check(!bGameOver && CurrentWaveNumber==59 && TestCount==6,TEXT("Easy endless continuation"));
     UE_LOG(LogTemp,Display,TEXT("GardenAudit complete errors=%d models=%d recipes=%d links=%d merges=%d routes=%d waveDefinitions=%d"),Failed,
         Data->GetTowerCount(),Data->GetRecipeCount(),Data->GetUpgradeLinkCount(),Merges,Data->GetRouteCount(),Data->GetWaveCount());
     FPlatformMisc::RequestExit(false);

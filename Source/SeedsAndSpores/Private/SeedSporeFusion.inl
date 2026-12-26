@@ -474,6 +474,18 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         if(AgeSince<Step && Step>0.f)ImpactHold=FMath::Max(ImpactHold,.026f+.003f*Power);
         const double T=AgeSince/.22;
         const FVector Centre=At+FVector(0,.18,.37)*Unit;
+        // Tapered silver impact rays in world space. Leave the centre clear
+        // after the contact flash so the upgraded silhouette reads immediately.
+        for(int Ray=0;Ray<5+2*Power;++Ray)
+        {
+            const double Angle=2.4*Ray+.18*Power;
+            const FVector Dir=FVector(cos(Angle),.7*sin(Angle),.32+.24*cos(Angle*3)).GetSafeNormal();
+            const double Reach=(.44+.19*(Ray%3))*Strength*(1.-T*T);
+            const double Radius=.11+T*(.74+.1*Power)+Reach*.5;
+            const double Wide=Unit*.0032*Strength*(1.-T);
+            FX.Items[SeedFusion::SilverEdge].Emplace(Dir.Rotation(),Centre+Dir*Unit*Radius,
+                FVector(Reach*Unit*.01,Wide,Wide));
+        }
         if(T<.43)FX.Add(SeedFusion::KickFlash,Centre,(1.-T)*Strength*1.62,FRotator(0,0,48));
         for(int I=0;I<8+Power;++I)
         {

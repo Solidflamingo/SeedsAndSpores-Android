@@ -377,7 +377,7 @@ void ASeedSporeDefenseGameMode::DressLane()
                    TEXT("RoseArbor"),TEXT("PetalBank0"),TEXT("PetalBank1"),TEXT("PetalBank2"),TEXT("PetalBank3"),TEXT("HoneyScout"),
                    TEXT("Planter"),TEXT("Trowel"),TEXT("Reel0"),TEXT("Reel1"),TEXT("Sprinkler"),
                    TEXT("Sachet0"),TEXT("Sachet1"),TEXT("Sachet2"),TEXT("Echeveria0"),TEXT("Echeveria1"),TEXT("Sprig0"),TEXT("Sprig1"),TEXT("MossBed"),
-                   TEXT("RimSun"),TEXT("Windfall"),TEXT("Crumbs"),TEXT("Robin"),TEXT("RobinWing"),TEXT("RobinLeft")})
+                   TEXT("RimSun"),TEXT("Windfall"),TEXT("Crumbs"),TEXT("Robin"),TEXT("RobinWing"),TEXT("RobinLeft"),TEXT("Runner"),TEXT("Snips"),TEXT("Cutting"),TEXT("Ladybird")})
     {
         const int32 Index=Scenery.Num();
         FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/SM_%s.SM_%s"),Index==15 || FCString::Strncmp(Name,TEXT("Sett"),4)==0?TEXT("Trails"):Index>=7 && Index<15?TEXT("Edging"):TEXT("Garden"),Name,Name);
@@ -399,7 +399,7 @@ void ASeedSporeDefenseGameMode::DressLane()
             if(GardenCloth && Surface->GetFName()==TEXT("M_Foliage"))Part->SetMaterial(0,GardenCloth);
         }
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Part->SetCastShadow((Index>=61 && Index<=78) || Index==3 || Index==15 || Index==47 || Index==54 || (Index>=25 && Index<=34) || (Index>=19 && Index<=23) || (Index>=7 && Index<11));
+        Part->SetCastShadow((Index>=61 && Index<=82 && Index!=79) || Index==3 || Index==15 || Index==47 || Index==54 || (Index>=25 && Index<=34) || (Index>=19 && Index<=23) || (Index>=7 && Index<11));
         Part->RegisterComponent();
         Part->SetVisibility(true);
         Part->SetHiddenInGame(false);
@@ -2150,10 +2150,10 @@ const FJsonObject* ASeedSporeDefenseGameMode::CavernUnit(int& Number,bool& Test)
     if(bSchool && Number>6)return nullptr;
     if(!LastBugSpawned())return DisplayWaveUnit();
     if(!DataSubsystem.IsValid() || (bSchool && CurrentWaveNumber>=6))return nullptr;
-    for(int I=CurrentTestIndex+1;I<DataSubsystem->GetTestCount();++I)
+    for(int I=0;!bTestWave && I<DataSubsystem->GetTestCount();++I)
     {
         const auto* Row=DataSubsystem->GetTestRecord(I);
-        if(Row && Row->GetStringField(TEXT("mode"))==ModeName && Row->GetNumberField(TEXT("after"))==CurrentWaveNumber)
+        if(Row && AcceptsTest(Row->GetStringField(TEXT("mode"))) && Row->GetNumberField(TEXT("after"))==WaveTemplate(CurrentWaveNumber))
         {
             Test=true;
             return Row->GetObjectField(TEXT("unit")).Get();
@@ -2166,8 +2166,8 @@ const FJsonObject* ASeedSporeDefenseGameMode::CavernUnit(int& Number,bool& Test)
 
 const FJsonObject* ASeedSporeDefenseGameMode::NextRegularUnit() const
 {
-    if(CurrentWaveIndex+1>=FinalWave)return nullptr;
-    auto* Wave=DataSubsystem->GetWaveRecord(CurrentWaveIndex+1);
+    if(!bCombinedGarden && CurrentWaveIndex+1>=FinalWave)return nullptr;
+    auto* Wave=DataSubsystem->GetWaveRecord(WaveTemplate(CurrentWaveIndex+2)-1);
     const TSharedPtr<FJsonObject>* Unit=nullptr;
     if(!Wave) return nullptr;
     if(DifficultyName!=TEXT("Extreme") || !Wave->TryGetObjectField(TEXT("extreme_override"),Unit))
@@ -2210,7 +2210,7 @@ void ASeedSporeDefenseGameMode::BeginWaveIntro()
 void ASeedSporeDefenseGameMode::StartNextWave()
 {
     USeedSporeDataSubsystem* Data = DataSubsystem.Get();
-    if (bGameOver || Data == nullptr || CurrentWaveIndex + 1 >= FinalWave)
+    if (bGameOver || Data == nullptr || (!bCombinedGarden && CurrentWaveIndex + 1 >= FinalWave))
     {
         bGameOver = true;
         return;
@@ -2218,7 +2218,7 @@ void ASeedSporeDefenseGameMode::StartNextWave()
 
     RoundDamage=0;
     ++CurrentWaveIndex;
-    const FJsonObject* WaveData = Data->GetWaveRecord(CurrentWaveIndex);
+    const FJsonObject* WaveData = Data->GetWaveRecord(WaveTemplate(CurrentWaveIndex+1)-1);
     const TSharedPtr<FJsonObject>* UnitObject = nullptr;
     const TSharedPtr<FJsonObject>* ExtremeUnitObject = nullptr;
     double WaveNumber = 0.0;
@@ -2246,7 +2246,7 @@ void ASeedSporeDefenseGameMode::StartNextWave()
     {
         CurrentUnitData = *UnitObject;
     }
-    CurrentWaveNumber = FMath::FloorToInt(WaveNumber);
+    CurrentWaveNumber = bCombinedGarden?CurrentWaveIndex+1:FMath::FloorToInt(WaveNumber);
     CreepsToSpawn = FMath::Max(0, FMath::FloorToInt(CreepCount));
     SpawnInterval = FMath::Max(0.05f, static_cast<float>(WaveSpawnInterval));
     SpawnTimer = 0.0f;
@@ -2275,9 +2275,9 @@ void ASeedSporeDefenseGameMode::StartTestWave(int32 TestIndex)
     double AfterWave = 0.0;
     if (TestData == nullptr ||
         !TestData->TryGetStringField(TEXT("mode"), TestMode) ||
-        TestMode != ModeName ||
+        !AcceptsTest(TestMode) ||
         !TestData->TryGetNumberField(TEXT("after"), AfterWave) ||
-        FMath::FloorToInt(AfterWave) != CurrentWaveNumber ||
+        FMath::FloorToInt(AfterWave) != WaveTemplate(CurrentWaveNumber) ||
         !TestData->TryGetObjectField(TEXT("unit"), TestUnit) ||
         TestUnit == nullptr || !TestUnit->IsValid())
     {
@@ -2354,16 +2354,16 @@ void ASeedSporeDefenseGameMode::FinishWaveIfReady()
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("WaveClear"));
     }
 
-    for (int32 TestIndex = CurrentTestIndex + 1; TestIndex < Data->GetTestCount(); ++TestIndex)
+    for (int32 TestIndex = 0; !bTestWave && TestIndex < Data->GetTestCount(); ++TestIndex)
     {
         const FJsonObject* TestData = Data->GetTestRecord(TestIndex);
         FString TestMode;
         double AfterWave = 0.0;
         if (TestData != nullptr &&
             TestData->TryGetStringField(TEXT("mode"), TestMode) &&
-            TestMode == ModeName &&
+            AcceptsTest(TestMode) &&
             TestData->TryGetNumberField(TEXT("after"), AfterWave) &&
-            FMath::FloorToInt(AfterWave) == CurrentWaveNumber)
+            FMath::FloorToInt(AfterWave) == WaveTemplate(CurrentWaveNumber))
         {
             PendingTest=TestIndex;
             WaveReady=bIntermission=true;
@@ -2373,7 +2373,7 @@ void ASeedSporeDefenseGameMode::FinishWaveIfReady()
         }
     }
 
-    if (CurrentWaveNumber >= FinalWave)
+    if (!bCombinedGarden && CurrentWaveNumber >= FinalWave)
     {
         if(auto* LocalPC=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController()))
             LocalPC->WaveNotice(TEXT("The grove is safe!"));
@@ -2443,6 +2443,21 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
         if(Scenery.Num()>=40 && ActiveRoute.Num()>=3)
         {
 
+            if(FullGrove() && Scenery.IsValidIndex(82))
+            {
+                const double U=SeedSporeBoard::Cell;
+                auto* BugsOnBench=Scenery[82].Get();
+                for(int J=0;J<BugsOnBench->GetInstanceCount();++J)
+                {
+                    const double Clock=Time*(.21+.037*J)+1.8*J;
+                    const double Phase=Clock+.47*sin(Clock*2.);
+                    const double X[]={-36.,36.,3.,21.,-24.}, Y[]={11.,-9.,24.,24.,-25.};
+                    const FVector Centre(SceneryBounds.GetCenter().X,SceneryBounds.GetCenter().Y,SeedSporeBoard::SoilZ);
+                    const FVector P=Centre+U*FVector(X[J]+4*cos(Phase),Y[J]+1.7*sin(2*Phase),(J==2 || J==3?-11.86:-12.08)+.019*sin(17*Time+J));
+                    const double Angle=FMath::RadiansToDegrees(atan2(3.4*cos(2*Phase),-4*sin(Phase)));
+                    BugsOnBench->UpdateInstanceTransform(J,FTransform(FRotator(0,Angle,6*sin(Time*11+J)),P,FVector(U*.0105)),true,J+1==BugsOnBench->GetInstanceCount(),true);
+                }
+            }
             if(FullGrove() && Scenery.IsValidIndex(78) && Scenery[78]->GetInstanceCount()==1)
             {
                 // Enter over the worktop, follow the far rim and bank out again.
@@ -2765,7 +2780,6 @@ void ASeedSporeDefenseGameMode::NotifyCreepLeaked(ASeedSporeCreep* Creep)
     }
     if (Lives == 0)
     {
-        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->SetBossMusic(false);
         bGameOver = true;
         bWon = false;
         LastActionMessage = TEXT("The grove fell. Press Enter to start again.");

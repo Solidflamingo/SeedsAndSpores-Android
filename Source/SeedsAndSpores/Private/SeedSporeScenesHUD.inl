@@ -25,20 +25,22 @@
         {
             const float Fade=FMath::SmoothStep(5.92f,6.69f,ElapsedScene);
             Curtain(.32f*Fade);
-            Headline(TEXT("You lose"),H*.11f,2.84f+.3f*Fade,C(TEXT("ffad7f")),Fade);
+            Headline(TEXT("You lose"),H*.11f,3.4f+.82f*Fade,C(TEXT("ff3939")),Fade);
         }
         return;
     }
-    if(Cut==EStage::Inspect)
+    if(Cut==EStage::Inspect && !PC->InventoryOpen)
     {
         LeafKey(0,W-155,16,136,53,Hit(3000,W-155,16,136,53));
         ButtonText(TEXT("Menu"),W-146,30,118,Cream,1.23f,true);
+        LeafKey(0,18,H-80,175,67,Hit(64,18,H-80,175,67));
+        ButtonText(TEXT("Garden"),28,H-60,155,Cream,1.34f,true);
         if(Selected || Stone)
         {
-            Textile(-1,20,H-106,422,88);
-            if(Selected)Portrait(Selected->GetTowerId(),30,H-98,70);
-            Txt(Selected?Selected->GetBotanicalDisplayName():FString(TEXT("Hedge")),108,H-95,316,Gold,1.29f);
-            Txt(Selected?FString::Printf(TEXT("Level %d    %d XP    Range %d"),Selected->PlantLevel(),Selected->GetKills(),FMath::RoundToInt(float(Selected->GetRange()))):FString(TEXT("Blocks ground bugs")),108,H-57,316,Cream,1.06f);
+            Textile(-1,208,H-106,422,88);
+            if(Selected)Portrait(Selected->GetTowerId(),218,H-98,70);
+            Txt(Selected?Selected->GetBotanicalDisplayName():FString(TEXT("Hedge")),296,H-95,316,Gold,1.29f);
+            Txt(Selected?FString::Printf(TEXT("Level %d    %d XP    Range %d"),Selected->PlantLevel(),Selected->GetKills(),FMath::RoundToInt(float(Selected->GetRange()))):FString(TEXT("Blocks ground bugs")),296,H-57,316,Cream,1.06f);
         }
         return;
     }
@@ -46,7 +48,7 @@
     {
         const auto& Run=PC->Book->Games[0];
         Curtain(.32f);
-        Headline(Run.Won?TEXT("Grove saved"):TEXT("You lose"),H*.11f,3.14f,Run.Won?Mint:C(TEXT("ffad7f")),1);
+        Headline(Run.Won?TEXT("Grove saved"):TEXT("You lose"),H*.11f,Run.Won?3.14f:4.22f,Run.Won?Mint:C(TEXT("ff3939")),1);
         const float L=(W-794)*.5f,Top=H-216;
         Textile(-1,L,Top,794,102);
         const double Progress=PC->ReducedMotion?1.:FMath::SmoothStep(0.,.87,double(ElapsedScene));

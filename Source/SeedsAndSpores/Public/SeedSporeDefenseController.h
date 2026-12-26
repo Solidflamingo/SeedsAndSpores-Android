@@ -102,7 +102,7 @@ private:
     void ShowRun(int32 Index);
     void LogRun(class ASeedSporeDefenseGameMode* Game);
     bool TakePhoto(class ASeedSporeDefenseGameMode* Game,const FString& Slot);
-    bool FromRun=false, ReducedMotion=false, ShowPathArrows=true;
+    bool SettingsFromSolo=false, FromRun=false, ReducedMotion=false, ShowPathArrows=true;
     int32 MultiChoice=0;
     enum : int32 { WelcomeTour=-3, PlantTour=-2, DefenceTour=-1, SecondRollTour=0, MazeTour=1, GroveTour=2 };
     int32 TourPage=0;
@@ -284,7 +284,7 @@ private:
     FBox2D RecipeWindow=FBox2D(ForceInit);
     bool RecipeMouse=false;
     float RecipeOffset=0,RecipeLimit=0,RecipeScale=1,DragOrigin=0;
-    static constexpr float PlantDuration=.9f/1.35f;
+    static constexpr float PlantDuration=.9f/(1.35f*1.15f);
     TArray<TWeakObjectPtr<ASeedSporeTower>> InventorySlots;
     void ToggleInventory();
     int32 ViewedRecipe=INDEX_NONE;

@@ -26,10 +26,17 @@ bool ASeedSporeDefenseController::InputKey(const FInputKeyEventArgs& Params)
             ClickCommand(Panel->CommandAt(At),At);
         return true;
     }
+    const auto* BookHUD=Cast<ASeedSporeDefenseHUD>(GetHUD());
+    const bool WavesOpen=BookHUD && BookHUD->WaveBook;
+    if(WavesOpen && (Params.Key==EKeys::MouseScrollUp || Params.Key==EKeys::MouseScrollDown))
+    {
+        if(Params.Event==IE_Pressed)RecipeOffset=FMath::Clamp(RecipeOffset+(Params.Key==EKeys::MouseScrollUp?-67.f:67.f),0.f,RecipeLimit);
+        return true;
+    }
     if(!bTouchMode && Params.Key==EKeys::LeftMouseButton)
     {
         FVector2D At;
-        if(Params.Event==IE_Pressed && InventoryOpen && RecipeLimit>0 && PointerAt(At) && RecipeWindow.IsInside(At))
+        if(Params.Event==IE_Pressed && (InventoryOpen || WavesOpen) && RecipeLimit>0 && PointerAt(At) && RecipeWindow.IsInside(At))
         {
             RecipeMouse=true;
             TouchStart=At;
@@ -40,11 +47,11 @@ bool ASeedSporeDefenseController::InputKey(const FInputKeyEventArgs& Params)
         if(RecipeMouse && Params.Event==IE_Released)
         {
             RecipeMouse=false;
-            if(InventoryOpen && !bGesture && PointerAt(At) && (At-TouchStart).Size()<7*RecipeScale)
+            if((InventoryOpen || WavesOpen) && !bGesture && PointerAt(At) && (At-TouchStart).Size()<7*RecipeScale)
                 if(auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD()))
                 {
                     const int Key=Panel->CommandAt(TouchStart);
-                    if(Key>=80 && Key<=95)ClickCommand(Key,TouchStart);
+                    if((Key>=80 && Key<=95) || (WavesOpen && Key>=190 && Key<=195))ClickCommand(Key,TouchStart);
                 }
             bGesture=false;
             return true;
@@ -207,7 +214,7 @@ void ASeedSporeDefenseController::TouchSlide(ETouchIndex::Type Finger,FVector Po
     if (!bContact[0] || Previous==Next) return;
     auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn());
     const auto* Panel=Cast<ASeedSporeDefenseHUD>(GetHUD());
-    if(InventoryOpen && !bContact[1] && RecipeWindow.IsInside(TouchStart) && RecipeLimit>0)
+    if((InventoryOpen || (Panel && Panel->WaveBook)) && !bContact[1] && RecipeWindow.IsInside(TouchStart) && RecipeLimit>0)
     {
         const double Drag=(TouchStart.Y-Next.Y)/RecipeScale;
         if(bGesture || FMath::Abs(Drag)>7)

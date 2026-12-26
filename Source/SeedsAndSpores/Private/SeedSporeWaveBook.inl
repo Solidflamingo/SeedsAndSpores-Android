@@ -6,9 +6,9 @@
         int Active=0;
         const int Current=FromCavern?GateWave:FMath::Min(M->GetFinalWave(),M->GetCurrentWave()+int(Planting && M->PendingTest==INDEX_NONE));
         const bool Test=FromCavern?GateTest:M->PendingTest!=INDEX_NONE || (!Planting && M->IsTestWave());
-        for(int N=1;N<=(M->bSchool?6:M->GetFinalWave());++N)
+        for(int N=FMath::Max(1,Current-60);N<=(M->bSchool?6:M->GetFinalWave());++N)
         {
-            const auto* Record=Data->GetWaveRecord(N-1);
+            const auto* Record=Data->GetWaveRecord(M->WaveTemplate(N)-1);
             if(!Record)continue;
             const TSharedPtr<FJsonObject>* Unit=nullptr;
             if(M->GetDifficultyName()!=TEXT("Extreme") || !Record->TryGetObjectField(TEXT("extreme_override"),Unit))
@@ -19,7 +19,7 @@
             for(int J=0;J<Data->GetTestCount();++J)
             {
                 const auto* Boss=Data->GetTestRecord(J);
-                if(!Boss || Boss->GetStringField(TEXT("mode"))!=M->GetModeName() || Boss->GetNumberField(TEXT("after"))!=N)continue;
+                if(!Boss || !M->AcceptsTest(Boss->GetStringField(TEXT("mode"))) || Boss->GetNumberField(TEXT("after"))!=M->WaveTemplate(N))continue;
                 if(Current==N && Test)Active=Rows.Num();
                 Rows.Add(FEntry{N,1,true,Boss->GetObjectField(TEXT("unit")).Get()});
             }
@@ -38,17 +38,31 @@
         };
         auto Title=[&](const FEntry& Item){
             const int Id=FaceId(Item);
-            return Id>0 && Id<=int(UE_ARRAY_COUNT(Names))?FString(Names[Id-1]):Item.Test?FString(TEXT("Boss Rush")):FString(TEXT("Garden pest"));
+            return Id>0 && Id<=int(UE_ARRAY_COUNT(Names))?FString(Names[Id-1]):Item.Test?FString(TEXT("Boss Test")):FString(TEXT("Garden pest"));
         };
         auto FaceArt=[&](const FEntry& Item,float X,float Y0,float Size){
             const int Id=FaceId(Item);
             Art(Id?FString::Printf(TEXT("PestFace%02d"),Id):FString(TEXT("Bug")),X,Y0,Size,Size);
         };
-        const int Pages=FMath::DivideAndRoundUp(Rows.Num(),6);
-        if(WavePage==INDEX_NONE){WavePage=Active/6;WaveSelection=Active;}
-        WavePage=FMath::Clamp(WavePage,0,Pages-1);
-        WaveSelection=FMath::Clamp(WaveSelection,WavePage*6,FMath::Min(Rows.Num()-1,WavePage*6+5));
         const float L=W*.5f-560,T=H*.5f-283;
+        constexpr float Stride=67.f;
+        PC->RecipeWindow=FBox2D(SafeOrigin+FVector2D(L+14,T+80)*S,SafeOrigin+FVector2D(L+462,T+492)*S);
+        PC->RecipeScale=S;
+        PC->RecipeLimit=FMath::Max(0,Rows.Num()-6)*Stride;
+        if(WavePage==INDEX_NONE)
+        {
+            WaveSelection=Active;
+            PC->RecipeOffset=Stride*(Active-2);
+        }
+        if(PC->RecipeMouse && Mouse.Y>=0)
+        {
+            const float Delta=(PC->TouchStart.Y-Mouse.Y)/S;
+            PC->bGesture|=FMath::Abs(Delta)>7.f;
+            if(PC->bGesture)PC->RecipeOffset=PC->DragOrigin+Delta;
+        }
+        PC->RecipeOffset=FMath::Clamp(PC->RecipeOffset,0.f,PC->RecipeLimit);
+        WavePage=FMath::RoundToInt(PC->RecipeOffset/Stride);
+        WaveSelection=FMath::Clamp(WaveSelection,0,Rows.Num()-1);
         Buttons.Reset();
         Hit(31,0,0,W,H);
         Hit(-1,L,T,1120,566);
@@ -67,7 +81,7 @@
         if(LessonBook)GuideArrow({L+935,T+40},{1,0});
         for(int J=0;J<6;++J)
         {
-            const int K=WavePage*6+J;
+            const int K=WavePage+J;
             if(!Rows.IsValidIndex(K))break;
             const auto& R=Rows[K];
             const float V=T+85+67*J;
@@ -76,18 +90,24 @@
             MenuRound(L+20,V,419,64,14,Pick?Gold:Hot?Mint:C(TEXT("33584b")));
             MenuRound(L+22,V+2,415,60,12,Pick?C(TEXT("34553c")):C(TEXT("162f30")));
             FaceArt(R,L+27,V+4,56);
-            Txt(R.Test?TEXT("Boss"):FString::Printf(TEXT("%02d"),R.Number),L+91,V+19,53,R.Test?Lavender:Gold,1.27f,true);
+            if(R.Test)
+            {
+                Txt(TEXT("Boss"),L+88,V+10,59,Lavender,1.08f,true);
+                Txt(TEXT("Test"),L+88,V+33,59,Lavender,1.08f,true);
+            }
+            else Txt(FString::Printf(TEXT("%02d"),R.Number),L+91,V+19,53,Gold,1.27f,true);
             Txt(Title(R),L+155,V+10,235,Pick?Gold:Cream,1.15f);
             const bool Air=R.Unit->GetBoolField(TEXT("flies"));
             Txt(Air?TEXT("Flying"):TEXT("Ground"),L+155,V+36,93,Air?Sky:Dim,.97f);
             if(K==Active)Txt(TEXT("Current"),L+267,V+35,102,Mint,.98f,true);
             Txt(TEXT(">"),L+402,V+19,28,Pick?Gold:Dim,1.22f,true);
         }
-        if(Pages>1)
+        if(PC->RecipeLimit>0)
         {
-            Nav(WavePage>0?39:-1,20,494,TEXT("Previous"));
-            Txt(FString::Printf(TEXT("%d of %d"),WavePage+1,Pages),L+163,T+511,134,Cream,1.1f,true);
-            Nav(WavePage+1<Pages?58:-1,300,494,TEXT("Next"));
+            const float Thumb=FMath::Max(40.f,399.f*6/Rows.Num());
+            MenuRound(L+448,T+85,9,399,4,Ink);
+            MenuRound(L+448,T+85+(399-Thumb)*PC->RecipeOffset/PC->RecipeLimit,9,Thumb,4,Gold);
+            Txt(Mobile?TEXT("Swipe up or down for more waves"):TEXT("Scroll for more waves"),L+20,T+509,419,Mint,1.09f,true);
         }
         else if(M->bSchool)
         {

@@ -30,7 +30,7 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     {
         if(Round>=1 && !SchoolSpeed && Game->IntroLeft<=0 && Game->GetActiveCreepCount()>0 &&
             CameraHintFade>=CameraHintSeconds)
-            return {60,TEXT("Want to speed things up?"),TEXT("Tap Speed to switch between 1x, 2x, 4x and 8x.")};
+            return {60,TEXT("Want to speed things up?"),TEXT("Tap Speed to switch between 1x, 2x, 4x, 8x and 16x.")};
         return {0,TEXT(""),TEXT("")};
     }
     if(Fusing())return {0,TEXT(""),TEXT("")};

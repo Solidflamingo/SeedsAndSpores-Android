@@ -1,4 +1,4 @@
-    if(!GuideOpen && !M->IsGameOver())
+    if(!GuideOpen && (!M->IsGameOver() || Cut==EStage::Inspect))
     {
 
         if(PC->InventoryOpen)
@@ -37,7 +37,13 @@
 
             const bool Paged=!Previewing && Pages>1;
             if(Previewing)Heading(TEXT("Recipe preview"),X+19,T+39,Practice?400:252,1.36f);
-            else Heading(TEXT("Your garden"),X+23,T+(Paged?28:40),400,1.42f);
+            else
+            {
+                const float Mid=T+(Paged?28:40);
+                Heading(TEXT("Your garden"),X+89,Mid,191,1.36f);
+                Art(TEXT("Sprig"),X+283,Mid-16,32,32,Mint);
+                ButtonText(FString::FromInt(M->GetQualityLevel()),X+315,Mid-12,34,Gold,1.32f,true);
+            }
             if(Paged)
             {
                 for(int J=0;J<2;++J)
@@ -92,7 +98,7 @@
                 const float Visible=FMath::Max(V,FirstY);
                 const bool Down=Hit(80+J,U,Visible,CardW,FMath::Min(V+RowH,LastY)-Visible);
                 const bool Active=Down||PC->GoalPage==80+J;
-                const bool Complete=Goal.Missing.IsEmpty();
+                const bool Complete=!M->IsGameOver() && Goal.Missing.IsEmpty();
                 const bool Tracked=PC->PinnedRecipes.Contains(Goal.Recipe);
                 const bool Related=!Previewing && Selected && !M->Draft.Contains(Selected) && Goal.Parts.Contains(Selected->GetTowerId());
                 if(Active||Related||Tracked)MenuRound(U,V,CardW,RowH-5,14,Active?Gold:Tracked?PinBlue:Mint);
@@ -145,7 +151,7 @@
             };
             if(!Practice || LessonTarget==64)GardenButton(64,X+958,T+18,136,TEXT("Close"));
 
-            const bool CanPin=Previewing && !Goals[PC->GoalPage-80].Missing.IsEmpty();
+            const bool CanPin=!M->IsGameOver() && Previewing && !Goals[PC->GoalPage-80].Missing.IsEmpty();
             Heading(StarterRecipes?TEXT("Starter recipes"):TEXT("Plant recipes"),X+453,T+39,Practice && Previewing?192:((Overflow||CanPin)?281:489),1.42f);
             if(CanPin && (!Practice || LessonTarget==187))
             {
@@ -168,7 +174,7 @@
                 const auto& Goal=Goals[PC->GoalPage-80];
 
                 if(!Practice)GardenButton(PC->GoalPage,X+281,T+18,132,TEXT("Back"));
-                const bool Complete=Goal.Missing.IsEmpty();
+                const bool Complete=!M->IsGameOver() && Goal.Missing.IsEmpty();
                 const float Size=Complete?196:262, CX=X+219;
                 Art(TEXT("Glint"),CX-Size*.56f,T+94,Size*1.12f,Size,Mint.CopyWithNewOpacity(.3f));
                 Portrait(Goal.Product,CX-Size*.5f,T+93,Size);

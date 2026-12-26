@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.15.1
+
+Android version code 70
+
+- Single Player keeps the existing menu style. Play Easy, check History or open Settings. Medium and Hard are locked.
+- Easy keeps Boss Tests after waves 14, 28 and 42 and adds the Race scoring encounters after 25 and 50. The invincible boss banks all damage at the grove without costing lives. The final eight waves then repeat with a scoring boss every eight waves.
+- Added 16x speed and continuous enemy list scrolling. Planting is another 15% faster and the garden upgrade panel closes one second sooner.
+- Missing pinned ingredients have a red minus. Leak effects grow stronger below five lives.
+- The keeper is 20% bigger with expressive faces, a new shovel and watering can and silver impact effects.
+- Reworked the kneeling pose, enlarged the red defeat title and added defeat music. Check Garden lets you browse the Garden tab and see your garden level after losing.
+- Extended small-object shadows at wide zoom. Doubled the workbench shovel size and added a fabric runner, cuttings, snips and wandering ladybirds.
+
 ## 1.15.0
 
 Android version code 69

@@ -35,7 +35,7 @@
             const int Index=PC->RunPage;
             const auto& Run=Games[Index];
             Txt(Run.Date,X+194,BookY+28,266,Dim,1.06f);
-            Txt(FString::Printf(TEXT("%s    Wave %d    %s"),*Run.Mode,Run.Wave,Run.Won?TEXT("Victory"):TEXT("Defeat")),X+448,BookY+24,516,Cream,1.35f,true);
+            Txt(FString::Printf(TEXT("Wave %d    %s"),Run.Wave,Run.Won?TEXT("Victory"):TEXT("Defeat")),X+448,BookY+24,516,Cream,1.35f,true);
             MenuRound(X+24,BookY+79,678,410,14,Ink);
             Photo(X+28,BookY+83,670);
             if(Index+1<Games.Num())Key(3021,TEXT("Older"),X+28,BookY+502,140);

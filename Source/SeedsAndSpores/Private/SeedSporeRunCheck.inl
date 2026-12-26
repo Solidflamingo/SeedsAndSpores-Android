@@ -39,8 +39,11 @@
             Shot(TEXT("FinalScore.png"));
         }
         if(Frame==99)Click(3031);
-        if(Frame==102){Shot(TEXT("CheckMaze.png"));if(Buttons.Num()!=1)UE_LOG(LogTemp,Error,TEXT("Inspection controls"));}
-        if(Frame==105)Click(3000);
+        if(Frame==102){Shot(TEXT("CheckMaze.png"));if(Buttons.Num()!=2)UE_LOG(LogTemp,Error,TEXT("Inspection controls"));}
+        if(Frame==103)Click(64);
+        if(Frame==104){if(!PC->InventoryOpen)UE_LOG(LogTemp,Error,TEXT("Postgame garden closed")); Shot(TEXT("EndGarden.png"));}
+        if(Frame==105)Click(64);
+        if(Frame==107)Click(3000);
         if(Frame==110)Click(20);
         if(Frame==127)
         {

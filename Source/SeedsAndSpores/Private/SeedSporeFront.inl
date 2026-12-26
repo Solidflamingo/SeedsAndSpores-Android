@@ -1,5 +1,6 @@
 void ASeedSporeDefenseController::MenuBack()
 {
+    if(Scene==EScene::Inspect && InventoryOpen){ToggleInventory();return;}
     if(Scene!=EScene::None){ClickCommand(3000,{});return;}
     if(!PendingUpgrade.IsEmpty()){PendingUpgrade.Reset();return;}
     if(PendingRecipe!=INDEX_NONE){PendingRecipe=INDEX_NONE;return;}
@@ -14,7 +15,7 @@ void ASeedSporeDefenseController::MenuBack()
 
 void ASeedSporeDefenseController::FrontCommand(int32 Key)
 {
-    if(Key==3002 || Key==3006)return;
+    if(Key==3002 || Key==3006 || Key==3019)return;
     auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>();
     if(!Rules || !Audio) return;
@@ -62,7 +63,12 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         else if(Key==3023 || Key==3024)PlantPage=FMath::Max(0,PlantPage+(Key==3023?-1:1));
         else return;
     }
-    else if((Front==EFront::Pause || Front==EFront::Title) && Key==3003) Front=EFront::Options;
+    else if((Front==EFront::Pause || Front==EFront::Title || Front==EFront::Solo) && Key==3003)
+    {
+        SettingsFromSolo=Front==EFront::Solo;
+        Front=EFront::Options;
+    }
+    else if(Front==EFront::Options && SettingsFromSolo && Key==3004){SettingsFromSolo=false;Front=EFront::Solo;}
     else if(Front==EFront::Pause && Key==3008) Front=EFront::Leave;
     else if(Front==EFront::Leave && Key==3009)
     {
@@ -76,6 +82,7 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         {
             if(Rules->GetModeName()==TEXT("Race")) Rules->CycleMode();
             Rules->bSchool=School;
+            if(!School)Rules->StartEasyGarden();
             CenterLane();
             ResetPins();
             Front=EFront::Entering;

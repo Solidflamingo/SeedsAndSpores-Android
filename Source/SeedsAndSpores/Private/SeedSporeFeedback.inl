@@ -238,7 +238,7 @@
                     N<=42?FString::Printf(TEXT("Wave%d"),N):FString(TEXT("WaveBugs"));
                 const auto Accent=Test?Lavender:Gold;
                 MenuRound(MidX-321,MidY-90,642,Test?231:190,42,Ink.CopyWithNewOpacity(.92f*FadeFX));
-                Txt(Test?FString(TEXT("Boss Rush")):FString::Printf(TEXT("Wave %d"),N),MidX-137,MidY-80,274,Accent.CopyWithNewOpacity(FadeFX),1.55f,true);
+                Txt(Test?FString(TEXT("Boss Test")):FString::Printf(TEXT("Wave %d"),N),MidX-137,MidY-80,274,Accent.CopyWithNewOpacity(FadeFX),1.55f,true);
                 if(!PC->ReducedMotion && AgeFX<.533f)
                     Motion(EFx::Scatter,{MidX,MidY},446,AgeFX*1.875f,FLinearColor::White.CopyWithNewOpacity(.72f*FadeFX));
                 if(LabelFX!=TEXT("TestBug"))Word(LabelFX,{MidX,MidY},483*RewardPop(AgeFX),FadeFX);

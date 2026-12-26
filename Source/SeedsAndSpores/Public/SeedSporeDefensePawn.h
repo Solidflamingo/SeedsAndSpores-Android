@@ -72,6 +72,11 @@ private:
     UPROPERTY()
     TObjectPtr<UStaticMesh> HeldTool;
     UPROPERTY()
+    TArray<TObjectPtr<UStaticMesh>> Expressions;
+    void Emote(int Mood);
+    double LastEmote=-1.;
+    int CurrentMood=0;
+    UPROPERTY()
     TObjectPtr<UStaticMeshComponent> Grip;
     UPROPERTY()
     TObjectPtr<UStaticMeshComponent> WaterCan;

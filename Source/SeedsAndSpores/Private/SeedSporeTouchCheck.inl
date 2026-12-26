@@ -57,6 +57,32 @@
             }
             else if(CaptureStage==8){ClickCommand(75,{});CaptureTime=0;++CaptureStage;}
             else if(CaptureStage==9)Shot(TEXT("PotBadge"));
+            else if(CaptureStage==10)
+            {
+                ShopOpen=false;
+                Cam->Zoom(36.*SeedSporeBoard::Cell/Cam->GetViewWidth());
+                Cam->LookAtPoint(Cam->GetActorLocation());
+                ++CaptureStage;CaptureTime=0;
+            }
+            else if(CaptureStage==11)Shot(TEXT("KeeperShadow"));
+            else if(CaptureStage==12)
+            {
+                Panel->GuideCommand(36);
+                ++CaptureStage;CaptureTime=0;
+            }
+            else if(CaptureStage==13)
+            {
+                const FVector2D At=RecipeWindow.GetCenter();
+                TouchStartAt(ETouchIndex::Touch1,FVector(At,0));
+                TouchEndAt(ETouchIndex::Touch1,FVector(At-FVector2D(0,67*12*RecipeScale),0));
+                ++CaptureStage;CaptureTime=0;
+            }
+            else if(CaptureStage==14)
+            {
+                if(Panel->WavePage!=12){UE_LOG(LogTemp,Error,TEXT("Wave scrolling mismatch %d"),Panel->WavePage);}
+                Panel->GuideCommand(192);
+                Shot(TEXT("BookDrag"));
+            }
             else if(CaptureStage==7)
             {
                 bBuilding=false;

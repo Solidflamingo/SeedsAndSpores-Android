@@ -42,7 +42,7 @@ namespace SeedSporeBoard
     constexpr double TowerWidth = 115.0 * ModelScale;
     constexpr float PestScale=1.30f * 1.20f * 1.12f * float(ModelScale);
     constexpr double CreepWidth = 100.8*PestScale;
-    constexpr double BuilderWidth = 285.6 * KeeperScale;
+    constexpr double BuilderWidth = 285.6 * KeeperScale * 1.20;
     constexpr double PreviewWidth = 109.2 * FootprintGrowth;
     constexpr const TCHAR* MarkerPath = TEXT("/Game/Art/Gameplay/SM_Builder_Placement.SM_Builder_Placement");
 

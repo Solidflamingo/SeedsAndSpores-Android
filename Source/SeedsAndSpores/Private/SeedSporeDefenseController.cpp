@@ -666,8 +666,8 @@ void ASeedSporeDefenseController::SetupInputComponent()
     InputComponent->BindKey(EKeys::C, IE_Pressed, this, &ASeedSporeDefenseController::RequestCombine);
     InputComponent->BindKey(EKeys::LeftBracket, IE_Pressed, this, &ASeedSporeDefenseController::CycleRecipeBackward);
     InputComponent->BindKey(EKeys::RightBracket, IE_Pressed, this, &ASeedSporeDefenseController::CycleRecipeForward);
-    InputComponent->BindKey(EKeys::V, IE_Pressed, this, &ASeedSporeDefenseController::CycleMode);
-    InputComponent->BindKey(EKeys::H, IE_Pressed, this, &ASeedSporeDefenseController::CycleDifficulty);
+
+
     InputComponent->BindKey(EKeys::T, IE_Pressed, this, &ASeedSporeDefenseController::CycleRoute);
     InputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &ASeedSporeDefenseController::StartNextWave);
 }
@@ -988,7 +988,9 @@ void ASeedSporeDefenseController::ToggleInventory()
 void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
 {
     if(Fusing())return;
-    if(Scene!=EScene::None)
+    const bool InspectGarden=Scene==EScene::Inspect && (Key==64 || (InventoryOpen &&
+        (Key==65 || Key==66 || (Key>=80 && Key<=95) || (Key>=200 && Key<1000))));
+    if(Scene!=EScene::None && !InspectGarden)
     {
         if(Scene==EScene::Inspect && Key==3000)
         {
