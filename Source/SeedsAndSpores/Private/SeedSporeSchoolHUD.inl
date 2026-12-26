@@ -272,14 +272,25 @@ if(M->bSchool && !GuideOpen)
         ButtonText(TEXT("Next"),L+Span-154,Top+37,130,Ink,1.28f,true);
         return;
     }
+    if(Id==17 && M->CoachPlant.IsValid())
+    {
+        const FVector P=M->CoachPlant->GetActorLocation();
+        const double R=SeedSporeBoard::Cell*.52;
+        FBox2D Crop(ForceInit);
+        Crop+=Screen(P-FVector(R,R,-R))*S+SafeOrigin;
+        Crop+=Screen(P+FVector(R,R,0))*S+SafeOrigin;
+        Buttons.Emplace(Crop,2702);
+    }
     if(LessonPortrait.bIsValid)Aim=LessonPortrait;
     const bool OnMap=Id>=2700 && Id<=2702;
     const bool OnBar=Id>=10 && Id<=14;
     if(OnMap)
     {
         constexpr double R=SeedSporeBoard::Cell*.5;
-        const FVector2D Corners[]={Screen(Stage.Point+FVector(-R,-R,0)),Screen(Stage.Point+FVector(R,-R,0)),
-                                   Screen(Stage.Point+FVector(R,R,0)),Screen(Stage.Point+FVector(-R,R,0))};
+        FVector Site=Stage.Point;
+        if(Id==2700)Site.Z=SeedSporeBoard::SoilZ+SeedSporeBoard::Cell*.031;
+        const FVector2D Corners[]={Screen(Site+FVector(-R,-R,0)),Screen(Site+FVector(R,-R,0)),
+                                   Screen(Site+FVector(R,R,0)),Screen(Site+FVector(-R,R,0))};
         Aim=FBox2D(ForceInit);
         for(const auto& Point:Corners)Aim+=SafeOrigin+Point*S;
         if(Id==2702)Aim.Min.Y-=Aim.GetSize().Y*.7;
@@ -317,7 +328,11 @@ if(M->bSchool && !GuideOpen)
             // Let the actual seed pulse. Leave the rest of the roll visible for comparison.
             GuideArrow({Center.X-Half.X-110,Center.Y},{1,0});
         }
-        else if(Id==64 || Id==2)GuideArrow({Center.X+Half.X+12,Center.Y},{-1,0});
+        else if(Id==64 || Id==2)
+        {
+            Spotlight(Center.X,Center.Y,Half.X+2,Half.Y+2,false,.75f,16.f);
+            GuideArrow({Center.X+Half.X+12,Center.Y},{-1,0});
+        }
         else if(Id==17 || (RecipeStep && (Id==9 || Id==6)) || (RoundFX==4 && Id==7))
             GuideArrow({Center.X,Center.Y-Half.Y-10},{0,1});
         else if(OnMap || Id==2720)

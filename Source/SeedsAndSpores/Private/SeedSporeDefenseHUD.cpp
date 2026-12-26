@@ -317,6 +317,16 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
         auto* Cloth=Icons[Key].Get();
         if(!Cloth||A<=0||B<=0)return;
+        // Fit the same softly rounded fabric silhouette behind large sheets.
+        // The dark hem and narrow warm welt belong to panels, never to controls.
+        if(!Sheet && A>=300 && B>=82)
+        {
+            const float Rim=FMath::Clamp(B*.016f,2.f,4.5f);
+            DrawTexture(Cloth,(X-Rim-1)*S,(Y-Rim+2)*S,(A+2*Rim+2)*S,(B+2*Rim+3)*S,
+                0,0,1,1,FLinearColor(.009f,.018f,.016f,Tint.A*.88f),BLEND_Translucent);
+            Round(X-Rim,Y-Rim,A+2*Rim,B+2*Rim,18,C(TEXT("101e1a")).CopyWithNewOpacity(Tint.A));
+            Round(X-1.5f,Y-1.5f,A+3,B+3,15,C(TEXT("ab9158")).CopyWithNewOpacity(Tint.A));
+        }
         const bool Cap=Sheet && Raised && OnBoard;
         const float X0=Sheet?20.f:0.f,X1=Sheet?1663.f:1672.f;
         const float Y0=Sheet?(43.f+Face*294.f):0.f,Y1=Sheet?Y0+269.f:938.f;
@@ -810,7 +820,46 @@ void ASeedSporeDefenseHUD::DrawHUD()
         auto P=Screen(V+FVector(0,0,119));
         Line(P+FVector2D(-7,-6),P,Gold,3);Line(P+FVector2D(7,-6),P,Gold,3);
     }
-    if(Mobile && PC->RockOrder.IsValid()) Ring(PC->RockOrder->GetActorLocation(),66,Gold,3);
+    auto DrawTrimCuts=[&](){
+    if(PC->RockOrder.IsValid())
+    {
+        const FVector Bush=PC->RockOrder->GetActorLocation();
+        if(PC->TrimTime<=0)GroundArc(Bush,float(SeedSporeBoard::Cell*.51),Gold,3);
+        else if(!PC->ReducedMotion)
+        {
+            const double Cell=SeedSporeBoard::Cell;
+            for(int SliceIndex=0;SliceIndex<4;++SliceIndex)
+            {
+                const double Age=(PC->TrimTime-.102-.135*SliceIndex)/.156;
+                if(Age<0 || Age>=1)continue;
+                const double Rake[]={.68,-.84,.08,1.53};
+                const FVector Dir=FVector(1,0,Rake[SliceIndex]).GetSafeNormal()*(SliceIndex%2?-1.:1.);
+                const auto Mid=Bush+FVector(0,0,.47-.073*SliceIndex)*Cell;
+                FVector2D Last=FVector2D::ZeroVector;
+                for(int J=0;J<=12;++J)
+                {
+                    const double T=FMath::Lerp(FMath::Max(0.,Age*1.6-.6),FMath::Min(1.,Age*3.),J/12.);
+                    const auto At=Screen(Mid+(Dir*(T-.5)*(SliceIndex==3?2.29:1.82)+FVector(0,-.29*sin(PI*T),.13*sin(PI*T)))*Cell);
+                    if(J>0)
+                    {
+                        const float Weight=sin(PI*(J-.5)/12.)*(1.-Age);
+                        const FVector2D Side=FVector2D(At.Y-Last.Y,Last.X-At.X).GetSafeNormal();
+                        Line(Last,At,C(TEXT("6089ff")).CopyWithNewOpacity(.32f),15*Weight);
+                        Line(Last,At,C(TEXT("bafcff")).CopyWithNewOpacity(.77f),7*Weight);
+                        Line(Last,At,FLinearColor::White,3*Weight);
+                        for(int Sign:{-1,1})
+                        {
+                            const auto D=Side*(Sign*9.*Weight);
+                            Line(Last+D,At+D,FLinearColor::White.CopyWithNewOpacity(.68f*Weight),1.35f);
+                        }
+                    }
+                    Last=At;
+                }
+            }
+        }
+    }
+    };
+    DrawTrimCuts();
     auto SeedTile=[&](const FString& Id,float X,float T,float D,bool Missing=false,bool Lit=false,bool Rail=false)
     {
         const auto* Entry=M->GetReferenceData()->FindTowerRecord(Id);
@@ -1494,7 +1543,14 @@ void ASeedSporeDefenseHUD::DrawHUD()
     }
     if(CoachAction!=31)Button(31,TEXT("Field guide"),W-316,19,182);
     Button(3000,TEXT("Menu"),W-124,19,108);
+    if(PC->ShopOpen && !GuideOpen && !M->IsGameOver())
+    {
+        auto DrawOddsPanel=[&](){
 #include "SeedSporeShop.inl"
+        };
+        DrawOddsPanel();
+        return;
+    }
     auto Describe=[&](const FString& Id,ASeedSporeDefenseGameMode::FWeapon& Base,ASeedSporeTower::FStats& CardStats)
     {
         auto* Data=M->GetReferenceData();

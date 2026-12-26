@@ -100,6 +100,15 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
     WaterCan->SetRelativeLocation(FVector::ZeroVector);
     WaterCan->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Garden/SM_DewFlask.SM_DewFlask")));
     WaterCan->SetVisibility(false);
+    for(int I=0;I<2;++I)
+    {
+        auto* Jaw=CreateDefaultSubobject<UStaticMeshComponent>(I?TEXT("TrimRight"):TEXT("TrimLeft"));
+        Jaw->SetupAttachment(Keeper);
+        Jaw->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Garden/SM_TrimBlade.SM_TrimBlade")));
+        Jaw->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Jaw->SetVisibility(false);
+        Snips.Add(Jaw);
+    }
     Drops=CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Sprinkle"));
     Drops->SetupAttachment(SceneRoot);
     Drops->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/BotanicalFX/SM_Dew.SM_Dew")));
@@ -219,8 +228,37 @@ void ASeedSporeDefensePawn::RunTo(FVector Site)
     if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Tap"));
 }
 
+void ASeedSporeDefensePawn::TrimHedge(float Age)
+{
+    // Each stroke winds up, snaps shut, then recoils while changing its cutting plane.
+    const double U=FMath::Clamp((Age-.065)/.135,0.,3.999);
+    const int Stroke=int(U);
+    const double Phase=U-Stroke,Sign=Stroke%2?-1.:1.;
+    const double Close=FMath::SmoothStep(.24,.55,Phase)*(1.-FMath::SmoothStep(.67,1.,Phase));
+    const double Power=FMath::SmoothStep(0.,.075,double(Age))*(1.-FMath::SmoothStep(.58,.70,double(Age)));
+    const double Twist=cos(PI*U)*Power;
+    SetTools(false,false);
+    Keeper->SetRelativeRotation(FRotator(-9*Power-7*Close,TravelYaw+18*Twist,6*Twist));
+    Emote(1);
+    DetailPose(FRotator(5*Power,-16*Twist,0),FRotator(-6*Close,23*Twist,0),FRotator::ZeroRotator);
+    const double Pitch=24+17*Power+9*Close;
+    Articulate(-15,-15,FRotator::ZeroRotator,14*Close,8*Power);
+    for(int I=0;I<2;++I)
+        Limbs[2+I]->SetRelativeRotation(FRotator(Pitch+(I?1:-1)*Twist*12,(I?-1:1)*(24+24*Close),0));
+    const FVector A=Limbs[8]->GetComponentLocation(),B=Limbs[9]->GetComponentLocation();
+    const FVector Hub=(A+B)*.5+Keeper->GetComponentQuat().RotateVector(FVector(37,-Twist*3,-5+Sign*Twist*7))*Keeper->GetRelativeScale3D().X;
+    for(int I=0;I<2;++I)
+    {
+        const FVector Axis=Hub-(I?B:A);
+        const double Scale=Axis.Size()/48.;
+        Snips[I]->SetVisibility(true);
+        Snips[I]->SetWorldTransform(FTransform(Axis.Rotation(),Hub+FVector(0,0,(I?1:-1)*Scale),FVector(Scale)));
+    }
+}
+
 void ASeedSporeDefensePawn::SetTools(bool Can,bool Shovel,float Tilt)
 {
+    for(auto& Jaw:Snips)Jaw->SetVisibility(false);
     Grip->SetVisibility(Shovel);
     WaterCan->SetVisibility(Can);
     Drops->SetVisibility(Can && PourLeft>0);
@@ -259,7 +297,7 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
         if(!Rules || Rules->IsGameOver() || (OwnerPC && OwnerPC->IsBuilding()))StopPlanting();
     }
     const float LastPour=PourLeft;
-    PourLeft=FMath::Max(0.f,PourLeft-DeltaSeconds*(1.35f*1.15f));
+    PourLeft=FMath::Max(0.f,PourLeft-DeltaSeconds*(1.35f*1.15f*1.11f));
     if(LastPour>.765f && PourLeft<=.765f)
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("CanRain"));
     const float Phase=1-PourLeft/.9f;

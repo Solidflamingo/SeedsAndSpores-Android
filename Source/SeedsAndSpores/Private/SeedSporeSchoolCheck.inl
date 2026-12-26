@@ -11,6 +11,15 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
         FPlatformMisc::RequestExit(false);
     }
     const bool Intro=PC->TourTime>=0;
+    if(PC->TrimTime>0)
+    {
+        static int Stroke=0;
+        if(Stroke<4 && PC->TrimTime>=.16f+Stroke*.135f)
+        {
+            const FString Name=FString::Printf(TEXT("Trim%d.png"),Stroke++);
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Name),true,false);
+        }
+    }
     const bool TitlePage=PC->Front==Page::Title;
     // Default to the speed the player gets from tapping Speed once.
     if(!Intro && !M->ExhibitionWave && M->bSchool && PC->Front==Page::Playing && !M->InBuildPhase() && PC->SchoolSpeed && FParse::Param(FCommandLine::Get(),TEXT("SchoolFastCheck")))M->CombatSpeed=4;
@@ -184,6 +193,14 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/File),true,false);
         }
     }
+    static bool TestedRecovery=false;
+    if(Action==17 && !TestedRecovery && FParse::Param(FCommandLine::Get(),TEXT("RagwortRecovery")))
+    {
+        TestedRecovery=true;
+        PC->SelectedWorldTower.Reset();
+        UE_LOG(LogTemp,Display,TEXT("Testing lost Silver Ragwort selection"));
+        return;
+    }
     const bool Watching=(SporeDemo && PC->LessonAge<4.23f) || (PoppyDemo && PC->LessonAge<3.36f) || (Action==2703 && !M->IsGameOver() && PC->FinaleTime<10.15f) ||
         (Intro && (PC->TourFade>=0.f || (Action==94 && PC->TourTime<3.5f) ||
         (Action==95 && PC->TourTime<7.2f) || (Action==96 && PC->TourTime<8.0f) || (Action==97 && PC->TourTime<7.f) || (Action==98 && PC->TourTime<6.f) || (Action==99 && PC->TourTime<5.f)));
@@ -225,8 +242,10 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
                 if(!Intro && Action==2720 && (M->GetLives()!=25 || M->ExhibitionWave || M->Rocks.Num() || M->GetActiveCreepCount() || M->GetGold()!=10 || M->RunDamage!=0 || M->GetRollsLeft()!=5))
                     UE_LOG(LogTemp,Error,TEXT("Exhibition left state in the first lesson"));
                 if(M->GetCurrentWave()==3 && M->WaveReady &&
-                    (Action==2702 || (Action==2704 && (!M->CoachPlant.IsValid() || PC->SelectedWorldTower!=M->CoachPlant))))
+                    Action==2704 && (!M->CoachPlant.IsValid() || PC->SelectedWorldTower!=M->CoachPlant))
                     UE_LOG(LogTemp,Error,TEXT("The pinned seed should stay selected after Keep"));
+                if(Action==2702 && (!M->CoachPlant.IsValid() || M->CoachPlant->GetTowerId()!=TEXT("h01A") || PC->SelectedWorldTower==M->CoachPlant))
+                    UE_LOG(LogTemp,Error,TEXT("Unexpected plant recovery prompt"));
                 const FString Shot=FString::Printf(TEXT("%s%d.png"),FParse::Param(FCommandLine::Get(),TEXT("PhoneLesson"))?TEXT("Phone"):TEXT("School"),Steps);
                 FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Shot),true,false);
                 Last=Time-(TitlePage?2.5:Intro?.39:Action==2708?2.64:Action==96?1.75:.32);

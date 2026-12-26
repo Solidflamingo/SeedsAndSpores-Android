@@ -207,6 +207,7 @@ private:
     int32 FlashCommand=0;
     double FlashUntil=0;
     TWeakObjectPtr<AStaticMeshActor> RockOrder;
+    float TrimTime=0;
     void OrderRock(FVector Site);
     TArray<FVector> MergeOrigins;
     int32 RecipePage=0;
@@ -284,7 +285,7 @@ private:
     FBox2D RecipeWindow=FBox2D(ForceInit);
     bool RecipeMouse=false;
     float RecipeOffset=0,RecipeLimit=0,RecipeScale=1,DragOrigin=0;
-    static constexpr float PlantDuration=.9f/(1.35f*1.15f);
+    static constexpr float PlantDuration=.9f/(1.35f*1.15f*1.11f);
     TArray<TWeakObjectPtr<ASeedSporeTower>> InventorySlots;
     void ToggleInventory();
     int32 ViewedRecipe=INDEX_NONE;

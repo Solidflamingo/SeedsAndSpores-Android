@@ -31,7 +31,7 @@ void ASeedSporeDefenseController::FrameFirstRoll(ASeedSporeDefenseGameMode* Mode
         if(Index<5)
         {
             if(Index==0 && !TourDug)Keeper->SetActorLocation(Stand);
-            const float PlantAt=1.13f+Index*1.12f;
+            const float PlantAt=(1.13f+Index*1.12f)/1.11f;
             if(TourTime<PlantAt-PlantDuration)Keeper->MoveTo(Stand);
             else if(!TourDug)
             {
@@ -52,7 +52,7 @@ void ASeedSporeDefenseController::FrameFirstRoll(ASeedSporeDefenseGameMode* Mode
             const int Pick=More?0:3;
             if(FVector::Dist2D(Keeper->GetActorLocation(),Aside)>8.)Keeper->MoveTo(Aside);
             else Keeper->FacePlant(Middle+FVector((Pick-2)*Unit,0,0));
-            if(TourTime>=6.85f && Mode->Draft.IsValidIndex(Pick))Mode->Keep(Mode->Draft[Pick].Get());
+            if(TourTime>=6.85f/1.11f && Mode->Draft.IsValidIndex(Pick))Mode->Keep(Mode->Draft[Pick].Get());
         }
     }
     Keeper->MoveKeeper(Dt);

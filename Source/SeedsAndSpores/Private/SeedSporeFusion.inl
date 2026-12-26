@@ -440,10 +440,10 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     const bool Royal=Power>=4;
     // A single playback multiplier keeps shovel contacts, audio and the reveal in sync.
     // Use one tempo per action. Hold only the cinematic clock on the impact pose.
-    const float Tempo=Water?1.f:(Kicking && Count==2?1.35f:1.25f);
+    const float Tempo=1.25f*(Water?1.f:Kicking && Count==2?1.35f:1.25f);
     if(ImpactHold>0.f)
     {
-        ImpactHold=FMath::Max(0.f,ImpactHold-Dt);
+        ImpactHold=FMath::Max(0.f,ImpactHold-Dt*1.25f);
         return;
     }
     const float Step=Tempo*(Performing?FMath::Min(Dt,1.f/30.f):

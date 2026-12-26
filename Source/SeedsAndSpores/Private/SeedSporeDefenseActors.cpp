@@ -4,6 +4,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "EngineUtils.h"
 #include "Misc/FileHelper.h"
 #include "Serialization/MemoryReader.h"
@@ -149,6 +150,20 @@ void ASeedSporeCreep::InitializeCreep(const FJsonObject& UnitData, const TArray<
         SetActorLocationAndRotation(Route[0], (Route[1] - Route[0]).Rotation());
     }
 
+    if(Route.Num()>=2)
+    {
+        auto* Shade=NewObject<UStaticMeshComponent>(this);
+        Shade->SetupAttachment(MeshComponent);
+        Shade->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane")));
+        Shade->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Gameplay/Trails/M_KeeperContact.M_KeeperContact")));
+        Shade->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Shade->SetCastShadow(false);
+        Shade->SetAbsolute(false,true,true);
+        const double Span=SeedSporeBoard::CreepWidth*.012;
+        Shade->SetWorldScale3D(FVector(Span,Span*.82,1));
+        Shade->RegisterComponent();
+        Shade->SetWorldLocation(FVector(Route[0].X,Route[0].Y,SeedSporeBoard::SoilZ+SeedSporeBoard::Cell*.065));
+    }
     const FSeedSporeBugStats Stats(UnitData);
     MaxHealth=Health=Stats.Health;
     MoveSpeed=Stats.MoveSpeed;

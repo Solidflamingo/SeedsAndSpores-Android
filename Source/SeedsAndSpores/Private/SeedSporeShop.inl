@@ -4,7 +4,6 @@
         const bool Practice=M->bSchool && !PC->SchoolShop && !Recap;
         const int Level=M->GetQualityLevel();
         const bool Boost=Level==8 && PC->BoostPanel;
-        const bool First=Practice && !PC->SchoolOddsSeen;
         const bool Last=Recap && !PC->SchoolBoostSeen;
         const float DepthFX=Boost?530:Practice || Recap?403:Level==8?278:332;
         if(Swinging && TapAge<.21f){Hit(-1,0,0,W,H);return;}
@@ -22,8 +21,8 @@
         {
             const float Depth=Key==76?46.f:54.f;
             const bool Pressed=Hit(Active?Key:-1,BX,BY,Width,Depth) && Active;
-            LeafKey(Key==76?6:Active?Key==2?3:2:7,BX,BY,Width,Depth,Pressed);
-            ButtonText(Name,BX+10,BY+Depth*.5f-10,Width-20,Active?(Key==2?Ink:Cream):Dim,1.1f,true);
+            LeafKey(Key==76?(Practice || Recap?3:6):Active?Key==2?3:2:7,BX,BY,Width,Depth,Pressed);
+            ButtonText(Name,BX+10,BY+Depth*.5f-10,Width-20,Active?(Key==2 || (Key==76 && (Practice || Recap))?Ink:Cream):Dim,1.1f,true);
         };
         Heading(Boost?FString(TEXT("Seed boost")):FString::Printf(TEXT("Garden Level %d"),Level),X+220,T+42,600,1.56f);
         if(!Practice && !Recap)KeyButton(76,X+862,T+20,143,TEXT("Close"),true);
@@ -38,7 +37,13 @@
             {
                 const float V=T+132+(J-A)*57;
                 const int N=M->GradePercent(J,I);
-                MenuRound(U+5,V,131,48,12,Hue.CopyWithNewOpacity(J==Level?.22f:.075f));
+                if(Practice && I==1 && J==Level)
+                {
+                    const float Glow=PC->ReducedMotion?.5f:.5f+.5f*FMath::Sin(float(Now*6.));
+                    MenuRound(U+2,V-3,137,54,15,Hue.CopyWithNewOpacity(.63f+.36f*Glow));
+                    MenuRound(U+5,V,131,48,12,C(TEXT("143324")));
+                }
+                else MenuRound(U+5,V,131,48,12,Hue.CopyWithNewOpacity(J==Level?.22f:.075f));
                 ButtonText(SeedPercent(J,I),U+6,V+10,129,N?Hue:Dim,1.39f,true);
                 if(I==0)
                 {
@@ -49,11 +54,11 @@
         }
         if(Practice || Recap)
         {
-            Txt(Practice?(First?TEXT("Your chances of rolling rarer seeds just went up!"):TEXT("You can also bring an animal back.")):
-                Last?TEXT("Every garden upgrade improves your rolls."):TEXT("Looking for a particular Mythic seed?"),X+25,T+252,990,Gold,1.36f,true);
-            Txt(Practice?(First?TEXT("Compare Before and Now. Each percentage is your chance to plant a seed of that rarity."):TEXT("Tap Buy Life to bring an animal back for 10 gold.")):
-                Last?TEXT("Tap the percentages at the top anytime to check your odds."):TEXT("At level 8, tap Seed Boost before planting to choose a Mythic and boost its odds for one round."),X+30,T+290,980,Cream,1.18f,true);
-            KeyButton(First?2707:Last?2714:76,X+420,T+327,200,First || Last?TEXT("Next"):TEXT("Close"),true);
+            Txt(Practice?TEXT("Each new seed now has a 30% chance to be Uncommon!"):
+                Last?TEXT("Every garden upgrade improves your rolls."):TEXT("Looking for a particular Mythic seed?"),X+25,T+251,990,Gold,1.36f,true);
+            Txt(Practice?TEXT("These odds apply to every roll from now on. Tap Close to keep playing."):
+                Last?TEXT("Tap the percentages at the top anytime to check your odds."):TEXT("At level 8, tap Seed Boost before planting to choose a Mythic and boost its odds for one round."),X+30,T+289,980,Cream,1.16f,true);
+            KeyButton(Last?2714:76,X+420,T+328,200,Last?TEXT("Next"):TEXT("Close"),true);
         }
         else if(!Boost)
         {

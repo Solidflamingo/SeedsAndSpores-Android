@@ -355,17 +355,35 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
     const bool HasCursor=PointerAt(Mouse);
     const bool OnBoard=HasCursor && (!Panel || Panel->CommandAt(Mouse)==0);
     if (!IsInputKeyDown(EKeys::LeftMouseButton)) bSteer=false;
-    if(bTouchMode && RockOrder.IsValid())
+    if(!RockOrder.IsValid() || Mode->IsGameOver() || !Mode->InBuildPhase())
+    {
+        TrimTime=0;
+        RockOrder.Reset();
+    }
+    else
     {
         const FVector Site=RockOrder->GetActorLocation();
         const FVector Gap=Site-KeeperPawn->GetActorLocation();
-        if(Gap.Size2D()>155) KeeperPawn->MoveTo(Site-Gap.GetSafeNormal2D()*136);
+        const double Reach=SeedSporeBoard::Cell*.99;
+        if(TrimTime<=0 && Gap.Size2D()>Reach+8)KeeperPawn->MoveTo(Site-Gap.GetSafeNormal2D()*Reach);
         else
         {
+            KeeperPawn->StopPlanting();
             KeeperPawn->FacePlant(Site);
-            KeeperPawn->PlantSeed();
-            RockOrder.Reset();
-            Mode->RemoveRock(Site);
+            const float Previous=TrimTime;
+            TrimTime+=DeltaSeconds;
+            for(int CutIndex=0;CutIndex<4;++CutIndex)
+            {
+                const float At=.135f+CutIndex*.135f;
+                if(Previous<At && TrimTime>=At)
+                    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
+                        Audio->GardenSound(*FString::Printf(TEXT("Snip%d"),CutIndex));
+            }
+            if(TrimTime>=.70f)
+            {
+                RockOrder.Reset();TrimTime=0;
+                Mode->RemoveRock(Site);
+            }
         }
     }
     if (Orders.Num())
@@ -493,6 +511,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
             if(Mode->bSchool && !Prior.Equals(KeeperPawn->GetFocus()))ManualCameraMoved();
         }
         if(!Mode->IsGameOver())KeeperPawn->MoveKeeper(DeltaSeconds);
+        if(TrimTime>0 && RockOrder.IsValid())KeeperPawn->TrimHedge(TrimTime);
         const float Jolt=ReducedMotion?1.f:FMath::Clamp(float(FPlatformTime::Seconds()-LeakAt)/.17f,0.f,1.f);
         if(Jolt<1 || !KeeperPawn->ShakeOffset.IsZero())
         {
@@ -712,8 +731,8 @@ void ASeedSporeDefenseController::RollTower()
     FVector P;
     if(auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())
     {
-        if(SelectedRock.IsValid()) Mode->RemoveRock(SelectedRock->GetActorLocation());
-        else if(GetCursorGround(P)) Mode->RemoveRock(SeedSporeBoard::Snap(P));
+        if(SelectedRock.IsValid()) OrderRock(SelectedRock->GetActorLocation());
+        else if(GetCursorGround(P)) OrderRock(SeedSporeBoard::Snap(P));
     }
 }
 
@@ -1278,8 +1297,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
     if(Key==60){Rules->CycleSpeed();return;}
     if(Key==61)
     {
-        if(bTouchMode && SelectedRock.IsValid()) OrderRock(SelectedRock->GetActorLocation());
-        else if(SelectedRock.IsValid()) Rules->RemoveRock(SelectedRock->GetActorLocation());
+        if(SelectedRock.IsValid())OrderRock(SelectedRock->GetActorLocation());
         SelectedRock.Reset();
         return;
     }
@@ -1432,7 +1450,7 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
     if(bRemove)
     {
         if(bTouchMode) OrderRock(Cursor);
-        else {Mode->RemoveRock(SeedSporeBoard::Snap(Cursor));bRemove=false;}
+        else {OrderRock(SeedSporeBoard::Snap(Cursor));bRemove=false;}
         return;
     }
     if(bBuilding)

@@ -399,7 +399,7 @@ void ASeedSporeDefenseGameMode::DressLane()
             if(GardenCloth && Surface->GetFName()==TEXT("M_Foliage"))Part->SetMaterial(0,GardenCloth);
         }
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Part->SetCastShadow((Index>=61 && Index<=82 && Index!=79) || Index==3 || Index==15 || Index==47 || Index==54 || (Index>=25 && Index<=34) || (Index>=19 && Index<=23) || (Index>=7 && Index<11));
+        Part->SetCastShadow((Index>=61 && Index<=82 && Index!=79) || Index==3 || Index==51 || Index==15 || Index==47 || Index==54 || (Index>=25 && Index<=34) || (Index>=19 && Index<=23) || (Index>=7 && Index<11));
         Part->RegisterComponent();
         Part->SetVisibility(true);
         Part->SetHiddenInGame(false);
@@ -955,6 +955,27 @@ void ASeedSporeDefenseGameMode::RefreshPlantShadows()
         Poses.Emplace(FRotator(0,16,0).Quaternion(),Base+FVector(.19+.12*Lift,.105,.033)*Unit,
                       FVector(1.06+.25*Lift,.84,1.)*(Unit*.01*Reach));
     }
+    // Keep a projected contact layer under thin pickets and foliage when
+    // cascades no longer resolve individual posts. All patches share one batch.
+    auto Patch=[&](FVector Base,double Span,double Depth,double Offset,double Angle=0.)
+    {
+        Base.Z=SeedSporeBoard::SoilZ+Unit*.026;
+        Poses.Emplace(FRotator(0,Angle,0).Quaternion(),Base+FVector(Offset,Offset*.61,0)*Unit,
+            FVector(Span,Depth,1.)*(Unit*.01));
+    };
+    if(FullGrove() && Scenery.IsValidIndex(3) && Scenery[3])
+    {
+        const auto& Fence=Scenery[3];
+        for(int I=0;I<Fence->GetInstanceCount();++I)
+        {
+            FTransform P;
+            if(Fence->GetInstanceTransform(I,P,true))
+                Patch(P.GetLocation(),1.63,.41,.091,P.Rotator().Yaw);
+        }
+        for(int I=1;I+1<ActiveRoute.Num();++I)
+            Patch(ActiveRoute[I],2.85,2.25,.35);
+    }
+    for(const auto& Hedge:Rocks)if(Hedge.IsValid())Patch(Hedge->GetActorLocation(),1.53,1.22,.21);
     PlantShade->ClearInstances();
     if(!Poses.IsEmpty())PlantShade->AddInstances(Poses,false,true,false);
     // Only three batches regardless of the number of high-tier seeds.
@@ -1049,6 +1070,7 @@ void ASeedSporeDefenseGameMode::RemoveRock(FVector Location)
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Clear"));
             Rocks[I]->Destroy();
             Rocks.RemoveAtSwap(I);
+            RefreshShadows=true;
             RefreshPath();
             return;
         }
@@ -2403,7 +2425,7 @@ void ASeedSporeDefenseGameMode::RattleHut(int32 Checkpoint)
 void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if(RefreshShadows)RefreshPlantShadows();
+    if(RefreshShadows || (!PlantShade && Scenery.IsValidIndex(3)))RefreshPlantShadows();
     const auto* Viewer=Cast<ASeedSporeDefenseController>(GetWorld()->GetFirstPlayerController());
     // Landscape view with a margin for camera tilt, movement and tall plants.
     const auto* CameraPawn=Viewer?Cast<ASeedSporeDefensePawn>(Viewer->GetPawn()):nullptr;

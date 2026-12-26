@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.15.2
+
+Android version code 71
+
+- Reopen Silver Ragwort by tapping it if the growth card closes during the upgrade lesson.
+- The tutorial now shows how upgrading changes future rolls, highlights the new Uncommon chance and gives you a Close button. Removed the Buy Life prompt from seed odds.
+- Garden and Upgrade get focused spotlights. Gold tile highlights follow all four projected corners of each planting cell.
+- Restored dark edging and a warm inner trim on Garden, Field Guide and tutorial panels.
+- Planting is 11% faster. All combinations and plant upgrades are 25% faster.
+- The keeper uses hinged shears for a four-cut hedge trim with quick silver streaks and synchronized sounds.
+- Added persistent ground shadows under pickets, hedges, bugs and huts at wide zoom.
+
 ## 1.15.1
 
 Android version code 70

@@ -591,6 +591,14 @@ void USeedSporeAudioSubsystem::SeedChirp(const FString& Family,int32 Tier,bool M
 
 void USeedSporeAudioSubsystem::GardenSound(FName Name)
 {
+    if(Name==TEXT("Snip0") || Name==TEXT("Snip1") || Name==TEXT("Snip2") || Name==TEXT("Snip3"))
+    {
+        const int I=Name==TEXT("Snip0")?0:Name==TEXT("Snip1")?1:Name==TEXT("Snip2")?2:3;
+        for(const auto Cue:{TEXT("SpadeWhip"),TEXT("HedgeBrush")})
+            if(const auto* Wave=Sounds.Find(Cue))
+                UGameplayStatics::PlaySound2D(GetWorld(),Wave->Get(),(FStringView(Cue)==TEXT("SpadeWhip")?.62f+.07f*I:.23f)*EffectsLevel/5.f,1.38f+.16f*I);
+        return;
+    }
     if(Name==TEXT("GroveLost"))
     {
         // Leave battle mode armed so RestartGrove crossfades back to planting.

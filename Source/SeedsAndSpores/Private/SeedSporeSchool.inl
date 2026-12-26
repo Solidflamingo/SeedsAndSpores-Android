@@ -1,7 +1,7 @@
 // Derive the active instruction from real completed actions. No timers advance a lesson.
 namespace GroveLesson
 {
-    enum { Tile=2700, Hedge, Finish=2703, Explain, Stats, Recenter, Odds, Route, MoveTip, ShopRecap=2714, SporeBuild, SporePath, UpgradeTip, SporeRule, StatBack=2730, StatFirst };
+    enum { Tile=2700, Hedge, Reselect, Finish=2703, Explain, Stats, Recenter, Odds, Route, MoveTip, ShopRecap=2714, SporeBuild, SporePath, UpgradeTip, SporeRule, StatBack=2730, StatFirst };
     constexpr int Slots[]={3,1,4,0,0,0};
     FVector Site(const ASeedSporeDefenseGameMode* Game,int Round,int Index)
     {
@@ -45,10 +45,10 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     if(Round==1 && !SchoolShop)
     {
         if(!Game->GetQualityLevel() && Game->GetGold()>=Game->GetQualityUpgradeCost())
-            return {2,TEXT("You earned gold by beating bugs!"),TEXT("Tap Upgrade to spend 20 gold on better seed odds.")};
+            return {2,TEXT("You earned gold by beating bugs!"),TEXT("Tap Upgrade. Future rolls can include Uncommon seeds!")};
         if(!ShopOpen && !InventoryOpen && Game->GetQualityLevel())
-            return {75,TEXT("Your garden grew!"),TEXT("Tap the percentages at the top to see your new seed odds.")};
-        if(ShopOpen)return {SchoolOddsSeen?76:int(Odds),TEXT(""),TEXT("")};
+            return {75,TEXT("Uncommon seeds went from 0% to 30%!"),TEXT("Tap the odds bar above to see what changed for each seed.")};
+        if(ShopOpen)return {76,TEXT(""),TEXT("")};
     }
     if(Round==1 && Game->WaveReady && !SchoolGarden)
     {
@@ -101,6 +101,8 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
         if(Round==3 && Game->CoachPlant.IsValid() && !SchoolUpgradeSeen)
         {
             if(ReturnTime>=0.f)return {0,TEXT(""),TEXT("")};
+            if(Game->CoachPlant->GetTowerId()==TEXT("h01A") && SelectedWorldTower!=Game->CoachPlant)
+                return {Reselect,TEXT("Let's upgrade Silver Ragwort!"),TEXT("Tap Silver Ragwort to reopen its growth card."),Game->CoachPlant->GetActorLocation()};
             if(Game->CoachPlant->GetTowerId()==TEXT("h01A"))
                 return {17,TEXT("Some plants can be upgraded!"),TEXT("Tap Upgrade beside Silver Ragwort's card to see how it gets stronger.")};
             if(Game->CoachPlant->GetTowerId()==TEXT("h02O"))
@@ -189,6 +191,13 @@ bool ASeedSporeDefenseController::HandleLesson(ASeedSporeDefenseGameMode* Game,i
         if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Tap"));
         return true;
     }
+    if(Key==Reselect && (Step.Key==17 || Step.Key==Reselect) && Game->CoachPlant.IsValid())
+    {
+        SelectedWorldTower=Game->CoachPlant;
+        SelectedRock.Reset();LessonManual=false;
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("Choose"));
+        return true;
+    }
     if(Key<=0 || Key!=Step.Key)return true;
     if(Key==SporeBuild || Key==SporePath)
     {
@@ -216,10 +225,9 @@ bool ASeedSporeDefenseController::HandleLesson(ASeedSporeDefenseGameMode* Game,i
         SchoolRecapDone=true;
         return false;
     }
-    if(Key==Odds){SchoolOddsSeen=true;return true;}
     if(Key==Route){SchoolRouteSeen=Game->GetCurrentWave();LessonManual=false;return true;}
     if(Key==64 && InventoryOpen)SchoolGarden=true;
-    if(Key==76 && Game->GetQualityLevel()>0)SchoolShop=true;
+    if(Key==76 && ShopOpen && Game->GetQualityLevel()>0){SchoolOddsSeen=true;SchoolShop=true;OddsChangedAt=-100.;}
     if(Key==31)SchoolGuide=true;
     if(Key==Explain)
     {
@@ -358,7 +366,7 @@ void ASeedSporeDefenseController::FrameLesson(ASeedSporeDefenseGameMode* Game,AS
         Goal=(Game->Draft[0]->GetActorLocation()+Game->Draft[2]->GetActorLocation())*.5;
         Goal.Y-=.043*Width;
     }
-    if(Row==3 && (Step==17 || Step==GroveLesson::UpgradeTip) && Game->CoachPlant.IsValid())
+    if(Row==3 && (Step==17 || Step==GroveLesson::Reselect || Step==GroveLesson::UpgradeTip) && Game->CoachPlant.IsValid())
     {
         Width=float(Unit*12.);
         Goal=Game->CoachPlant->GetActorLocation()-FVector(0,.045*Width,0);

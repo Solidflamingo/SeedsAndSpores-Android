@@ -114,7 +114,7 @@ void ASeedSporeDefenseController::OrderRock(FVector Site)
     for(auto Rock:Rules->Rocks)
         if(Rock.IsValid() && SeedSporeBoard::Snap(Rock->GetActorLocation())==SeedSporeBoard::Snap(Site))
         {
-            RockOrder=Rock;
+            TrimTime=0;RockOrder=Rock;
             SelectedRock.Reset();
             bRemove=false;
             return;
@@ -130,7 +130,7 @@ void ASeedSporeDefenseController::ResetPlan()
     {
         if(auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn())) Keeper->StopPlanting();
         Orders.Reset();
-        RockOrder.Reset();
+        RockOrder.Reset();TrimTime=0;
     }
     PlantTime=0;
     SiteErrorUntil=0;

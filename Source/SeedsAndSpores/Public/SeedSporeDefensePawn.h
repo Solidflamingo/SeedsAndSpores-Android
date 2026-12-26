@@ -41,6 +41,7 @@ public:
     float GetViewWidth() const;
     void StopPlanting(){bWalking=false;Dig=PourLeft=0;FreeRun=false;}
     void StartPour(FVector Site){WaterSite=Site;PourLeft=.9f;RestClock=0;bWalking=false;}
+    void TrimHedge(float Age);
     void SetTools(bool Can,bool Shovel,float Tilt=0);
     void WaterColony(FVector Site,float Phase,float Tilt)
     {
@@ -83,6 +84,8 @@ private:
     UPROPERTY()
     TObjectPtr<class UInstancedStaticMeshComponent> Drops;
     void Articulate(double LeftBend,double RightBend,FRotator Tool,double LeftKnee=0,double RightKnee=0);
+    UPROPERTY()
+    TArray<TObjectPtr<UStaticMeshComponent>> Snips;
     float PourLeft=0;
     FVector WaterSite=FVector::ZeroVector;
     bool FreeRun=false;
