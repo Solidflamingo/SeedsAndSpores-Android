@@ -8,6 +8,7 @@ Android version code 67
 - Show Spore in mould green and Pinned in blue, with matching guidance in the tutorial and Field Guide.
 - Smooth the approach, kick and shovel swing. Limit pose skips on slow frames during combinations.
 - After the last shovel strike, the gardener switches to his watering can and waters the buried seeds before the spore sprouts.
+- Fit damage under the wave badge with a bolt and gold counter. Show garden level beside a sprig on the odds sign.
 - Check current rarity odds on the hanging wood and felt sign. Tap it for the detailed odds, garden level and active seed boost. Updated the tutorial and Field Guide.
 - Align actions along the bottom, simplify Move and give each effect on the growth card more breathing room.
 - Buying a life pulses the heart and sends mint plus signs around the edges. Buy Life is disabled below 10 gold or at the life cap.

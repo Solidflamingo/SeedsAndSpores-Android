@@ -1322,8 +1322,9 @@ void ASeedSporeDefenseHUD::DrawHUD()
     if(!M->IsGameOver() && !M->ExhibitionWave && !GuideOpen && (!PC->ShopOpen || Swinging) &&
         !PC->InventoryOpen && !PC->Fusing() && PC->TourTime<0)
     {
-        const float PW=FMath::Min(506.f,GapRight-GapLeft-8.f);
-        const float X=(GapLeft+GapRight-PW)*.5f,D=(PW-34)/6;
+        const float PW=FMath::Min(560.f,GapRight-GapLeft-8.f);
+        const float X=(GapLeft+GapRight-PW)*.5f;
+        const float BadgeW=FMath::Clamp(PW*.115f,44.f,60.f),D=(PW-34-BadgeW)/6;
         const bool Down=Hit(75,X,BarTop-4,PW,BarH+8);
         const float Swing=Swinging?FMath::Sin(34*TapAge)*FMath::Exp(-8*TapAge):0;
         const FVector Nail((X+PW*.5f)*S,-SafeOrigin.Y,0);
@@ -1338,9 +1339,13 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Line(Start-FVector2D(1,0),Stop-FVector2D(1,0),Cream,1);
         }
         Elm(TEXT("ElmSign"),X,BarTop,PW,BarH+2);
+        const float LeafSize=BadgeW*.45f;
+        MenuRound(X+13,BarMid-15,BadgeW-4,30,13,C(TEXT("315539")));
+        Art(TEXT("Sprig"),X+16,BarMid-LeafSize*.5f,LeafSize,LeafSize,Mint);
+        ButtonText(FString::FromInt(M->GetQualityLevel()),X+16+LeafSize,BarMid-12,BadgeW-LeafSize-9,Gold,1.30f,true);
         for(int I=0;I<6;++I)
         {
-            const float U=X+17+I*D;
+            const float U=X+17+BadgeW+I*D;
             const float R=FMath::Min(8.f,D*.105f);
             const auto Hue=SeedTints[I];
             const FVector2D Center(U+R+3,BarMid-1);
@@ -1386,7 +1391,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const float Kick=PC->UsesReducedMotion()?0.f:Flash*(.65f+2.2f*Heat+1.7f*Rank);
         const float L=WaveX+Kick*FMath::Sin(89.f*Age), V=BarTop+BarH+7.f+Kick*.68f*FMath::Cos(71.f*Age);
         const auto Amber=C(TEXT("ffb334")),Sun=C(TEXT("ffe48d"));
-        constexpr float DamageW=WaveW+8+2*HalfBank;
+        constexpr float DamageW=WaveW;
         if(Flash>.01f)MenuRound(L-2,V-2,DamageW+4,50,16,Amber.CopyWithNewOpacity(Flash*(.2f+.3f*Heat)));
         Textile(2,L-1,V-1,DamageW+2,BarH+3,FLinearColor(.74f+.57f*Rank+.85f*Flash,.27f+.14f*Rank+.32f*Flash,.17f,1));
         static const FString Bolt=TEXT("NeedleBolt");
@@ -1401,10 +1406,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(auto* Badge=Icons[Bolt].Get()) DrawTexture(Badge,(L+27-BoltRadius)*S,(Mid-BoltRadius)*S,
             2*BoltRadius*S,2*BoltRadius*S,0,0,1,1,FLinearColor::White,BLEND_Translucent);
         Blossom(L-4,V+BarH-10,49);
-        ButtonText(TEXT("Total damage"),L+45,Mid-10.5f,157,Cream,1.17f,true,DamageBurst && Age<.43f?Age/.43f:-1.f,Heat);
-        for(int J=-1;J<=1;++J)MenuRound(L+211,Mid-3+7*J,2,5,1,Gold.CopyWithNewOpacity(.8f));
-        const float CounterScale=1.45f+.16f*Rank+.06f*Kick;
-        ButtonText(FText::AsNumber(Total).ToString(),L+222,Mid-9*CounterScale,DamageW-238,
+        const float CounterScale=1.31f+.10f*Rank+.04f*Kick;
+        ButtonText(FText::AsNumber(Total).ToString(),L+44,Mid-9*CounterScale,DamageW-54,
             FMath::Lerp(FMath::Lerp(Sun,Amber,Rank),Cream,Flash),CounterScale,true);
         if(DamageBurst && Age<.54f)
         {
