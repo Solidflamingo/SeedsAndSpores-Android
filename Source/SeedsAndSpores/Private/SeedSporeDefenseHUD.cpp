@@ -170,10 +170,32 @@ void ASeedSporeDefenseHUD::DrawHUD()
 #endif
     Buttons.Reset();
     const bool Mobile=PC->bTouchMode || M->bSchool;
+#if WITH_EDITOR
+    // Simulate the clipped landscape canvas and full-size touch viewport together.
+    // Use representative margins here. On hardware Unreal supplies the actual insets.
+    const float SavedW=Canvas->ClipX,SavedH=Canvas->ClipY;
+    if(PC->bAppleLayout)
+    {
+        const bool Phone=FParse::Param(FCommandLine::Get(),TEXT("GardenApplePhone"));
+        const float Inset=Phone?FMath::CeilToFloat(SavedW*.068f):0.f;
+        Canvas->ClipX-=Inset*2;
+        Canvas->ClipY-=FMath::CeilToFloat(SavedH*(Phone?.054f:.025f));
+        Canvas->Canvas->PushRelativeTransform(FTranslationMatrix(FVector(Inset,0.,0.)));
+    }
+    ON_SCOPE_EXIT
+    {
+        if(PC->bAppleLayout)
+        {
+            Canvas->Canvas->PopTransform();
+            Canvas->ClipX=SavedW;
+            Canvas->ClipY=SavedH;
+        }
+    };
+#endif
     // UE moves Canvas drawing inside the safe area. Touch and scene projections
     // remain in full viewport pixels, so cross that boundary exactly once.
     const FVector2D SafeOrigin=Mobile?FVector2D(Canvas->Canvas->GetTransform().GetOrigin()):FVector2D::ZeroVector;
-    // The Android safe canvas can be narrower than the viewport by the cutout inset.
+    // The mobile safe canvas can be narrower than the viewport by the cutout inset.
     // Position controls in safe space, but shade and dismiss over the entire screen.
     int32 BackdropX=0,BackdropY=0;
     PC->GetViewportSize(BackdropX,BackdropY);
@@ -1232,7 +1254,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     DrawFeedback();
     // A landscape camera cutout at mid-height need not indent both corners.
     // Limit the reclaimed strip and leave larger insets and central dialogs alone.
-    const float CornerOffset=Mobile && W>H*1.6f?-FMath::Clamp(float(SafeOrigin.X/S)-5.f,0.f,40.f):0.f;
+    const float CornerOffset=Mobile && !PC->bAppleLayout && W>H*1.6f?-FMath::Clamp(float(SafeOrigin.X/S)-5.f,0.f,40.f):0.f;
     const float Left=Mobile?CornerOffset:(W-1280)*.5f;
     const bool Planting=M->InBuildPhase();
     // Edge-only vignette in viewport pixels so camera movement and safe insets

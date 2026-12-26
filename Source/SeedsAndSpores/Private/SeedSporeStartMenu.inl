@@ -257,6 +257,7 @@
             }
             MenuButton(3002,2,TEXT("Multiplayer"),TEXT("Petal"));
             MenuButton(3003,3,TEXT("Settings"),TEXT("Sun"));
+            if(!PC->bAppleLayout)
             {
                 const float Alpha=Intro?FMath::SmoothStep(.14f,.46f,Age):MenuOpacity;
                 const float QuitY=B+289;
@@ -353,7 +354,7 @@
                 {
                     const int Disabled=Title?3002:3019;
                     const auto Before=PC->Front;
-                    const auto At=CommandAt({(CX+D*.5f)*S,(B+(Title?177.f:221.f))*S});
+                    const auto At=CommandAt(SafeOrigin+FVector2D((CX+D*.5f)*S,(B+(Title?177.f:221.f))*S));
                     PC->FrontCommand(Disabled);
                     if((Title && At>0) || PC->Front!=Before || Buttons.ContainsByPredicate([Disabled](const auto& P){return P.Value==Disabled;}))
                         {UE_LOG(LogTemp,Error,TEXT("Disabled menu action %d accepted input"),Disabled);}

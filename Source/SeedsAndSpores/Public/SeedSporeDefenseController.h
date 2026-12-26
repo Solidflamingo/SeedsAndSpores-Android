@@ -61,8 +61,8 @@ public:
 
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
-#if PLATFORM_ANDROID || WITH_EDITOR
-    void PaceAndroid();
+#if PLATFORM_ANDROID || PLATFORM_IOS || WITH_EDITOR
+    void PaceMobile();
     FIntPoint PaceSize=FIntPoint::ZeroValue;
     double LastPaceTime=0;
     int32 ScenePercent=0, MaxScenePercent=100, MinScenePercent=50;
@@ -196,6 +196,7 @@ private:
     void MenuBack();
     void FrontCommand(int32 Key);
     bool bTouchMode=false;
+    bool bAppleLayout=PLATFORM_IOS;
     FVector PlantStand=FVector::ZeroVector;
     float PlantTime=0;
     double SproutAt=-10;

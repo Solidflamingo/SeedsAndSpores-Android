@@ -48,11 +48,13 @@ void ASeedSporeDefenseController::FrontCommand(int32 Key)
         bSteer=false;
         UGameplayStatics::SetGamePaused(this,true);
     }
+#if !PLATFORM_IOS
     else if(Front==EFront::Title && Key==3015)
     {
         UKismetSystemLibrary::QuitGame(this,this,EQuitPreference::Quit,false);
         return;
     }
+#endif
     else if(Front==EFront::Title && Key==3001) Front=EFront::Solo;
     else if(Front==EFront::Solo && Key==3018){ShowRun(0);Front=EFront::History;}
     else if(Front==EFront::History)

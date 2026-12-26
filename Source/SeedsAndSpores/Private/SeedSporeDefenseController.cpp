@@ -61,8 +61,8 @@ ASeedSporeDefenseController::ASeedSporeDefenseController()
 #include "SeedSporeRunBook.inl"
 #include "SeedSporeScenes.inl"
 #include "SeedSporeFront.inl"
-#if PLATFORM_ANDROID || WITH_EDITOR
-static constexpr int32 GroveAndroidFPS=60;
+#if PLATFORM_ANDROID || PLATFORM_IOS || WITH_EDITOR
+static constexpr int32 GroveMobileFPS=60;
 #endif
 void ASeedSporeDefenseController::BeginPlay()
 {
@@ -72,8 +72,8 @@ void ASeedSporeDefenseController::BeginPlay()
     // Keep one cadence through the menu, first planting and combat. Prefer
     // Android's display-synchronised pacer and only use a CPU cap as fallback.
     const bool Paced=FPlatformRHIFramePacer::IsEnabled() &&
-        FPlatformRHIFramePacer::SupportsFramePace(GroveAndroidFPS) &&
-        FPlatformRHIFramePacer::SetFramePace(GroveAndroidFPS)==GroveAndroidFPS;
+        FPlatformRHIFramePacer::SupportsFramePace(GroveMobileFPS) &&
+        FPlatformRHIFramePacer::SetFramePace(GroveMobileFPS)==GroveMobileFPS;
     const bool NeedCap=!Paced;
 #else
     const bool NeedCap=FParse::Param(FCommandLine::Get(),TEXT("GardenBudgetCheck"));
@@ -81,15 +81,19 @@ void ASeedSporeDefenseController::BeginPlay()
     if(NeedCap)
     {
         if(auto* Cap=IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS")))
-            Cap->Set(float(GroveAndroidFPS),ECVF_SetByCode);
+            Cap->Set(float(GroveMobileFPS),ECVF_SetByCode);
     }
 #endif
     if (!IsLocalController())
     {
         return;
     }
-    bTouchMode=PLATFORM_ANDROID || FParse::Param(FCommandLine::Get(),TEXT("GardenTouch"));
-    bShowMouseCursor = !PLATFORM_ANDROID;
+#if WITH_EDITOR
+    bAppleLayout |= FParse::Param(FCommandLine::Get(),TEXT("GardenApplePhone")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("GardenApplePad"));
+#endif
+    bTouchMode=PLATFORM_ANDROID || bAppleLayout || FParse::Param(FCommandLine::Get(),TEXT("GardenTouch"));
+    bShowMouseCursor = !(PLATFORM_ANDROID || bAppleLayout);
     FInputModeGameAndUI InputMode;
     InputMode.SetHideCursorDuringCapture(false);
     InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
@@ -142,8 +146,8 @@ void ASeedSporeDefenseController::BeginPlay()
     PlacementMarker->SetActorHiddenInGame(true);
 }
 
-#if PLATFORM_ANDROID || WITH_EDITOR
-void ASeedSporeDefenseController::PaceAndroid()
+#if PLATFORM_ANDROID || PLATFORM_IOS || WITH_EDITOR
+void ASeedSporeDefenseController::PaceMobile()
 {
     int32 Width=0,Height=0;
     GetViewportSize(Width,Height);
@@ -158,7 +162,7 @@ void ASeedSporeDefenseController::PaceAndroid()
         {
             Scale->Set(float(Percent),ECVF_SetByCode);
             ScenePercent=Percent;
-            UE_LOG(LogTemp,Display,TEXT("Grove scene %dx%d at %d%%, target %d"),PaceSize.X,PaceSize.Y,Percent,GroveAndroidFPS);
+            UE_LOG(LogTemp,Display,TEXT("Grove scene %dx%d at %d%%, target %d"),PaceSize.X,PaceSize.Y,Percent,GroveMobileFPS);
         }
         StableWindows=SlowWindows=0;
     };
@@ -187,19 +191,19 @@ void ASeedSporeDefenseController::PaceAndroid()
         return;
     }
     ++WindowFrames;
-    if(Elapsed>1.55/GroveAndroidFPS)++LateFrames;
+    if(Elapsed>1.55/GroveMobileFPS)++LateFrames;
     WindowSeconds+=Elapsed;
     if(WindowSeconds<1.)return;
     const double Delivered=WindowFrames/WindowSeconds;
     const bool Uneven=LateFrames*12>WindowFrames;
     WindowFrames=LateFrames=0;
     WindowSeconds=0;
-    SlowWindows=(Delivered<GroveAndroidFPS*.92 || Uneven)?SlowWindows+1:0;
-    StableWindows=(!Uneven && Delivered>=GroveAndroidFPS*.975)?StableWindows+1:0;
+    SlowWindows=(Delivered<GroveMobileFPS*.92 || Uneven)?SlowWindows+1:0;
+    StableWindows=(!Uneven && Delivered>=GroveMobileFPS*.975)?StableWindows+1:0;
     if(SlowWindows>=2)
     {
         if(ScenePercent>MinScenePercent)
-            SetScale(FMath::Max(MinScenePercent,ScenePercent-(Delivered<GroveAndroidFPS*.72?9:5)));
+            SetScale(FMath::Max(MinScenePercent,ScenePercent-(Delivered<GroveMobileFPS*.72?9:5)));
         else SlowWindows=0;
     }
     else if(StableWindows>=15 && ScenePercent<MaxScenePercent)
@@ -235,11 +239,11 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
     {
         return;
     }
-#if PLATFORM_ANDROID
-    PaceAndroid();
+#if PLATFORM_ANDROID || PLATFORM_IOS
+    PaceMobile();
 #elif WITH_EDITOR
     static const bool PreviewBudget=FParse::Param(FCommandLine::Get(),TEXT("GardenBudgetCheck"));
-    if(PreviewBudget)PaceAndroid();
+    if(PreviewBudget)PaceMobile();
 #endif
     if ((KeeperPawn != FocusedPawn.Get() || FocusedRoute != Mode->GetActiveRoutePlayer()) &&
         Mode->GetActiveRoute().Num() >= 2)
@@ -681,7 +685,7 @@ void ASeedSporeDefenseController::SetupInputComponent()
     InputComponent->BindKey(EKeys::Tab, IE_Pressed, this, &ASeedSporeDefenseController::CycleTowerSelection);
 #if PLATFORM_ANDROID
     InputComponent->BindKey(EKeys::Android_Back,IE_Pressed,this,&ASeedSporeDefenseController::MenuBack).bExecuteWhenPaused=true;
-#else
+#elif !PLATFORM_IOS
     InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &ASeedSporeDefenseController::PlaceSelectedTower).bExecuteWhenPaused=true;
     InputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &ASeedSporeDefenseController::SelectTowerUnderCursor).bExecuteWhenPaused=true;
 #endif
