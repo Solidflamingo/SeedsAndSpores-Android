@@ -61,6 +61,9 @@
             TriedMenu=true;
             MenuFrame=Still(TEXT("FeltGarden.png"));
             Wordmark=Still(TEXT("Wordmark.png"));
+            Icons.Add(TEXT("SproutLeft"),Still(TEXT("Sprout0.png")));
+            Icons.Add(TEXT("SproutRight"),Still(TEXT("Sprout1.png")));
+            Icons.Add(TEXT("Sunpool"),Still(TEXT("Sunpool.png")));
             Audio->SetMenuMusic(true);
             Audio->BeginTitleTrack();
             TrackAt=PC->MenuChanged=PC->MenuEpoch=FPlatformTime::Seconds();
@@ -111,6 +114,33 @@
                 const float Day=.5f+.5f*FMath::Cos(TimeFX*.153f);
                 const auto Light=FMath::Lerp(FLinearColor(.74f,.70f,.92f,1),FLinearColor(1.04f,.99f,.92f,1),Day);
                 DrawTexture(Backdrop,U,V,CoverW,CoverH,0,0,1,1,Light.CopyWithNewOpacity(GardenFade),BLEND_Translucent);
+                // Follow the same crop and entrance zoom as the pot. Pivots are in artwork space.
+                const float Breeze=PC->ReducedMotion?0.f:TimeFX;
+                const float Gust=FMath::Sin(Breeze*1.41f)+.29f*FMath::Sin(Breeze*2.39f);
+                const float Sun=.5f+.5f*FMath::Sin(Breeze*.62f);
+                auto Leaf=[&](const TCHAR* Name,float X,float Y,FVector2D Pivot,float Tilt,float Shine)
+                {
+                    if(auto* Cut=Icons.FindRef(Name).Get())
+                    {
+                        const float LX=U+CoverW*(X/1920.f),LY=V+CoverH*(Y/960.f);
+                        const float Width=CoverW*.2f,Height=CoverH*.25f;
+                        DrawTexture(Cut,LX-CoverW*.002f,LY+CoverH*.008f,Width,Height,0,0,1,1,
+                            FLinearColor(.009f,.023f,.016f,.26f*GardenFade),BLEND_Translucent,1,false,Tilt,Pivot);
+                        DrawTexture(Cut,LX,LY,Width,Height,0,0,1,1,
+                            (Light*Shine).CopyWithNewOpacity(GardenFade),BLEND_Translucent,1,false,Tilt,Pivot);
+                    }
+                };
+                Leaf(TEXT("SproutLeft"),928,144,{341./384.,160./240.},2.25f*Gust,.98f+.09f*Sun);
+                Leaf(TEXT("SproutRight"),1312,72,{59./384.,191./240.},
+                    PC->ReducedMotion?0.f:1.85f*FMath::Sin(Breeze*1.41f-.63f)+.46f*FMath::Sin(Breeze*2.2f),1.09f-.09f*Sun);
+                if(auto* Pool=Icons.FindRef(TEXT("Sunpool")).Get())
+                {
+                    // Warm window light across the leaves and a softer bounce from the clay.
+                    DrawTexture(Pool,U+CoverW*(.435f+.088f*FMath::Sin(Breeze*.39f)),V-CoverH*.34f,
+                        CoverW*.62f,CoverH*1.12f,0,0,1,1,FLinearColor(1.f,.76f,.34f,(.038f+.047f*Sun)*GardenFade),BLEND_Additive);
+                    DrawTexture(Pool,U+CoverW*.495f,V+CoverH*.39f,CoverW*.33f,CoverH*.47f,
+                        0,0,1,1,FLinearColor(1.f,.46f,.15f,(.026f+.035f*Sun)*GardenFade),BLEND_Additive);
+                }
             }
             // Joined triangles interpolate opacity without overlapping translucent strips.
             TArray<FCanvasUVTri> Shade;
@@ -155,9 +185,9 @@
         auto TitleNudge=[&](int32 Row)->float
         {
             if(!Title || PC->FromRun || PC->ReducedMotion)return 0.f;
-            const float Drift=Age*1.65f-Row*.36f;
+            const float Drift=Age*2.9f-Row*1.37f;
             return FMath::SmoothStep(.8f,1.6f,Age)*
-                (1.2f*FMath::Sin(Drift));
+                (1.85f*FMath::Sin(Drift)+.62f*FMath::Sin(Drift*2.7f));
         };
         auto MenuButton=[&](int Id,int Row,const TCHAR* Label,const TCHAR* Pic,bool Highlight=false,const FString& Sub=FString())
         {
@@ -344,7 +374,7 @@
         }
 #endif
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("1.14.4"),W-92,16,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.14.5"),W-92,16,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Entering)
         {
             Hit(-1,-150,-150,W+300,H+300);
@@ -449,4 +479,4 @@
         }
     }
 #endif
-    if(TriedMenu){MenuFrame=nullptr;Wordmark=nullptr;TriedMenu=false;}
+    if(TriedMenu){Icons.Remove(TEXT("SproutLeft"));Icons.Remove(TEXT("SproutRight"));Icons.Remove(TEXT("Sunpool"));MenuFrame=nullptr;Wordmark=nullptr;TriedMenu=false;}

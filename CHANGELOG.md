@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.14.5
+
+Android version code 64
+
+### A breeze on the windowsill
+
+* Restored the gentle side-to-side motion of active main menu buttons. Locked choices remain still.
+* Each felt leaf sways from its own stem, with a small moving shadow. Warm light drifts across the sprout and reflects off the pot.
+* Reduced Motion keeps the new effects still. Touch targets and gameplay are unchanged.
+
 ## 1.14.4
 
 Android version code 63
