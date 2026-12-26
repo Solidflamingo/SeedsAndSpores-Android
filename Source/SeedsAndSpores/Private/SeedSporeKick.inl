@@ -8,19 +8,26 @@ double Start=0.;
 for(int J=1;J<Count;++J)
 {
     auto* Donor=FusionSeeds[J].Get();
+    // Donor rank stays the same for a two-seed or four-seed recipe.
+    const int Tier=Donor->GrowthTier();
+    const bool Bat=Tier==2,Spin=Tier==3,Meteor=Tier>=4;
+    const double Load=Tier<2?.37:Bat?.63:Spin?.79:.94;
     const FVector Site=Donor->GetActorLocation();
     const FVector Aim=(RewardSite-Site).GetSafeNormal2D();
     const FVector Boots=Site-Unit*(.60*Aim+.13*FVector(-Aim.Y,Aim.X,0));
     const double Yaw=Aim.Rotation().Yaw;
     const double Distance=FVector::Dist2D(Site,RewardSite)/Unit;
-    const double KickAt=1.16+FMath::Clamp((FVector::Dist2D(Previous,Boots)/Unit-6.)*.034,0.,.68);
+    const double KickAt=.79+Load+FMath::Clamp((FVector::Dist2D(Previous,Boots)/Unit-6.)*.034,0.,.68);
     const double Air=.99+FMath::Clamp((Distance-4.)*.05,0.,.70);
     const double Now=Time-Start;
     const double Flight=Now-KickAt;
     const double Hit=Flight-Air;
     const bool Final=J==Count-1;
     if(Before<Start+KickAt-.19 && Flight>=-.19)CallSeed(Donor,true);
-    if(Before<Start+KickAt && Flight>=0.)Sound(TEXT("BootThock"));
+    if(Tier>=2 && Before<Start+KickAt-.19 && Flight>=-.19)Sound(TEXT("SpadeWhip"));
+    if(Spin && Before<Start+KickAt-.53 && Flight>=-.53)Sound(TEXT("CrownRush"));
+    if(Meteor && Before<Start+KickAt-.66 && Flight>=-.66)Sound(TEXT("SeedSurge"));
+    if(Before<Start+KickAt && Flight>=0.)Sound(Meteor?TEXT("SpadeSlam"):Spin?TEXT("CrownBreak"):Bat?TEXT("SpadeBite"):TEXT("BootThock"));
     if(Before<Start+KickAt+Air && Hit>=0.)Sound(Final && (Royal || Count==4)?TEXT("CrownGoal"):TEXT("PollenPoof"));
     if(Hit>=0.)Donor->PresentSeed({},.0001f,0);
     if(!Final)FX.ComicBurst(RewardSite,Hit,.85);
@@ -32,17 +39,50 @@ for(int J=1;J<Count;++J)
         continue;
     }
 
-    const double Run=FMath::SmoothStep(0.,KickAt-.37,Now);
+    const double Run=FMath::SmoothStep(0.,KickAt-Load,Now);
     const double Stride=sin(PI*Run)*sin(6*PI*Run);
     const double Heading=(Boots-Previous).Rotation().Yaw;
-    if(Flight<-.37)
+    if(Flight<-Load)
         Cam->ScoopSeed(FMath::Lerp(Previous,Boots,Run),Stride,0,0,0,
                        Heading+FMath::FindDeltaAngleDegrees(Heading,Yaw)*Run);
+    else if(Tier>=2)
+    {
+        const double Coil=FMath::SmoothStep(-Load,-.26,Flight);
+        const double Cut=FMath::SmoothStep(-.19,.0,Flight);
+        const double Finish=FMath::SmoothStep(.0,.20,Flight);
+        const double Reset=1.-FMath::SmoothStep(.22,.61,Flight);
+        const double Back=Coil*(1.-Cut);
+        const double Hop=Meteor?.99*sin(PI*FMath::SmoothStep(-.80,0.,Flight)):
+            Spin?.47*sin(PI*FMath::SmoothStep(-.14,.5,Flight)):0.;
+        const double Turn=Bat?(-109*Back+81*Finish*Reset):
+            Spin?360*FMath::SmoothStep(-.69,0.,Flight)+73*Finish*Reset:-47*Back;
+        const double Wind=Meteor?2.12*Back:Bat?1.28*Back:.29*Back;
+        const double Drive=Cut*(1.-Finish);
+        Cam->ScoopSeed(Boots,0,Wind,(Meteor?1.:.82)*Drive,
+            (Spin?1.27:Bat?.9:.24)*Finish*Reset,Yaw+Turn,Hop,Meteor?Drive*.51:0.);
+        const double Lock=FMath::SmoothStep(-.14,0.,Flight)*(1.-FMath::SmoothStep(.015,.23,Flight));
+        const FVector Contact=Site+FVector(0,0,(Meteor?.17:Spin?.23:.35)*Unit);
+        Cam->SetActorLocation(Boots+(Contact-Cam->SpadeEdge()).GetClampedToMaxSize(.48*Unit)*Lock);
+        CuttingEdge(Coil*(1.-FMath::SmoothStep(.21,.45,Flight)));
+        if(Meteor)FX.Puff(Site,Flight,1.24);
+        if(Flight>=0. && Flight<.56)
+        {
+            const double U=Flight/.56;
+            for(int Q=0;Q<4*Tier;++Q)
+            {
+                const double Angle=Q*2.4+(Spin?U*3.:.0);
+                const double R=(.36+.28*Tier)*U*(2.-U);
+                const FVector Offset(R*cos(Angle),R*sin(Angle),.24+sin(PI*U)*(.23+.16*(Q%5)));
+                FX.Add(Q%3 && !Meteor?SeedFusion::Petal:SeedFusion::Star,Site+Offset*Unit,
+                    (1.-U)*(.51+.11*Tier),FRotator(Q*47,U*360,Q*23));
+            }
+        }
+    }
     else Cam->BootSeed(Boots,Site+FVector(0,0,.27*Unit),Yaw,Flight);
 
     const double T=FMath::Clamp((Flight-.065)/(Air-.065),0.,1.);
     const double Lift=4.*T*(1.-T);
-    const double Peak=FMath::Min(2.32,1.02+.092*Distance+.062*Power);
+    const double Peak=(Meteor?.61:Spin?.44:Bat?-.21:0.)+FMath::Min(2.32,1.02+.092*Distance+.062*Power);
     const FVector Travel=(RewardSite-Site)*T+FVector(0,0,Peak*Lift*Unit);
     const double Height=Donor->CrownHeight();
     if(Flight>=0. && Hit<0.)
@@ -67,7 +107,7 @@ for(int J=1;J<Count;++J)
             }
         }
         if(Flight<.14)FX.Add(SeedFusion::KickFlash,Site+FVector(0,0,.27*Unit),.8,FRotator(0,0,48));
-        FX.BreakGround(Site,Flight,.6);
+        FX.BreakGround(Site,Flight,.6+.14*Tier);
     }
     if(!Final && Hit>=0.)Result->PresentSeed({},1.-.18*sin(PI*Hit/.33),8.*sin(PI*Hit/.33));
     else Result->PresentSeed({},1.,0);

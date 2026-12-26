@@ -11,7 +11,7 @@ Android version code 65
 * Raised the cobbles for visibility at full zoom and brought back patches of earth between the grass. The grid, spawn point and maze rules are unchanged.
 * Rarity names use their ring colours on dark cloth. Smaller seed portraits give the bottom choice more room. Speed, Field Guide and Menu have slimmer faces while retaining their tap areas.
 * The larger Garden upgrade panel shows the new level and compares old and new seed odds. It stays up three seconds longer.
-* Silver trails follow the gardener's shovel during scoops, spore slams and upgrades. Stronger swings get wider trails, glints and a second silver streak at the top tiers. Duplicate seeds still get kicked.
+* Silver trails follow the gardener's shovel during scoops, spore slams and upgrades. Stronger swings get wider trails, glints and a second silver streak at the top tiers. Duplicates now use the input tier. Common and Uncommon get a kick, Rare a baseball swing, Epic a spinning uppercut and Mythic a leaping slam.
 * Includes the swaying menu leaves, soft window light and active button movement from 1.14.5.
 
 ## 1.14.5
