@@ -433,14 +433,15 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     // Keep reveals at their established tempo. Give the keeper time to
     // transfer weight and complete each stroke before the impact cue.
     const bool Performing=RevealTime<0.f && !Water && !FusionNetwork;
-    const float Rate=Performing?float(SeedFusion::Rate):
-        (RevealTime>=0.f || Water?RevealRate():float(SeedFusion::Rate*1.25));
+    const float Rate=RevealTime>=0.f || Water?RevealRate():float(SeedFusion::Rate*1.25);
     const int Power=FusionPower;
     const bool BareKick=Kicking && Power-(Count==4?2:1)<2;
     Cam->SetTools(Water,!Water && !FusionNetwork && !BareKick && !(FusionSpore && RevealTime>=0));
     const bool Royal=Power>=4;
     // A single playback multiplier keeps shovel contacts, audio and the reveal in sync.
-    const float Step=FMath::Min(Performing?1.f/30.f:.08f,Dt)*Rate*SeedFusion::Playback*(Water?1.f:1.15f);
+    // The shortest keeper strike is 0.26 s (15-16 frames at 60 Hz).
+    const float Step=Performing?FMath::Min(Dt,1.f/30.f):
+        FMath::Min(.08f,Dt)*Rate*SeedFusion::Playback*(Water?1.f:1.15f);
     const double Before=FusionTime;
     FusionTime+=Step;
     const double Time=FusionTime;
@@ -573,9 +574,9 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
             {
                 const auto* Prior=J?FusionSeeds[J].Get():nullptr;
                 const FVector Last=Prior?Prior->GetActorLocation()+Stance*Unit:KeeperHome;
-                const double Wind=FMath::SmoothStep(.28,.49,Age)*(1.-FMath::SmoothStep(.49,.67,Age));
+                const double Wind=FMath::SmoothStep(.22,.48,Age)*(1.-FMath::SmoothStep(.48,.74,Age));
                 const double Press=FMath::SmoothStep(.46,.71,Age)*(1.-FMath::SmoothStep(.83,1.,Age));
-                const double Toss=FMath::SmoothStep(.83,1.04,Age)*(1.-FMath::SmoothStep(1.14,1.44,Age));
+                const double Toss=FMath::SmoothStep(.82,1.09,Age)*(1.-FMath::SmoothStep(1.14,1.44,Age));
                 const double Spring=sin(PI*FMath::Clamp((Age-.85)/.53,0.,1.));
                 const auto Feet=Site+Stance*Unit+FVector(0,0,Unit*Spring*(Royal?.15:.07));
                 if(Age<.48)Walk(Last,Feet,Age/.48,1.62*Wind,.78*Press,0);
