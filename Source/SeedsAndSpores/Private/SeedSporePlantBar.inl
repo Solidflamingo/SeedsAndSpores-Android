@@ -1,7 +1,7 @@
     if(Planting && !M->WaveReady && !GuideOpen && !M->IsGameOver())
     {
         const float Top=84.f;
-        const float Step=FMath::Min(104.f,(Y-Top-6)/5.f);
+        const float Step=FMath::Min(104.f,(Y-Top-21)/5.f);
         const float Size=Step-9;
         const float X=W-63;
         const int N=M->Draft.Num();
@@ -75,7 +75,7 @@
                     GroveTrim(ETrim::Rim,CX-TileD*.5f-10,CY-TileD*.5f-11,TileD+20,TileD+20,Gold.CopyWithNewOpacity(.55f+.44f*BeatFX));
                 }
                 const float TileTop=CY-TileD*.5f-1;
-                Hit(10+I,CX-TileD*.5f,TileTop,TileD,TileD);
+                Hit(10+I,CX-TileD*.5f-3,TileTop-3,TileD+6,TileD+6);
                 if(Chosen)Hit(10+I,CX+TileD*.5f,CY-26,50,52);
                 if(LessonTarget==10+I)LessonPortrait=FBox2D(SafeOrigin+FVector2D(CX-TileD*.5f,TileTop)*S,
                     SafeOrigin+FVector2D(CX+TileD*.5f,TileTop+TileD)*S);

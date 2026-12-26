@@ -2,7 +2,7 @@
 // The beds stay put. Only the crowns and the root balls travel.
 namespace SeedFusion
 {
-    enum EPart { Roots, Tendrils, Earth, Dust, Leaf, MainFX, AccentFX, Dew, Star, Petal, Hypha, PearlMist, Gas, Velvet, Fruit, Vapour, Turf, Fern, Heart, KickEyes, KickCloud, KickFlash, NumParts };
+    enum EPart { Roots, Tendrils, Earth, Dust, Leaf, MainFX, AccentFX, Dew, Star, Petal, Hypha, PearlMist, Gas, Velvet, Fruit, Vapour, Turf, Fern, Heart, KickEyes, KickCloud, KickFlash, SilverEdge, NumParts };
     constexpr float Playback=.88f;
     constexpr double Beat=1.48, Bite=.66, Launch=.87, Descent=1.44;
     constexpr double Cell=SeedSporeBoard::Cell;
@@ -183,7 +183,7 @@ namespace SeedFusion
                 if(N<Draw.Num())
                 {
                     Batch->ClearInstances();
-                    const int Capacity=I==Velvet || I==Fruit?18:I==Vapour?24:I==Hypha?192:I==Turf?10:I==Fern?6:I==PearlMist?96:I==Leaf?35:I==Tendrils?6:I==Roots?4:I>=MainFX?Draw.Num():13;
+                    const int Capacity=I==SilverEdge?36:I==Velvet || I==Fruit?18:I==Vapour?24:I==Hypha?192:I==Turf?10:I==Fern?6:I==PearlMist?96:I==Leaf?35:I==Tendrils?6:I==Roots?4:I>=MainFX?Draw.Num():13;
                     while(Draw.Num()<Capacity)Draw.Emplace(FQuat::Identity,Draw[0].GetLocation(),FVector::ZeroVector);
                     Batch->AddInstances(Draw,false,true,false);
                 }
@@ -217,13 +217,15 @@ namespace SeedFusion
 void ASeedSporeDefenseController::PrepareFusionMeshes(ASeedSporeDefensePawn* KeeperPawn)
 {
     if(!FusionMeshes.IsEmpty())return;
-    for(const TCHAR* Piece:{TEXT("Root"),TEXT("Shoot"),TEXT("Clod"),TEXT("Dust"),TEXT("Leaf"),TEXT(""),TEXT(""),TEXT("Dew"),TEXT("Star"),TEXT("BloomPetal"),TEXT("Hypha"),TEXT("SporePearl"),TEXT("MistCap"),TEXT("VelvetMat"),TEXT("FruitingMould"),TEXT("MouldVapour"),TEXT("ShovelTurf"),TEXT("SpringFern"),TEXT("SporeHeart"),TEXT("KickEye"),TEXT("KickCloud"),TEXT("KickFlash")})
+    for(const TCHAR* Piece:{TEXT("Root"),TEXT("Shoot"),TEXT("Clod"),TEXT("Dust"),TEXT("Leaf"),TEXT(""),TEXT(""),TEXT("Dew"),TEXT("Star"),TEXT("BloomPetal"),TEXT("Hypha"),TEXT("SporePearl"),TEXT("MistCap"),TEXT("VelvetMat"),TEXT("FruitingMould"),TEXT("MouldVapour"),TEXT("ShovelTurf"),TEXT("SpringFern"),TEXT("SporeHeart"),TEXT("KickEye"),TEXT("KickCloud"),TEXT("KickFlash"),TEXT("SilverEdge")})
     {
         auto* Mesh=NewObject<UInstancedStaticMeshComponent>(KeeperPawn);
         Mesh->SetAbsolute(true,true,true);
         if(*Piece)
         {
-            const FString Path=FusionMeshes.Num()>=SeedFusion::Dew?
+            const FString Path=FusionMeshes.Num()==SeedFusion::SilverEdge?
+                FString(TEXT("/Game/Art/Gameplay/Garden/SM_SilverEdge.SM_SilverEdge")):
+                FusionMeshes.Num()>=SeedFusion::Dew?
                 FString::Printf(TEXT("/Game/Art/Gameplay/BotanicalFX/SM_%s.SM_%s"),Piece,Piece):
                 FString::Printf(TEXT("/Game/Art/Gameplay/Nursery/SM_Fusion%s.SM_Fusion%s"),Piece,Piece);
             Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
@@ -379,6 +381,7 @@ bool ASeedSporeDefenseController::BeginFusion(ASeedSporeDefenseGameMode* Game,in
     else MergeShow=EMergeShow::Bud;
     RewardSite=Choice->GetActorLocation();
     CancelCameraEase();
+    BladeHistory.Reset();
     FusionTime=0;RevealTime=-1;KeeperHome=Cam->GetActorLocation();
     PrepareFusionMeshes(Cam);
     FusionStrength=BloomStages.FindRef(Product);
@@ -452,6 +455,34 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     const FVector Landing=RewardSite+FVector(0,.08,.11)*Unit;
     const FVector Stance(-.76,-.055,0.);
     const FVector CastStance(-1.98,.42,0.);
+    // Sample the live tool tip. Clip old segments between beats and taper in animation time.
+    auto CuttingEdge=[&](double Weight)
+    {
+        if(Weight<=0. || UsesReducedMotion()){BladeHistory.Reset();return;}
+        const auto Tip=Cam->SpadeEdge();
+        const double Span=.14+.046*Power;
+        if(!BladeHistory.IsEmpty() && (Time-BladeHistory.Last().Key>.24 ||
+           FVector::DistSquared(Tip,BladeHistory.Last().Value)>FMath::Square(1.8*Unit)))BladeHistory.Reset();
+        BladeHistory.Emplace(Time,Tip);
+        while(BladeHistory.Num()>19 || Time-BladeHistory[0].Key>Span)
+            BladeHistory.RemoveAt(0,1,EAllowShrinking::No);
+        for(int K=1;K<BladeHistory.Num();++K)
+        {
+            const auto A=BladeHistory[K-1].Value,B=BladeHistory[K].Value;
+            const double Length=(B-A).Size();
+            if(Length<.002*Unit)continue;
+            const double Fade=Weight*(1.-(Time-BladeHistory[K].Key)/Span);
+            const auto Mid=(A+B)*.5;
+            const double Width=(.19+.095*Power)*Fade*Unit/100.;
+            const auto Axis=(B-A).Rotation();
+            FX.Items[SeedFusion::SilverEdge].Emplace(Axis,Mid,FVector(Length*.0106,Width,Width));
+            if(Royal)
+                FX.Items[SeedFusion::SilverEdge].Emplace(Axis,Mid+FVector(0,-.045,.09)*Unit,
+                    FVector(Length*.0104,Width*.34,Width*.34));
+            if(Power>=3 && K%4==1)
+                FX.Add(SeedFusion::Star,A,.40*Fade,FRotator(Time*180,K*48,37));
+        }
+    };
     auto Walk=[&](FVector A,FVector B,double T,double Wind,double Press,double Toss)
     {
         const double S=FMath::SmoothStep(0.,1.,T);
@@ -471,7 +502,8 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         else
         {
             const double Lob=FMath::SmoothStep(.89,1.17,Time);
-            Cam->ScoopSeed(ThrowAt,0,1.-Lob,0,1.-Lob,-8,0,Lob);
+            Cam->ScoopSeed(ThrowAt,0,1.-Lob,0,1.-Lob,-8+(14+Power*4)*sin(PI*Lob),0,Lob);
+            CuttingEdge(FMath::SmoothStep(.83,.98,Time)*(1.-FMath::SmoothStep(1.17,1.41,Time)));
             if(Before<1.04 && Time>=1.04)Sound(TEXT("CrownSplash"));
             for(int I=0;I<28;++I)
             {
@@ -538,8 +570,17 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
                 const double Press=FMath::SmoothStep(.46,.71,Age)*(1.-FMath::SmoothStep(.83,1.,Age));
                 const double Toss=FMath::SmoothStep(.83,1.04,Age)*(1.-FMath::SmoothStep(1.14,1.44,Age));
                 const double Spring=sin(PI*FMath::Clamp((Age-.85)/.53,0.,1.));
-                Walk(Last,Site+Stance*Unit+FVector(0,0,Unit*Spring*(Royal?.15:.07)),
-                    Age/.48,1.62*Wind,.78*Press,(Volley || Royal?1.34:1.16)*Toss);
+                const auto Feet=Site+Stance*Unit+FVector(0,0,Unit*Spring*(Royal?.15:.07));
+                if(Age<.48)Walk(Last,Feet,Age/.48,1.62*Wind,.78*Press,0);
+                else
+                {
+                    const double Twist=(.56*FMath::SmoothStep(.48,.59,Age)-FMath::SmoothStep(.59,.73,Age)+
+                        .94*FMath::SmoothStep(.82,1.04,Age))*(1.-FMath::SmoothStep(1.04,1.41,Age));
+                    Cam->ScoopSeed(Feet,0,1.62*Wind,.78*Press,(Volley || Royal?1.34:1.16)*Toss,
+                        -11+(28+8*Power)*Twist);
+                    CuttingEdge(FMath::SmoothStep(.48,.60,Age)*(1.-FMath::SmoothStep(1.07,1.34,Age)));
+                }
+                if(Royal && Before<StartTime+.52 && Age>=.52)Sound(TEXT("SpadeWhip"));
                 const double Pan=FMath::SmoothStep(0.,.51,Age);
                 const double PriorWidth=Prior?FMath::Max(MidWidth,(1.68+.81*Prior->CrownHeight()/Unit)*Aspect*Unit):FromWidth;
                 const double Sweep=FMath::Min(Unit*2.,.19*FVector::Dist2D(Last,Site))*sin(PI*Pan);
@@ -617,6 +658,7 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         const double Yaw=(Ancient || Royal)?360.*FMath::SmoothStep(.59,1.23,Return):Power==3?32.*sin(PI*Leap):0.;
         const FVector Boots=RewardSite+(FMath::Lerp(Stance,CastStance,Ease)+FVector(.29*Jump,0,0))*Unit;
         Cam->ScoopSeed(Boots,-sin(PI*Ease)*cos(PI*Ease*3.),0,Crouch,Wind,Yaw-11,Jump,Slam);
+        CuttingEdge(FMath::SmoothStep(.48,.68,Return)*(1.-FMath::SmoothStep(1.21,1.43,Return)));
         FX.Puff(RewardSite+CastStance*Unit,Return-.59,.43);
         const double CastAt=RecallAt+Duration*.685;
         if(Before<CastAt && Time>=CastAt)Sound(Volley || Power>=3?TEXT("SeedSurge"):TEXT("ShovelCast"));

@@ -17,9 +17,13 @@ def rim(d,z):
         x=(2610+d)*u*r
         y=(2140+d)*v*r
         # The west lip is actually chipped through. Profile breaks line up across the rings.
-        slot=abs(y-700-37*sin(d*.033))
-        cut=(1-min(1,slot/274))**.61 if x<0 and z>=0 else 0
-        path.append((x,y,z+2.6*sin(13*theta)+1.6*cos(21*theta)-cut*(z+43)))
+        slot=abs(y-700-52*sin(d*.033)-38*cos(37*theta))
+        reach=1040+70*cos(27*theta)+.17*d
+        cut=(1-min(1,slot/reach))**.52 if x<-1680 and z>=-269 and d>=-56 else 0
+        # Pull the chipped lip out in broken steps, exposing a deep wedge of earth.
+        if x<0 and z>=-269 and d>=-56:
+            x-=cut*(336+91*sin(53*theta)+41*cos(31*theta))
+        path.append((x,y,z+2.6*sin(13*theta)+1.6*cos(21*theta)-cut*(z+443)))
     return path
 def strip(a,b,c):
     off=len(verts)
@@ -44,16 +48,21 @@ def tuck(path,step,r,col):
         nextp-=l
 # The soil meets an inward bevel. The rolled lip overhangs a tapered body
 # with a separate low saucer. Bench sits well below the play surface.
-profile=[(-650,-10),(-490,-8),(-335,-6),(-200,-4),(-120,-3),(-56,11),(-22,18),(0,39),(6,104),(18,132),(45,153),(87,162),(126,161),(162,151),(180,126),(183,91),(178,36),(163,16),(138,7),(125,-5),(108,-101),(100,-123),(94,-138),(78,-221),(23,-378),(-21,-473),(-54,-512),(-90,-523),(12,-529),(108,-511),(167,-436),(187,-414),(213,-412),(239,-432),(241,-457),(206,-553),(169,-584),(126,-603),(152,-613),(280,-614),(395,-615),(600,-616),(14800,-616)]
+profile=[(-650,-10),(-490,-8),(-335,-6),(-200,-4),(-120,-3),(-56,11),(-22,18),(0,39),(6,104),(18,132),(45,153),(87,162),(126,161),(162,151),(180,126),(183,91),(178,36),(163,16),(138,7),(125,-5),(108,-101),(100,-123),(94,-138),(78,-221),(23,-378),(-21,-473),(-54,-512),(-90,-523),(12,-529),(108,-511),(167,-436),(187,-414),(213,-412),(239,-432),(241,-457),(206,-553),(169,-584),(126,-603),(152,-613),(280,-1214),(395,-615),(600,-616),(14800,-616)]
 cols='4c3020 533626 60412b 5d3b29 503125 39221e 49231e 81402d b65333 ce6742 e28250 eb8857 ed8350 db633e c85334 b34a2e 963522 753121 78301f ad472b c15b37 d97348 c85c39 b95233 a6492e 8b3926 58271c 3d2018 623127 984429 c05c37 dc774b f2925a d9673e b34529 9d3c26 74311f 351c17 452922 59322a 6e4130 82543e'.split()
 assert len(cols)==len(profile)-1
+# Rolled clay collar, inset shoulder and tall tapered wall down to a small foot.
+profile[8:]=[(4,103),(18,138),(45,168),(99,180),(163,174),(205,153),(228,116),(231,60),(221,-120),(199,-164),(149,-185),(113,-192),(78,-209),(61,-269),(46,-300),(19,-333),(-245,-1010),(-299,-1140),(-328,-1170),(-340,-1192),(-361,-1203),(-375,-1208),(-330,-1210),(-295,-1209),(-260,-1209),(-240,-1211),(-216,-1213),(-192,-1214),(-160,-1214),(-80,-1214),(18,-1214),(280,-1214),(600,-1216),(14800,-1216)]
+for ink in cols:
+    if ink not in palette:palette.append(ink)
+cols[28:38]=['3d2018']*10
 for a,b,c in zip(profile,profile[1:],cols):strip(rim(*a),rim(*b),c)
 # Two broken runs of pale embroidery on the rim, a hand-finished edge.
-for d,z in [(58,156),(138,158)]:
+for d,z in [(63,177),(143,183)]:
     p=rim(d,z)
     for i in range(len(p)):
         a,b=p[i-1],p[i]
-        if a[0]<0 and abs(a[1]-700)<365:continue
+        if a[0]<0 and abs(a[1]-700)<1140:continue
         tuck([a,b],36,3.2,'ffdda1')
 # Clay fragments, split, bare soil and shrivelled runners around the breach.
 # A recessed fissure with uneven clay edges, tapering beneath the burrow.
@@ -73,9 +82,30 @@ for row in (split,[(-2448,696,11,9),(-2449,744,10,10),(-2498,811,16,6),(-2492,86
             for l,hue in enumerate(['773921','a85e30','2c1a18','56291b','a4522a']):
                 t=k+l
                 face((t,t+6,t+7,t+1),hue)
+# Broken fired-clay cross-sections. Dark side, warm fresh fracture and a thin glaze.
+cracks=random.Random(72)
+for side in [-1,1]:
+    for j in range(10):
+        x=-cracks.uniform(2595,2830)
+        y=700+side*(93+52*j)
+        r=cracks.uniform(57,134)
+        z=-75-cracks.uniform(4,66)
+        piece('56291b',(x,y,z),[(-190,r*.88),(0,r),(44,r*.65)],6,(1,.85,1),(0,.35,j),.24)
+    for j in range(14):
+        y=700+side*(143+59*j)
+        x=-cracks.uniform(2320,2550)+max(y-1100,0)*.20
+        r=cracks.uniform(39,98)
+        z=cracks.uniform(12,77)
+        rot=(cracks.uniform(-.55,.55),cracks.uniform(-.5,.5),j*.9)
+        piece('a6492e',(x,y,z),[(-67,r*.86),(0,r),(29,r*.95)],5,(1,.64,1),rot,.18)
+        piece('ed8350',(x,y,z),[(29,r*.95),(37,r*.85)],5,(1,.64,1),rot,.12)
+    for j in range(6):
+        x=-cracks.uniform(2940,3210)
+        y=700+side*cracks.uniform(46,664)
+        piece('c85c39',(x,y,-1208),[(0,76),(36,58),(65,42)],5,(1,.74,1),(0,.24,j),.24)
 for j in range(26):
-    x,y=random.uniform(-2510,-2233),700+random.choice([-1,1])*random.uniform(58,327)
-    radius=random.uniform(12,35)
+    x,y=random.uniform(-2510,-2233),700+random.choice([-1,1])*random.uniform(58,685)
+    radius=random.uniform(18,48)
     oval(random.choice(['753423','351f1b','9e462b','482a21','bc613b']),(x,y,16),(radius,radius*.61,radius*.72),(0,.4,j*1.21),5,.17)
 for j in range(8):
     x,y=random.uniform(-2490,-2275),700+(-1)**j*random.uniform(145,455)
@@ -89,11 +119,26 @@ def daisy(x,y,z,r,c):
     oval('ffb431',(x,y,z+r*.12),(r*.38,r*.38,r*.22),n=9)
 # Worktop grain is at saucer height, extending well past the pan limits.
 for y in range(-11100,11101,312):
-    rod('603a2a',(-12600,y,-614),(12600,y,-614),6,6,5)
-    rod('aa7547',(-12600,y+8,-614),(12600,y+8,-614),3,3,5)
+    rod('603a2a',(-12600,y,-1214),(12600,y,-1214),6,6,5)
+    rod('aa7547',(-12600,y+8,-1214),(12600,y+8,-1214),3,3,5)
     for sign in [-1,1]:
         x=random.uniform(500,7600)*sign
-        for j,c in enumerate(['774935','976041','603b30']):ellipse(x,y+170,-612+2*j,147-49*j,34-11*j,c,10)
+        for j,c in enumerate(['774935','976041','603b30']):ellipse(x,y+170,-1212+2*j,147-49*j,34-11*j,c,10)
+# Slip relief on the front wall, wrapping around its taper.
+for j in range(-6,7):
+    x=j*257
+    def wall(x,z):return (2140+19+(z+333)*.39)*(1-abs(x/(2629+(z+333)*.39))**3.76)**(1/3.76)
+    pts=[]
+    for k in range(9):
+        t=k/8
+        xx=x+257*(t-.5)
+        z=-628+81*sin((j+t)*pi)
+        pts.append((xx,-wall(xx,z),z))
+    rope(pts,13,'eb8857')
+    for sign in [-1,1]:
+        xx=x+50*sign
+        z=pts[4][2]+103*sign
+        oval('e28250',(xx,-wall(xx,z),z),(93,19,42),(.34,-.55*sign,-.26*x/1500),9)
 save('SM_Planter')
 # One tool per instance. Soft contact shade and bright sewn accents.
 ellipse(0,5,5,575,126,'57322a')
@@ -224,6 +269,7 @@ for j in [2,6,7,14,20,31,35]:
     for k in [-1,1]:
         oval(['748733','94af50'][j%2],(x+6*k,k,14),(10,5,2),(.22,.13*k,.75*k),6)
 save('SM_BedSeam')
+exec((base/'Tools/pot_wilds.py').read_text())
 assert len(palette)<256
 im=bpy.data.images.new('T_Wheel',256,256,alpha=False,float_buffer=True)
 pix=[]

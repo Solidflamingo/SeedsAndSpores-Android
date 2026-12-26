@@ -17,7 +17,7 @@ def ease(t):
 wide=field(9)
 fine=field(60)*.18+field(120)*.12+field(240)*.08+field(490)*.058+field(N)*.045
 soil=.6*wide+.65*field(17)+.40*field(32)+fine
-mask=ease((soil-.64)/1.13)
+mask=ease((soil-.34)/1.02)
 print('cover',mask.mean(),(mask>.8).mean())
 m=np.ones((N,N,4),np.float32)
 m[:,:,0]=mask

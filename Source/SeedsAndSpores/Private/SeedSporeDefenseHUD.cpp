@@ -558,7 +558,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(T==19 && (Key==31 || Key==3000 || Key==60))
         {
             const bool Over=Hit(Key,X,T-6,Width,49);
-            LeafKey(Active?2:0,X,T-6,Width,49,Over);
+            LeafKey(Active?2:0,X,T-4,Width,44,Over);
             ButtonText(Label,X+12,T+7,Width-24,Active||Over?Cream:Gold,1.21f,true);
             return;
         }
@@ -1497,22 +1497,31 @@ void ASeedSporeDefenseHUD::DrawHUD()
             LeafKey(0,GardenX,LifeY,GardenWidth,49,Life);
             ButtonText(TEXT("Buy life"),GardenX+11,LifeY+15,97,Cream,1.04f,true);
             Txt(M->GetLives()>=50?TEXT("Max"):TEXT("10g"),GardenX+110,LifeY+13,51,Gold,1.14f,true);
-            if(Age>=0 && Age<2.48 && M->GetQualityLevel()>0 && !PC->ShopOpen && !PC->InventoryOpen)
+            if(Age>=0 && Age<5.48 && M->GetQualityLevel()>0 && !PC->ShopOpen && !PC->InventoryOpen)
             {
                 const int Level=M->GetQualityLevel();
-                const float Alpha=PC->ReducedMotion?1.f:1.f-FMath::SmoothStep(2.f,2.48f,float(Age));
+                const float Alpha=PC->ReducedMotion?1.f:1.f-FMath::SmoothStep(5.f,5.48f,float(Age));
                 ShowingOddsChange=true;
-                const float L=W*.5f-337, Top=BarTop+BarH*2+23+(PC->ReducedMotion?0.f:12.f*(1.f-FMath::SmoothStep(0.f,.22f,float(Age))));
-                Textile(-1,L,Top,674,125,FLinearColor(1.f,1.f,1.f,Alpha));
-                ButtonText(TEXT("Garden upgraded"),L+48,Top+14,578,Gold.CopyWithNewOpacity(Alpha),1.38f,true,PC->ReducedMotion?-1:float(Age)*1.6f);
+                const float PanelWidth=FMath::Min(796.f,W-184.f);
+                const float L=(W-PanelWidth)*.5f, Top=BarTop+BarH*2+23+(PC->ReducedMotion?0.f:12.f*(1.f-FMath::SmoothStep(0.f,.22f,float(Age))));
+                Textile(-1,L,Top,PanelWidth,162,FLinearColor(1.f,1.f,1.f,Alpha));
+                ButtonText(FString::Printf(TEXT("Garden upgraded to level %d!"),Level),L+32,Top+14,PanelWidth-64,Gold.CopyWithNewOpacity(Alpha),1.46f,true,PC->ReducedMotion?-1:float(Age)*1.6f);
+                Txt(TEXT("Seed odds before and after your upgrade"),L+18,Top+46,PanelWidth-36,Cream.CopyWithNewOpacity(Alpha),1.08f,true);
+                const float Column=(PanelWidth-36)/6;
                 for(int J=0;J<6;++J)
                 {
                     const auto Hue=SeedTints[J].CopyWithNewOpacity(Alpha);
-                    const float U=L+16+J*107;
-                    ButtonText(SeedSporeGrades::Labels[J],U+2,Top+52,103,Hue,.86f,true);
-                    ButtonText(SeedPercent(Level-1,J),U,Top+82,41,Dim.CopyWithNewOpacity(Alpha*.8f),.96f,true);
-                    Art(TEXT("Arrow"),U+44,Top+82,17,17,Gold.CopyWithNewOpacity(Alpha));
-                    ButtonText(SeedPercent(Level,J),U+62,Top+80,46,Hue,1.12f,true);
+                    const float U=L+18+J*Column;
+                    const auto Old=SeedPercent(Level-1,J),New=SeedPercent(Level,J);
+                    ButtonText(SeedSporeGrades::Labels[J],U+2,Top+81,Column-4,Hue,1.f,true);
+                    if(Old==New)
+                        ButtonText(New,U,Top+112,Column,Dim.CopyWithNewOpacity(Alpha),1.12f,true);
+                    else
+                    {
+                        ButtonText(Old,U,Top+114,Column*.4f,Dim.CopyWithNewOpacity(Alpha),1.f,true);
+                        Art(TEXT("Arrow"),U+Column*.47f-9,Top+113,18,18,Gold.CopyWithNewOpacity(Alpha));
+                        ButtonText(New,U+Column*.56f,Top+110,Column*.44f,Hue,1.25f,true);
+                    }
                 }
             }
             else if(PC->ShopNoteUntil>Now && !M->bSchool)

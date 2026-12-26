@@ -45,6 +45,7 @@ else
             {
                 Cam->SetActorLocation(Site+Stance*Unit);
                 Cam->SlamSeed(Site,Age);
+                CuttingEdge(FMath::SmoothStep(.52,.72,Age)*(1.-FMath::SmoothStep(.85,1.10,Age)));
             }
             const double Pan=FMath::SmoothStep(0.,.63,Age);
             const auto Prior=J?Last-Stance*Unit-FVector(0,.45*Unit,0):FusionOrigin;

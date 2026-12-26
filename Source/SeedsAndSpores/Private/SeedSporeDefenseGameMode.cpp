@@ -370,7 +370,8 @@ void ASeedSporeDefenseGameMode::DressLane()
                    TEXT("Sett3"),TEXT("Sett4"),TEXT("Sett5"),TEXT("Sett6"),TEXT("Sett7"),TEXT("GroveBrook0"),TEXT("GroveBrook1"),TEXT("BrookBridge"),TEXT("HedgeJoin0"),TEXT("HedgeJoin1"),TEXT("KitchenSoil"),TEXT("CourtFence"),TEXT("Weevil"),TEXT("BurrowLoam"),
                    TEXT("RoseArbor"),TEXT("PetalBank0"),TEXT("PetalBank1"),TEXT("PetalBank2"),TEXT("PetalBank3"),TEXT("HoneyScout"),
                    TEXT("Planter"),TEXT("Trowel"),TEXT("Reel0"),TEXT("Reel1"),TEXT("Sprinkler"),
-                   TEXT("Sachet0"),TEXT("Sachet1"),TEXT("Sachet2"),TEXT("Echeveria0"),TEXT("Echeveria1"),TEXT("Sprig0"),TEXT("Sprig1"),TEXT("MossBed")})
+                   TEXT("Sachet0"),TEXT("Sachet1"),TEXT("Sachet2"),TEXT("Echeveria0"),TEXT("Echeveria1"),TEXT("Sprig0"),TEXT("Sprig1"),TEXT("MossBed"),
+                   TEXT("RimSun"),TEXT("Windfall"),TEXT("Crumbs"),TEXT("Robin"),TEXT("RobinWing"),TEXT("RobinLeft")})
     {
         const int32 Index=Scenery.Num();
         FString Path=FString::Printf(TEXT("/Game/Art/Gameplay/%s/SM_%s.SM_%s"),Index==15 || FCString::Strncmp(Name,TEXT("Sett"),4)==0?TEXT("Trails"):Index>=7 && Index<15?TEXT("Edging"):TEXT("Garden"),Name,Name);
@@ -392,7 +393,7 @@ void ASeedSporeDefenseGameMode::DressLane()
             if(GardenCloth && Surface->GetFName()==TEXT("M_Foliage"))Part->SetMaterial(0,GardenCloth);
         }
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Part->SetCastShadow((Index>=61 && Index<=71) || Index==3 || Index==15 || Index==47 || Index==54 || (Index>=25 && Index<=34) || (Index>=19 && Index<=23) || (Index>=7 && Index<11));
+        Part->SetCastShadow((Index>=61 && Index<=78) || Index==3 || Index==15 || Index==47 || Index==54 || (Index>=25 && Index<=34) || (Index>=19 && Index<=23) || (Index>=7 && Index<11));
         Part->RegisterComponent();
         Part->SetVisibility(true);
         Part->SetHiddenInGame(false);
@@ -571,7 +572,7 @@ void ASeedSporeDefenseGameMode::DressLane()
         int Stone=Mason.RandRange(0,UE_ARRAY_COUNT(Paving)-1);
         if(Stone==PrevStone)Stone=(Stone+1)%UE_ARRAY_COUNT(Paving);
         PrevStone=Stone;
-        Scenery[Paving[Stone]]->AddInstance(FTransform(FQuat::Identity,P,FVector(SeedSporeBoard::TileScale)),true);
+        Scenery[Paving[Stone]]->AddInstance(FTransform(FQuat::Identity,P+FVector(0,0,.014*Unit),FVector(SeedSporeBoard::TileScale)),true);
     }
     // Thread runs along exposed verges only. Keep crossings, doors and the walkable
     // middle clear. One instanced group, no collision or per-frame work.
@@ -620,10 +621,16 @@ void ASeedSporeDefenseGameMode::DressLane()
             const int Pattern=Orchard.RandRange(0,11);
             // The bank fills the protected cell. Offset blossoms break up the grid.
             const double Angle=Orchard.FRandRange(0,360);
-            Scenery[72]->AddInstance(FTransform(FRotator(0,Angle,0),At,FVector(Unit/100.)),true);
+            Scenery[Pattern<9?75:72]->AddInstance(FTransform(FRotator(0,Pattern<9?0.:Angle,0),At,FVector(Unit/100.)),true);
             At+=FVector(Orchard.FRandRange(-.13,.13),Orchard.FRandRange(-.13,.13),.105)*Unit;
-            const double Size=Orchard.FRandRange(.40,.84);
-            const int Type=Pattern<4?71:Pattern<7?70:Pattern==9?69:68;
+            if(Pattern<8)
+            {
+                if(Pattern==1 && Rim.Contains(Tile+FIntPoint(1,0)) && Rim.Contains(Tile-FIntPoint(1,0)))
+                    Scenery[74]->AddInstance(FTransform(FRotator(0,Orchard.FRandRange(-17.,17.),0),At,FVector(Unit/100.)),true);
+                continue;
+            }
+            const double Size=Orchard.FRandRange(.64,1.36);
+            const int Type=Pattern==8?69:Pattern==11?70:Pattern==9?71:68;
             Scenery[Type]->AddInstance(FTransform(FRotator(0,Orchard.FRandRange(0,360),0),At,FVector(Size*Unit/100.)),true);
             continue;
         }
@@ -2381,6 +2388,31 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
         if(Scenery.Num()>=40 && ActiveRoute.Num()>=3)
         {
 
+            if(FullGrove() && Scenery.IsValidIndex(78) && Scenery[78]->GetInstanceCount()==1)
+            {
+                // Enter over the worktop, follow the far rim and bank out again.
+                const double Flight=FMath::Fmod(Time+.2,31.);
+                const double T=FMath::Min(1.,Flight/7.);
+                const double Cell=SeedSporeBoard::Cell;
+                const FVector Mid=SceneryBounds.GetCenter();
+                const FVector Bird=FVector(Mid.X,Mid.Y,SeedSporeBoard::SoilZ)+Cell*FVector(
+                    -54.+108.*T,-26.+12.8*sin(PI*T),5.+.58*sin(T*PI*4.));
+                const FRotator Heading(4*cos(T*PI*4.),21.*cos(PI*T),-13.*sin(T*PI*2.));
+                const double Stroke=sin(Flight*17.)*FMath::Clamp(1.2+cos(Flight*3.),.12,1.);
+                const double Scale=1.58*Cell/100.;
+                // Outside the pass, leave the meshes parked beyond the camera.
+                if(Flight<7.12 || Time<.15)
+                {
+                    Scenery[76]->UpdateInstanceTransform(0,FTransform(Heading,Bird,FVector(Scale)),true,true,true);
+                    for(int K=0;K<2;++K)
+                    {
+                        const double Side=K?1.:-1.;
+                        const auto Shoulder=Bird+Heading.RotateVector(FVector(0,Side*39,20)*Scale);
+                        const FQuat Flap=Heading.Quaternion()*FRotator(0,0,Side*(9+47*Stroke)).Quaternion();
+                        Scenery[77+K]->UpdateInstanceTransform(0,FTransform(Flap,Shoulder,FVector(Scale)),true,true,true);
+                    }
+                }
+            }
             // Move only the small instanced details. The village never participates in navigation.
             for(int K=0;K<Scenery[27]->GetInstanceCount();++K)
             {

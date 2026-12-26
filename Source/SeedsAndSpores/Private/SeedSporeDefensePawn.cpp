@@ -259,6 +259,11 @@ void ASeedSporeDefensePawn::DetailPose(FRotator Head,FRotator Hair,FRotator Hand
 }
 
 // Temporary cinematic pose. Keep the walking target, gait and facing intact.
+FVector ASeedSporeDefensePawn::SpadeEdge() const
+{
+    return Grip->GetComponentTransform().TransformPosition(FVector(5,3,-52));
+}
+
 void ASeedSporeDefensePawn::ScoopSeed(FVector Feet,float Stride,float Wind,float DigIn,float Throw,float Face,float Jump,float Cast)
 {
     RestClock=0;
@@ -316,7 +321,7 @@ void ASeedSporeDefensePawn::SlamSeed(FVector Site,double Age)
     DetailPose(FRotator(12*Raise-7*Hit+8*Rebound,14*Raise,4*Hit),
         FRotator(-20*Raise+12*Hit-15*Rebound,11*Raise,10*Hit),FRotator(18*Raise+7*Rebound,0,7*Raise));
     // Align the blade with the soil at contact, including the fitted keeper scale.
-    const FVector Blade=Grip->GetComponentTransform().TransformPosition(FVector(5,3,-52));
+    const FVector Blade=SpadeEdge();
     const double Contact=FMath::SmoothStep(.75,.83,Age)*(1.-FMath::SmoothStep(.90,1.14,Age));
     Keeper->AddWorldOffset((Site+FVector(0,0,.045*Unit)-Blade).GetClampedToMaxSize(.27*Unit)*Contact);
 }

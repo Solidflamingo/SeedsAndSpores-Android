@@ -128,6 +128,7 @@ private:
     enum class EMergeShow : uint8 { Bud, Bloom, OneShot, Ancient };
     EMergeShow MergeShow=EMergeShow::Bud;
     int FusionRecipe=INDEX_NONE, FusionStrength=0;
+    TArray<TPair<double,FVector>> BladeHistory;
     int WaterBranch=INDEX_NONE, FusionPower=0, FusionStyle=0;
     FVector LastKickSpot=FVector::ZeroVector;
     FVector KeeperHome=FVector::ZeroVector;

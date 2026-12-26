@@ -32,6 +32,24 @@
             else Shot(*(TEXT("Card_")+Id));
             return;
         }
+        if(FParse::Param(FCommandLine::Get(),TEXT("GardenPotCheck")))
+        {
+            if(CaptureTime<1.1f)return;
+            if(CaptureStage==0)
+            {
+                Cam->Zoom(SeedSporeBoard::MaxViewWidth/Cam->GetViewWidth());
+                Cam->LookAtPoint(M->GardenBounds.GetCenter());
+                ++CaptureStage;
+                CaptureTime=0;
+            }
+            else if(CaptureStage==1){Shot(TEXT("PotWide"));}
+            else if(CaptureStage==2){bBuilding=true;CaptureTime=0;++CaptureStage;}
+            else if(CaptureStage==3)Shot(TEXT("PotGrid"));
+            else if(CaptureStage==4){bBuilding=false;M->AwardCombatGold(100);ClickCommand(2,{});CaptureTime=0;++CaptureStage;}
+            else if(CaptureStage==5)Shot(TEXT("PotOdds"));
+            else FPlatformMisc::RequestExit(false);
+            return;
+        }
         if(FParse::Param(FCommandLine::Get(),TEXT("GardenFenceCheck")))
         {
             if(CaptureTime<.8f)return;

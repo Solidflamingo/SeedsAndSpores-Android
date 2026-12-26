@@ -55,7 +55,7 @@ fillpin=u.MaterialProperty.MP_EMISSIVE_COLOR
 p=(src/'import_patchwork.py').read_text()
 exec(p[p.index("m=lib.load_asset(game+'Garden/M_SewnLawn')"):p.index('broad=node(')])
 broad=node('TextureSample',-520,0,texture=tex,sampler_type=u.MaterialSamplerType.SAMPLERTYPE_MASKS)
-coord=node('Multiply',-910,0,const_b=2048./39600.)
+coord=node('Multiply',-910,0,const_b=2048./17900.)
 link(uv,coord,'A')
 link(coord,broad,'UVs')
 exec(p[p.index('stitches=node(',p.index('broad=node(')):p.index('quilt=custom(')])
@@ -66,7 +66,7 @@ float3 dry=lerp(moss,float3(.29,.257,.083),smoothstep(.01,.83,Wear.r)*.67);
 float3 loam=lerp(float3(.193,.106,.047),float3(.315,.195,.101),Wear.b);
 float knit=clamp(1.+.81*(Fibres.r-.58)+.4*(Fibres.b-.5),.85,1.15);
 
-float bare=smoothstep(.36,.94,Wear.r+.32*(Knit.r-.52));
+float bare=smoothstep(.25,.84,Wear.r+.32*(Knit.r-.52));
 float contact=1.-.125*saturate(1.-abs(bare-.69)*3.);
 float lip=1.+.073*saturate(1.-abs(bare-.23)*4.);
 float pile=grain*knit;
