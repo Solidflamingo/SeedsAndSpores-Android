@@ -137,9 +137,9 @@
                 {
                     // Warm window light across the leaves and a softer bounce from the clay.
                     DrawTexture(Pool,U+CoverW*(.435f+.088f*FMath::Sin(Breeze*.39f)),V-CoverH*.34f,
-                        CoverW*.62f,CoverH*1.12f,0,0,1,1,FLinearColor(1.f,.76f,.34f,(.038f+.047f*Sun)*GardenFade),BLEND_Additive);
+                        CoverW*.62f,CoverH*1.12f,0,0,1,1,FLinearColor(1.f,.76f,.34f,(.038f+.047f*Sun)*GardenFade),BLEND_Translucent);
                     DrawTexture(Pool,U+CoverW*.495f,V+CoverH*.39f,CoverW*.33f,CoverH*.47f,
-                        0,0,1,1,FLinearColor(1.f,.46f,.15f,(.026f+.035f*Sun)*GardenFade),BLEND_Additive);
+                        0,0,1,1,FLinearColor(1.f,.46f,.15f,(.026f+.035f*Sun)*GardenFade),BLEND_Translucent);
                 }
             }
             // Joined triangles interpolate opacity without overlapping translucent strips.
