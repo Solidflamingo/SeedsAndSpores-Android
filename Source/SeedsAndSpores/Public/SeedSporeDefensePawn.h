@@ -50,6 +50,10 @@ private:
     TObjectPtr<UStaticMeshComponent> LooseTool;
     UPROPERTY()
     TObjectPtr<UStaticMesh> HeldTool;
+    UPROPERTY()
+    TObjectPtr<UStaticMeshComponent> Grip;
+    void DetailPose(FRotator Head,FRotator Hair,FRotator Handle);
+    float RestClock=0;
     double TravelYaw=68.;
     float WalkBlend=0;
     FVector Focus=FVector::ZeroVector;

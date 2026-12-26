@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.14.4
+
+Android version code 63
+
+### The orchard keeper
+
+* A new silver-haired gardener wears a flower-trimmed orange hat and a fitted field coat. His gaze, hair and shovel now move independently.
+* He looks around, tips his hat, spins the shovel and occasionally does a backflip when left alone. Reduced motion skips the idle tricks.
+* Revised footwork, planting, seed kicks, spore strikes, plant combinations and upgrade reactions keep the shovel and boots tied to the action.
+
+### The mended pot
+
+* A new illustrated main menu pairs a mended planter with a stitched wordmark, raised controls and soft shadows.
+* Fabric034 adds subtle grain to raised buttons and matte panels. Corner leaves replace the dashed panel outlines. The gold, lives and damage counters have textured backings and small botanical accents.
+* Soft patches of bare earth and varied grass break up the lawn. The weaving on plants, bugs, animals and scenery is softer, with clearer eyes and colours. Buildable tiles, enemy paths and game balance stay the same.
+
 ## 1.14.3
 
 Android version code 62

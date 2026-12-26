@@ -299,11 +299,15 @@ void ASeedSporeDefenseHUD::DrawHUD()
     const auto& Round=MenuRound;
     // Use the same cloth on small controls, full panels and the growth card.
     // Keep the seams near the edge even when stats and labels change the shape.
-    auto Textile=[&](int Face,float X,float Y,float A,float B,FLinearColor Tint=FLinearColor::White)
+    auto Textile=[&](int Face,float X,float Y,float A,float B,FLinearColor Tint=FLinearColor::White,bool Raised=false,bool Compressed=false)
     {
         const bool Sheet=Face>=0;
         static const FString KeysName=TEXT("TitleStitches"),PanelName=TEXT("SewnPanel");
-        const FString& Key=Sheet?KeysName:PanelName;
+        static const FString RaisedName=TEXT("RaisedKeys");
+        static const FString ActionName=TEXT("GardenCaps"),CounterName=TEXT("GardenCounters");
+        const bool OnBoard=PC->Front==ASeedSporeDefenseController::EFront::Playing;
+        const FString& SheetName=OnBoard?(Raised?ActionName:CounterName):(Raised?RaisedName:KeysName);
+        const FString& Key=Sheet?SheetName:PanelName;
         if(!Icons.Contains(Key))
         {
             TArray<uint8> Bytes;
@@ -312,13 +316,16 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
         auto* Cloth=Icons[Key].Get();
         if(!Cloth||A<=0||B<=0)return;
+        const bool Cap=Sheet && Raised && OnBoard;
         const float X0=Sheet?20.f:0.f,X1=Sheet?1663.f:1672.f;
         const float Y0=Sheet?(43.f+Face*294.f):0.f,Y1=Sheet?Y0+269.f:938.f;
         const float Lip=Sheet?FMath::Clamp(B*.31f,9.f,20.f):FMath::Clamp(B*.107f,9.f,29.f);
-        const float Hems=FMath::Min(A*.48f,Lip),Sides=FMath::Min(B*.48f,Lip);
+        const float Hems=FMath::Min(A*.48f,Cap?Lip*1.16f:Lip),Sides=FMath::Min(B*.48f,Lip);
+        // Shorten the visible side of the button when pressed. Keep the label and hit area stable.
+        const float Travel=Cap && Compressed?Sides*.32f:0.f;
         const float U[]={X0,X0+105,X1-105,X1},V[]={Y0,Y0+(Sheet?73:108),Y1-(Sheet?73:108),Y1};
         const float XS[]={Pixel(X*S),Pixel((X+Hems)*S),Pixel((X+A-Hems)*S),Pixel((X+A)*S)};
-        const float YS[]={Pixel(Y*S),Pixel((Y+Sides)*S),Pixel((Y+B-Sides)*S),Pixel((Y+B)*S)};
+        const float YS[]={Pixel((Y+Travel)*S),Pixel((Y+Sides+Travel)*S),Pixel((Y+B-Sides+Travel)*S),Pixel((Y+B)*S)};
         for(int J=0;J<3;++J)for(int I=0;I<3;++I)
             if(XS[I+1]>XS[I] && YS[J+1]>YS[J])
                 DrawTexture(Cloth,XS[I],YS[J],XS[I+1]-XS[I],YS[J+1]-YS[J],
@@ -441,6 +448,27 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(auto* Tex=Icons[Name].Get();Tex && !(Name.StartsWith(TEXT("PestFace")) && ThreadPortrait(Name,Tex,X,T,A,B))) DrawTexture(Tex,Pixel(X*S),Pixel(T*S),Pixel((X+A)*S)-Pixel(X*S),Pixel((T+B)*S)-Pixel(T*S),0,0,1,1,Tint,BLEND_Translucent);
     };
     // The eight button faces share one texture. Keep input bounds stable during feedback.
+    // Each control casts one small soft shadow. The mask is cached across menus and play.
+    auto KeyShade=[&](float X,float Y,float Width,float Height,float Alpha,bool Down)
+    {
+        static const FString ShadowName=TEXT("KeyShade");
+        if(!Icons.Contains(ShadowName))
+        {
+            TArray<uint8> Bytes;
+            FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Data/KeyShade.png")));
+            Icons.Add(ShadowName,FImageUtils::ImportBufferAsTexture2D(Bytes));
+        }
+        if(auto* Mask=Icons.FindRef(ShadowName).Get(); Mask && Width>0 && Height>0)
+        {
+            const int Band=Width>Height*4.8f?0:(Width>Height*3.15f?1:(Width>Height*1.75f?2:3));
+            static constexpr float Faces[]={400.f,252.f,156.f,82.f};
+            const float Face=Faces[Band],SX=Width/Face,SY=Height/66.f;
+            const float Offset=Down?1.f:FMath::Clamp(Height*.076f,2.f,5.f);
+            DrawTexture(Mask,(X-16*SX+Offset*.28f)*S,(Y-16*SY+Offset)*S,
+                (Face+32)*SX*S,98*SY*S,0,(Band*100.f)/400.f,(Face+32)/432.f,98.f/400.f,
+                FLinearColor::White.CopyWithNewOpacity(Alpha*(Down?.38f:.78f)),BLEND_Translucent);
+        }
+    };
     auto LeafKey=[&](int Style,float X,float T,float A,float B,bool Pressed,float Alpha=1.f,FLinearColor Dye=FLinearColor::White)
     {
         // The slate strip takes dye for the cocoa, blueberry and violet actions.
@@ -450,8 +478,13 @@ void ASeedSporeDefenseHUD::DrawHUD()
         };
         static constexpr int Faces[]={1,2,1,0,2,2,2,2,0};
         const int K=FMath::Clamp(Style,0,8);
-        const float Lift=Pressed?1.27f:1.f;
-        Textile(Faces[K],X-1,T-1,A+2,B+3,Yarn[K]*Dye*FLinearColor(Lift,Lift,Lift,Alpha));
+        const bool Down=Pressed && (Mobile?(PC->bContact[0] && !PC->bGesture):PC->IsInputKeyDown(EKeys::LeftMouseButton));
+        const bool Raised=K!=7;
+        const float Lift=Down?.90f:Pressed?1.24f:1.f;
+        if(Raised)KeyShade(X,T,A,B,Alpha,Down);
+        const bool BoardKey=PC->Front==ASeedSporeDefenseController::EFront::Playing;
+        const float Sink=Down && !BoardKey?FMath::Min(2.f,B*.04f):0.f;
+        Textile(Faces[K],X-1,T-1+Sink,A+2,B+3-Sink,Yarn[K]*Dye*FLinearColor(Lift,Lift,Lift,Alpha),Raised && (BoardKey || !Down),Down);
     };
     enum class ETrim{Rim,Inset,Wreath,Socket,Vine,Label,Tab,Wave,Bank,Plant,Book,Tick};
     auto GroveTrim=[&](ETrim Style,float X,float T,float A,float B,FLinearColor Tint=FLinearColor::White)
@@ -1148,7 +1181,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     const bool IsAir=M->AirWave();
     const float BankX=W*.5f-180;
     const float StockX=WaveX+WaveW+8;
-    LeafKey(0,StockX,BarTop,2*HalfBank,BarH,false);
+    Textile(1,StockX-1,BarTop-1,2*HalfBank+2,BarH+3,FLinearColor(1.08f,1.22f,1.12f));
     Hit(-1,StockX,BarTop,2*HalfBank,BarH);
     for(int I=0;I<2;++I)
     {
