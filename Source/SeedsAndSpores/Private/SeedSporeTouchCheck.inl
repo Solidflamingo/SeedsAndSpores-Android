@@ -90,6 +90,20 @@
                 M->HeartChangedAt=GetWorld()->GetTimeSeconds();
                 Shot(TEXT("PotLeak"));
             }
+            else if(CaptureStage>=15 && CaptureStage<23)
+            {
+                if(CaptureStage==15)Panel->GuideCommand(31);
+                const int Corner=(CaptureStage-15)/2;
+                if(CaptureStage%2)
+                {
+                    Cam->Zoom(SeedSporeBoard::MaxViewWidth/Cam->GetViewWidth());
+                    Cam->LookAtPoint(FVector(Corner&1?M->GardenBounds.Max.X:M->GardenBounds.Min.X,
+                                             Corner&2?M->GardenBounds.Max.Y:M->GardenBounds.Min.Y,10));
+                    CaptureTime=0;
+                    ++CaptureStage;
+                }
+                else Shot(*FString::Printf(TEXT("DiningEdge%d"),Corner));
+            }
             else FPlatformMisc::RequestExit(false);
             return;
         }

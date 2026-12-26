@@ -265,7 +265,7 @@ void ASeedSporeDefenseGameMode::SelectRoute(int32 PlayerNumber)
             // Four open tiles between the spawn and the first two-cell-wide hut.
             // Anchors mark the turning tile. Courtyards extend into the inside of each turn.
             static const FIntPoint Court[]={
-                {-19,-8},{-13,-8},{-13,5},{13,5},{13,-10},{-1,-10},{-1,12},{9,12}
+                {-16,-7},{-10,-7},{-10,4},{11,4},{11,-8},{-1,-8},{-1,9},{7,9}
             };
             ActiveRoute.SetNum(UE_ARRAY_COUNT(Court));
             for(int I=0;I<UE_ARRAY_COUNT(Court);++I)
@@ -338,12 +338,11 @@ void ASeedSporeDefenseGameMode::DressLane()
     const auto& Lane=LaneMasks[ActiveRoutePlayer-1];
     constexpr double Unit=SeedSporeBoard::Cell;
     const bool Full=FullGrove();
-    // Expand the Classic cliff mask to 45 x 35, keeping the cave on
-    // the west edge. The tile pitch stays fixed.
+    // 37 by 28 playable pitches, with an extra west and south fence index.
     auto GridIndex=[Full,&Lane](int Index,int Origin){
         if(!Full)return FMath::RoundToInt32(Index*SeedSporeBoard::ModelScale/SeedSporeBoard::TileScale);
-        return Origin==25 ? -19+FMath::RoundToInt32(44.*(Index-Lane.X)/(Lane.Width-1))
-                          : -18+FMath::RoundToInt32(34.*(Index-Lane.Y)/(Lane.Height-1));
+        return Origin==25 ? -16+FMath::RoundToInt32(37.*(Index-Lane.X)/(Lane.Width-1))
+                          : -15+FMath::RoundToInt32(28.*(Index-Lane.Y)/(Lane.Height-1));
     };
     GardenBounds=FBox(FVector(GridIndex(Lane.X,25)*Unit,GridIndex(Lane.Y,52)*Unit,0),
         FVector(GridIndex(Lane.X+Lane.Width-1,25)*Unit,GridIndex(Lane.Y+Lane.Height-1,52)*Unit,0)).ExpandBy(100.);
@@ -356,6 +355,12 @@ void ASeedSporeDefenseGameMode::DressLane()
         if(Tile=='#')Rim.Add(At);
     }
     auto Grid=[](FVector P){return FIntPoint(FMath::RoundToInt(P.X/SeedSporeBoard::Cell),FMath::RoundToInt(P.Y/SeedSporeBoard::Cell));};
+    if(Full)
+    {
+        // Keep the cave approach walkable, including when dragging a tower.
+        const auto Inlet=Grid(ActiveRoute[0]);
+        for(int X=1; X<=4; ++X) NoPlant.Add(Inlet+FIntPoint(X,0));
+    }
     for(int I=0;I<ActiveRoute.Num();++I)
     {
         const auto Anchor=Grid(ActiveRoute[I]);
@@ -2468,7 +2473,7 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
 
             if(FullGrove() && Scenery.IsValidIndex(82))
             {
-                const double U=SeedSporeBoard::Cell;
+                const double U=SeedSporeBoard::BenchUnit;
                 auto* BugsOnBench=Scenery[82].Get();
                 for(int J=0;J<BugsOnBench->GetInstanceCount();++J)
                 {
@@ -2486,7 +2491,7 @@ void ASeedSporeDefenseGameMode::Tick(float DeltaSeconds)
                 // Enter over the worktop, follow the far rim and bank out again.
                 const double Flight=FMath::Fmod(Time+.2,31.);
                 const double T=FMath::Min(1.,Flight/7.);
-                const double Cell=SeedSporeBoard::Cell;
+                const double Cell=SeedSporeBoard::BenchUnit;
                 const FVector Mid=SceneryBounds.GetCenter();
                 const FVector Bird=FVector(Mid.X,Mid.Y,SeedSporeBoard::SoilZ)+Cell*FVector(
                     -54.+108.*T,-26.+12.8*sin(PI*T),5.+.58*sin(T*PI*4.));

@@ -105,6 +105,14 @@ FSeedSporeBugStats::FSeedSporeBugStats(const FJsonObject& UnitData)
         BaseId.Equals(TEXT("hfoo"), ESearchCase::CaseSensitive);
     Armor = UnitData.HasTypedField<EJson::Number>(TEXT("armor"))
         ? float(UnitData.GetNumberField(TEXT("armor"))) : (Footman ? 2.f : 0.f);
+    // Both wave 21 variants inherit footman armour. Apply the wave adjustment
+    // after inheritance and before difficulty modifiers, including in previews.
+    if (Code.Equals(TEXT("h01S"), ESearchCase::CaseSensitive) ||
+        Code.Equals(TEXT("h039"), ESearchCase::CaseSensitive))
+    {
+        Armor -= 2.f;
+        Health *= .85f;
+    }
     if (!UnitData.TryGetStringField(TEXT("armor_type"), ArmorType) || ArmorType.IsEmpty())
         ArmorType = Footman ? TEXT("large") : TEXT("normal");
     if (!UnitData.TryGetStringField(TEXT("targeted_as"), TargetedAs) || TargetedAs.IsEmpty())

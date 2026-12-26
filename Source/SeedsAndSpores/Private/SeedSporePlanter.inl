@@ -1,10 +1,11 @@
 // The whole Classic garden sits in one terracotta trough on a craft bench.
 // Bench meshes use metres in Blender. Offsets and sizes here are in cells.
+constexpr double BenchPitch=SeedSporeBoard::BenchUnit;
 const FVector PotCenter((A.X+B.X)*.5,(A.Y+B.Y)*.5,SeedSporeBoard::SoilZ);
 auto Bench=[&](int Model,double X,double Y,double Size,double Turn,double Height=.025)
 {
-    const FVector Site=PotCenter+Unit*FVector(X,Y,Model>60 && Model<68?-12.14:Height);
-    Scenery[Model]->AddInstance(FTransform(FRotator(0,Turn,0),Site,FVector(Size*Unit/100.)),true);
+    const FVector Site=PotCenter+BenchPitch*FVector(X,Y,Model>60 && Model<68?-12.14:Height);
+    Scenery[Model]->AddInstance(FTransform(FRotator(0,Turn,0),Site,FVector(Size*BenchPitch/100.)),true);
 };
 Bench(60,0,0,1.,0,0);
 // Leave room for the tall foot and a full-size watering can on the bench.
@@ -44,12 +45,12 @@ for(int Edge=0;Edge<4;++Edge)
         const double Angle=Moss.FRandRange(-180,180);
         if(Pattern==1 || Pattern==8)
         {
-            const auto Offset=(PlantSite-PotCenter)/Unit;
+            const auto Offset=(PlantSite-PotCenter)/BenchPitch;
             Bench(Pattern==1?70:71,Offset.X,Offset.Y,Moss.FRandRange(.69,1.05),Angle,.045);
         }
         else if(Pattern==4 || Pattern==6 || Pattern==3)
         {
-            const FVector Offset=(PlantSite-PotCenter)/Unit;
+            const FVector Offset=(PlantSite-PotCenter)/BenchPitch;
             Bench(68+(Pattern==4),Offset.X,Offset.Y,Moss.FRandRange(.59,.91),Angle,.036);
         }
         else if(Pattern!=10)

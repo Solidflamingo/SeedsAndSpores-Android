@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.3
+
+Android version code 75
+
+- Playtest larger tiles in the same pot. The tile pitch is up 20%, with 37 by 28 spaces before terrain cutouts. The six-hut road now takes 87 steps. Attack ranges and movement speeds retain their tile-relative values.
+- Reserve the first four cobblestones outside the cave for incoming bugs. Planting and moving towers onto them are blocked.
+- Wave 21 bugs have 2 less armour and 15% less health on top of the selected difficulty. The cavern preview and enemy list use the same adjusted stats as combat.
+
 ## 2.0.2
 
 Android version code 74

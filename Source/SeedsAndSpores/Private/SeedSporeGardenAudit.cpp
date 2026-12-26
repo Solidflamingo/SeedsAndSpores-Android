@@ -294,14 +294,14 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             if(ActiveRoute.IsValidIndex(NextStop) && SeedSporeBoard::Snap(Step)==SeedSporeBoard::Snap(ActiveRoute[NextStop])) ++NextStop;
         if(FullGrove() && ActiveRoute.Num()==8)
         {
-            const int Steps[]={0,6,19,45,60,74,96,106};
-            Check(Ground.Num()==107,TEXT("Classic covers 106 tile steps"));
+            const int Steps[]={0,6,17,38,50,62,79,87};
+            Check(Ground.Num()==88,TEXT("Classic covers 87 tile steps"));
             const auto GridSpan=(GardenBounds.GetSize()-FVector(200.))/SeedSporeBoard::Cell;
-            Check(FMath::IsNearlyEqual(GridSpan.X,44.,.01) && FMath::IsNearlyEqual(GridSpan.Y,34.,.01),TEXT("Classic 45 by 35 tiles"));
+            Check(FMath::IsNearlyEqual(GridSpan.X,37.,.01) && FMath::IsNearlyEqual(GridSpan.Y,28.,.01),TEXT("37 by 28 playable grid before blocked corners"));
             for(int X=-2;X<=2;++X)for(int Y=-2;Y<=2;++Y)
                 Check(!CanPlaceTower({},HeartBase+FVector(X,Y,0)*SeedSporeBoard::Cell,Why),TEXT("Protected 5x5 Animal Grove"));
-            Check(Ground.Num()>105 && SeedSporeBoard::Snap(Ground[105]).Equals(HeartBase-FVector(2*SeedSporeBoard::Cell,0,0),.01),TEXT("Middle tile at grove entrance"));
-            Check((ActiveRoute.Last()-ActiveRoute[6]).Equals(FVector(10*SeedSporeBoard::Cell,0,0),.01),TEXT("Straight final approach"));
+            Check(Ground.Num()>86 && SeedSporeBoard::Snap(Ground[86]).Equals(HeartBase-FVector(2*SeedSporeBoard::Cell,0,0),.01),TEXT("Middle tile at grove entrance"));
+            Check((ActiveRoute.Last()-ActiveRoute[6]).Equals(FVector(8*SeedSporeBoard::Cell,0,0),.01),TEXT("Straight final approach"));
             for(int K=1;K<ActiveRoute.Num();++K)
             {
                 Check(Ground.IsValidIndex(Steps[K]) && Ground[Steps[K]].Equals(ActiveRoute[K],.001),TEXT("Classic checkpoint spacing"));
@@ -314,7 +314,7 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             }
             Check(!CanPlaceTower({},ActiveRoute[0],Why),TEXT("Protected gate"));
             Check(!CanPlaceTower({},Ground[1],Why),TEXT("Keep the cave exit open between fences"));
-            for(int K=2;K<=4;++K)Check(CanPlaceTower({},Ground[K],Why),TEXT("Open entrance tiles"));
+            for(int K=2;K<=4;++K)Check(!CanPlaceTower({},Ground[K],Why),TEXT("No planting on the cave approach"));
             Check(!CanPlaceTower({},Ground[5],Why),TEXT("First hut begins after four open tiles"));
         }
         Check(ActiveRoute.Num()==(FullGrove()?8:9) && NextStop==ActiveRoute.Num() && !CanPlaceTower(FString(),ActiveRoute[1],Why),FString::Printf(TEXT("Route %d"),I));
@@ -341,16 +341,16 @@ void ASeedSporeDefenseGameMode::AuditGarden()
         if(!Ground.IsValidIndex(4)) { Check(false,TEXT("No lane to test")); continue; }
         const auto Initial=Ground;
         const auto Road=PavingSnapshot();
-        const int RoadIndex=FullGrove()?2:4;
+        const int RoadIndex=FullGrove()?10:4;
         if(!Initial.IsValidIndex(RoadIndex)){Check(false,TEXT("Missing road"));continue;}
         const FVector SiteOnRoad=SeedSporeBoard::Snap(Initial[RoadIndex]);
         FString Problem;
         if(FullGrove())
         {
             const double Pitch=SeedSporeBoard::Cell;
-            for(int X=-19;X<=25;++X)for(int Y=-18;Y<=16;++Y)
+            for(int X=-16;X<=21;++X)for(int Y=-15;Y<=13;++Y)
             {
-                if(X!=-19 && Y!=16)continue;
+                if(X!=-16 && Y!=13)continue;
                 const FVector Spot(X*Pitch,Y*Pitch,10);
                 const bool Mouth=FVector::Dist2D(Spot,ActiveRoute[0])<Pitch*.1;
                 Check(!CanPlaceTower({},Spot,Problem),TEXT("No planting through the fence or cave"));
@@ -824,15 +824,17 @@ void ASeedSporeDefenseGameMode::AuditGarden()
             FString Kind;
             if(!Raw->TryGetNumberField(TEXT("udef"),Defense)){Defense=2; ++InheritedArmor;}
             if(!Raw->TryGetStringField(TEXT("udty"),Kind)){Kind=TEXT("large"); ++InheritedTypes;}
+            const bool Wave21=Id==TEXT("h01S") || Id==TEXT("h039");
+            if(Wave21)Defense-=2;
             Check(Enemy->GetArmor()==Defense && Enemy->GetArmorType()==Kind,TEXT("Armor ")+Id);
             const float SheetHP=float((*Unit)->GetNumberField(TEXT("base_hp"))+
                 (*Unit)->GetNumberField(TEXT("flat_hp_abilities_sum")));
-            const float ExpectedHP=Id.Equals(TEXT("h01J"),ESearchCase::CaseSensitive)?SheetHP*.88f:Id.Equals(TEXT("h01R"),ESearchCase::CaseSensitive)?3360.f:Id.Equals(TEXT("h01C"),ESearchCase::CaseSensitive)?SheetHP*.8f:SheetHP;
+            const float ExpectedHP=Wave21?SheetHP*.85f:Id.Equals(TEXT("h01J"),ESearchCase::CaseSensitive)?SheetHP*.88f:Id.Equals(TEXT("h01R"),ESearchCase::CaseSensitive)?3360.f:Id.Equals(TEXT("h01C"),ESearchCase::CaseSensitive)?SheetHP*.8f:SheetHP;
             if(Id.Equals(TEXT("h01C"),ESearchCase::CaseSensitive))
                 Check(Enemy->GetGoldReward()==5,TEXT("Brood Queen pays five gold"));
             Check(Enemy->GetCurrentHealth()==ExpectedHP,TEXT("Regular health ")+Id);
             if(Id==TEXT("h01S"))
-                Check(FMath::IsNearlyEqual(CalculateTowerDamage(100.f,TEXT("normal"),Enemy->GetArmorType(),Enemy->GetArmor()),160.f,.001f),
+                Check(FMath::IsNearlyEqual(CalculateTowerDamage(100.f,TEXT("normal"),Enemy->GetArmorType(),Enemy->GetArmor()),160.f*(2.f-.94f*.94f),.001f),
                     TEXT("Heavy armor multiplier and Normal difficulty applied once"));
             Enemy->Destroy();
             ++Cases;

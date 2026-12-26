@@ -12,7 +12,8 @@ namespace SeedSporeBoard
     // Tile-relative pieces inherit ModelScale from Cell. Only fixed-size meshes need it explicitly.
     // Classic keeps its footprint. Resample the boundary mask rather than
     // shrinking the camera or changing the proportions of individual meshes.
-    constexpr double TileGrowth = 1.20;
+    constexpr double PitchFactor=1.20;
+    constexpr double TileGrowth = 1.20 * PitchFactor;
     constexpr double BoardGrowth = 1.30 * TileGrowth;
     constexpr double ModelScale = 1.80 * BoardGrowth;
     // Combat data and displayed ranges use the old board units. Keep reach in tiles unchanged.
@@ -29,10 +30,12 @@ namespace SeedSporeBoard
     constexpr double BaseScale = 1.323;
     constexpr double FootprintGrowth = 1.15 * 1.10 * 1.20 * ModelScale;
     constexpr float MinViewWidth = 525.f;
+    // Keep the pot, table, and maximum camera width fixed while scaling tile-relative pieces.
     constexpr double TileScale = BaseScale * 1.05 * FootprintGrowth;
+    constexpr double BenchUnit = SourceCell * TileScale / PitchFactor;
     constexpr double Cell = SourceCell * TileScale;
     // Preserve camera framing in world units so growing the board also grows it on screen.
-    constexpr float MaxViewWidth = float(78. * Cell);
+    constexpr float MaxViewWidth = float(78. * BenchUnit);
     constexpr double FramingUnit = Cell / BoardGrowth;
     // Keep the projected canopy out of the next lane at the gameplay camera pitch.
     constexpr double HedgeWidth = Cell;
