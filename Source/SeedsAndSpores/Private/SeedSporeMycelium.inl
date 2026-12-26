@@ -59,8 +59,21 @@ else
         const bool LastCap=J==Count-1;
         FX.BreakGround(Site,Age-.83,LastCap?1.21:1.);
         FX.Puff(Site,Age-.83,.86);
-        FX.Colony(Site+FVector(0,0,.055*Unit),Age-.96,LastCap?1.16:.86);
+        if(!LastCap)FX.Colony(Site+FVector(0,0,.055*Unit),Age-.96,.86);
         FX.Spores(Site,Age-.84,.62);
     }
-    if(Time<Count*BeatTime){FX.Render(FusionMeshes);return;}
+    // After the last strike, dampen the buried seeds. Keep this in the
+    // fusion timeline so fast play, pausing and camera cuts stay in sync.
+    const double WaterAt=Count*BeatTime;
+    const double Phase=(Time-WaterAt)/1.56;
+    if(Phase>=0.)
+    {
+        const double Tilt=FMath::SmoothStep(0.,.27,Phase)*(1.-FMath::SmoothStep(.70,1.,Phase));
+        Cam->ScoopSeed(RewardSite+Stance*Unit,0,0,.44*Tilt,0,4,0,.13*Tilt);
+        Cam->WaterColony(RewardSite,Phase,Tilt);
+        if(Before<WaterAt+.28 && Time>=WaterAt+.28)Sound(TEXT("CrownSplash"));
+        FX.Colony(RewardSite+FVector(0,0,.055*Unit),Time-WaterAt-.60,1.16);
+        if(Phase>.48)FX.Spores(RewardSite,Time-WaterAt-.75,.74);
+    }
+    if(Phase<1.){FX.Render(FusionMeshes);return;}
 }

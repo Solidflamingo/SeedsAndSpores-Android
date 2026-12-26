@@ -656,7 +656,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             Prev=Next;
         }
     };
-    const auto SporeTint=C(TEXT("23ffdb"));
+    const auto SporeTint=C(TEXT("b4db53"));
     const auto Violet=C(TEXT("bf72ff")),Lavender=C(TEXT("efd6ff"));
     const float DrawPulse=PC->ReducedMotion?1.f:.76f+.24f*FMath::Sin(Now*5);
     if(M->Draft.IsEmpty())
@@ -811,12 +811,19 @@ void ASeedSporeDefenseHUD::DrawHUD()
         const int RankId=Entry?SeedSporeGrades::Keys.IndexOfByKey(Entry->GetStringField(TEXT("grade"))):INDEX_NONE;
         const auto Rim=RankId>=0?SeedTints[RankId]:Gold;
         if(Lit) GroveTrim(ETrim::Rim,X-3,T-3,D+6,D+6,Cream);
-        const float Lip=Rail?FMath::Clamp(D*.032f,1.75f,3.f):0.f;
+        const float Lip=Rail?FMath::Clamp(D*.061f,1.8f,4.5f):0.f;
         GroveTrim(ETrim::Rim,X-Lip,T-Lip,D+2*Lip,D+2*Lip,Rim);
-        GroveTrim(ETrim::Inset,X,T,D,D);
+        if(Rail)
+        {
+            // Centre the stitched face on the enamel ring. Its artwork includes
+            // an asymmetric shadow, so inset the whole patch within the rim.
+            GroveTrim(ETrim::Rim,X,T,D,D,Ink);
+            Patch(2,X+D*.013f,T+D*.018f,D*.974f,D*.974f);
+        }
+        else GroveTrim(ETrim::Inset,X,T,D,D);
         Portrait(Id,X+D*.092f,T+D*.078f,D*.816f);
         if(Missing)GroveTrim(ETrim::Inset,X,T,D,D,C(TEXT("b8c9c4")).CopyWithNewOpacity(.55f));
-        if(Lit || (Rail && RankId>=3))GroveTrim(ETrim::Wreath,X,T,D,D);
+        if(!Rail && Lit)GroveTrim(ETrim::Wreath,X,T,D,D);
     };
 #include "SeedSporeBuildTouchHUD.inl"
     if(!GuideOpen && !PC->ShopOpen && !PC->InventoryOpen && !M->IsGameOver())
@@ -1115,7 +1122,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
     // Edge-only vignette in viewport pixels so camera movement and safe insets
     // don't disturb the cue. Each leak restarts one fade, never stacks opacity.
     const float HurtAge=Now-M->HeartChangedAt;
-    if(M->HeartDelta<0 && HurtAge>=0 && HurtAge<.78f && !GuideOpen && !PC->InventoryOpen && !PC->ShopOpen)
+    const bool Healing=M->HeartDelta>0;
+    if(M->HeartDelta!=0 && HurtAge>=0 && HurtAge<.78f && !GuideOpen && !PC->InventoryOpen && !PC->ShopOpen)
     {
         const float Strength=(PC->ReducedMotion?.26f:.61f)*(1-FMath::SmoothStep(.06f,.78f,HurtAge));
         const FVector2D Size(BackdropX,BackdropY);
@@ -1126,7 +1134,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
             auto& Tri=Band.AddDefaulted_GetRef();
             Tri.V0_Pos=A-SafeOrigin;Tri.V1_Pos=B-SafeOrigin;Tri.V2_Pos=C0-SafeOrigin;
             Tri.V0_UV=Tri.V1_UV=Tri.V2_UV=FVector2D(.5,.5);
-            const FLinearColor Ember(.88f,.012f,.025f);
+            const FLinearColor Ember=Healing?FLinearColor(.03f,.88f,.31f):FLinearColor(.88f,.012f,.025f);
             Tri.V0_Color=Ember.CopyWithNewOpacity(Strength*P);
             Tri.V1_Color=Ember.CopyWithNewOpacity(Strength*Q);
             Tri.V2_Color=Ember.CopyWithNewOpacity(Strength*R);
@@ -1150,6 +1158,27 @@ void ASeedSporeDefenseHUD::DrawHUD()
         FCanvasTriangleItem DamageEdge(Band,White.Texture);
         DamageEdge.BlendMode=SE_BLEND_Translucent;
         Canvas->DrawItem(DamageEdge);
+        if(Healing)
+        {
+            for(int I=0;I<16;++I)
+            {
+                const float U=(HurtAge-.03f*(I%4))/.67f;
+                if(U<0 || U>1)continue;
+                const float K=FMath::Sin(PI*U);
+                const float Along=(I/4+.37f+.16f*(I%3))*.25f;
+                const float DepthFX=22+(PC->ReducedMotion?0:36*U);
+                const float X=(I%4<2?(I%4?W-DepthFX:DepthFX):W*Along);
+                const float V=I%4<2?H*Along:I%4==2?DepthFX:H-DepthFX;
+                const float Radius=6+6*K;
+                Art(TEXT("Glint"),X-30,V-30,60,60,Mint.CopyWithNewOpacity(.65f*K));
+                for(const FVector2D Arm:{FVector2D(Radius,0),FVector2D(0,Radius)})
+                {
+                    const FVector2D P(X,V);
+                    Line(P-Arm,P+Arm,Ink.CopyWithNewOpacity(.56f*K),8);
+                    Line(P-Arm,P+Arm,Mint.CopyWithNewOpacity(K),5);
+                }
+            }
+        }
     }
     auto DrawEntrance=[&](){
 #include "SeedSporeCavernHUD.inl"
@@ -1229,7 +1258,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
     {
         const float L=StockX+I*HalfBank;
         const float IconMid=L+28;
-        Art(I?TEXT("Heart"):TEXT("Gold"),IconMid-13,BarMid-13,26,26);
+        const float R=13+(I && Healing && HurtAge>=0 && HurtAge<.62f && !PC->ReducedMotion?6*FMath::Sin(PI*HurtAge/.62f):0);
+        Art(I?TEXT("Heart"):TEXT("Gold"),IconMid-R,BarMid-R,2*R,2*R);
         ButtonText(FString::FromInt(I?M->GetLives():M->GetGold()),L+42,BarMid-12,HalfBank-56,I?C(TEXT("ffdad0")):Gold,1.34f,true);
     }
     for(int J=-1;J<=1;++J)MenuRound(StockX+HalfBank-1,BarMid-3+8*J,2,5,1,Gold.CopyWithNewOpacity(.76f));
@@ -1252,35 +1282,81 @@ void ASeedSporeDefenseHUD::DrawHUD()
         return FString::Printf(TEXT("%d%%"),BaseRate);
     };
     const float GapLeft=StockX+2*HalfBank+12,GapRight=W-(Planting?330:450);
-    const float BadgeX=GapLeft+5;
-    const bool ShowLevel=!M->IsGameOver() && !M->ExhibitionWave && !GuideOpen && !PC->ShopOpen &&
-        !PC->InventoryOpen && !M->bSchool && !PC->Fusing() && PC->TourTime<0;
-    const bool Peek=ShowLevel && PC->OddsPeekUntil>FPlatformTime::Seconds();
     const double SinceUpgrade=FPlatformTime::Seconds()-PC->OddsChangedAt;
-    const bool UpNotice=Planting && PC->SiteErrorUntil<=Now && SinceUpgrade>=0 && SinceUpgrade<5.48 &&
+    const bool UpNotice=PC->SiteErrorUntil<=Now && SinceUpgrade>=0 && SinceUpgrade<5.48 &&
         M->GetQualityLevel()>0 && !PC->InventoryOpen && !PC->ShopOpen && !GuideOpen;
-    if(ShowLevel && !UpNotice)
-    {
-        const bool Down=Hit(79,BadgeX,BarTop-3,112,BarH+6);
-        LeafKey(0,BadgeX,BarTop,112,BarH,Down || Peek);
-        Art(TEXT("Sprig"),BadgeX+9,BarMid-14,28,28);
-        ButtonText(FString::Printf(TEXT("Lv %d"),M->GetQualityLevel()),BadgeX+38,BarMid-11,52,Gold,1.15f,true);
-        Chevron(BadgeX+96,BarMid,Cream);
-        if(Peek)
+    auto FrameVines=[&](float X){
+        static const FString VineKey=TEXT("Briar");
+        if(!Icons.Contains(VineKey))
         {
-            const float PW=FMath::Min(486.f,GapRight-GapLeft);
-            const float X=BadgeX,T=BarTop+BarH+6;
-            Hit(79,X,T,PW,154);
-            Textile(-1,X,T,PW,154);
-            ButtonText(TEXT("Current seed odds"),X+12,T+10,PW-24,Gold,1.19f,true);
-            for(int I=0;I<6;++I)
-            {
-                const float U=X+10+(I%3)*(PW-20)/3,V=T+42+(I/3)*51;
-                const float D=(PW-20)/3;
-                Txt(SeedSporeGrades::Labels[I],U,V,D,SeedTints[I],1.03f,true);
-                ButtonText(SeedPercent(M->GetQualityLevel(),I),U,V+21,D,Cream,1.16f,true);
-            }
+            TArray<uint8> Png;
+            if(FFileHelper::LoadFileToArray(Png,*(FPaths::ProjectContentDir()/TEXT("Data/Type/Briar.png"))))
+                Icons.Add(VineKey,FImageUtils::ImportBufferAsTexture2D(Png));
         }
+        const float Wave=PC->UsesReducedMotion()?0.f:FMath::Sin(MotionClock*1.63);
+        const float Margin=SafeOrigin.X/S;
+        const float Span=FMath::Min(ShadeHeight*.309f,X+Margin-14);
+        if(auto* Texture=Icons.FindRef(VineKey).Get();Texture && Span>24)
+            for(int Side=0;Side<2;++Side)
+            {
+                const float Drift=Wave*(Side?-1.f:1.f);
+                const float Edge=Side?ShadeWidth-Span+.075f*Span:-.075f*Span;
+                DrawTexture(Texture,(Edge-Margin+5*Drift)*S,-SafeOrigin.Y+(-.06f*ShadeHeight+7*Drift)*S,
+                    Span*S,ShadeHeight*1.12f*S,Side?1.f:0.f,0,Side?-1.f:1.f,1,FLinearColor::White,BLEND_Translucent);
+            }
+    };
+    auto Elm=[&](const FString& Key,float X,float V,float D,float Height){
+        if(!Icons.Contains(Key))
+        {
+            TArray<uint8> Data;
+            if(FFileHelper::LoadFileToArray(Data,*(FPaths::ProjectContentDir()/TEXT("Data/Type")/(Key+TEXT(".png")))))
+                Icons.Add(Key,FImageUtils::ImportBufferAsTexture2D(Data));
+        }
+        if(auto* Sheet=Icons.FindRef(Key).Get())
+            DrawTexture(Sheet,X*S,V*S,D*S,Height*S,0,0,1,1);
+        else Textile(-1,X,V,D,Height);
+    };
+    const float TapAge=float(FPlatformTime::Seconds()-PC->SignTappedAt);
+    const bool Swinging=!PC->ReducedMotion && PC->ShopOpen && TapAge<.32f;
+    const bool OddsLesson=M->bSchool && LessonTarget==75;
+    if(!M->IsGameOver() && !M->ExhibitionWave && !GuideOpen && (!PC->ShopOpen || Swinging) &&
+        !PC->InventoryOpen && !PC->Fusing() && PC->TourTime<0)
+    {
+        const float PW=FMath::Min(506.f,GapRight-GapLeft-8.f);
+        const float X=(GapLeft+GapRight-PW)*.5f,D=(PW-34)/6;
+        const bool Down=Hit(75,X,BarTop-4,PW,BarH+8);
+        const float Swing=Swinging?FMath::Sin(34*TapAge)*FMath::Exp(-8*TapAge):0;
+        const FVector Nail((X+PW*.5f)*S,-SafeOrigin.Y,0);
+        Canvas->Canvas->PushRelativeTransform(FTranslationMatrix(-Nail)*FRotationMatrix(FRotator(0,1.2f*Swing,0))*
+            FTranslationMatrix(Nail+FVector(S*6*Swing,S*(Down?2:0),0)));
+        if(OddsLesson)LiftControl(X+PW*.5f,BarMid,.03f);
+        for(float Peg:{X+PW*.018f,X+PW*.982f})
+        {
+            const FVector2D Start(Peg,-SafeOrigin.Y/S-3),Stop(Peg,BarTop+10);
+            Line(Start,Stop,Ink,7);
+            Line(Start,Stop,C(TEXT("d79956")),5);
+            Line(Start-FVector2D(1,0),Stop-FVector2D(1,0),Cream,1);
+        }
+        Elm(TEXT("ElmSign"),X,BarTop,PW,BarH+2);
+        for(int I=0;I<6;++I)
+        {
+            const float U=X+17+I*D;
+            const float R=FMath::Min(8.f,D*.105f);
+            const auto Hue=SeedTints[I];
+            const FVector2D Center(U+R+3,BarMid-1);
+            // Fixed faceted seed markers stay legible at every animation frame.
+            const FVector2D Up(0,R+1),Side(R*.8,0);
+            FCanvasTileItem White(FVector2D::ZeroVector,FVector2D(1,1),FLinearColor::White);
+            for(int Sign:{-1,1})
+            {
+                FCanvasTriangleItem Facet((Center-Up)*S,(Center+Up)*S,(Center+Side*Sign)*S,White.Texture);
+                Facet.SetColor(Sign<0?Hue:Hue*FLinearColor(.70f,.70f,.70f,1));
+                Canvas->DrawItem(Facet);
+            }
+            ButtonText(SeedPercent(M->GetQualityLevel(),I),U+2*R+6,BarMid-11,D-2*R-9,Hue,1.13f,true);
+        }
+        if(OddsLesson)Canvas->Canvas->PopTransform();
+        Canvas->Canvas->PopTransform();
     }
     if(!M->IsGameOver() && !M->ExhibitionWave && !M->bSchool)
     {
@@ -1568,11 +1644,12 @@ void ASeedSporeDefenseHUD::DrawHUD()
             ButtonText(Max?TEXT("Seed boost"):TEXT("Upgrade"),GardenX+10,ShopY+(Max?23:10),GardenWidth-20,Ready?Ink:Cream,Max?1.2f:1.26f,true);
             if(!Max)ButtonText(FString::Printf(TEXT("%dG"),Cost),GardenX+10,ShopY+34,GardenWidth-20,Ready?Ink:Dim,1.05f,true);
             if(Ready || Bounce)Canvas->Canvas->PopTransform();
-            const bool Life=Hit(25,GardenX,LifeY,GardenWidth,49);
-            LeafKey(0,GardenX,LifeY,GardenWidth,49,Life);
-            ButtonText(TEXT("Buy life"),GardenX+11,LifeY+15,97,Cream,1.04f,true);
-            Txt(M->GetLives()>=50?TEXT("Max"):TEXT("10g"),GardenX+110,LifeY+13,51,Gold,1.14f,true);
-            if(UpNotice)
+            const bool CanHeal=M->GetGold()>=10 && M->GetLives()<50;
+            const bool Life=Hit(CanHeal?25:-1,GardenX,LifeY,GardenWidth,49);
+            LeafKey(CanHeal?0:7,GardenX,LifeY,GardenWidth,49,CanHeal && Life);
+            ButtonText(TEXT("Buy life"),GardenX+11,LifeY+15,97,CanHeal?Cream:Dim,1.04f,true);
+            Txt(M->GetLives()>=50?TEXT("Max"):TEXT("10g"),GardenX+110,LifeY+13,51,CanHeal?Gold:Dim,1.14f,true);
+            if(UpNotice && !OddsLesson)
             {
                 const int Level=M->GetQualityLevel();
                 const float Alpha=PC->ReducedMotion?1.f:1.f-FMath::SmoothStep(5.f,5.48f,float(Age));
@@ -1583,7 +1660,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
                 const float PanelWidth=FMath::Min(GapRight-GapLeft-12.f,FMath::Max(428.f,44.f+150.f*Changed.Num()));
                 const float T=float(Age), Spring=PC->ReducedMotion?0.f:FMath::Exp(-6.f*T);
                 const float L=(GapLeft+GapRight-PanelWidth)*.5f+7*Spring*FMath::Sin(44*T);
-                const float Top=BarTop+5*Spring*FMath::Cos(32*T);
+                const float Top=BarTop+BarH+8+5*Spring*FMath::Cos(32*T);
                 const auto Thread=Gold.CopyWithNewOpacity(Alpha);
                 MenuRound(L,Top+6,PanelWidth,174,18,Ink.CopyWithNewOpacity(.5f*Alpha));
                 MenuRound(L+3,Top+3,PanelWidth-6,168,16,C(TEXT("0D2824")).CopyWithNewOpacity(Alpha));
@@ -1902,24 +1979,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
     // Put the flowering strands in the side gutters, outside every hit target.
     auto ResultPanel=[&](float X,float Top,float Width,float Height,bool Upgrade)
     {
-        static const FString VineKey=TEXT("Briar");
-        if(!Icons.Contains(VineKey))
-        {
-            TArray<uint8> Png;
-            if(FFileHelper::LoadFileToArray(Png,*(FPaths::ProjectContentDir()/TEXT("Data/Type/Briar.png"))))
-                Icons.Add(VineKey,FImageUtils::ImportBufferAsTexture2D(Png));
-        }
         const float Wave=PC->UsesReducedMotion()?0.f:FMath::Sin(MotionClock*1.63);
-        const float Margin=SafeOrigin.X/S;
-        const float Span=FMath::Min(ShadeHeight*.309f,X+Margin-14);
-        if(auto* Texture=Icons.FindRef(VineKey).Get();Texture && Span>24)
-            for(int Side=0;Side<2;++Side)
-            {
-                const float Drift=Wave*(Side?-1.f:1.f);
-                const float Edge=Side?ShadeWidth-Span+.075f*Span:-.075f*Span;
-                DrawTexture(Texture,(Edge-Margin+5*Drift)*S,-SafeOrigin.Y+(-.06f*ShadeHeight+7*Drift)*S,
-                    Span*S,ShadeHeight*1.12f*S,Side?1.f:0.f,0,Side?-1.f:1.f,1,FLinearColor::White,BLEND_Translucent);
-            }
+        FrameVines(X);
         const auto Accent=Upgrade?C(TEXT("ffd068")):C(TEXT("cb9cff"));
         MenuRound(X-4,Top-4,Width+8,Height+8,20,Accent.CopyWithNewOpacity(.17f+.045f*Wave));
         Panel(X,Top,Width,Height,false);

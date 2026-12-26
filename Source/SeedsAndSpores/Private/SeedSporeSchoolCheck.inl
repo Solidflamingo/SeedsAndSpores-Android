@@ -37,8 +37,8 @@ if(FParse::Param(FCommandLine::Get(),TEXT("GardenSchoolCheck")))
     if(PC->FusionSpore && PC->Fusing() && PC->RevealTime<0)
     {
         static int StrikeShot=0;
-        const float Marks[]={.64f,.83f,1.04f};
-        const TCHAR* Names[]={TEXT("Windup.png"),TEXT("Impact.png"),TEXT("Tamp.png")};
+        const float Marks[]={.64f,.83f,1.04f,1.28f*PC->FusionSeeds.Num()+.82f};
+        const TCHAR* Names[]={TEXT("Windup.png"),TEXT("Impact.png"),TEXT("Tamp.png"),TEXT("WaterSpore.png")};
         if(StrikeShot<UE_ARRAY_COUNT(Marks) && PC->FusionTime>=Marks[StrikeShot])
         {
             const auto File=FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide")/Names[StrikeShot++];

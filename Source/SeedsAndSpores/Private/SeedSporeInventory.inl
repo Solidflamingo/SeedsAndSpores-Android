@@ -4,8 +4,7 @@
         if(PC->InventoryOpen)
         {
             if(M->WaitingForGarden) M->ViewedTips|=8;
-            const bool OddsLesson=M->bSchool && LessonTarget==75;
-            const bool Practice=M->bSchool && !PC->SchoolGarden && !OddsLesson;
+            const bool Practice=M->bSchool && !PC->SchoolGarden;
             auto& Stock=PC->InventorySlots;
             Stock.Reset();
             PC->RecipeSites.Reset();PC->SiteRecipe=INDEX_NONE;
@@ -17,12 +16,12 @@
                 if(A->IsHybrid()!=B->IsHybrid()) return !A->IsHybrid();
                 return A->GetBotanicalDisplayName()<B->GetBotanicalDisplayName();
             });
-            const float X=W*.5f-561,T=H*.5f-284;
+            const float X=W*.5f-561,T=H*.5f-239;
             Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,Ink.CopyWithNewOpacity(.8f));
             // Keep tutorial taps inside Garden, even on missing ingredients and the backdrop.
             Hit(Practice?-1:64,0,0,W,H);
-            Hit(-1,X,T,1122,568);
-            Panel(X,T,1122,568);
+            Hit(-1,X,T,1122,478);
+            Panel(X,T,1122,478);
             const bool Previewing=Goals.IsValidIndex(PC->GoalPage-80);
             PC->PreviewRecipe=Previewing?Goals[PC->GoalPage-80].Recipe:INDEX_NONE;
             const int Cols=Stock.Num()<=20?5:6;
@@ -164,7 +163,6 @@
                 if(PC->RecipeOffset<PC->RecipeLimit-1)
                     for(int Sign:{-1,1})Line({X+1086+Sign*8,LastY+3},{X+1086,LastY+10},Gold,3);
             }
-            Rect(X+45,T+466,1032,1,C(TEXT("45614e")));
             if(Goals.IsValidIndex(PC->GoalPage-80))
             {
                 const auto& Goal=Goals[PC->GoalPage-80];
@@ -175,7 +173,7 @@
                 Art(TEXT("Glint"),CX-Size*.56f,T+94,Size*1.12f,Size,Mint.CopyWithNewOpacity(.3f));
                 Portrait(Goal.Product,CX-Size*.5f,T+93,Size);
                 Txt(M->GetTowerDisplayName(Goal.Product),X+27,T+(Complete?295:374),386,Gold,1.52f,true);
-                // Site choices stay with the finished plant. Odds remain visible in the footer.
+                // Site choices stay with the finished plant. Odds are on the main HUD.
                 if(Complete)
                 {
                     PC->SiteRecipe=Goal.Recipe;
@@ -201,32 +199,6 @@
                 Txt(TEXT("Tap Silver Ragwort to see what we need."),RowX+6,T+266,CardW-12,Gold,1.27f,true);
                 Txt(TEXT("A question mark means a seed is missing."),RowX+6,T+310,CardW-12,Cream,1.15f,true);
                 GuideArrow({RowX-7,FirstY+34},{1,0});
-            }
-            {
-                const int Level=M->GetQualityLevel();
-                const float L=X+31, Top=T+475, OddsStep=142.f;
-                if(OddsLesson)LiftControl(L+94,Top+37,.056f);
-                const bool Hot=Hit(75,L,Top,1057,72);
-                LeafKey(0,L,Top,185,70,Hot);
-                ButtonText(TEXT("Seed odds"),L+10,Top+11,165,Gold,1.12f,true);
-                Txt(Level>=8?TEXT("Max level"):FString::Printf(TEXT("Level %d"),Level),L+10,Top+39,165,Cream,1.f,true);
-                Chevron(L+163,Top+44,Gold);
-                if(OddsLesson)Canvas->Canvas->PopTransform();
-                for(int J=0;J<6;++J)
-                {
-                    const float Col=L+202+J*OddsStep;
-                    const auto Tone=SeedTints[J];
-                    ButtonText(SeedSporeGrades::Labels[J],Col+2,Top+9,OddsStep-4,Tone,1.01f,true);
-                    ButtonText(SeedPercent(Level,J),Col+2,Top+37,OddsStep-4,Tone,1.36f,true);
-                }
-                if(OddsLesson)
-                {
-                    Panel(X+42,T+301,410,94);
-                    Txt(M->GetCurrentWave()==6?TEXT("Let's look ahead!"):TEXT("Your rolls just got better!"),X+54,T+316,386,Gold,1.27f,true);
-                    Txt(TEXT("Tap Seed Odds to compare levels."),X+54,T+354,386,Cream,1.1f,true);
-                    GuideArrow({L+91,Top-4},{0,1});
-                    Buttons.RemoveAll([](const auto& B){return B.Value!=-1 && B.Value!=75;});
-                }
             }
             if(Practice)
             {

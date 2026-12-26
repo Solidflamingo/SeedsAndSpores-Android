@@ -96,7 +96,7 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
     LooseTool=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DroppedSpade"));
     LooseTool->SetupAttachment(SceneRoot);
     LooseTool->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    LooseTool->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Trails/SM_RangerTool.SM_RangerTool")));
+    LooseTool->SetStaticMesh(Grip->GetStaticMesh());
     LooseTool->SetVisibility(false);
 
     CameraComponent = CreateDefaultSubobject<UCameraComponent>(TEXT("TopDownCamera"));
@@ -448,27 +448,32 @@ void ASeedSporeDefensePawn::Zoom(float Factor)
 void ASeedSporeDefensePawn::Kneel(float Drop,float Bend)
 {
     const double Unit=Keeper->GetRelativeScale3D().X;
-    Keeper->SetRelativeLocation(FVector(0,0,-25.*Unit*Bend));
-    Keeper->SetRelativeRotation(FRotator(-24*Bend,70,0));
-    Limbs[3]->SetStaticMesh(Drop>0?Limbs[2]->GetStaticMesh():HeldTool);
+    const double First=FMath::SmoothStep(0.f,.41f,Bend);
+    const double Second=FMath::SmoothStep(.21f,.67f,Bend);
+    const double Lift=FMath::SmoothStep(.66f,1.f,Bend);
+    const double Sink=First*.42+Second*.58;
+    const double Bow=sin(PI*Sink);
     RestClock=0;
-    DetailPose(FRotator(-24*Bend,0,6*Bend),FRotator(12*Bend,0,0),FRotator::ZeroRotator);
+    Keeper->SetRelativeLocation(FVector(0,0,-27.*Unit*Sink));
+    Keeper->SetRelativeRotation(FRotator(-15*Bow-6*Sink,76,8*(First-Second)));
+    DetailPose(FRotator(-16*Sink+52*Lift,-6*Bow,4*Lift),FRotator(9*Sink-24*Lift,0,0),FRotator::ZeroRotator);
+    for(int I=0;I<2;++I)
+    {
+        const double Fold=I?Second:First;
+        Limbs[I]->SetRelativeLocation(FVector(12*Fold,I?16:-16,39+27*Sink-26*Fold));
+        Limbs[I]->SetRelativeRotation(FRotator(-84*Fold,0,I?5*Fold:-5*Fold));
+        Limbs[I+2]->SetRelativeRotation(FRotator(12+24*Bow+8*Sink,0,(I?1:-1)*(9+19*Lift)));
+    }
     SetTools(false,Drop<=0);
     LooseTool->SetVisibility(Drop>0);
     if(Drop>0)
     {
-        const FVector Arm=FRotator(0,70,0).RotateVector(FVector(0,32,74))*Unit;
-        const FRotator Spin(-92*Drop,70+47*Drop,0);
-        const FVector Centre=LooseTool->GetStaticMesh()->GetBounds().Origin;
-        const FVector Floor=FVector(-75,37,13)*Unit+FVector(0,0,SeedSporeBoard::SoilTop);
-        FVector At=FMath::Lerp(Arm+FRotator(0,70,0).RotateVector(Centre)*Unit,Floor,Drop);
-        At.Z+=Unit*26*sin(PI*Drop);
+        const FTransform Hand=Grip->GetComponentTransform().GetRelativeTransform(SceneRoot->GetComponentTransform());
+        const FVector Centre=Grip->GetStaticMesh()->GetBounds().Origin;
+        const FQuat Spin=FQuat::Slerp(Hand.GetRotation(),FRotator(-90,121,0).Quaternion(),Drop);
+        const FVector Floor=FVector(-75,37,10)*Unit+FVector(0,0,SeedSporeBoard::SoilTop);
+        FVector At=FMath::Lerp(Hand.TransformPosition(Centre),Floor,Drop);
+        At.Z+=Unit*25*sin(PI*Drop);
         LooseTool->SetRelativeTransform(FTransform(Spin,At-Spin.RotateVector(Centre)*Unit,FVector(Unit)));
-    }
-    for(int I=0;I<2;++I)
-    {
-        Limbs[I]->SetRelativeLocation(FVector(-16*Bend,I?16:-16,39+6*Bend));
-        Limbs[I]->SetRelativeRotation(FRotator(-72*Bend,0,0));
-        Limbs[I+2]->SetRelativeRotation(FRotator(57*Bend,0,I?8:-8));
     }
 }

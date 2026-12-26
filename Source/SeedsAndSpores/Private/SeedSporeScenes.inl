@@ -29,7 +29,7 @@ void ASeedSporeDefenseController::AnimateScene(float Dt)
     auto* Game=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
     const float Prev=SceneAge;
     SceneAge+=Dt;
-    const float T=SceneAge;
+    const float T=Scene==EScene::Arrival?SceneAge-FMath::Clamp(SceneAge-1.5f,0.f,.7f):SceneAge;
     constexpr double Unit=SeedSporeBoard::Cell;
     auto Ease=[T](float A,float B){return FMath::SmoothStep(A,B,T);};
     auto Frame=[Cam](FVector P,double Width){Cam->Zoom(Width/Cam->GetViewWidth());Cam->LookAtPoint(P);};
@@ -60,25 +60,22 @@ void ASeedSporeDefenseController::AnimateScene(float Dt)
         return;
     }
     const FVector View=Game->HeartBase+FVector(-.58,.12,0)*Unit;
-    if(Scene==EScene::Results)
-    {
-        if(!Game->HasWon())Frame(View,11.5*Unit);
-        return;
-    }
+    if(Scene==EScene::Results)return;
     if(Scene==EScene::Defeat)
     {
-        const float Pan=ReducedMotion?1.f:Ease(0,.99f);
-        Frame(FMath::Lerp(SceneFrom,View,Pan),FMath::Lerp(double(SceneWidth),11.5*Unit,Pan));
-        FVector Feet=Game->HeartBase+Unit*FVector(-.25,1.37,0);
-        Feet.Z=SeedSporeBoard::SoilZ;
-        Cam->SetActorLocation(Feet+FVector(1.42*(1-Ease(.52f,1.31f)),0,0)*Unit);
-        Cam->Kneel(Ease(1.57f,2.04f),Ease(1.96f,2.67f));
+        const float Pan=ReducedMotion?1.f:Ease(0,.94f);
+        const float Return=ReducedMotion?(T>=3.28f?1.f:0.f):Ease(2.78f,4.38f);
+        const FVector Close=KeeperStart+FVector(-.12,-.49,0)*Unit;
+        const double Arc=ReducedMotion?0.:sin(PI*Return)*FMath::Min(13.*Unit,.34*FVector::Dist2D(View,Close));
+        Frame(FMath::Lerp(FMath::Lerp(SceneFrom,View,Pan),Close,Return),
+            FMath::Lerp(FMath::Lerp(double(SceneWidth),11.5*Unit,Pan),4.65*Unit,Return)+Arc);
+        Cam->Kneel(Ease(4.45f,5.02f),Ease(4.77f,6.16f));
         if(auto* Sound=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())
         {
             if(Prev<1.16f && T>=1.16f)Sound->GardenSound(TEXT("LastPaws"));
-            if(Prev<1.94f && T>=1.94f)Sound->GardenSound(TEXT("SpadeDrop"));
+            if(Prev<4.96f && T>=4.96f)Sound->GardenSound(TEXT("SpadeDrop"));
         }
-        if(T>=3.25f)Stage(EScene::Results);
+        if(T>=6.69f)Stage(EScene::Results);
         return;
     }
     if(Scene==EScene::Retry)

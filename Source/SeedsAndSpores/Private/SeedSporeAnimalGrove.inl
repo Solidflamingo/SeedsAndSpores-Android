@@ -54,6 +54,14 @@ void ASeedSporeDefenseGameMode::UpdateSanctuary(const ASeedSporeDefenseControlle
     constexpr double U=SeedSporeBoard::Cell*GroveScale;
     const double T=GetWorld()->GetTimeSeconds();
     const bool Still=Viewer->UsesReducedMotion();
+    // The last animal escapes before the trees and fence settle into the soil.
+    if(!Lives && Viewer->Scene==ASeedSporeDefenseController::EScene::Defeat)
+    {
+        const double Fall=FMath::SmoothStep(1.87,2.78,double(Viewer->SceneAge));
+        const double Buckle=Still?0.:.065*sin(PI*Fall);
+        Woodland[1]->SetWorldScale3D(FVector(1+Buckle,1+Buckle,1-.94*Fall)*(U/100.));
+        Woodland[1]->SetWorldLocation(HeartBase+FVector(0,0,1-.085*U*Fall));
+    }
     const int LessonLoss=TeachingRoll==3?25-Lives:-1;
     const int Count=LessonLoss>=0?25-LessonLoss:FMath::Clamp(Lives,0,50);
     const double Distance=FVector::Dist2D(HeartBase,ViewCentre)/U;

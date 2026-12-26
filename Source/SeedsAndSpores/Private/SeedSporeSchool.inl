@@ -37,8 +37,7 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     if(Round==6 && !SchoolRecapDone)
     {
         if(SchoolSporePage==1)return {SporePath,TEXT("Some spores grow even stronger together!"),TEXT("Combine Fire Coral and Violet Webcap from your garden to grow Lion's Mane.")};
-        if(!ShopOpen && !InventoryOpen)return {64,TEXT("Six waves down!"),TEXT("Open Garden for one last look at your seed odds.")};
-        if(InventoryOpen)return {75,TEXT(""),TEXT("")};
+        if(!ShopOpen && !InventoryOpen)return {75,TEXT("Six waves down!"),TEXT("Tap the percentages at the top to see how boosts work.")};
         return {SchoolBoostSeen?76:int(ShopRecap),TEXT(""),TEXT("")};
     }
     if(Round>=6)return {Finish,TEXT("You did it, Gardener!"),TEXT("Ready for your own maze? Try Single Player!")};
@@ -48,8 +47,7 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
         if(!Game->GetQualityLevel() && Game->GetGold()>=Game->GetQualityUpgradeCost())
             return {2,TEXT("You earned gold by beating bugs!"),TEXT("Tap Upgrade to spend 20 gold on better seed odds.")};
         if(!ShopOpen && !InventoryOpen && Game->GetQualityLevel())
-            return {64,TEXT("Your garden grew!"),TEXT("Tap Garden. Your new seed odds are at the bottom.")};
-        if(InventoryOpen)return {75,TEXT(""),TEXT("")};
+            return {75,TEXT("Your garden grew!"),TEXT("Tap the percentages at the top to see your new seed odds.")};
         if(ShopOpen)return {SchoolOddsSeen?76:int(Odds),TEXT(""),TEXT("")};
     }
     if(Round==1 && Game->WaveReady && !SchoolGarden)
@@ -147,7 +145,7 @@ ASeedSporeDefenseController::FLesson ASeedSporeDefenseController::NextLesson(ASe
     if(!Game->Draft.IsValidIndex(Slot) || !Game->Draft[Slot].IsValid())return {0,TEXT(""),TEXT("")};
     if(SchoolPick!=Round || SelectedWorldTower!=Game->Draft[Slot])
     {
-        if(Round==5)return {10+Slot,TEXT("Spot the blue mushrooms?"),TEXT("Tap the top seed to make a spore from this roll.")};
+        if(Round==5)return {10+Slot,TEXT("Spot the lime-green Spore tags?"),TEXT("Tap the top seed to make a spore from this roll.")};
         if(Round==3)return {10+Slot,TEXT("We found our pinned seed!"),
             TEXT("The blue glow marks a seed we pinned. Tap Edelweiss!")};
         if(Round==0)return {10+Slot,TEXT("Meet Bluebell!"),TEXT("Tap the blue seed on the right.")};

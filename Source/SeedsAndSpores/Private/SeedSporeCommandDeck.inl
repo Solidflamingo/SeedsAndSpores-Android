@@ -61,8 +61,8 @@
         // Match the visible stack of buttons. Keep the teaching card at its original
         // dimensions so its animated callouts and range leader still track the text.
         const bool Tour=LessonTarget==2705;
-        const float RowStep=Tour?30.f:Mobile?25.f:23.f;
-        const float Extra=FMath::Max(0,Rows-1)*RowStep;
+        const float RowStep=Tour?30.f:Mobile?30.f:27.f;
+        const float Extra=FMath::Max(0,Rows-1)*RowStep+(!Tour && Rows?10.f:0.f);
         const float CardHeight=Tour?149.f:GardenY+GardenHeight-ShopY-4;
         float X=Left+166+CardShift,T=Tour?Y-42-Extra:ShopY+2-Extra;
         PlantCardTop=T;
@@ -179,10 +179,11 @@
                 const FString& Effect=Effects[I];
                 const bool Cold=Effect.Contains(TEXT("slow")) || Effect.Contains(TEXT("frost"));
                 const bool Fire=Effect.Contains(TEXT("burn")) || Effect.Contains(TEXT("fire"));
-                const float U=X+12+J*211,V=Tour?T+110+Row*30:Strip+StatsH+(Mobile?2:0)+Row*RowStep;
+                const float U=X+12+J*211,V=Tour?T+110+Row*30:Strip+StatsH+10+Row*RowStep;
+                if(!Tour && Row>0 && !J)Rect(X+54,V-4,332,1,Mint.CopyWithNewOpacity(.20f));
                 if(Count==2 && J==1)Rect(U-4,V+5,1,15,Brass);
                 const float Pad=Row==Rows-1?(Count==2?20.f:36.f):6.f;
-                Txt(Effect,U+Pad,V+2,Width-2*Pad,Cold?Sky:Fire?Gold:Mint,1.04f,true);
+                Txt(Effect,U+Pad,V+2,Width-2*Pad,Cold?Sky:Fire?Gold:Mint,Tour?1.04f:.99f,true);
             }
         }
         if(Selected->ManaFraction()>=0)

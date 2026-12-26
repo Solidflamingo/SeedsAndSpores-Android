@@ -7,11 +7,17 @@
         const bool First=Practice && !PC->SchoolOddsSeen;
         const bool Last=Recap && !PC->SchoolBoostSeen;
         const float DepthFX=Boost?530:Practice || Recap?403:Level==8?278:332;
+        if(Swinging && TapAge<.21f){Hit(-1,0,0,W,H);return;}
         Rect(-SafeOrigin.X/S,-SafeOrigin.Y/S,ShadeWidth,ShadeHeight,Ink.CopyWithNewOpacity(.78f));
         const float X=W*.5f-520,T=(H-DepthFX)*.5f;
         Hit(Practice || Recap?-1:76,0,0,W,H);
         Hit(-1,X,T,1040,DepthFX);
-        Panel(X,T,1040,DepthFX);
+        FrameVines(X+52);
+        Elm(TEXT("ElmBoard"),X-7,T-6,1054,DepthFX+18);
+        Blossom(X-10,T+DepthFX-26,82);
+        Blossom(X+967,T-14,76,true);
+        Art(TEXT("Sprig"),X+236,T+22,42,42);
+        Art(TEXT("Sprig"),X+762,T+22,42,42);
         auto KeyButton=[&](int Key,float BX,float BY,float Width,FString Name,bool Active)
         {
             const float Depth=Key==76?46.f:54.f;
@@ -46,12 +52,23 @@
             Txt(Practice?(First?TEXT("Your chances of rolling rarer seeds just went up!"):TEXT("You can also bring an animal back.")):
                 Last?TEXT("Every garden upgrade improves your rolls."):TEXT("Looking for a particular Mythic seed?"),X+25,T+252,990,Gold,1.36f,true);
             Txt(Practice?(First?TEXT("Compare Before and Now. Each percentage is your chance to plant a seed of that rarity."):TEXT("Tap Buy Life to bring an animal back for 10 gold.")):
-                Last?TEXT("Open Garden anytime to see your current seed odds at the bottom."):TEXT("At level 8, tap Seed Boost before planting to choose a Mythic and boost its odds for one round."),X+30,T+290,980,Cream,1.18f,true);
+                Last?TEXT("Tap the percentages at the top anytime to check your odds."):TEXT("At level 8, tap Seed Boost before planting to choose a Mythic and boost its odds for one round."),X+30,T+290,980,Cream,1.18f,true);
             KeyButton(First?2707:Last?2714:76,X+420,T+327,200,First || Last?TEXT("Next"):TEXT("Close"),true);
         }
         else if(!Boost)
-            Txt(Level==8?(!M->ChanceArmed().IsEmpty()?TEXT("Boost active. These odds apply until your bonus seed appears or this round ends."):TEXT("Maximum garden level. Use Seed Boost before planting to target a Mythic.")):
+        {
+            if(Level==8 && !M->ChanceArmed().IsEmpty())
+            {
+                const auto* Row=M->GetReferenceData()->GetExtraChanceRecord(M->GetExtraChanceLevel());
+                const double Bonus=Row?100.*Row->GetNumberField(TEXT("eligible_outcomes"))/FMath::Max(1.,Row->GetNumberField(TEXT("roll_count"))):0.;
+                SeedTile(M->ChanceArmed(),X+68,T+199,56);
+                Txt(FString::Printf(TEXT("%s   +%.1f%% bonus roll chance"),*M->GetTowerDisplayName(M->ChanceArmed()),Bonus),
+                    X+140,T+198,780,Gold,1.22f,true);
+                Txt(TEXT("Active until the bonus seed appears or this roll ends."),X+140,T+231,780,Cream,1.06f,true);
+            }
+            else Txt(Level==8?TEXT("Maximum garden level. Use Seed Boost before planting to target a Mythic."):
                 TEXT("Tap Upgrade on the board to improve your odds of rolling rarer seeds."),X+36,T+262-(Level==8?56:0),968,Cream,1.18f,true);
+        }
         else
         {
         const int BL=M->GetExtraChanceLevel();

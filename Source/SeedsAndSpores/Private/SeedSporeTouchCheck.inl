@@ -55,7 +55,7 @@
                 SiteErrorUntil=GetWorld()->GetTimeSeconds()+1.8;
                 Shot(TEXT("PotBlocked"));
             }
-            else if(CaptureStage==8){ClickCommand(79,{});CaptureTime=0;++CaptureStage;}
+            else if(CaptureStage==8){ClickCommand(75,{});CaptureTime=0;++CaptureStage;}
             else if(CaptureStage==9)Shot(TEXT("PotBadge"));
             else if(CaptureStage==7)
             {
@@ -270,7 +270,7 @@
         else if(CaptureStage==16 && CaptureTime>.35)
         {
             if(!InventoryOpen)UE_LOG(LogTemp,Error,TEXT("Garden failed to open"));
-            Press(75);CaptureStage=17;CaptureTime=0;
+            Press(64);ClickCommand(75,{});CaptureStage=17;CaptureTime=0;
         }
         else if(CaptureStage==17 && CaptureTime>.35)
         {
@@ -279,8 +279,8 @@
         }
         else if(CaptureStage==18 && CaptureTime>.35)
         {
-            if(!InventoryOpen)UE_LOG(LogTemp,Error,TEXT("Seed odds lost the garden"));
-            Press(64);M->AwardCombatGold(20);CaptureStage=19;CaptureTime=0;
+            if(InventoryOpen || ShopOpen)UE_LOG(LogTemp,Error,TEXT("Seed odds did not return to board"));
+            M->AwardCombatGold(20);CaptureStage=19;CaptureTime=0;
         }
         else if(CaptureStage==19 && CaptureTime>.35)
         {

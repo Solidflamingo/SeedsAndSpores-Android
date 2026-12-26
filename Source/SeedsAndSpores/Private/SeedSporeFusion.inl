@@ -433,7 +433,7 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     const float Rate=RevealTime>=0.f || Water?RevealRate():float(SeedFusion::Rate*1.25);
     const int Power=FusionPower;
     const bool BareKick=Kicking && Power-(Count==4?2:1)<2;
-    Cam->SetTools(Water,!Water && !FusionNetwork && !BareKick);
+    Cam->SetTools(Water,!Water && !FusionNetwork && !BareKick && !(FusionSpore && RevealTime>=0));
     const bool Royal=Power>=4;
     // A single playback multiplier keeps shovel contacts, audio and the reveal in sync.
     const float Step=FMath::Min(.08f,Dt)*Rate*SeedFusion::Playback*(Water?1.f:1.15f);

@@ -67,14 +67,15 @@
                 if(RankIndex>=2) Art(TEXT("Glint"),CX-D*.72f,CY-D*.79f,D*1.44f,D*1.44f,Hue.CopyWithNewOpacity(.52f+Pulse*.4f));
                 const float TutorialLift=CoachChoice && !PC->ReducedMotion && (!CoachDecision || Chosen)?
                     4.f*FMath::Square(.5f+.5f*FMath::Sin(4.3f*Now-I*.54f)):0.f;
-                const float TileD=Step-7+Pulse*2+(Chosen?9:0)+TutorialLift+BeatFX*(Chosen?8:13);
+                const float TileD=FMath::Min(Step-(Chosen?13.f:17.f),
+                    Step-19+Pulse*2+(Chosen?5:0)+TutorialLift+BeatFX*4);
                 if(Invite)
                 {
                     const auto InviteTint=MatchColor;
                     Art(TEXT("Glint"),CX-D*1.23f,CY-D*1.23f,D*2.46f,D*2.46f,InviteTint.CopyWithNewOpacity(.45f+.54f*BeatFX));
                     GroveTrim(ETrim::Rim,CX-TileD*.5f-10,CY-TileD*.5f-11,TileD+20,TileD+20,Gold.CopyWithNewOpacity(.55f+.44f*BeatFX));
                 }
-                const float TileTop=CY-TileD*.5f-1;
+                const float TileTop=CY-TileD*.5f;
                 Hit(10+I,CX-TileD*.5f-3,TileTop-3,TileD+6,TileD+6);
                 if(Chosen)Hit(10+I,CX+TileD*.5f,CY-26,50,52);
                 if(LessonTarget==10+I)LessonPortrait=FBox2D(SafeOrigin+FVector2D(CX-TileD*.5f,TileTop)*S,
@@ -100,12 +101,12 @@
                         const float SPX=CX+.52f*TileD*cos(Orbit),SPY=CY+.52f*TileD*sin(Orbit);
                         Art(TEXT("Glint"),SPX-14,SPY-14,28,28,MatchColor);
                     }
-                    const float Spread=5+Beat*5;
+                    const float Spread=6+Beat*1.5f;
                     GroveTrim(ETrim::Rim,CX-TileD*.5f-Spread,TileTop-Spread,TileD+2*Spread,TileD+2*Spread,
                         MatchColor.CopyWithNewOpacity(.50f+.36f*Beat));
-                    GroveTrim(ETrim::Rim,CX-TileD*.5f-4,TileTop-4,TileD+8,TileD+8,MatchColor);
+                    GroveTrim(ETrim::Rim,CX-TileD*.5f-6,TileTop-6,TileD+12,TileD+12,MatchColor);
                 }
-                const float TagY=CY-16,TagX=CX-TileD*.5f-44;
+                const float TagY=CY-16,TagX=CX-TileD*.5f-47;
                 Hit(10+I,TagX-49,TagY-2,96,Signal?51:36);
                 // Back the lettering with opaque cloth, even over the pale road and bright grass.
                 Textile(0,TagX-56,TagY,112,Signal?29:32,FLinearColor(.76f,.85f,.84f,1));

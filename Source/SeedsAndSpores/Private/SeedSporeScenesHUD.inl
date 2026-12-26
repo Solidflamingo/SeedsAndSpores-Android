@@ -15,15 +15,15 @@
         // The film-to-map dissolve is handled by StartMenu. Retry starts in darkness.
         Curtain(1-FMath::SmoothStep(0.f,.75f,ElapsedScene));
         const float Reveal=FMath::SmoothStep(.82f,1.10f,ElapsedScene);
-        Headline(TEXT("Protect your Grove"),H*.5f-27.f,2.72f,Gold,Reveal*(1-FMath::SmoothStep(1.66f,1.98f,ElapsedScene)));
-        if(ElapsedScene<3.66f)return;
+        Headline(TEXT("Protect your Grove"),H*.5f-27.f,2.72f,Gold,Reveal*(1-FMath::SmoothStep(2.36f,2.68f,ElapsedScene)));
+        if(ElapsedScene<4.36f)return;
     }
     if(Cut==EStage::Retry || Cut==EStage::Defeat)
     {
         if(Cut==EStage::Retry)Curtain(FMath::SmoothStep(.81f,1.31f,ElapsedScene));
         else
         {
-            const float Fade=FMath::SmoothStep(2.48f,3.25f,ElapsedScene);
+            const float Fade=FMath::SmoothStep(5.92f,6.69f,ElapsedScene);
             Curtain(.32f*Fade);
             Headline(TEXT("You lose"),H*.11f,2.84f+.3f*Fade,C(TEXT("ffad7f")),Fade);
         }

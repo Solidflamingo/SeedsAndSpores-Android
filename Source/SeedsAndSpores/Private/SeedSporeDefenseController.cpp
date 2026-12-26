@@ -1153,15 +1153,6 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         FocusSeed();
         return;
     }
-    if(Key==79 && !Rules->IsGameOver())
-    {
-        const double At=FPlatformTime::Seconds();
-        OddsPeekUntil=OddsPeekUntil>At?0.:At+5.;
-        OddsChangedAt=-100.;
-        ShopNoteUntil=0;
-        return;
-    }
-    OddsPeekUntil=0;
     if(Key==96)
     {
         if(Rules->CanBeginDefense() && !InventoryOpen && !ShopOpen && !GetWorld()->IsPaused())
@@ -1182,6 +1173,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
             InventoryOpen=false;
             
             ShopOpen=!ShopOpen;
+            SignTappedAt=Key==75 && ShopOpen?FPlatformTime::Seconds():-100.;
             ShopNoteUntil=0;
             return;
         }
@@ -1190,20 +1182,24 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
             if(Key==76)
             {
                 ShopOpen=false;
-                if(!Rules->bSchool && !BoostPanel)InventoryOpen=true;
+                BoostPanel=false;
                 return;
             }
             const int Gold=Rules->GetGold();
             if(Key==2) Rules->UpgradeGemQuality();
             else if(Key==3) Rules->UpgradeExtraChance();
-            else if(Key==25) Rules->BuyLife();
+            else if(Key==25)
+            {
+                if(Gold<10 || Rules->GetLives()>=50)return;
+                Rules->BuyLife();
+            }
             else if(Key==29) Rules->ArmChance();
             else if(Key==27 || Key==28){Rules->CycleChance(Key==27?-1:1);ShopNoteUntil=0;return;}
             else return;
             ShopSuccess=Gold>Rules->GetGold();
             if(Key==2 && ShopSuccess)OddsChangedAt=FPlatformTime::Seconds();
             ShopNote=Rules->GetLastActionMessage();
-            ShopNoteUntil=GetWorld()->GetTimeSeconds()+2.4;
+            ShopNoteUntil=Key==25?0.:GetWorld()->GetTimeSeconds()+2.4;
             if(ShopSuccess) if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(Key==2 || Key==3 || Key==29?TEXT("SeedPouch"):TEXT("Purse"));
             return;
         }
@@ -1403,7 +1399,6 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
         TapWorld=Cursor;
         TouchDetails.Reset();TouchHintUntil=0;RecipePage=0;InventoryOpen=false;
     }
-    OddsPeekUntil=0;
     if(bRelocating)
     {
         SiteErrorUntil=0;

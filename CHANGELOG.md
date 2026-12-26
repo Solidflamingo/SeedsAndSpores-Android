@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.14.8
+
+Android version code 67
+
+- Space the five seed portraits further apart and give each a stronger, even rarity rim.
+- Show Spore in mould green and Pinned in blue, with matching guidance in the tutorial and Field Guide.
+- After the last shovel strike, the gardener switches to his watering can and waters the buried seeds before the spore sprouts.
+- Check current rarity odds on the hanging wood and felt sign. Tap it for the detailed odds, garden level and active seed boost. Updated the tutorial and Field Guide.
+- Align actions along the bottom, simplify Move and give each effect on the growth card more breathing room.
+- Buying a life pulses the heart and sends mint plus signs around the edges. Buy Life is disabled below 10 gold or at the life cap.
+- On defeat the grove collapses, then the camera returns to the gardener where he stood. He drops his shovel, kneels and looks up.
+- Hold the opening Protect your Grove title for another 0.7 seconds.
+
 ## 1.14.7
 
 Android version code 66

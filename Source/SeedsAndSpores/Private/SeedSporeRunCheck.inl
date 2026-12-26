@@ -16,6 +16,17 @@
             M->EndReviewRun();
         }
         using ETestScene=ASeedSporeDefenseController::EScene;
+        if(PC->Scene==ETestScene::Defeat)
+        {
+            static int Sample=0;
+            const float Times[]={2.72f,4.84f,6.2f};
+            if(Sample<3 && PC->SceneAge>=Times[Sample])
+            {
+                if(!PC->GetPawn()->GetActorLocation().Equals(PC->KeeperStart,1.))
+                    {UE_LOG(LogTemp,Error,TEXT("Defeat moved the keeper"));}
+                Shot(*FString::Printf(TEXT("Loss%d.png"),Sample++));
+            }
+        }
         static int Ticks=0;
         if(++Ticks>1400){UE_LOG(LogTemp,Error,TEXT("History timeout"));FPlatformMisc::RequestExit(false);}
         if(Frame==94 && (PC->Scene!=ETestScene::Results || PC->SceneAge<.95f))--Frame;

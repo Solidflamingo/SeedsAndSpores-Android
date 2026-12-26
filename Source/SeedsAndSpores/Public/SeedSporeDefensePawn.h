@@ -42,6 +42,12 @@ public:
     void StopPlanting(){bWalking=false;Dig=PourLeft=0;FreeRun=false;}
     void StartPour(FVector Site){WaterSite=Site;PourLeft=.9f;RestClock=0;bWalking=false;}
     void SetTools(bool Can,bool Shovel,float Tilt=0);
+    void WaterColony(FVector Site,float Phase,float Tilt)
+    {
+        WaterSite=Site;
+        PourLeft=.9f*FMath::Clamp(1.f-Phase,0.f,1.f);
+        SetTools(true,false,Tilt);
+    }
     void RunTo(FVector Site);
     void FacePlant(const FVector& Site);
     void PlantSeed() {Dig=0.4f;}

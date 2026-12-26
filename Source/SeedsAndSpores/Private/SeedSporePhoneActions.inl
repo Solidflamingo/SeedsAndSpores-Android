@@ -21,7 +21,7 @@
             const bool Spore=Special && A.Picture.StartsWith(TEXT("n00"));
             const float Width=Unit*(Special?1.07f:1.f),X=NextX;
             NextX+=Width+16;
-            const bool Hot=Hit(A.Id,X,Y-4,Width,105);
+            const bool Hot=Hit(A.Id,X,GardenY+GardenHeight-105,Width,105);
             const bool GuidedCombine=LessonTarget==A.Id && (Merge || Special);
             if(GuidedCombine)
             {
@@ -32,7 +32,7 @@
             if(CoachDecision || GuidedCombine)LiftControl(X+Width*.5f,Y+48,GuidedCombine?.083f:.035f);
             ON_SCOPE_EXIT {if(CoachDecision || GuidedCombine)Canvas->Canvas->PopTransform();};
             const bool Held=PC->bContact[0] && !PC->bGesture && PC->TouchCommand==A.Id;
-            const float T=Y-4+(Held?4:Hot?-2:0);
+            const float T=GardenY+GardenHeight-105+(Held?4:Hot?-2:0);
             if(A.Id==30)
             {
                 const bool Confirm=A.Bright && PC->LowerSeed.Get()==Selected && MotionClock<PC->LowerUntil;
@@ -96,7 +96,7 @@
     {
         auto Priority=[](int Id){return Id==63?0:Id==17?1:Id==18?2:Id==30?3:Id==9?4:Id==72?5:6;};
         PhoneActions.StableSort([&](const FPhoneAction& A,const FPhoneAction& B){return Priority(A.Id)<Priority(B.Id);});
-        auto Span=[](int Id){return Id==9 || Id==1?217.f:Id==17?164.f:128.f;};
+        auto Span=[](int Id){return Id==9 || Id==1?217.f:Id==17?164.f:Id==63?106.f:128.f;};
         // Plant has its own fixed touch target even when inspecting a draft seed.
         const float PlantX=W-22-PlantWidth;
         const bool HasPlant=PhoneActions.ContainsByPredicate([](const FPhoneAction& A){return A.Id==1;});
@@ -108,7 +108,7 @@
         for(auto& A:PhoneActions)
         {
             const bool Big=A.Id==1 || A.Id==9;
-            const float Width=A.Id==1?PlantWidth:Span(A.Id)*Factor,Height=A.Id==1?PlantHeight:Big?98:83;
+            const float Width=A.Id==1?PlantWidth:Span(A.Id)*Factor,Height=PlantHeight;
             const float T=GardenY+GardenHeight-Height;
             if(A.Id==1)X=PlantX;
             const bool Breathe=A.Id==1 && !CoachPlant && !PC->IsBuilding() && !PC->ReducedMotion;
@@ -126,11 +126,10 @@
                 LeafKey(3,X,T,Width,Height,Hot,1.f,FLinearColor(1.f,.81f,.48f));
             else if(A.Id==1)LeafKey(2,X,T,Width,Height,Hot,1.f,FLinearColor(1.62f,1.58f,.94f));
             else LeafKey(A.Id==9?5:A.Id==63?2:6,X,T,Width,Height,Hot);
-            const float D=Big?49:FMath::Min(38.f,Width-8);
+            const float D=Big?49:FMath::Min(48.f,Width-8);
             if(A.Id==63)
             {
-                ButtonText(A.Name,X+8,T+13,Width-16,Cream,1.36f,true);
-                Txt(TEXT("15 gold"),X+8,T+44,Width-16,Gold,1.17f,true);
+                ButtonText(A.Name,X+8,T+Height*.5f-14,Width-16,Cream,1.26f,true);
             }
             else if(A.Id==1)
             {
