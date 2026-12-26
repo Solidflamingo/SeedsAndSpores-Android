@@ -153,17 +153,28 @@
             }
             else if(CaptureStage==1)
             {
-                for(const FVector2D Point:{FVector2D(15,H*.5),FVector2D(W-15,H*.52),FVector2D(W*.52,70),FVector2D(W*.43,H-60)})
+                // The fixed Sidewinder huts and HUD can occupy an edge. Pick a legal
+                // pixel before tapping, then require the exact snapped site on the first try.
+                for(int Edge=0;Edge<4;++Edge)
                 {
-                    FVector Soil;
-                    if(!ScreenGround(Point,Soil)){UE_LOG(LogTemp,Error,TEXT("Ground missed"));continue;}
-                    const FVector Expected=SeedSporeBoard::Snap(Soil);
-                    const int Cmd=Panel->CommandAt(Point);
-                    TouchStartAt(ETouchIndex::Touch1,FVector(Point,0));
-                    TouchEndAt(ETouchIndex::Touch1,FVector(Point,0));
-                    UE_LOG(LogTemp,Display,TEXT("Edge tap %s command %d order %d"),*Point.ToString(),Cmd,Orders.Contains(Expected));
-                    if(!Orders.Contains(Expected))UE_LOG(LogTemp,Error,TEXT("Edge tap failed %s"),*SiteError);
-                    ResetPlan();
+                    bool Found=false;
+                    for(int J=0;J<25 && !Found;++J)
+                    {
+                        const double T=.5+(J%2?1.:-1.)*((J+1)/2)*.032;
+                        const FVector2D Point=Edge<2?FVector2D(Edge?W-15:15,H*T):FVector2D(W*T,Edge==2?6:H-6);
+                        FVector Soil;
+                        if(Panel->CommandAt(Point)!=0 || !ScreenGround(Point,Soil))continue;
+                        const auto Expected=SeedSporeBoard::Snap(Soil);
+                        FString Why;
+                        if(!M->CanPlaceTower({},Expected,Why))continue;
+                        Found=true;
+                        Down(ETouchIndex::Touch1,FVector(Point,0));
+                        Up(ETouchIndex::Touch1,FVector(Point,0));
+                        UE_LOG(LogTemp,Display,TEXT("Edge tap %d %s order %d"),Edge,*Point.ToString(),Orders.Contains(Expected));
+                        if(!Orders.Contains(Expected))UE_LOG(LogTemp,Error,TEXT("Edge tap failed %s"),*SiteError);
+                        ResetPlan();
+                    }
+                    if(!Found)UE_LOG(LogTemp,Error,TEXT("No accessible candidate on edge %d"),Edge);
                 }
                 bBuilding=false;
                 Panel->GuideCommand(31);
