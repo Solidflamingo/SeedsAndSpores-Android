@@ -432,6 +432,8 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
     const bool Kicking=!Water && FusionRecipe==INDEX_NONE;
     const float Rate=RevealTime>=0.f || Water?RevealRate():float(SeedFusion::Rate*1.25);
     const int Power=FusionPower;
+    const bool BareKick=Kicking && Power-(Count==4?2:1)<2;
+    Cam->SetTools(Water,!Water && !FusionNetwork && !BareKick);
     const bool Royal=Power>=4;
     // A single playback multiplier keeps shovel contacts, audio and the reveal in sync.
     const float Step=FMath::Min(.08f,Dt)*Rate*SeedFusion::Playback*(Water?1.f:1.15f);
@@ -503,7 +505,7 @@ void ASeedSporeDefenseController::PlayFusion(ASeedSporeDefenseGameMode* Game,ASe
         {
             const double Lob=FMath::SmoothStep(.89,1.17,Time);
             Cam->ScoopSeed(ThrowAt,0,1.-Lob,0,1.-Lob,-8+(14+Power*4)*sin(PI*Lob),0,Lob);
-            CuttingEdge(FMath::SmoothStep(.83,.98,Time)*(1.-FMath::SmoothStep(1.17,1.41,Time)));
+            Cam->SetTools(true,false,Lob);
             if(Before<1.04 && Time>=1.04)Sound(TEXT("CrownSplash"));
             for(int I=0;I<28;++I)
             {

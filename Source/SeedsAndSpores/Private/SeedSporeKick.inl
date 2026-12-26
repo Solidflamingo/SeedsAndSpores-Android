@@ -11,7 +11,7 @@ for(int J=1;J<Count;++J)
     // Donor rank stays the same for a two-seed or four-seed recipe.
     const int Tier=Donor->GrowthTier();
     const bool Bat=Tier==2,Spin=Tier==3,Meteor=Tier>=4;
-    const double Load=Tier<2?.37:Bat?.63:Spin?.79:.94;
+    const double Load=Tier<2?.52:Bat?.63:Spin?.79:.94;
     const FVector Site=Donor->GetActorLocation();
     const FVector Aim=(RewardSite-Site).GetSafeNormal2D();
     const FVector Boots=Site-Unit*(.60*Aim+.13*FVector(-Aim.Y,Aim.X,0));

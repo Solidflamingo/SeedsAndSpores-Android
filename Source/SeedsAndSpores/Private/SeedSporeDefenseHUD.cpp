@@ -572,7 +572,11 @@ void ASeedSporeDefenseHUD::DrawHUD()
     auto ProjectPoint=[&](const FVector& P)
     {
         const auto Point=Canvas->Project(P);
-        return (FVector2D(Point.X,Point.Y)-SafeOrigin)/S;
+        // UCanvas::Project uses the clipped HUD width. Restore full viewport
+        // coordinates before applying the display cutout offset exactly once.
+        const FVector2D PixelPoint(Point.X*BackdropX/FMath::Max(1.f,Canvas->ClipX),
+            Point.Y*BackdropY/FMath::Max(1.f,Canvas->ClipY));
+        return (PixelPoint-SafeOrigin)/S;
     };
     const FVector Pivot=Gardener->GetFocus();
     const FVector2D UV0=ProjectPoint(Pivot);
@@ -1108,6 +1112,45 @@ void ASeedSporeDefenseHUD::DrawHUD()
     const float CornerOffset=Mobile && W>H*1.6f?-FMath::Clamp(float(SafeOrigin.X/S)-5.f,0.f,40.f):0.f;
     const float Left=Mobile?CornerOffset:(W-1280)*.5f;
     const bool Planting=M->InBuildPhase();
+    // Edge-only vignette in viewport pixels so camera movement and safe insets
+    // don't disturb the cue. Each leak restarts one fade, never stacks opacity.
+    const float HurtAge=Now-M->HeartChangedAt;
+    if(M->HeartDelta<0 && HurtAge>=0 && HurtAge<.78f && !GuideOpen && !PC->InventoryOpen && !PC->ShopOpen)
+    {
+        const float Strength=(PC->ReducedMotion?.26f:.61f)*(1-FMath::SmoothStep(.06f,.78f,HurtAge));
+        const FVector2D Size(BackdropX,BackdropY);
+        const double Depth=FMath::Min(Size.X,Size.Y)*(PC->ReducedMotion?.12:.21);
+        TArray<FCanvasUVTri> Band;
+        Band.Reserve(96);
+        auto Fade=[&](FVector2D A,FVector2D B,FVector2D C0,float P,float Q,float R){
+            auto& Tri=Band.AddDefaulted_GetRef();
+            Tri.V0_Pos=A-SafeOrigin;Tri.V1_Pos=B-SafeOrigin;Tri.V2_Pos=C0-SafeOrigin;
+            Tri.V0_UV=Tri.V1_UV=Tri.V2_UV=FVector2D(.5,.5);
+            const FLinearColor Ember(.88f,.012f,.025f);
+            Tri.V0_Color=Ember.CopyWithNewOpacity(Strength*P);
+            Tri.V1_Color=Ember.CopyWithNewOpacity(Strength*Q);
+            Tri.V2_Color=Ember.CopyWithNewOpacity(Strength*R);
+        };
+        for(int K=0;K<4;++K)
+        {
+            const float A=K*.25f,B=A+.25f;
+            auto Point=[&](int I,float U){
+                const double Inset=U*Depth;
+                return FVector2D((I==1 || I==2)?Size.X-Inset:Inset,I<2?Inset:Size.Y-Inset);
+            };
+            const float P=FMath::Square(1-A),Q=FMath::Square(1-B);
+            for(int I=0;I<4;++I)
+            {
+                const int J=(I+1)%4;
+                Fade(Point(I,A),Point(J,A),Point(J,B),P,P,Q);
+                Fade(Point(I,A),Point(J,B),Point(I,B),P,Q,Q);
+            }
+        }
+        FCanvasTileItem White(FVector2D::ZeroVector,FVector2D(1,1),FLinearColor::White);
+        FCanvasTriangleItem DamageEdge(Band,White.Texture);
+        DamageEdge.BlendMode=SE_BLEND_Translucent;
+        Canvas->DrawItem(DamageEdge);
+    }
     auto DrawEntrance=[&](){
 #include "SeedSporeCavernHUD.inl"
     };
@@ -1179,7 +1222,6 @@ void ASeedSporeDefenseHUD::DrawHUD()
         Line({X,V+3},{X+5,V-2},Hue,2.4f);
     };
     const bool IsAir=M->AirWave();
-    const float BankX=W*.5f-180;
     const float StockX=WaveX+WaveW+8;
     Textile(1,StockX-1,BarTop-1,2*HalfBank+2,BarH+3,FLinearColor(1.08f,1.22f,1.12f));
     Hit(-1,StockX,BarTop,2*HalfBank,BarH);
@@ -1209,6 +1251,37 @@ void ASeedSporeDefenseHUD::DrawHUD()
         }
         return FString::Printf(TEXT("%d%%"),BaseRate);
     };
+    const float GapLeft=StockX+2*HalfBank+12,GapRight=W-(Planting?330:450);
+    const float BadgeX=GapLeft+5;
+    const bool ShowLevel=!M->IsGameOver() && !M->ExhibitionWave && !GuideOpen && !PC->ShopOpen &&
+        !PC->InventoryOpen && !M->bSchool && !PC->Fusing() && PC->TourTime<0;
+    const bool Peek=ShowLevel && PC->OddsPeekUntil>FPlatformTime::Seconds();
+    const double SinceUpgrade=FPlatformTime::Seconds()-PC->OddsChangedAt;
+    const bool UpNotice=Planting && PC->SiteErrorUntil<=Now && SinceUpgrade>=0 && SinceUpgrade<5.48 &&
+        M->GetQualityLevel()>0 && !PC->InventoryOpen && !PC->ShopOpen && !GuideOpen;
+    if(ShowLevel && !UpNotice)
+    {
+        const bool Down=Hit(79,BadgeX,BarTop-3,112,BarH+6);
+        LeafKey(0,BadgeX,BarTop,112,BarH,Down || Peek);
+        Art(TEXT("Sprig"),BadgeX+9,BarMid-14,28,28);
+        ButtonText(FString::Printf(TEXT("Lv %d"),M->GetQualityLevel()),BadgeX+38,BarMid-11,52,Gold,1.15f,true);
+        Chevron(BadgeX+96,BarMid,Cream);
+        if(Peek)
+        {
+            const float PW=FMath::Min(486.f,GapRight-GapLeft);
+            const float X=BadgeX,T=BarTop+BarH+6;
+            Hit(79,X,T,PW,154);
+            Textile(-1,X,T,PW,154);
+            ButtonText(TEXT("Current seed odds"),X+12,T+10,PW-24,Gold,1.19f,true);
+            for(int I=0;I<6;++I)
+            {
+                const float U=X+10+(I%3)*(PW-20)/3,V=T+42+(I/3)*51;
+                const float D=(PW-20)/3;
+                Txt(SeedSporeGrades::Labels[I],U,V,D,SeedTints[I],1.03f,true);
+                ButtonText(SeedPercent(M->GetQualityLevel(),I),U,V+21,D,Cream,1.16f,true);
+            }
+        }
+    }
     if(!M->IsGameOver() && !M->ExhibitionWave && !M->bSchool)
     {
         // Group rapid hits in real time so 8x combat still reads as one reward at a time.
@@ -1272,11 +1345,18 @@ void ASeedSporeDefenseHUD::DrawHUD()
     {
         Button(60,FString::Printf(TEXT("Speed  %dx"),M->PlaySpeed()),W-438,19,110,M->PlaySpeed()>1);
     }
-    else if(Planting && !Teaching && !M->bSchool && M->GetRollsLeft() && Mobile &&
-            PC->IsBuilding() && PC->SiteErrorUntil>Now && !PC->SiteError.IsEmpty())
+    if(!Teaching && !GuideOpen && !PC->InventoryOpen && !PC->ShopOpen &&
+            (PC->IsBuilding() || PC->bRelocating) && PC->SiteErrorUntil>Now && !PC->SiteError.IsEmpty())
     {
-        Art(TEXT("Toast"),BankX,66,360,39);
-        Txt(PC->SiteError,BankX+10,75,340,Red,1.07f,true);
+        const float D=FMath::Min(W-120.f,510.f),X=(W-D)*.5f;
+        const auto BadPoint=Screen(PC->BadSite);
+        const float T=H*.5f-49.f-(FMath::Abs(BadPoint.Y-H*.5)<112. && FMath::Abs(BadPoint.X-W*.5)<D*.5+55?H*.21f:0.f);
+        const float A=FMath::Clamp(float(PC->SiteErrorUntil-Now)*5.f,0.f,1.f);
+        const bool Block=PC->SiteError.Contains(TEXT("path"));
+        Textile(-1,X,T,D,98,FLinearColor(1,.79f,.72f,A));
+        ButtonText(Block?TEXT("Path blocked!"):PC->bRelocating?TEXT("Can't move here"):TEXT("Can't plant here"),X+14,T+13,D-28,Gold.CopyWithNewOpacity(A),1.48f,true);
+        Txt(Block?FString(TEXT("Leave a gap so bugs can reach every hut.")):PC->SiteError,
+            X+16,T+56,D-32,Cream.CopyWithNewOpacity(A),1.19f,true);
     }
     if(CoachAction!=31)Button(31,TEXT("Field guide"),W-316,19,182);
     Button(3000,TEXT("Menu"),W-124,19,108);
@@ -1441,13 +1521,8 @@ void ASeedSporeDefenseHUD::DrawHUD()
                         const auto& Id=K==N?Pin.Product:Pin.Parts[K];
                         const bool Need=K!=N && Missing.RemoveSingle(Id)>0;
                         const float T=Mid-D*.5f;
-                        const auto* Entry=M->GetReferenceData()->FindTowerRecord(Id);
-                        const int Tier=Entry?SeedSporeGrades::Keys.IndexOfByKey(Entry->GetStringField(TEXT("grade"))):INDEX_NONE;
-                        MenuRound(L-1,T-1,D+2,D+2,D*.5f+1,Ink);
-                        MenuRound(L,T,D,D,D*.5f,K==N?PinBlue:Tier>=0?SeedTints[Tier]:Gold);
-                        MenuRound(L+2,T+2,D-4,D-4,D*.5f-2,Ink);
-                        Portrait(Id,L+2,T+1,D-4);
-                        if(Need)MenuRound(L+1,T+1,D-2,D-2,D*.5f-1,Ink.CopyWithNewOpacity(.54f));
+                        if(K==N)GroveTrim(ETrim::Rim,L-1,T-1,D+2,D+2,PinBlue);
+                        SeedTile(Id,L+1,T+1,D-2,Need,false,K!=N);
                         L+=D;
                         if(K==N-1)Art(TEXT("Arrow"),L+1,Mid-9,18,18,Cream);
                         else if(K<N-1)
@@ -1497,34 +1572,38 @@ void ASeedSporeDefenseHUD::DrawHUD()
             LeafKey(0,GardenX,LifeY,GardenWidth,49,Life);
             ButtonText(TEXT("Buy life"),GardenX+11,LifeY+15,97,Cream,1.04f,true);
             Txt(M->GetLives()>=50?TEXT("Max"):TEXT("10g"),GardenX+110,LifeY+13,51,Gold,1.14f,true);
-            if(Age>=0 && Age<5.48 && M->GetQualityLevel()>0 && !PC->ShopOpen && !PC->InventoryOpen)
+            if(UpNotice)
             {
                 const int Level=M->GetQualityLevel();
                 const float Alpha=PC->ReducedMotion?1.f:1.f-FMath::SmoothStep(5.f,5.48f,float(Age));
                 ShowingOddsChange=true;
-                const float PanelWidth=FMath::Min(796.f,W-184.f);
-                const float L=(W-PanelWidth)*.5f, Top=BarTop+BarH*2+23+(PC->ReducedMotion?0.f:12.f*(1.f-FMath::SmoothStep(0.f,.22f,float(Age))));
-                Textile(-1,L,Top,PanelWidth,162,FLinearColor(1.f,1.f,1.f,Alpha));
-                ButtonText(FString::Printf(TEXT("Garden upgraded to level %d!"),Level),L+32,Top+14,PanelWidth-64,Gold.CopyWithNewOpacity(Alpha),1.46f,true,PC->ReducedMotion?-1:float(Age)*1.6f);
-                Txt(TEXT("Seed odds before and after your upgrade"),L+18,Top+46,PanelWidth-36,Cream.CopyWithNewOpacity(Alpha),1.08f,true);
-                const float Column=(PanelWidth-36)/6;
+                TArray<int,TInlineAllocator<6>> Changed;
                 for(int J=0;J<6;++J)
+                    if(SeedPercent(Level-1,J)!=SeedPercent(Level,J))Changed.Add(J);
+                const float PanelWidth=FMath::Min(GapRight-GapLeft-12.f,FMath::Max(428.f,44.f+150.f*Changed.Num()));
+                const float T=float(Age), Spring=PC->ReducedMotion?0.f:FMath::Exp(-6.f*T);
+                const float L=(GapLeft+GapRight-PanelWidth)*.5f+7*Spring*FMath::Sin(44*T);
+                const float Top=BarTop+5*Spring*FMath::Cos(32*T);
+                const auto Thread=Gold.CopyWithNewOpacity(Alpha);
+                MenuRound(L,Top+6,PanelWidth,174,18,Ink.CopyWithNewOpacity(.5f*Alpha));
+                MenuRound(L+3,Top+3,PanelWidth-6,168,16,C(TEXT("0D2824")).CopyWithNewOpacity(Alpha));
+                Textile(-1,L,Top,PanelWidth,174,FLinearColor(1,1,1,Alpha));
+                for(float X:{L+23,L+PanelWidth-55})
+                    Art(TEXT("Sprig"),X,Top+14,32,32,Mint.CopyWithNewOpacity(Alpha));
+                ButtonText(FString::Printf(TEXT("Garden level %d!"),Level),L+60,Top+13,PanelWidth-120,Thread,1.58f,true);
+                const float Column=(PanelWidth-32)/FMath::Max(1,Changed.Num());
+                for(int K=0;K<Changed.Num();++K)
                 {
+                    const int J=Changed[K];
                     const auto Hue=SeedTints[J].CopyWithNewOpacity(Alpha);
-                    const float U=L+18+J*Column;
-                    const auto Old=SeedPercent(Level-1,J),New=SeedPercent(Level,J);
-                    ButtonText(SeedSporeGrades::Labels[J],U+2,Top+81,Column-4,Hue,1.f,true);
-                    if(Old==New)
-                        ButtonText(New,U,Top+112,Column,Dim.CopyWithNewOpacity(Alpha),1.12f,true);
-                    else
-                    {
-                        ButtonText(Old,U,Top+114,Column*.4f,Dim.CopyWithNewOpacity(Alpha),1.f,true);
-                        Art(TEXT("Arrow"),U+Column*.47f-9,Top+113,18,18,Gold.CopyWithNewOpacity(Alpha));
-                        ButtonText(New,U+Column*.56f,Top+110,Column*.44f,Hue,1.25f,true);
-                    }
+                    const float U=L+16+K*Column;
+                    if(K)MenuRound(U-1,Top+66,2,77,1,Gold.CopyWithNewOpacity(.28f*Alpha));
+                    ButtonText(SeedSporeGrades::Labels[J],U+5,Top+59,Column-10,Hue,1.12f,true);
+                    ButtonText(SeedPercent(Level,J),U,Top+85,Column,Hue,1.84f,true);
+                    Txt(FString(TEXT("was "))+SeedPercent(Level-1,J),U,Top+130,Column,Cream.CopyWithNewOpacity(.84f*Alpha),1.08f,true);
                 }
             }
-            else if(PC->ShopNoteUntil>Now && !M->bSchool)
+            else if(PC->ShopNoteUntil>Now && !M->bSchool && PC->SiteErrorUntil<=Now && SinceUpgrade>=5.48)
             {
                 Textile(-1,W*.5f-204,H-214,408,51);
                 Txt(PC->ShopNote,W*.5f-193,H-200,386,PC->ShopSuccess?Mint:Gold,1.13f,true);
@@ -1641,7 +1720,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
     {
         Action(61,TEXT("Remove"),0,0,true);
         if(!UseBar) Action(5,TEXT("Keeper"),0,1);
-        Hint=TEXT("Send the Keeper to clear this tile.");
+        Hint.Reset();
     }
     else if(Mobile && !Selected)
     {
@@ -1669,7 +1748,7 @@ void ASeedSporeDefenseHUD::DrawHUD()
         if(!Planting){ if(!Mobile) Action(5,TEXT("Find keeper"),0,1);Action(31,TEXT("Guide"),2,1); }
         if(!M->ChanceArmed().IsEmpty()) Hint=FString(TEXT("Extra chance for "))+M->GetTowerDisplayName(M->ChanceArmed());
         if(PC->IsRemoving()) Hint=TEXT("Select a hedge to remove it. Right click to cancel.");
-        if(PC->IsBuilding()) Hint=PC->HasPreview()&&!PC->GetPreviewProblem().IsEmpty()?PC->GetPreviewProblem():TEXT("Choose a patch of soil. The keeper will plant each queued seed.");
+        if(PC->IsBuilding())Hint.Reset();
     }
     else
     {
@@ -1800,9 +1879,9 @@ void ASeedSporeDefenseHUD::DrawHUD()
     {
         if(PC->FeedbackUntil>Now) Hint=PC->Feedback;
         if(Selected && !PC->bRelocating && !PC->bTargeting && PC->FeedbackUntil<=Now && !PC->SwapOpen) Hint.Reset();
-        if(PC->IsRemoving()) Hint=TEXT("Tap a hedge to send the Keeper");
-        if(PC->bRelocating && PC->FeedbackUntil<=Now) Hint=TEXT("Move to soil or replace a hedge     15 gold");
-        if(PC->RockOrder.IsValid()) Hint=TEXT("Clearing hedge");
+        if(PC->IsRemoving() || Stone || PC->IsBuilding())Hint.Reset();
+        if(PC->bRelocating)Hint.Reset();
+        if(PC->RockOrder.IsValid())Hint.Reset();
         if(!ShowingOddsChange && !Hint.IsEmpty() && !ShowingDetail && !M->WaitingForGarden && !M->bSchool)
         {
             const float TipY=BarTop+BarH*2+23;

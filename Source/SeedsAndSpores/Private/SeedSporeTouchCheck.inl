@@ -47,6 +47,23 @@
             else if(CaptureStage==3)Shot(TEXT("PotGrid"));
             else if(CaptureStage==4){bBuilding=false;M->AwardCombatGold(100);ClickCommand(2,{});CaptureTime=0;++CaptureStage;}
             else if(CaptureStage==5)Shot(TEXT("PotOdds"));
+            else if(CaptureStage==6)
+            {
+                bBuilding=true;
+                BadSite=SeedSporeBoard::Snap(Cam->GetFocus()+FVector(SeedSporeBoard::Cell*3,0,0));
+                SiteError=TEXT("Keep a path through every hut.");
+                SiteErrorUntil=GetWorld()->GetTimeSeconds()+1.8;
+                Shot(TEXT("PotBlocked"));
+            }
+            else if(CaptureStage==8){ClickCommand(79,{});CaptureTime=0;++CaptureStage;}
+            else if(CaptureStage==9)Shot(TEXT("PotBadge"));
+            else if(CaptureStage==7)
+            {
+                bBuilding=false;
+                M->HeartDelta=-1;
+                M->HeartChangedAt=GetWorld()->GetTimeSeconds();
+                Shot(TEXT("PotLeak"));
+            }
             else FPlatformMisc::RequestExit(false);
             return;
         }
@@ -305,6 +322,7 @@
         {
             FVector2D Target;
             ProjectWorldLocationToScreen(Orders[0],Target,true);
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Screenshots/FieldGuide/MobilePour.png")),true,false);
             Tap(FVector(Target,0));
             UE_LOG(LogTemp,Display,TEXT("GardenCheck canceled=%d"),Orders.IsEmpty() && M->GetRollsLeft()==5);
             CaptureStage=24;CaptureTime=0;
@@ -340,9 +358,30 @@
         else if(CaptureStage==8 && CaptureTime>.5)
         {
             UE_LOG(LogTemp,Display,TEXT("GardenCheck touch selected=%d wave=%d"),SelectedWorldTower.IsValid(),M->GetCurrentWave());
+            if(FParse::Param(FCommandLine::Get(),TEXT("GardenRunCheck")))
+            {
+                if(M->WaveReady)ClickCommand(96,{});
+                CheckAnchor=FVector2D(Cam->GetActorLocation());
+                CaptureStage=40;CaptureTime=0;
+                return;
+            }
             Press(60);Press(60);
             CaptureStage=9;CaptureTime=0;
         }
+        else if(CaptureStage==40 && CaptureTime>1.4)
+        {
+            if(M->InBuildPhase())UE_LOG(LogTemp,Error,TEXT("Keeper test requires combat"));
+            Tap(FVector(.67*W,.63*H,0));
+            CaptureStage=41;CaptureTime=0;
+        }
+        else if(CaptureStage==41 && CaptureTime>.28)
+        {
+            if((CheckAnchor-FVector2D(Cam->GetActorLocation())).Size()<100.)
+                {UE_LOG(LogTemp,Error,TEXT("GardenCheck keeper failed to run"));}
+            else UE_LOG(LogTemp,Display,TEXT("GardenCheck keeper running"));
+            Shot(TEXT("MobileRun"));
+        }
+        else if(CaptureStage==42 && CaptureTime>.6)FPlatformMisc::RequestExit(false);
         else if(CaptureStage==9 && M->InBuildPhase())
         {
             UE_LOG(LogTemp,Display,TEXT("GardenCheck next wave speed=%d"),M->CombatSpeed);

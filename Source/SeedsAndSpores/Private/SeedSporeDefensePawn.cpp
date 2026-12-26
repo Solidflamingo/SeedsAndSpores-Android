@@ -12,6 +12,16 @@
 #include "SeedSporeAudioSubsystem.h"
 #include "UObject/ConstructorHelpers.h"
 
+#include "Components/InstancedStaticMeshComponent.h"
+
+void ASeedSporeGardenCamera::CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult)
+{
+    Super::CalcCamera(DeltaTime,OutResult);
+    // Keep depth precision on the board even at the widest mobile view.
+    const float Distance=.5f*GetCameraComponent()->OrthoWidth/FMath::Tan(FMath::DegreesToRadians(.5f*SeedSporeBoard::GardenFov));
+    OutResult.PerspectiveNearClipPlane=FMath::Max(10.f,.32f*(Distance-1800.f));
+}
+
 ASeedSporeDefensePawn::ASeedSporeDefensePawn()
 {
     SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
@@ -70,6 +80,18 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
     Grip->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Grip->SetRelativeLocation(FVector(25,15,-20));
     Grip->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Trails/SM_RangerHoe.SM_RangerHoe")));
+    WaterCan=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlantingCan"));
+    WaterCan->SetupAttachment(Limbs[3]);
+    WaterCan->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    WaterCan->SetRelativeLocation(FVector(25,15,-20));
+    WaterCan->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/Garden/SM_KeeperCan.SM_KeeperCan")));
+    WaterCan->SetVisibility(false);
+    Drops=CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Sprinkle"));
+    Drops->SetupAttachment(SceneRoot);
+    Drops->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Art/Gameplay/BotanicalFX/SM_Dew.SM_Dew")));
+    Drops->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Drops->SetCastShadow(false);
+    Drops->SetVisibility(false);
     HeldTool=Limbs[3]->GetStaticMesh();
     LooseTool=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DroppedSpade"));
     LooseTool->SetupAttachment(SceneRoot);
@@ -104,7 +126,7 @@ ASeedSporeDefensePawn::ASeedSporeDefensePawn()
 
 void ASeedSporeDefensePawn::UseMapCamera(APlayerController* PC)
 {
-    if(!MapCamera.IsValid()) MapCamera=GetWorld()->SpawnActor<ACameraActor>();
+    if(!MapCamera.IsValid()) MapCamera=GetWorld()->SpawnActor<ASeedSporeGardenCamera>();
     if(!MapCamera.IsValid()) return;
     auto* Lens=MapCamera->GetCameraComponent();
     Lens->SetProjectionMode(ECameraProjectionMode::Perspective);
@@ -155,11 +177,48 @@ void ASeedSporeDefensePawn::FocusRoute(const TArray<FVector>& Route)
 
 void ASeedSporeDefensePawn::MoveTo(const FVector& Destination)
 {
+    FreeRun=false;
     Goal = Destination.GetClampedToMaxSize2D(SeedSporeBoard::PlayRadius);
     if(auto* Mode=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>())
         Goal=Mode->GardenBounds.ExpandBy(-82).GetClosestPointTo(Goal);
     Goal.Z = GetActorLocation().Z;
     bWalking = true;
+}
+
+void ASeedSporeDefensePawn::RunTo(FVector Site)
+{
+    const auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+    if(!Rules || Rules->InBuildPhase() || Rules->IsGameOver())return;
+    const FVector Tile=SeedSporeBoard::Snap(Site);
+    const double Unit=SeedSporeBoard::Cell;
+    const FIntPoint Cell(FMath::RoundToInt(Tile.X/Unit),FMath::RoundToInt(Tile.Y/Unit));
+    if(!Rules->GardenBounds.IsInsideXY(Tile) || Rules->Rim.Contains(Cell) || Rules->NoPlant.Contains(Cell))return;
+    MoveTo(Site);
+    FreeRun=true;
+}
+
+void ASeedSporeDefensePawn::SetTools(bool Can,bool Shovel,float Tilt)
+{
+    Grip->SetVisibility(Shovel);
+    WaterCan->SetVisibility(Can);
+    Drops->SetVisibility(Can && PourLeft>0);
+    if(!Can)return;
+    const double Heading=PourLeft>0?(WaterSite-WaterCan->GetComponentLocation()).Rotation().Yaw:Keeper->GetComponentRotation().Yaw;
+    WaterCan->SetWorldRotation(FRotator(-39*Tilt,Heading,0));
+    if(PourLeft<=0)return;
+    constexpr int Count=14;
+    while(Drops->GetInstanceCount()<Count)Drops->AddInstance(FTransform::Identity);
+    const FVector From=WaterCan->GetComponentTransform().TransformPosition(FVector(61,0,-5));
+    for(int I=0;I<Count;++I)
+    {
+        const double Age=.9-PourLeft-.135-.035*I;
+        const double T=FMath::Clamp(Age/.29,0.,1.);
+        const FVector End=WaterSite+FVector(cos(2.4*I)*.12,sin(2.4*I)*.12,.025)*SeedSporeBoard::Cell;
+        FVector P=FMath::Lerp(From,End,T);
+        P.Z=FMath::Lerp(From.Z,End.Z,T*T);
+        const double Scale=SeedSporeBoard::Cell*.00145*sin(PI*T);
+        Drops->UpdateInstanceTransform(I,FTransform(FQuat::Identity,P,FVector(1,1,1.55)*Scale),true,I==Count-1,true);
+    }
 }
 
 void ASeedSporeDefensePawn::FacePlant(const FVector& Site)
@@ -171,15 +230,33 @@ void ASeedSporeDefensePawn::FacePlant(const FVector& Site)
 void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
 {
     const FVector Here = GetActorLocation();
-    const double Step = SeedSporeBoard::KeeperSpeed * DeltaSeconds;
+    const auto* Rules=GetWorld()->GetAuthGameMode<ASeedSporeDefenseGameMode>();
+    if(FreeRun && (!Rules || Rules->InBuildPhase() || Rules->IsGameOver()))StopPlanting();
+    PourLeft=FMath::Max(0.f,PourLeft-DeltaSeconds);
+    const float Phase=1-PourLeft/.9f;
+    const float Pour=FMath::SmoothStep(0.f,.25f,Phase)*(1-FMath::SmoothStep(.68f,1.f,Phase));
+    const double Step = SeedSporeBoard::KeeperSpeed * DeltaSeconds*(FreeRun?1.16:1.);
     FVector Next=Here;
     if(bWalking)
     {
         const FVector Offset=Goal-Here;
         Next+=Offset.GetClampedToMaxSize2D(Step);
+        if(FreeRun)
+        {
+            const double Unit=SeedSporeBoard::Cell;
+            auto Blocked=[&](FVector P){return Rules->Rim.Contains(FIntPoint(FMath::RoundToInt(P.X/Unit),FMath::RoundToInt(P.Y/Unit)));};
+            // Skirt the planted staircase in the north-east corner.
+            if(Blocked(Next))
+            {
+                Next=Here;
+                if(Offset.X<0)Next.X+=FMath::Max(-Step,Offset.X);
+                else if(Offset.Y>0)Next.Y+=FMath::Min(Step,Offset.Y);
+                if(Blocked(Next)){StopPlanting();Next=Here;}
+            }
+        }
         bWalking=Offset.SizeSquared2D()>Step*Step;
         if(Offset.Size2D()>3)
-            TravelYaw=Offset.Rotation().Yaw;
+            TravelYaw=(Next-Here).Rotation().Yaw;
     }
     const float Travel=FVector::Dist2D(Here,Next);
     WalkBlend=FMath::FInterpTo(WalkBlend,Travel>0.01f?1.f:0.f,DeltaSeconds,19.f);
@@ -195,7 +272,7 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     const float Rest=Quiet?0.f:(1.f-WalkBlend)*(1.f-Scoop);
     const float Time=GetWorld()->GetTimeSeconds();
     // Independent of game RNG, speed and wave simulation. The flip is a rare long idle.
-    if(Quiet) RestClock=0;
+    if(Quiet || PourLeft>0) RestClock=0;
     else if(Travel>.01f || Dig>0)
     {
         // Finish a flip quickly on the way to a new order, without delaying input.
@@ -222,8 +299,9 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     const float Breath=Rest*(.5f+.5f*FMath::Sin(Time*2.25f));
     const float Shift=Rest*FMath::Sin(Time*1.62f);
     const float Bob=FMath::Square(Lift);
-    const float Rise=1.9f*Breath+4.6f*Bob-10*Bend-4*Scoop;
-    const float Lean=-15*Scoop-7*WalkBlend+1.7f*Breath-16*Bend+6*Tip+7*Wind-4*Sweep;
+    const float Run=FreeRun && !Quiet?WalkBlend:0.f;
+    const float Rise=Run*Bob*8+1.9f*Breath+4.6f*Bob-10*Bend-4*Scoop;
+    const float Lean=-10*Pour-9*Run-15*Scoop-7*WalkBlend+1.7f*Breath-16*Bend+6*Tip+7*Wind-4*Sweep;
     // Rotate about his waist in midair, never about his boots or the world origin.
     const FRotator Attitude(Lean+360*FMath::SmoothStep(.035f,.97f,Air),
         TravelYaw+Look*23+Shift*3+Stride*7-24*Wind+27*Sweep,Stride*5+Shift*2+Look*4-Tip*4);
@@ -236,19 +314,23 @@ void ASeedSporeDefensePawn::MoveKeeper(float DeltaSeconds)
     {
         const float Side=I?1.f:-1.f;
         const float Flex=FMath::Max(0.f,-Side*Lift);
-        const float Foot=Side*Stride*38+17*Flex-47*Bend-(63+Side*17)*Curl+9*Scoop;
+        const float Foot=Side*Stride*(38+14*Run)+(17+11*Run)*Flex-47*Bend-(63+Side*17)*Curl+9*Scoop;
         const float Toe=FMath::Sin(FMath::DegreesToRadians(Foot+Lean));
         const float Heel=FMath::Cos(FMath::DegreesToRadians(Foot+Lean));
         const float Contact=39*(Heel-1)+FMath::Max(-24*Toe,12*Toe);
-        Limbs[I]->SetRelativeLocation(FVector(-6*Bend,16*Side,39-Rise+Contact+15*Flex+19*Curl));
+        Limbs[I]->SetRelativeLocation(FVector(-6*Bend,16*Side,39-Rise+Run*Bob*8+Contact+(15+10*Run)*Flex+19*Curl));
         Limbs[I]->SetRelativeRotation(FRotator(Foot,0,Side*Curl*9));
     }
-    Limbs[2]->SetRelativeRotation(FRotator(Stride*36+Look*11+Tip*54+Wind*36-26*Sweep-42*Bend+103*Hop-55*Curl,8*Tip,-9-22*Sweep));
-    Limbs[3]->SetRelativeRotation(FRotator(6-Stride*21+WalkBlend*27+Scoop*37+Tip*32-14*Wind+51*Sweep+Breath*4-16*Bend+93*Hop-60*Curl,9*Sweep,4+16*Sweep+13*Hop));
+    Limbs[2]->SetRelativeRotation(FRotator(Stride*(36+18*Run)+Look*11+Tip*54+Wind*36-26*Sweep-42*Bend+103*Hop-55*Curl,8*Tip,-9-22*Sweep));
+    Limbs[3]->SetRelativeRotation(FRotator(6+32*Pour-Stride*(21+18*Run)+WalkBlend*27+Scoop*37+Tip*32-14*Wind+51*Sweep+Breath*4-16*Bend+93*Hop-60*Curl,9*Sweep,4+16*Sweep+13*Hop));
     DetailPose(FRotator(3*Shift-9*Scoop+4*Tip-16*Curl+6*WalkBlend,32*Look-8*Stride+18*Wind-22*Sweep,6*Tip),
         FRotator(-8*Bob-11*WalkBlend-12*Hop-13*Scoop,9*Stride-17*Sweep,4*Shift+7*Stride),
         FRotator(Blade+14*Tip+13*Hop-9*Stride,-9*Sweep,12*Sweep));
     SetActorLocation(Next);
+    const bool Can=PourLeft>0 || (Rules && Rules->InBuildPhase() && Dig<=0 &&
+        ((PC && PC->IsBuilding()) || (Rules->GetRollsLeft()>0 && Rules->GetRollsLeft()<5)));
+    SetTools(Can,!Can && Hop<=0,Pour);
+    if(!bWalking && WalkBlend<.01f)FreeRun=false;
 }
 
 void ASeedSporeDefensePawn::DetailPose(FRotator Head,FRotator Hair,FRotator Handle)
@@ -288,13 +370,16 @@ void ASeedSporeDefensePawn::ScoopSeed(FVector Feet,float Stride,float Wind,float
 // Time zero is toe contact. The planted foot carries the weight through the swing.
 void ASeedSporeDefensePawn::BootSeed(FVector Feet,FVector Target,float Heading,double Time)
 {
-    const double Wind=FMath::SmoothStep(-.41,-.15,Time);
+    const double Wind=FMath::SmoothStep(-.52,-.15,Time);
     const double Swing=FMath::SmoothStep(-.15,.045,Time);
     const double Follow=Swing*(1.-FMath::SmoothStep(.11,.5,Time));
     const double Back=Wind*(1.-Swing);
-    ScoopSeed(Feet,0,0,0,0,Heading);
-    Keeper->SetRelativeRotation(FRotator(-14*Back+16*Follow,Heading,-8*Wind+4*Follow));
-    Limbs[1]->SetRelativeRotation(FRotator(-62*Back+79*Follow,0,-4));
+    const double Jump=sin(PI*FMath::SmoothStep(-.29,.32,Time));
+    ScoopSeed(Feet,0,0,0,0,Heading,.24*Jump);
+    const double Turn=-76*Back+50*Follow*FMath::SmoothStep(-.03,.13,Time);
+    Keeper->SetRelativeRotation(FRotator(-18*Back+21*Follow,Heading+Turn,-12*Back+9*Follow));
+    Limbs[0]->SetRelativeRotation(FRotator(-52*Jump,0,10*Jump));
+    Limbs[1]->SetRelativeRotation(FRotator(-72*Back+99*Follow,0,-4));
     Limbs[2]->SetRelativeRotation(FRotator(55*Back-34*Follow,0,-34*Wind));
     Limbs[3]->SetRelativeRotation(FRotator(-28*Back+47*Follow,0,18*Wind));
     DetailPose(FRotator(-14*Back-6*Follow,17*Back-13*Follow,7*Follow),
@@ -368,7 +453,7 @@ void ASeedSporeDefensePawn::Kneel(float Drop,float Bend)
     Limbs[3]->SetStaticMesh(Drop>0?Limbs[2]->GetStaticMesh():HeldTool);
     RestClock=0;
     DetailPose(FRotator(-24*Bend,0,6*Bend),FRotator(12*Bend,0,0),FRotator::ZeroRotator);
-    Grip->SetVisibility(Drop<=0);
+    SetTools(false,Drop<=0);
     LooseTool->SetVisibility(Drop>0);
     if(Drop>0)
     {

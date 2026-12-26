@@ -1,5 +1,5 @@
     // Render the same projected cells that the board uses for snapping.
-    if(Mobile && PC->IsBuilding() && !GuideOpen)
+    if((PC->IsBuilding() || PC->bRelocating) && !GuideOpen && !PC->InventoryOpen && !PC->ShopOpen)
     {
         FVector Origin=SeedSporeBoard::Snap(Gardener->GetFocus());
         Origin.Z=SeedSporeBoard::SoilZ+SeedSporeBoard::Cell*.031;
@@ -51,21 +51,26 @@
                 }
             }
         }
-        auto Tile=[&](FVector Site,FLinearColor Hue,bool Invalid)
+        auto BadTile=[&](FVector Site)
         {
-            auto P=Screen(Site);
-            const double A=FMath::Abs(Screen(Site+FVector(Step/2,0,0)).X-P.X)-2;
-            const double B=FMath::Abs(Screen(Site+FVector(0,Step/2,0)).Y-P.Y)-2;
-            Rect(P.X-A,P.Y-B,A*2,B*2,Hue.CopyWithNewOpacity(.38f));
-            for(int D:{-1,1})
+            Site.Z=Origin.Z;
+            const double Half=.5*Step;
+            FVector2D Corners[4];
+            for(int I=0;I<4;++I)
+                Corners[I]=Screen(Site+FVector((I==1 || I==2)?Half:-Half,I<2?-Half:Half,0));
+            FCanvasTileItem White(FVector2D::ZeroVector,FVector2D(1,1),FLinearColor::White);
+            for(int I=1;I<=2;++I)
             {
-                Line(P+FVector2D(-A,D*B),P+FVector2D(A,D*B),Hue,3);
-                Line(P+FVector2D(D*A,-B),P+FVector2D(D*A,B),Hue,3);
+                FCanvasTriangleItem Fill(Corners[0]*S,Corners[I]*S,Corners[I+1]*S,White.Texture);
+                Fill.BlendMode=SE_BLEND_Translucent;
+                Fill.SetColor(Red.CopyWithNewOpacity(.38f));
+                Canvas->DrawItem(Fill);
             }
-            if(!Invalid)return;
-            const float Radius=FMath::Min(24.,B-1.);
+            for(int I=0;I<4;++I)Line(Corners[I],Corners[(I+1)%4],Red,3);
+            const auto P=Screen(Site);
+            const float Radius=FMath::Clamp((Corners[3]-Corners[0]).Size()*.34,4.,24.);
             Art(TEXT("Socket"),P.X-Radius,P.Y-Radius,Radius*2,Radius*2);
-            Txt(TEXT("!"),P.X-Radius,P.Y-14,Radius*2,Cream,1.55f,true);
+            if(Radius>9)ButtonText(TEXT("!"),P.X-Radius,P.Y-Radius*.7,Radius*2,Gold,Radius*.065f,true);
         };
         if(PC->bContact[0] && PC->TouchCommand==0 && !PC->bGesture && !PC->ShopOpen)
         {
@@ -76,7 +81,7 @@
                 GroundArc(Site,float(Step*.43),Gold,3.f);
             }
         }
-        if(PC->SiteErrorUntil>Now) Tile(PC->BadSite,Red,true);
+        if(PC->SiteErrorUntil>Now) BadTile(PC->BadSite);
     }
     if(!GuideOpen && !PC->ReducedMotion && Now-PC->SproutAt<.8 && M->Draft.Num())
     {

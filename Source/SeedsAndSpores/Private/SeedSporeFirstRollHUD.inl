@@ -42,7 +42,7 @@ if(Opening && (FirstRoll || FirstDefence || GroveView))
         };
         if(More)Label(Middle-FVector(2*Unit,0,0),Chosen?TEXT("Poppy"):TEXT("Keep Poppy"),Gold);
         else Label(Middle+FVector(Unit,0,0),Chosen?TEXT("Bluebell"):TEXT("Keep Bluebell"),Gold);
-        if(!More && Chosen && Age>6.1f)Label(Middle-FVector(Unit,0,0),TEXT("Hedge"),Mint);
+        if(!More && Chosen && Age>7.1f)Label(Middle-FVector(Unit,0,0),TEXT("Hedge"),Mint);
     }
     if(FirstDefence)
     {
@@ -82,7 +82,7 @@ if(Opening && (FirstRoll || FirstDefence || GroveView))
             Txt(TEXT("-1"),Heart.X+61,Y-18-(PC->ReducedMotion?0:14*SinceLoss),66,
                 FLinearColor(1,.25f,.14f,1-FMath::SmoothStep(.85f,1.55f,SinceLoss)),1.98f,true);
     }
-    const bool CanAdvance=FirstRoll?Chosen && Age>=6.55f:GroveView?(Lost && SinceLoss>.95f):Age>=(More?5.f:3.5f);
+    const bool CanAdvance=FirstRoll?Chosen && Age>=7.55f:GroveView?(Lost && SinceLoss>.95f):Age>=(More?5.f:3.5f);
     const float Span=CanAdvance?W-314:W-76;
     FString Lead,Body;
     if(GroveView)

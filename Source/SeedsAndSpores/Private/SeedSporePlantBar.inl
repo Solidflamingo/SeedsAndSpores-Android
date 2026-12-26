@@ -108,7 +108,7 @@
                 const float TagY=CY-16,TagX=CX-TileD*.5f-44;
                 Hit(10+I,TagX-49,TagY-2,96,Signal?51:36);
                 // Back the lettering with opaque cloth, even over the pale road and bright grass.
-                MenuRound(TagX-56,TagY,112,Signal?29:32,12,C(TEXT("102a25")));
+                Textile(0,TagX-56,TagY,112,Signal?29:32,FLinearColor(.76f,.85f,.84f,1));
                 GroveTrim(ETrim::Label,TagX-58,TagY-2,126,36,C(TEXT("163930")));
                 const auto Letter=RankIndex==0?FLinearColor::White:Hue;
                 Txt(SeedSporeGrades::Labels[RankIndex],TagX-52,TagY+(Signal?3:5),94,Letter,1.04f,true);

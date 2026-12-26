@@ -66,3 +66,44 @@ save('SM_RobinLeft')
 rod('9bb9da',(-50,0,0),(50,0,0),4,5,8)
 rod('f5ffff',(-50,0,3),(50,0,3),2.7,3.2,7)
 save('SM_SilverEdge')
+
+# The top handle pivots at the keeper's hand. The rose points along local X.
+piece('298d87',(0,0,-47),[(0,17),(3,22),(30,21),(34,17)],20)
+for z in (-47,-18):
+    piece('85d4b5',(0,0,z),[(0,21),(2,22),(3,21)],20)
+ellipse(0,0,-13,16,16,'15444c')
+rope([(0,18*cos(pi*t/12),-14+14*sin(pi*t/12)) for t in range(13)],2.4,'eaaa48')
+rope([(-17-16*sin(pi*t/12),0,-29+12*cos(pi*t/12)) for t in range(13)],2.8,'317576')
+rod('317576',(16,0,-39),(53,0,-11),7,4,12)
+rod('e6a443',(50,0,-13),(60,0,-6),4,10,14)
+rod('ffe398',(60,0,-6),(61,0,-5),10,9,14)
+for j in range(7):
+    a=tau*j/7
+    oval('71422b',(61.5+3*sin(a),5*cos(a),-5-4*sin(a)),(.85,.85,.85),n=5)
+for side in [-1,1]:
+    for j in range(6):
+        a=tau*j/6
+        oval('fff0be',(6*cos(a),side*21,-31+6*sin(a)),(4.8,1.7,2.7),(0,-a,0),7)
+    oval('ffb431',(0,21.8*side,-31),(4,2,4),n=8)
+save('SM_KeeperCan')
+
+# One cell, pivoted on the grass edge. Boards and rails sit entirely outside.
+def plank(points,y,depth,wood):
+    i=len(verts)
+    n=len(points)
+    for v in [y,y+depth]:
+        for x,z in points:verts.append(Vector((x,v,z))*.01)
+    face(tuple(i+k for k in range(n)),wood)
+    face(tuple(i+n+k for k in reversed(range(n))),wood)
+    for k in range(n):
+        q=(k+1)%n
+        face((i+k,i+n+k,i+n+q,i+q),'ffe398' if points[q][0]<points[k][0] else 'ae773d')
+for z in (6,22):
+    plank([(-50,z),(50,z),(50,z+6),(-50,z+6)],-10,5,'d39135')
+for j in range(3):
+    x=(j-1)*100/3
+    h=32+(j%2)*3
+    plank([(x-11,-3),(x+11,-3),(x+11,h),(x,h+10),(x-11,h)],-5,5,['ffdda1','ffe398','ffdda1'][j])
+    for z in [9,25]:
+        oval('81402d',(x,.1,z),(1.55,.9,1.55),n=5)
+save('SM_Picket')

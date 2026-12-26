@@ -355,8 +355,6 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
     const bool HasCursor=PointerAt(Mouse);
     const bool OnBoard=HasCursor && (!Panel || Panel->CommandAt(Mouse)==0);
     if (!IsInputKeyDown(EKeys::LeftMouseButton)) bSteer=false;
-    FVector Target;
-    if (OnBoard && bSteer && GetCursorGround(Target)) KeeperPawn->MoveTo(Target);
     if(bTouchMode && RockOrder.IsValid())
     {
         const FVector Site=RockOrder->GetActorLocation();
@@ -374,19 +372,23 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
     {
         const auto Site=Orders[0];
         const auto Gap=Site-KeeperPawn->GetActorLocation();
-        if (bTouchMode?FVector::Dist2D(PlantStand,KeeperPawn->GetActorLocation())<8:Gap.Size2D()<=158)
+        if(!bTouchMode && PlantTime==0)
+        {
+            const auto Away=Gap.GetSafeNormal2D(1.,FVector::ForwardVector);
+            PlantStand=Mode->GardenBounds.ExpandBy(-82).GetClosestPointTo(Site-Away*(SeedSporeBoard::BuilderWidth*.77));
+        }
+        if (FVector::Dist2D(PlantStand,KeeperPawn->GetActorLocation())<8)
         {
             {
                 if(PlantTime==0) KeeperPawn->FacePlant(Site);
                 const float Before=PlantTime;
                 PlantTime+=DeltaSeconds;
-                if(Before==0) KeeperPawn->PlantSeed();
+                if(Before==0){OddsChangedAt=-100.;KeeperPawn->StartPour(Site);}
             }
             if(PlantTime>=PlantDuration)
             {
                 if(Mode->TryPlaceTower(FString(),Site))
                 {
-                    KeeperPawn->PlantSeed();
                     {SproutAt=GetWorld()->GetTimeSeconds();SproutSite=Site;}
                     if(Mode->GetRollsLeft()==0)
                     {
@@ -429,7 +431,8 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
                 {
                     BadSite=Site;
                     SiteError=Mode->GetLastActionMessage();
-                    SiteErrorUntil=GetWorld()->GetTimeSeconds()+1.5;
+                    SiteErrorUntil=GetWorld()->GetTimeSeconds()+1.8;
+                    if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("BlockedPlot"));
                 }
                 PlantTime=0;
                 Orders.RemoveAt(0);
@@ -469,7 +472,7 @@ void ASeedSporeDefenseController::Tick(float DeltaSeconds)
                 }
             }
         }
-        else KeeperPawn->MoveTo(bTouchMode?PlantStand:Site-Gap.GetSafeNormal2D()*144);
+        else KeeperPawn->MoveTo(PlantStand);
     }
     {
         const float Right = (IsInputKeyDown(EKeys::D) || IsInputKeyDown(EKeys::Right)) ? 1.f : 0.f;
@@ -956,7 +959,7 @@ void ASeedSporeDefenseController::SelectTowerUnderCursor()
     SelectedWorldTower.Reset();SelectedRock.Reset();
     FVector P;
     if(auto* Keeper=Cast<ASeedSporeDefensePawn>(GetPawn()))
-        if(GetCursorGround(P)) Keeper->MoveTo(P);
+        if(GetCursorGround(P) && !PickOccupiedTile(SeedSporeBoard::Snap(P)))Keeper->RunTo(P);
 }
 
 void ASeedSporeDefenseController::BuildHere()
@@ -1150,6 +1153,15 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         FocusSeed();
         return;
     }
+    if(Key==79 && !Rules->IsGameOver())
+    {
+        const double At=FPlatformTime::Seconds();
+        OddsPeekUntil=OddsPeekUntil>At?0.:At+5.;
+        OddsChangedAt=-100.;
+        ShopNoteUntil=0;
+        return;
+    }
+    OddsPeekUntil=0;
     if(Key==96)
     {
         if(Rules->CanBeginDefense() && !InventoryOpen && !ShopOpen && !GetWorld()->IsPaused())
@@ -1258,7 +1270,7 @@ void ASeedSporeDefenseController::ClickCommand(int32 Key,FVector2D Mouse)
         return;
     }
     if(Key>0 && Key!=60) SelectedEnemy.Reset();
-    if(Key==63){ bRelocating=!bRelocating; bTargeting=SwapOpen=bBuilding=bRemove=false; FeedbackUntil=0;return; }
+    if(Key==63){ SiteErrorUntil=0;bRelocating=!bRelocating; bTargeting=SwapOpen=bBuilding=bRemove=false; FeedbackUntil=0;return; }
     if(Key!=60 && Key>0) bRelocating=false;
     if(Key==60){Rules->CycleSpeed();return;}
     if(Key==61)
@@ -1391,14 +1403,24 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
         TapWorld=Cursor;
         TouchDetails.Reset();TouchHintUntil=0;RecipePage=0;InventoryOpen=false;
     }
+    OddsPeekUntil=0;
     if(bRelocating)
     {
+        SiteErrorUntil=0;
         if(!Orders.Contains(SeedSporeBoard::Snap(Cursor)) && Mode->MovePlant(SelectedWorldTower.Get(),Cursor,PreviewProblem,true))
         {
             bRelocating=false;
             Feedback=TEXT("Moved     15 gold spent");
         }
-        else Feedback=PreviewProblem;
+        else
+        {
+            BadSite=SeedSporeBoard::Snap(Cursor);
+            SiteError=PreviewProblem.IsEmpty()?FString(TEXT("Choose a free tile.")):PreviewProblem;
+            SiteErrorUntil=GetWorld()->GetTimeSeconds()+1.8;
+            FeedbackUntil=0;
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("BlockedPlot"));
+            return;
+        }
         FeedbackUntil=GetWorld()->GetTimeSeconds()+1.6;
         return;
     }
@@ -1431,8 +1453,16 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
         {
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Tap"));
             if(Orders.IsEmpty())FramePlanting(&Site);
+            SiteErrorUntil=0;
             Orders.AddUnique(Site);
             TapAt=GetWorld()->GetTimeSeconds();TapWorld=Site;
+        }
+        else if(!PreviewProblem.IsEmpty())
+        {
+            BadSite=Site;
+            SiteError=PreviewProblem;
+            SiteErrorUntil=GetWorld()->GetTimeSeconds()+1.8;
+            if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("BlockedPlot"));
         }
         return;
     }
@@ -1450,11 +1480,7 @@ void ASeedSporeDefenseController::PlaceSelectedTower()
             if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>()) Audio->GardenSound(TEXT("Choose"));
         return;
     }
-    if(bTouchMode) return;
-    if(FVector::Dist2D(Cursor+FVector(0,38,0),Keeper->GetActorLocation())<68) return;
-    CancelOrders();
-    bSteer=true;
-    Keeper->MoveTo(Cursor);
+    if(!Mode->InBuildPhase() && Orders.IsEmpty())Keeper->RunTo(Cursor);
 }
 
 bool ASeedSporeDefenseController::PickOccupiedTile(FVector Tile)

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.14.7
+
+Android version code 66
+
+- Tap open ground during a wave to send the gardener running. Tower, hedge and enemy taps still select, and dragging and pinching still control the camera.
+- The gardener waters each seed for 0.9 seconds and swaps back to his shovel after planting five. Common and Uncommon pairs now get a hands-free jumping spin kick.
+- A pale wooden picket fence follows the playable edges, including the stepped corner, with an opening at the bug entrance.
+- Tap the leaf level badge to see all six current seed odds. Failed moves highlight the destination and explain why the move failed.
+- Garden upgrades now show only changed rarities on a fabric panel. Each new percentage appears above its previous value, with a brief jiggle unless reduced motion is on.
+- Pinned recipes and rarity tags use the same fabric as the seed bar. Selection arrows account for phone cutouts.
+- Removed routine planting and hedge prompts. Invalid placements give a short thud and a centred warning.
+- Losing lives pulses the screen edges red, with a gentler effect under reduced motion.
+- The menu zoom targets the pot, clears the title and buttons earlier and gives the leaves a quicker flutter.
+- Improved depth precision on wide views to reduce striping on the garden and props.
+
 ## 1.14.6
 
 Android version code 65

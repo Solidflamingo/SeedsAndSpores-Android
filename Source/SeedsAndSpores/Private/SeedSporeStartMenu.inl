@@ -71,6 +71,8 @@
         const double Clock=FPlatformTime::Seconds();
         const bool Entering=PC->Front==EPage::Entering;
         const float TimeIn=float(Clock-PC->MenuChanged);
+        const float MenuOpacity=Entering?1.f-FMath::SmoothStep(0.f,.23f,TimeIn):1.f;
+        const float Flutter=Entering&&!PC->ReducedMotion?FMath::SmoothStep(0.f,.16f,TimeIn)*(1-FMath::SmoothStep(1.12f,1.65f,TimeIn)):0.f;
         int32 MenuX=0,MenuY=0;
         PC->GetViewportSize(MenuX,MenuY);
         const float FullW=FMath::Max(MenuX,Canvas->SizeX)+2.f,FullH=FMath::Max(MenuY,Canvas->SizeY)+2.f;
@@ -101,16 +103,16 @@
             {
                 const float Ratio=float(Backdrop->GetSizeX())/Backdrop->GetSizeY();
                 const float TimeFX=PC->ReducedMotion?0.f:TrackAge;
-                const float Enter=Entering&&!PC->ReducedMotion?FMath::SmoothStep(0.f,1.96f,TimeIn):0.f;
+                const float Enter=Entering&&!PC->ReducedMotion?FMath::SmoothStep(0.f,1.6f,TimeIn):0.f;
                 const float Drift=PC->ReducedMotion?0.f:.5f+.5f*FMath::Sin(TimeFX*.142f);
                 const float BaseW=FMath::Max(FullW,FullH*Ratio)*(1.036f+.028f*Drift);
                 const float BaseH=BaseW/Ratio;
-                // Pin the camera move to the carrot doorway across phone and tablet crops.
-                const float CoverW=BaseW*(1.f+Enter*.79f),CoverH=CoverW/Ratio;
+                // Pin the camera move to the pot centre across phone and tablet crops.
+                const float CoverW=BaseW*(1.f+Enter*1.55f),CoverH=CoverW/Ratio;
                 const float X0=Left+(FullW-BaseW)*.695f+FullW*.014f*FMath::Sin(TimeFX*.174f);
                 const float Y0=Up+(FullH-BaseH)*.50f+FullH*.014f*FMath::Sin(TimeFX*.121f);
-                const float U=FMath::Lerp(X0+.735f*BaseW,Left+.50f*FullW,Enter)-.735f*CoverW;
-                const float V=FMath::Lerp(Y0+.431f*BaseH,Up+.50f*FullH,Enter)-.431f*CoverH;
+                const float U=FMath::Lerp(X0+.6875f*BaseW,Left+.50f*FullW,Enter)-.6875f*CoverW;
+                const float V=FMath::Lerp(Y0+.497f*BaseH,Up+.50f*FullH,Enter)-.497f*CoverH;
                 const float Day=.5f+.5f*FMath::Cos(TimeFX*.153f);
                 const auto Light=FMath::Lerp(FLinearColor(.74f,.70f,.92f,1),FLinearColor(1.04f,.99f,.92f,1),Day);
                 DrawTexture(Backdrop,U,V,CoverW,CoverH,0,0,1,1,Light.CopyWithNewOpacity(GardenFade),BLEND_Translucent);
@@ -130,9 +132,9 @@
                             (Light*Shine).CopyWithNewOpacity(GardenFade),BLEND_Translucent,1,false,Tilt,Pivot);
                     }
                 };
-                Leaf(TEXT("SproutLeft"),928,144,{341./384.,160./240.},2.25f*Gust,.98f+.09f*Sun);
+                Leaf(TEXT("SproutLeft"),928,144,{341./384.,160./240.},2.25f*Gust+5*Flutter*FMath::Sin(16*TimeIn),.98f+.09f*Sun);
                 Leaf(TEXT("SproutRight"),1312,72,{59./384.,191./240.},
-                    PC->ReducedMotion?0.f:1.85f*FMath::Sin(Breeze*1.41f-.63f)+.46f*FMath::Sin(Breeze*2.2f),1.09f-.09f*Sun);
+                    PC->ReducedMotion?0.f:1.85f*FMath::Sin(Breeze*1.41f-.63f)+.46f*FMath::Sin(Breeze*2.2f)-5*Flutter*FMath::Sin(16*TimeIn-.6f),1.09f-.09f*Sun);
                 if(auto* Pool=Icons.FindRef(TEXT("Sunpool")).Get())
                 {
                     // Warm window light across the leaves and a softer bounce from the clay.
@@ -145,7 +147,7 @@
             // Joined triangles interpolate opacity without overlapping translucent strips.
             TArray<FCanvasUVTri> Shade;
             Shade.Reserve(24);
-            auto TintAt=[&](float U){return Ink.CopyWithNewOpacity(.51f*(1.f-FMath::SmoothStep(.22f,.81f,U)));};
+            auto TintAt=[&](float U){return Ink.CopyWithNewOpacity(MenuOpacity*.51f*(1.f-FMath::SmoothStep(.22f,.81f,U)));};
             for(int J=0;J<12;++J)
             {
                 const float U=J/12.f,V=(J+1)/12.f;
@@ -163,7 +165,7 @@
             Canvas->DrawItem(Gradient);
             const float Rise=Intro?FMath::SmoothStep(.02f,.38f,Age):1.f;
             const float Pop=1.f;
-            const float LogoAlpha=FMath::SmoothStep(0.f,.7f,Rise);
+            const float LogoAlpha=MenuOpacity*FMath::SmoothStep(0.f,.7f,Rise);
             const float LW=(D+38+4*Pulse)*FMath::Max(.001f,Pop);
             if(Rise>0)
             {
@@ -191,7 +193,7 @@
         };
         auto MenuButton=[&](int Id,int Row,const TCHAR* Label,const TCHAR* Pic,bool Highlight=false,const FString& Sub=FString())
         {
-            const float Arrival=Intro?FMath::SmoothStep(.04f,.36f,Age-Row*.026f):1.f;
+            const float Arrival=Intro?FMath::SmoothStep(.04f,.36f,Age-Row*.026f):MenuOpacity;
             if(Arrival<=0)return;
             auto Tint=[Arrival](FLinearColor Col){Col.A*=Arrival;return Col;};
             const float T=B+Row*(Title?72:91);
@@ -223,7 +225,7 @@
             Art(Pic,KeyLeft+23+Inset,V+19,37,37,Tint(FLinearColor::White));
             const bool ShowHint=Id==3017 && PC->InviteTutorial;
             ButtonText(Label,KeyLeft+85,V+(Sub.IsEmpty()?24:12),ShowHint?139.f:D-140,Tint(Letter),ShowHint?1.35f:1.58f);
-            if(!Sub.IsEmpty())Txt(Sub,KeyLeft+86,V+43,D-125,Highlight?Ink:Mint,1.0f);
+            if(!Sub.IsEmpty())Txt(Sub,KeyLeft+86,V+43,D-125,Tint(Highlight?Ink:Mint),1.0f);
             const float End=KeyLeft+D-33-Inset+(Over?4:0);
             Line({End-6,V+28},{End+3,V+37},Tint(Letter),3);
             Line({End+3,V+37},{End-6,V+46},Tint(Letter),3);
@@ -231,15 +233,15 @@
         auto Header=[&](const TCHAR* Label){Txt(Label,CX,B-4,D,Gold,1.55f,true);};
         auto Back=[&](){
             const bool Over=Hit(3004,CX+105,B+277,D-210,53);
-            LeafKey(0,CX+105,B+277,D-210,51,Over);
+            LeafKey(0,CX+105,B+277,D-210,51,Over,MenuOpacity);
             ButtonText(TEXT("Back"),CX+105,B+291,D-210,Cream,1.2f,true);
         };
-        switch(Title?EPage::Title:PC->Front)
+        if(MenuOpacity>0.f)switch(Title?EPage::Title:PC->Front)
         {
         case EPage::Title:
             MenuButton(3001,0,TEXT("Single Player"),TEXT("Sprig"),true);
             MenuButton(3017,1,TEXT("Tutorial"),TEXT("Book"));
-            if(PC->InviteTutorial && Age>=1.05f)
+            if(PC->InviteTutorial && !Entering && Age>=1.05f)
             {
                 // The invitation shares Tutorial's existing hit area and stays off the film.
                 const float HintX=CX+TitleNudge(1)+D-161,HintY=B+86;
@@ -256,7 +258,7 @@
             MenuButton(3002,2,TEXT("Multiplayer"),TEXT("Petal"));
             MenuButton(3003,3,TEXT("Settings"),TEXT("Sun"));
             {
-                const float Alpha=Intro?FMath::SmoothStep(.14f,.46f,Age):1.f;
+                const float Alpha=Intro?FMath::SmoothStep(.14f,.46f,Age):MenuOpacity;
                 const float QuitY=B+289;
                 const bool Over=Alpha>.45f && Hit(3015,CX+91,QuitY,215,54);
                 const float QuitLeft=CX+91+TitleNudge(4);
@@ -276,8 +278,8 @@
             {
                 MenuButton(3018,3,TEXT("History"),TEXT("Book"));
                 const bool Over=Hit(3004,CX+105,B+364,D-210,53);
-                LeafKey(0,CX+105,B+364,D-210,51,Over);
-                ButtonText(TEXT("Back"),CX+105,B+378,D-210,Cream,1.2f,true);
+                LeafKey(0,CX+105,B+364,D-210,51,Over,MenuOpacity);
+                ButtonText(TEXT("Back"),CX+105,B+378,D-210,Cream.CopyWithNewOpacity(MenuOpacity),1.2f,true);
             }
             break;
         case EPage::History:
@@ -374,12 +376,12 @@
         }
 #endif
         if(PC->Front==EPage::History)return;
-        Txt(TEXT("1.14.6"),W-92,16,74,Cream.CopyWithNewOpacity(FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
+        Txt(TEXT("1.14.7"),W-92,16,74,Cream.CopyWithNewOpacity(MenuOpacity*FMath::SmoothStep(.58f,1.25f,Age)),.91f,true);
         if(Entering)
         {
             Hit(-1,-150,-150,W+300,H+300);
             Rect(-SafeOrigin.X/S-4,-SafeOrigin.Y/S-4,ShadeWidth+8,ShadeHeight+8,
-                 Ink.CopyWithNewOpacity(FMath::SmoothStep(.38f,1.85f,TimeIn)));
+                 Ink.CopyWithNewOpacity(FMath::SmoothStep(.96f,1.85f,TimeIn)));
             #if WITH_EDITOR
             if(FParse::Param(FCommandLine::Get(),TEXT("GardenMenuCheck")))
             {

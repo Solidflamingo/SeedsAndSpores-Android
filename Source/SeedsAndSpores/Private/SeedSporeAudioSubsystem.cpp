@@ -582,6 +582,17 @@ void USeedSporeAudioSubsystem::SeedChirp(const FString& Family,int32 Tier,bool M
 
 void USeedSporeAudioSubsystem::GardenSound(FName Name)
 {
+    if(Name==TEXT("BlockedPlot"))
+    {
+        const double At=FPlatformTime::Seconds();
+        if(EffectsLevel && At>=NextCue.FindRef(Name))
+            if(const auto* Thud=Sounds.Find(TEXT("BootThock")))
+            {
+                NextCue.Add(Name,At+.22);
+                UGameplayStatics::PlaySound2D(GetWorld(),Thud->Get(),.78f*EffectsLevel/5.f,.72f);
+            }
+        return;
+    }
     if(Name==TEXT("HedgeBrush"))
     {
         const double At=FPlatformTime::Seconds();

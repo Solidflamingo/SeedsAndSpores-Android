@@ -2,7 +2,16 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
+#include "Camera/CameraActor.h"
 #include "SeedSporeDefensePawn.generated.h"
+
+UCLASS()
+class ASeedSporeGardenCamera : public ACameraActor
+{
+    GENERATED_BODY()
+public:
+    virtual void CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult) override;
+};
 
 class UCameraComponent;
 class USceneComponent;
@@ -30,7 +39,10 @@ public:
     void LookAtPoint(FVector P);
     FVector GetFocus() const {return Focus;}
     float GetViewWidth() const;
-    void StopPlanting(){bWalking=false;Dig=0;}
+    void StopPlanting(){bWalking=false;Dig=PourLeft=0;FreeRun=false;}
+    void StartPour(FVector Site){WaterSite=Site;PourLeft=.9f;RestClock=0;bWalking=false;}
+    void SetTools(bool Can,bool Shovel,float Tilt=0);
+    void RunTo(FVector Site);
     void FacePlant(const FVector& Site);
     void PlantSeed() {Dig=0.4f;}
     void Zoom(float Factor);
@@ -53,6 +65,13 @@ private:
     TObjectPtr<UStaticMesh> HeldTool;
     UPROPERTY()
     TObjectPtr<UStaticMeshComponent> Grip;
+    UPROPERTY()
+    TObjectPtr<UStaticMeshComponent> WaterCan;
+    UPROPERTY()
+    TObjectPtr<class UInstancedStaticMeshComponent> Drops;
+    float PourLeft=0;
+    FVector WaterSite=FVector::ZeroVector;
+    bool FreeRun=false;
     void DetailPose(FRotator Head,FRotator Hair,FRotator Handle);
     float RestClock=0;
     double TravelYaw=68.;

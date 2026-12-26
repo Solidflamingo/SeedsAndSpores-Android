@@ -362,7 +362,7 @@ void ASeedSporeDefenseGameMode::DressLane()
     Scenery.Reset();
     auto* BorderCloth=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Gameplay/Garden/M_QuiltBorder.M_QuiltBorder"));
     auto* GardenCloth=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Gameplay/Garden/M_QuiltGarden.M_QuiltGarden"));
-    for(auto Name:{TEXT("Sett0"),TEXT("Sett1"),TEXT("Sett2"),TEXT("BedSeam"),TEXT("Grass0"),TEXT("Grass1"),TEXT("Grass2"),
+    for(auto Name:{TEXT("Sett0"),TEXT("Sett1"),TEXT("Sett2"),Full?TEXT("Picket"):TEXT("BedSeam"),TEXT("Grass0"),TEXT("Grass1"),TEXT("Grass2"),
                    TEXT("GroveTree0"),TEXT("GroveTree1"),TEXT("GroveTree2"),TEXT("GroveTree3"),TEXT("Wild0"),TEXT("Wild1"),TEXT("Wild2"),TEXT("Wild3"),TEXT("Rimrock"),
                    TEXT("Meadow0"),TEXT("Meadow1"),TEXT("Meadow2"),TEXT("GeraniumPots"),TEXT("Apiary"),TEXT("BirdBath"),
                    TEXT("Toadstools"),TEXT("Lavender"),TEXT("StonePosy"),
@@ -435,12 +435,26 @@ void ASeedSporeDefenseGameMode::DressLane()
     const FVector SW(NW.X,SE.Y,A.Z);
     if(Full)
     {
-        const FVector Gap(NW.X,ActiveRoute[0].Y,A.Z);
-        BindEdge(NW,Gap-FVector(0,Unit*1.30,0));
-        BindEdge(Gap+FVector(0,Unit*1.30,0),SW);
+        const FIntPoint Lo=Grid(GardenBounds.Min),Hi=Grid(GardenBounds.Max),Mouth=Grid(ActiveRoute[0]);
+        auto Playable=[&](FIntPoint P){
+            return P.X>Lo.X && P.X<=Hi.X && P.Y>=Lo.Y && P.Y<Hi.Y && !Rim.Contains(P);
+        };
+        for(int Y=Lo.Y;Y<Hi.Y;++Y)
+        for(int X=Lo.X+1;X<=Hi.X;++X)
+        {
+            const FIntPoint Cell(X,Y);
+            if(!Playable(Cell))continue;
+            for(FIntPoint Dir:{FIntPoint(1,0),FIntPoint(-1,0),FIntPoint(0,1),FIntPoint(0,-1)})
+            {
+                if(Playable(Cell+Dir))continue;
+                if(Dir.X<0 && X==Lo.X+1 && FMath::Abs(Y-Mouth.Y)<=1)continue;
+                const FVector N(Dir.X,Dir.Y,0);
+                Scenery[3]->AddInstance(FTransform(FRotator(0,N.Rotation().Yaw-90,0),
+                    FVector(X*Unit,Y*Unit,A.Z)+N*(.5*Unit),FVector(Unit/100.)),true);
+            }
+        }
     }
-    else BindEdge(NW,SW);
-    BindEdge(NW,D);BindEdge(SE,SW);BindEdge(SE,D);
+    else { BindEdge(NW,SW);BindEdge(NW,D);BindEdge(SE,SW);BindEdge(SE,D); }
     // Use a separate stream so adding small props does not change the rest of the grove.
     FRandomStream Orchard(3071+ActiveRoutePlayer);
     auto Detail=[&](int Type,FVector At,double Scale,double Yaw)
@@ -657,7 +671,7 @@ void ASeedSporeDefenseGameMode::DressLane()
         // Keep the enclosure clear of legacy village props and retain the incoming cobbles.
         for(int I=3;I<Scenery.Num();++I)
         {
-            if(I>=40 && I<=44)continue;
+            if(I==3 || (I>=40 && I<=44))continue;
             auto* Group=Scenery[I].Get();
             TArray<int32> Remove;
             for(int J=Group->GetInstanceCount()-1;J>=0;--J)

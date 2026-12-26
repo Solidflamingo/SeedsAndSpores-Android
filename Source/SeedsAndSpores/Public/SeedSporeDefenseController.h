@@ -200,7 +200,7 @@ private:
     bool ShopOpen=false,BoostPanel=false;
     bool ShopSuccess=false;
     FString ShopNote;
-    double ShopNoteUntil=0, OddsChangedAt=-100.;
+    double ShopNoteUntil=0, OddsChangedAt=-100., OddsPeekUntil=0.;
     FVector BadSite=FVector::ZeroVector;
     FString SiteError;
     double SiteErrorUntil=0;
@@ -284,7 +284,7 @@ private:
     FBox2D RecipeWindow=FBox2D(ForceInit);
     bool RecipeMouse=false;
     float RecipeOffset=0,RecipeLimit=0,RecipeScale=1,DragOrigin=0;
-    static constexpr float PlantDuration=.2f;
+    static constexpr float PlantDuration=.9f;
     TArray<TWeakObjectPtr<ASeedSporeTower>> InventorySlots;
     void ToggleInventory();
     int32 ViewedRecipe=INDEX_NONE;

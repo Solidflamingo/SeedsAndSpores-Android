@@ -139,7 +139,8 @@ void ASeedSporeDefenseController::MarkSite(FVector Site)
     if(!Rules->CanPlaceTower(FString(),Site,SiteError))
     {
         BadSite=Site;
-        SiteErrorUntil=GetWorld()->GetTimeSeconds()+1.6;
+        SiteErrorUntil=GetWorld()->GetTimeSeconds()+1.8;
+        if(auto* Audio=GetWorld()->GetSubsystem<USeedSporeAudioSubsystem>())Audio->GardenSound(TEXT("BlockedPlot"));
         return;
     }
     // Approach a free edge so the keeper does not cover the new seed or its neighbours.

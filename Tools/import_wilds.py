@@ -3,7 +3,7 @@ import unreal as u
 base=Path(u.Paths.project_dir()).resolve()
 bench=(base/'Tools/import_bench.py').read_text()
 exec(bench[:bench.index("src=(base/")])
-for key in ['Planter','RimSun','Windfall','Crumbs','Robin','RobinWing','RobinLeft','SilverEdge']:
+for key in ['Planter','RimSun','Windfall','Crumbs','Robin','RobinWing','RobinLeft','SilverEdge','KeeperCan','Picket']:
     obj=asset(folder/('SM_'+key+'.fbx'),True)
     obj.set_material(0,lib.load_asset(dest+('/M_Wheel' if key=='Planter' else '/M_PressedFelt')))
     lib.save_loaded_asset(obj,False)
